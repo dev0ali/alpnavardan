@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   reactStrictMode: false,
+  devIndicators: false,
   async rewrites() {
     // Single-page app: any unmatched path serves «/» so clean URLs
     // (/programs/damavand-south…) survive hard reloads and bookmarks.
