@@ -155,6 +155,9 @@ export interface CommentItem {
   name: string;
   body: string;
   dateLabel: string;
+  /** حساب نویسنده — برای ویرایش/حذف ۵ دقیقه‌ای */
+  ownerId?: string | null;
+  createdAt?: string | null;
 }
 
 export interface GalleryPhoto {

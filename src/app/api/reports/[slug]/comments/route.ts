@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 import { toFa, faTodayShort } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +21,12 @@ export async function POST(
   if (!report) {
     return NextResponse.json({ error: "گزارش یافت نشد" }, { status: 404 });
   }
+  const session = await getSessionUser(req);
   const comment = await db.comment.create({
-    data: { reportSlug: slug, name, body: text, dateLabel: faTodayShort() },
+    data: { reportSlug: slug, name, body: text, dateLabel: faTodayShort(), ownerId: session?.id ?? "" },
   });
-  return NextResponse.json({ comment: { id: comment.id, name: comment.name, body: comment.body, dateLabel: toFa(comment.dateLabel) }, ok: true });
+  return NextResponse.json({
+    comment: { id: comment.id, name: comment.name, body: comment.body, dateLabel: toFa(comment.dateLabel), ownerId: comment.ownerId, createdAt: comment.createdAt },
+    ok: true,
+  });
 }

@@ -126,6 +126,8 @@ model Comment {
   body        String
   dateLabel   String
   createdAt   DateTime @default(now())
+  /** حساب نویسنده دیدگاه — برای ویرایش/حذف ۵ دقیقه‌ای خود نویسنده */
+  ownerId     String   @default("")
 }
 
 model GalleryImage {

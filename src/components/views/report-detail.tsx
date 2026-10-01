@@ -14,6 +14,8 @@ import { RichHtml } from "@/components/site/rich-html";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { faNumber, toFa } from "@/lib/fa";
 import { useUi } from "@/lib/store";
+import { useAuth } from "@/lib/admin-auth-client";
+import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import { useReading } from "@/lib/reading";
 import type { Report, CommentItem, GalleryPhoto } from "@/lib/types";
 
@@ -49,6 +51,8 @@ export function ReportDetailView({ slug }: { slug: string }) {
   });
   const recordReportRead = useReading((s) => s.recordReport);
   const user = useUi((s) => s.user);
+  const session = useAuth((st) => st.user);
+  useEditWindowTicker();
   const requireAuth = useUi((s) => s.requireAuth);
 
   // Track the read for the «راوی ارتفاعات» achievement (slug only, once per visit).
@@ -247,6 +251,22 @@ export function ReportDetailView({ slug }: { slug: string }) {
                 <div className="flex items-center gap-2">
                   <b className="text-sm">{c.name}</b>
                   <span className="text-xs text-smoke">{c.dateLabel}</span>
+                  <OwnCommentActions
+                    comment={c}
+                    className="ms-auto"
+                    onEdited={(id, body, dateLabel) =>
+                      qc.setQueryData<Payload>(["report", slug], (old) =>
+                        old
+                          ? { ...old, comments: old.comments.map((x) => (x.id === id ? { ...x, body, dateLabel } : x)) }
+                          : old
+                      )
+                    }
+                    onDeleted={(id) =>
+                      qc.setQueryData<Payload>(["report", slug], (old) =>
+                        old ? { ...old, comments: old.comments.filter((x) => x.id !== id) } : old
+                      )
+                    }
+                  />
                 </div>
                 <p className="text-sm leading-7 mt-1 text-ink/85">{c.body}</p>
               </div>

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 import { faTodayShort, toFa } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
-type Row = { id: string; name: string; body: string; dateLabel: string };
+type Row = { id: string; name: string; body: string; dateLabel: string; ownerId: string; createdAt: string };
 
 /**
  * GET /api/articles/[slug]/comments — list دیدگاه‌های یک مقاله.
@@ -22,10 +23,10 @@ export async function GET(
       orderBy: { createdAt: "desc" },
       take: 50,
     });
-    return NextResponse.json({ comments: rows.map((c) => ({ id: c.id, name: c.name, body: c.body, dateLabel: toFa(c.dateLabel) })) });
+    return NextResponse.json({ comments: rows.map((c) => ({ id: c.id, name: c.name, body: c.body, dateLabel: toFa(c.dateLabel), ownerId: c.ownerId, createdAt: c.createdAt })) });
   } catch {
     const rows = await db.$queryRaw<Row[]>`
-      SELECT id, name, body, dateLabel FROM Comment
+      SELECT id, name, body, dateLabel, ownerId, createdAt FROM Comment
       WHERE articleSlug = ${slug}
       ORDER BY createdAt DESC LIMIT 50`;
     return NextResponse.json({ comments: rows.map((c) => ({ ...c, dateLabel: toFa(c.dateLabel) })) });
@@ -54,10 +55,11 @@ export async function POST(
   }
 
   const dateLabel = faTodayShort();
+  const session = await getSessionUser(req);
 
   try {
     const c = await db.comment.create({
-      data: { articleSlug: slug, name, body: text, dateLabel, reportSlug: "" },
+      data: { articleSlug: slug, name, body: text, dateLabel, reportSlug: "", ownerId: session?.id ?? "" },
     });
     return NextResponse.json({ comment: { id: c.id, name: c.name, body: c.body, dateLabel: c.dateLabel }, ok: true });
   } catch {

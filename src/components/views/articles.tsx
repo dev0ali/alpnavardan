@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { useRecent } from "@/lib/recent";
 import { useReading } from "@/lib/reading";
 import { useUi } from "@/lib/store";
+import { useAuth } from "@/lib/admin-auth-client";
+import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import type { Article, CommentItem } from "@/lib/types";
 
 const TABS = ["همه", "مبتدی", "متوسط", "حرفه‌ای", "تجهیزات", "ایمنی", "تغذیه", "آب و هوا"];
@@ -149,6 +151,8 @@ export function ArticleDetailView({ slug }: { slug: string }) {
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const session = useAuth((st) => st.user);
+  useEditWindowTicker();
 
   const submitComment = async (e?: React.MouseEvent) => {
     if (e && !useUi.getState().requireAuth(e, "ثبت دیدگاه")) return;
@@ -307,6 +311,22 @@ export function ArticleDetailView({ slug }: { slug: string }) {
                 <div className="flex items-center gap-2">
                   <b className="text-sm">{c.name}</b>
                   <span className="text-xs text-smoke">{c.dateLabel}</span>
+                  <OwnCommentActions
+                    comment={c}
+                    className="ms-auto"
+                    onEdited={(id, body, dateLabel) =>
+                      qc.setQueryData<{ comments: CommentItem[] }>(["article-comments", slug], (old) =>
+                        old
+                          ? { comments: old.comments.map((x) => (x.id === id ? { ...x, body, dateLabel } : x)) }
+                          : old
+                      )
+                    }
+                    onDeleted={(id) =>
+                      qc.setQueryData<{ comments: CommentItem[] }>(["article-comments", slug], (old) =>
+                        old ? { comments: old.comments.filter((x) => x.id !== id) } : old
+                      )
+                    }
+                  />
                 </div>
                 <p className="text-sm leading-7 mt-1 text-ink/85">{c.body}</p>
               </div>
