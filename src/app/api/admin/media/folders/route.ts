@@ -83,7 +83,7 @@ function buildPeaksTree(folders: { name: string; count: number }[]): FolderNode[
 /* ── GET — folders with item counts (registry ∪ item-derived) ── */
 
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   try {
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest) {
 /* ── POST — { name, renameTo? } create folder / rename folder across items ── */
 
 export async function POST(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
 /* ── DELETE ?name= — drop folder, reassign its items to «عمومی» ── */
 
 export async function DELETE(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const name = cleanName(req.nextUrl.searchParams.get("name"));

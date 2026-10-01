@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
+import { AccountSettings } from "@/components/site/account-settings";
 import { TrackingQr } from "@/components/site/qr-code";
 import { SummitCertificateDialog, CertificateDocument, type CertBooking } from "@/components/site/certificate";
 import { useUi } from "@/lib/store";
@@ -505,7 +506,9 @@ export function ProfileView() {
         </TabsContent>
 
         <TabsContent value="settings" className="mt-6">
-          <div className="bg-card rounded-xl border border-line divide-y divide-line max-w-xl">
+          <h2 className="text-lg font-bold text-forest-ink mb-3">تنظیمات حساب</h2>
+          <AccountSettings />
+          <div className="bg-card rounded-xl border border-line divide-y divide-line max-w-xl mt-6">
             <div className="p-4 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-[15px]">اطلاع‌رسانی برنامه‌های جدید</h3>

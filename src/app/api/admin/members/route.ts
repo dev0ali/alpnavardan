@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/admin/members — club members, newest first. */
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   const items = await db.member.findMany({ orderBy: { createdAt: "desc" } });
   return NextResponse.json({ items, total: items.length });
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
 /** DELETE /api/admin/members?id= */
 export async function DELETE(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return apiErr("شناسه عضو الزامی است.");

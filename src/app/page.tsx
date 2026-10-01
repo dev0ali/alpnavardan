@@ -34,6 +34,24 @@ import { navigate } from "@/hooks/use-hash-route";
 export default function Page() {
   const route = useHashRoute();
   const [first, second] = route.segments;
+  const isAdminRoute = first === "cgpanel" || first === "admin";
+
+  // مسیر قدیمی /admin → /cgpanel ( بوکمارک‌ها و پیوندهای قدیمی — بدون ری‌لود)
+  useEffect(() => {
+    if (first === "admin") navigate("/cgpanel", { replace: true });
+  }, [first]);
+
+  // صفحات پنل مدیریت ایندکس نشوند — هدر سراسری X-Robots-Tag در middleware هم هست
+  useEffect(() => {
+    if (!isAdminRoute) return;
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex, nofollow";
+    document.head.appendChild(meta);
+    return () => {
+      meta.remove();
+    };
+  }, [isAdminRoute]);
 
   // Scroll to top on navigation
   useEffect(() => {
@@ -108,6 +126,7 @@ export default function Page() {
       view = <PrivacyView />;
       break;
     case "admin":
+    case "cgpanel":
       view = <AdminView />;
       break;
     default:
@@ -128,6 +147,8 @@ export default function Page() {
 
   return (
     <>
+      {/* پنل مدیریت در موتورهای جستجو ایندکس نشود — React 19 این تگ را به head منتقل می‌کند */}
+      {isAdminRoute && <meta name="robots" content="noindex, nofollow" />}
       {isDetail && <ReadingProgress />}
       <SiteHeader currentPath={route.path} />
       <main id="main-content" className="flex-1">

@@ -36,6 +36,8 @@ import {
   SelectField,
   SectionCard,
   TextField,
+  LockedAuthorFields,
+  useAuthorFromSession,
 } from "@/components/admin/admin-ui";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
@@ -180,6 +182,7 @@ function ReportEditor({
   const [busy, setBusy] = useState(false);
   const [coverPicker, setCoverPicker] = useState(false);
   const [galleryPicker, setGalleryPicker] = useState(false);
+  const authorLock = useAuthorFromSession();
 
   const set = <K extends keyof ReportForm>(key: K, value: ReportForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -201,6 +204,8 @@ function ReportEditor({
     const payload = {
       ...f,
       dateLabel: faDateParts(f.dateISO)?.yearLabel ?? "",
+      author: authorLock.name,
+      authorRole: authorLock.role,
     };
     const res = await adminApi("/api/admin/reports", { method: f.id ? "PUT" : "POST", body: payload });
     if (!res) {
@@ -339,8 +344,7 @@ function ReportEditor({
               <TextField label="عنوان گزارش" value={f.title} onChange={(v) => set("title", v)} placeholder="سه روز در دامنه سبلان" className="sm:col-span-2" />
               <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="sabalan-three-days" hint="لاتین و بدون فاصله — یکتا" />
               <SelectField label="نوع سفر" value={f.type} onChange={(v) => set("type", v)} options={TYPES} />
-              <TextField label="نویسنده" value={f.author} onChange={(v) => set("author", v)} placeholder="علی محمدی" />
-              <TextField label="نقش نویسنده" value={f.authorRole} onChange={(v) => set("authorRole", v)} placeholder="عضو باشگاه" />
+              <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
             </div>
           </SectionCard>
         );

@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { useAdminAuth } from "@/lib/admin-auth-client";
+import { useAuth } from "@/lib/admin-auth-client";
 
 interface ApiOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
@@ -9,28 +9,30 @@ interface ApiOptions {
 }
 
 /**
- * Admin fetch wrapper — attaches the «x-admin-key» header, toasts Persian
- * errors, and on 401 clears the session so the login gate re-renders.
- * Returns null on any failure (callers short-circuit on null).
+ * Admin fetch wrapper — احراز هویت با کوکی نشست (cg_session، httpOnly) که
+ * fetch هم‌مبدأ خودکار می‌فرستد. خطای 401 نشست را پاک می‌کند تا گیت پنل
+ * دوباره رندر شود. Returns null on any failure (callers short-circuit on null).
  */
 export async function adminApi<T = Record<string, unknown>>(
   path: string,
   opts: ApiOptions = {}
 ): Promise<T | null> {
-  const token = useAdminAuth.getState().token;
   try {
     const res = await fetch(path, {
       method: opts.method ?? "GET",
       headers: {
         "Content-Type": "application/json",
-        "x-admin-key": token ?? "",
       },
       ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
     });
 
+    if (res.status === 403) {
+      toast.error("این بخش فقط برای مدیر سایت است.");
+      return null;
+    }
     if (res.status === 401) {
-      useAdminAuth.getState().clear();
-      toast.error("نشست مدیریت منقضی شده است — دوباره وارد شوید.");
+      useAuth.getState().clear();
+      toast.error("نشست شما منقضی شده است — دوباره وارد شوید.");
       return null;
     }
 

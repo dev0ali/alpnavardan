@@ -181,6 +181,12 @@ model Member {
   experience   String
   trackingCode String
   createdAt    DateTime @default(now())
+  /** حساب کاربری — هش scrypt رمز عبور («» = حساب بدون رمز، ورود با کد نمایشی) */
+  passwordHash String   @default("")
+  /** سطح دسترسی پنل: admin | editor | member */
+  role         String   @default("member")
+  /** عکس پروفایل — dataURL فشرده‌شده سمت کلاینت */
+  avatar       String   @default("")
 }
 
 model ContactMessage {

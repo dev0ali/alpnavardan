@@ -4,10 +4,12 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppLink as Link } from "@/components/site/app-link";
 import { useTheme } from "next-themes";
 import { useUi } from "@/lib/store";
+import { useAuth, logoutEverywhere } from "@/lib/admin-auth-client";
+import { isPanelRole, ROLE_FA } from "@/lib/roles";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Menu, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon } from "lucide-react";
+import { Menu, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon, ShieldCheck, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/hooks/use-hash-route";
 import { LoginModal } from "./login-modal";
@@ -82,9 +84,17 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const { user, openLogin, authHydrated } = useUi();
+  const { user, openLogin, authHydrated, setUser } = useUi();
+  const session = useAuth((s) => s.user);
+  const panelUser = isPanelRole(session?.role) ? session : null;
   const wishCount = useWishlist((s) => s.slugs.length);
   const settings = useSettings();
+
+  /** خروج — کوکی نشست سرور + هر دو استور کلاینت پاک می‌شوند. */
+  const signOut = () => {
+    void logoutEverywhere();
+    setUser(null);
+  };
 
   // ⌘K / Ctrl+K opens the global search
   useEffect(() => {
@@ -180,25 +190,56 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
             {!authHydrated ? (
               <div className="h-9 w-24 rounded-full bg-sand animate-pulse" aria-hidden="true" />
             ) : user ? (
-              <DropdownMenu dir="rtl">
-                <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-3 pr-1 hover:shadow-card transition-shadow">
-                    <span className="h-8 w-8 rounded-full bg-forest text-white grid place-items-center text-sm font-bold">
-                      {user.name.trim().charAt(0)}
-                    </span>
-                    <span className="text-sm font-medium">{user.name}</span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuItem onClick={() => navigate("/profile")}>
-                    <UserRound className="size-4" /> پروفایل من
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => useUi.getState().setUser(null)}>
-                    <LogOut className="size-4" /> خروج از حساب
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <>
+                {panelUser && (
+                  <Button
+                    size="sm"
+                    className="hidden xl:inline-flex gap-1.5 bg-forest hover:bg-forest-deep"
+                    onClick={() => navigate("/cgpanel")}
+                    title="ورود به پنل مدیریت"
+                  >
+                    <ShieldCheck className="size-4" />
+                    پنل ادمین
+                  </Button>
+                )}
+                <DropdownMenu dir="rtl">
+                  <DropdownMenuTrigger asChild>
+                    <button className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-3 pr-1 hover:shadow-card transition-shadow">
+                      {session?.avatar ? (
+                        <img src={session.avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      ) : (
+                        <span className="h-8 w-8 rounded-full bg-forest text-white grid place-items-center text-sm font-bold">
+                          {user.name.trim().charAt(0)}
+                        </span>
+                      )}
+                      <span className="text-sm font-medium">{user.name}</span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    {panelUser && (
+                      <DropdownMenuItem className="text-[11px] text-smoke pointer-events-none">
+                        <ShieldCheck className="size-4 text-forest" />
+                        {ROLE_FA[panelUser.role as keyof typeof ROLE_FA] ?? panelUser.role}
+                      </DropdownMenuItem>
+                    )}
+                    {panelUser && (
+                      <>
+                        <DropdownMenuItem onClick={() => navigate("/cgpanel")}>
+                          <Settings2 className="size-4" /> پنل ادمین
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                      </>
+                    )}
+                    <DropdownMenuItem onClick={() => navigate("/profile")}>
+                      <UserRound className="size-4" /> پروفایل من
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={signOut}>
+                      <LogOut className="size-4" /> خروج از حساب
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
             ) : (
               <>
                 <Button variant="outline" size="sm" className="border-forest/30 text-forest-ink hover:bg-forest-tint" onClick={() => openLogin()}>
@@ -278,17 +319,42 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                     <Heart className="size-4 text-bad" />
                   </Link>
                   {user ? (
-                    <Button
-                      variant="outline"
-                      className="justify-between"
-                      onClick={() => {
-                        setDrawerOpen(false);
-                        navigate("/profile");
-                      }}
-                    >
-                      پروفایل من
-                      <UserRound className="size-4" />
-                    </Button>
+                    <>
+                      {panelUser && (
+                        <Button
+                          className="bg-forest hover:bg-forest-deep justify-between"
+                          onClick={() => {
+                            setDrawerOpen(false);
+                            navigate("/cgpanel");
+                          }}
+                        >
+                          پنل ادمین
+                          <ShieldCheck className="size-4" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        className="justify-between"
+                        onClick={() => {
+                          setDrawerOpen(false);
+                          navigate("/profile");
+                        }}
+                      >
+                        پروفایل من
+                        <UserRound className="size-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="justify-between border-bad-tint text-bad hover:bg-bad-tint"
+                        onClick={() => {
+                          setDrawerOpen(false);
+                          signOut();
+                        }}
+                      >
+                        خروج از حساب
+                        <LogOut className="size-4" />
+                      </Button>
+                    </>
                   ) : (
                     <Button
                       className="bg-forest hover:bg-forest-deep"

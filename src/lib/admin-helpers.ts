@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { isAdmin } from "@/lib/admin-auth";
+import { getSessionUser, type SessionUser } from "@/lib/auth";
 import { logAudit, auditDetail } from "@/lib/audit";
+import { isPanelRole } from "@/lib/roles";
 
 /** Minimal structural typing over Prisma delegates (model name chosen at runtime). */
 type Row = Record<string, unknown>;
@@ -20,12 +21,38 @@ export function delegate(model: string): CrudDelegate {
   return d;
 }
 
-/** 401 guard — returns the error response to short-circuit, or null when authorized. */
-export function guard(req: NextRequest): NextResponse | null {
-  if (!isAdmin(req)) {
+/**
+ * گارد دسترسی پنل — نشست کاربر (کوکی cg_session) با نقش admin یا editor، یا
+ * کلید عملیاتی قدیمی (x-admin-key). نقش همیشه از دیتابیس خوانده می‌شود تا
+ * تغییر سطح دسترسی در بخش «کاربران» بی‌درنگ اثر کند.
+ */
+export async function guard(req: NextRequest): Promise<NextResponse | null> {
+  const user = await getSessionUser(req);
+  if (!user || !isPanelRole(user.role)) {
     return NextResponse.json({ ok: false, error: "دسترسی غیرمجاز" }, { status: 401 });
   }
   return null;
+}
+
+/** گارد فقط-مدیر — کاربران، تنظیمات سایت و گزارش فعالیت‌ها. */
+export async function guardAdmin(req: NextRequest): Promise<NextResponse | null> {
+  const user = await getSessionUser(req);
+  if (!user || !isPanelRole(user.role)) {
+    return NextResponse.json({ ok: false, error: "دسترسی غیرمجاز" }, { status: 401 });
+  }
+  if (user.role !== "admin") {
+    return NextResponse.json(
+      { ok: false, error: "این بخش فقط برای مدیر سایت است." },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
+/** کاربر نشست جاری برای ثبت در لاگ عملیات (بعد از گارد معتبر). */
+export async function auditActor(req: NextRequest): Promise<string> {
+  const user: SessionUser | null = await getSessionUser(req);
+  return user?.fullName ?? "مدیر";
 }
 
 export const apiErr = (error: string, status = 400) =>

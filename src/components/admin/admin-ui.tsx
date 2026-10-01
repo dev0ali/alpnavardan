@@ -1,10 +1,12 @@
 "use client";
 
 import { type ComponentType, type ReactNode } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Lock, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/admin-auth-client";
+import { authorRoleFor } from "@/lib/roles";
 import {
   Select,
   SelectContent,
@@ -26,6 +28,38 @@ import {
 
 /* ── Shared admin form widgets — one visual language for every editor ── */
 
+/**
+ * نویسندهٔ قفل‌شده — نام و نقش نویسنده از حساب کاربر لوگین‌شده برداشته می‌شود
+ * و این دو باکس در «اطلاعات پایه» قابل ویرایش نیستند (درخواست کاربر).
+ */
+export function useAuthorFromSession(): { name: string; role: string } {
+  const user = useAuth((s) => s.user);
+  return { name: user?.fullName ?? "", role: authorRoleFor(user?.role) };
+}
+
+export function LockedAuthorFields({
+  author,
+  authorRole,
+  nameLabel = "نویسنده (از حساب کاربری شما)",
+  roleLabel = "نقش نویسنده (خودکار)",
+}: {
+  author: string;
+  authorRole: string;
+  nameLabel?: string;
+  roleLabel?: string;
+}) {
+  return (
+    <>
+      <Field label={nameLabel} hint={<span className="inline-flex items-center gap-1"><Lock className="size-3" /> قفل — از حساب کاربر واردشده پر می‌شود.</span>}>
+        <Input value={author} readOnly disabled aria-readonly="true" />
+      </Field>
+      <Field label={roleLabel}>
+        <Input value={authorRole} readOnly disabled aria-readonly="true" />
+      </Field>
+    </>
+  );
+}
+
 /** Labeled field wrapper (vertical). */
 export function Field({
   label,
@@ -34,7 +68,7 @@ export function Field({
   className = "",
 }: {
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {

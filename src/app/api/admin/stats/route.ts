@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/admin/stats — dashboard counts + latest bookings & messages. */
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   // keep dashboard counters consistent with auto-expired programs
   await sweepExpiredPrograms();

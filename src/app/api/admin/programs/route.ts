@@ -98,7 +98,7 @@ const handlers = crudHandlers({
 });
 
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   // auto-expiry so the admin list always mirrors the public status
   await sweepExpiredPrograms();
@@ -106,19 +106,19 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   return handlers.POST(req);
 }
 
 export async function PUT(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   return handlers.PUT(req);
 }
 
 export async function DELETE(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   return handlers.DELETE(req);
 }

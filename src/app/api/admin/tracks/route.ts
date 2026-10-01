@@ -49,7 +49,7 @@ function fsPathForUrl(fileUrl: string): string | null {
 /** GET /api/admin/tracks            → list (heavy payloads stripped)
  *  GET /api/admin/tracks?id=<id>   → single track incl. parsed points (editor preview) */
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const id = req.nextUrl.searchParams.get("id");
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
  *  Parses + computes stats + simplifies server-side, stores the original file
  *  under public/uploads/tracks/<YYYY-MM>/ and creates the DB row. */
 export async function POST(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   let form: FormData;
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
 /** PUT ?id= — metadata edits (name, description, color, width, opacity,
  *  published, featured, peakName, programSlug, reportSlug, waypoints[]). */
 export async function PUT(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const id = req.nextUrl.searchParams.get("id");
@@ -218,7 +218,7 @@ export async function PUT(req: NextRequest) {
 
 /** DELETE ?id= — remove the row and best-effort unlink the stored original. */
 export async function DELETE(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const id = req.nextUrl.searchParams.get("id");

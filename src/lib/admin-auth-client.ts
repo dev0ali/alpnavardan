@@ -4,25 +4,46 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 /**
- * Admin CMS session — persisted as «hk-admin». Holds the shared secret token
- * that is echoed to every /api/admin request via the «x-admin-key» header.
+ * نشست کاربر سایت/پنل — نسخه نمایشی اطلاعات کاربر (خود کوکی httpOnly
+ * «cg_session» توسط سرور ست می‌شود و در جاوااسکریپت قابل خواندن نیست).
+ * این استور فقط برای رندر رابط است: دکمه پنل ادمین، نویسندهٔ قفل‌شده، پروفایل.
  */
-interface AdminAuthState {
-  token: string | null;
-  setToken: (token: string) => void;
+export interface SessionUser {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  role: string;
+  avatar: string;
+  hasPassword: boolean;
+}
+
+interface AuthState {
+  user: SessionUser | null;
+  setUser: (user: SessionUser | null) => void;
   clear: () => void;
 }
 
-export const useAdminAuth = create<AdminAuthState>()(
+export const useAuth = create<AuthState>()(
   persist(
     (set) => ({
-      token: null,
-      setToken: (token) => set({ token }),
-      clear: () => set({ token: null }),
+      user: null,
+      setUser: (user) => set({ user }),
+      clear: () => set({ user: null }),
     }),
     {
-      name: "hk-admin",
-      partialize: (s) => ({ token: s.token }) as unknown as AdminAuthState,
+      name: "cg-session",
+      partialize: (s) => ({ user: s.user }) as unknown as AuthState,
     }
   )
 );
+
+/** خروج — پاک‌سازی کوکی سمت سرور + استور کلاینت. */
+export async function logoutEverywhere(): Promise<void> {
+  try {
+    await fetch("/api/auth/me", { method: "DELETE" });
+  } catch {
+    /* شبکه — استور محلی به هر حال پاک می‌شود */
+  }
+  useAuth.getState().clear();
+}

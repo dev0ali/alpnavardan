@@ -35,6 +35,8 @@ import {
   SelectField,
   SectionCard,
   TextField,
+  LockedAuthorFields,
+  useAuthorFromSession,
 } from "@/components/admin/admin-ui";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
@@ -159,6 +161,7 @@ function ArticleEditor({
   const [f, setF] = useState<ArticleForm>(form);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const authorLock = useAuthorFromSession();
 
   const set = <K extends keyof ArticleForm>(key: K, value: ArticleForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -180,8 +183,8 @@ function ArticleEditor({
       cover: f.cover,
       category: f.category,
       level: f.level,
-      author: f.author,
-      authorRole: f.authorRole,
+      author: authorLock.name,
+      authorRole: authorLock.role,
       readTime: f.readTime,
       publishedISO: f.publishedISO,
       publishedLabel: faDateParts(f.publishedISO)?.yearLabel ?? "",
@@ -291,8 +294,7 @@ function ArticleEditor({
               <SelectField label="نوع محتوا" value={f.kind} onChange={(v) => set("kind", v)} options={KINDS} />
               <TextField label="دسته‌بندی" value={f.category} onChange={(v) => set("category", v)} placeholder="تجهیزات" />
               <SelectField label="سطح" value={f.level} onChange={(v) => set("level", v)} options={LEVELS} />
-              <TextField label="نویسنده" value={f.author} onChange={(v) => set("author", v)} placeholder="سارا احمدی" />
-              <TextField label="نقش نویسنده" value={f.authorRole} onChange={(v) => set("authorRole", v)} placeholder="مربی کوهنوردی" />
+              <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
               <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
             </div>
           </SectionCard>

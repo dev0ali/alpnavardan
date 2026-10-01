@@ -47,6 +47,8 @@ import {
   SectionCard,
   TextField,
   AdminLoading,
+  LockedAuthorFields,
+  useAuthorFromSession,
 } from "@/components/admin/admin-ui";
 import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
@@ -309,6 +311,7 @@ function ProgramEditor({
 }) {
   const [f, setF] = useState<ProgramForm>(form);
   const [busy, setBusy] = useState(false);
+  const authorLock = useAuthorFromSession();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const set = <K extends keyof ProgramForm>(key: K, value: ProgramForm[K]) =>
@@ -347,9 +350,9 @@ function ProgramEditor({
       ...f,
       id: f.id ?? undefined,
       guide: {
-        name: f.guideName.trim(),
-        role: f.guideRole.trim(),
-        initials: initialsFrom(f.guideName),
+        name: authorLock.name,
+        role: authorLock.role,
+        initials: initialsFrom(authorLock.name),
       },
       startDateLabel: faDateParts(f.startISO)?.yearLabel ?? "",
       // با endISO ⇒ برچسب بازگشت از خودش؛ بدون endISO ⇒ تخمین از مدت سفر (رفتار قبلی)
@@ -734,13 +737,17 @@ function ProgramEditor({
             </div>
           </SectionCard>
 
-          <SectionCard title="سرپرست برنامه" desc="نام و نقش سرپرستِ همراه گروه" icon={UserRound}>
+          <SectionCard title="سرپرست برنامه" desc="نام و نقش سرپرست — از حساب کاربر واردشده قفل می‌شود" icon={UserRound}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <TextField label="نام سرپرست" value={f.guideName} onChange={(v) => set("guideName", v)} placeholder="مهدی رضایی" />
-              <TextField label="نقش" value={f.guideRole} onChange={(v) => set("guideRole", v)} placeholder="سرپرست صعود" />
+              <LockedAuthorFields
+                author={authorLock.name}
+                authorRole={authorLock.role}
+                nameLabel="نام سرپرست (از حساب کاربری شما)"
+                roleLabel="نقش سرپرست (خودکار)"
+              />
             </div>
-            {f.guideName.trim() ? (
-              <p className="mt-2 text-[11px] text-smoke">حروف اول نمایشی: «{initialsFrom(f.guideName)}»</p>
+            {authorLock.name.trim() ? (
+              <p className="mt-2 text-[11px] text-smoke">حروف اول نمایشی: «{initialsFrom(authorLock.name)}»</p>
             ) : null}
           </SectionCard>
         </div>

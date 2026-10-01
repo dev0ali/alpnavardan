@@ -47,7 +47,6 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAdminAuth } from "@/lib/admin-auth-client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -221,7 +220,6 @@ export function RichTextEditor({
   const [clrOpen, setClrOpen] = useState(false);
   const [lastColor, setLastColor] = useState("#1a1a1a");
   const [fontPick, setFontPick] = useState(""); // «""» یعنی هیچ — همیشه «قلم» نشان داده می‌شود
-  const token = useAdminAuth((s) => s.token);
 
   /* مقدار خارجی فقط وقتی داخل ادیتور تفاوت دارد تزریق می‌شود (حفظ کرسر).
      فقط هنگام mount اجرا می‌شود — تغییرهای بیرونی با key ریمونت می‌شوند.
@@ -311,15 +309,11 @@ export function RichTextEditor({
 
   /** آپلود تصویر به کتابخانه رسانه + درج در متن */
   const uploadImage = async (file: File) => {
-    if (!token) {
-      toast.error("نشست مدیریت یافت نشد — دوباره وارد شوید.");
-      return;
-    }
     setBusyImg(true);
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/admin/media", { method: "POST", headers: { "x-admin-key": token }, body: fd });
+      const res = await fetch("/api/admin/media", { method: "POST", body: fd });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; url?: string; error?: string } | null;
       if (res.ok && data?.url) {
         insertHtml(

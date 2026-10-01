@@ -145,7 +145,7 @@ async function uniqueName(dir: string, stem: string, ext: string, used: Set<stri
 /* ── GET — paginated, searchable library listing ── */
 
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const sp = req.nextUrl.searchParams;
@@ -198,7 +198,7 @@ export async function GET(req: NextRequest) {
 /* ── POST — multipart upload (repeatable «file» field + optional metadata) ── */
 
 export async function POST(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   let form: FormData;
@@ -308,7 +308,7 @@ const PUT_SPEC: Record<string, "string" | "bool" | "json"> = {
 };
 
 export async function PUT(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const id = req.nextUrl.searchParams.get("id");
@@ -357,7 +357,7 @@ export async function PUT(req: NextRequest) {
 /* ── DELETE ?id= — remove row + best-effort disk unlink ── */
 
 export async function DELETE(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const id = req.nextUrl.searchParams.get("id");

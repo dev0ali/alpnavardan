@@ -44,7 +44,7 @@ import {
   TextField,
 } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
-import { useAdminAuth } from "@/lib/admin-auth-client";
+import { useAuth } from "@/lib/admin-auth-client";
 import { TrackMapView, cumulativeKm, haversineM, type TrackMapClickInfo } from "@/components/site/track-map";
 import { faNumber, toFa } from "@/lib/fa";
 
@@ -334,14 +334,12 @@ function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       fd.append("file", file);
       fd.append("name", name.trim());
       if (peakName.trim()) fd.append("peakName", peakName.trim());
-      const token = useAdminAuth.getState().token;
       const res = await fetch("/api/admin/tracks", {
         method: "POST",
-        headers: { "x-admin-key": token ?? "" },
         body: fd,
       });
       if (res.status === 401) {
-        useAdminAuth.getState().clear();
+        useAuth.getState().clear();
         toast.error("نشست مدیریت منقضی شده است — دوباره وارد شوید.");
         return;
       }

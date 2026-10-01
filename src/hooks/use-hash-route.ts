@@ -52,11 +52,12 @@ export function useHashRoute(): RouteInfo {
   return route;
 }
 
-/** Programmatic navigation helper (pushState — no full reload). */
-export function navigate(to: string) {
+/** Programmatic navigation helper — pushState (or replaceState with {replace}). */
+export function navigate(to: string, opts?: { replace?: boolean }) {
   const clean = to.startsWith("/") ? to : `/${to}`;
   if (window.location.pathname !== clean) {
-    window.history.pushState(null, "", clean);
+    if (opts?.replace) window.history.replaceState(null, "", clean);
+    else window.history.pushState(null, "", clean);
   }
   window.dispatchEvent(new Event("app:navigate"));
 }

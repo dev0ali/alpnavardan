@@ -40,7 +40,6 @@ import {
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { adminApi } from "@/components/admin/api";
-import { useAdminAuth } from "@/lib/admin-auth-client";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 
@@ -165,18 +164,14 @@ function statusTone(status: string): string {
 
 /**
  * پس از ذخیرهٔ قله، پوشهٔ رسانهٔ اختصاصی «قله‌ها/<نام قله» تضمین می‌شود (6-b) —
- * با هدر x-admin-key و بدون toast؛ خطاها/تکراری‌بودن (4xx) بی‌صدا نادیده گرفته
+ * با کوکی نشست و بدون toast؛ خطاها/تکراری‌بودن (4xx) بی‌صدا نادیده گرفته
  * می‌شود چون وجود پوشه مانع ذخیرهٔ قله نیست.
  */
 async function ensurePeakFolder(name: string): Promise<void> {
   try {
-    const token = useAdminAuth.getState().token ?? "";
     await fetch("/api/admin/media/folders", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-admin-key": token,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: `قله‌ها/${name}` }),
     });
   } catch {

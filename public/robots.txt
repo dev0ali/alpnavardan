@@ -1,14 +1,6 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# موتورهای جستجو — پنل مدیریت و APIها ایندکس/خزش نشوند
 User-agent: *
 Allow: /
+Disallow: /cgpanel
+Disallow: /admin
+Disallow: /api/

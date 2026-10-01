@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CloudUpload, FolderOpen, FolderTree, Images, Link2, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
-import { useAdminAuth } from "@/lib/admin-auth-client";
+import { useAuth } from "@/lib/admin-auth-client";
 import {
   Dialog,
   DialogContent,
@@ -44,7 +44,7 @@ export interface UploadMediaResult {
 }
 
 /**
- * Native FormData upload to POST /api/admin/media with the «x-admin-key» header.
+ * Native FormData upload to POST /api/admin/media — auth via the session cookie.
  * adminApi is JSON-only, so uploads go through XHR — which also gives us real
  * progress events. Resolves a parsed payload; never throws.
  */
@@ -53,12 +53,10 @@ export function uploadMediaFiles(
   onProgress?: (pct: number) => void
 ): Promise<UploadMediaResult> {
   return new Promise((resolve) => {
-    const token = useAdminAuth.getState().token ?? "";
     const fd = new FormData();
     files.forEach((f) => fd.append("file", f));
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/admin/media");
-    xhr.setRequestHeader("x-admin-key", token);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) {
         onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
@@ -66,7 +64,7 @@ export function uploadMediaFiles(
     };
     xhr.onload = () => {
       if (xhr.status === 401) {
-        useAdminAuth.getState().clear();
+        useAuth.getState().clear();
         toast.error("نشست مدیریت منقضی شده است — دوباره وارد شوید.");
         resolve({ ok: false });
         return;
@@ -130,8 +128,7 @@ export function MediaPicker({
     }
     // پوشه‌ها/آلبوم‌ها — از API مدیریت پوشه‌ها؛ در نبودش از آیتم‌های بارگذاری‌شده
     try {
-      const token = useAdminAuth.getState().token ?? "";
-      const fres = await fetch("/api/admin/media/folders", { headers: { "x-admin-key": token } });
+      const fres = await fetch("/api/admin/media/folders");
       if (fres.ok) {
         const fdata = (await fres.json()) as { folders?: { name: string }[] };
         const names = (fdata.folders ?? []).map((f) => f.name).filter(Boolean);

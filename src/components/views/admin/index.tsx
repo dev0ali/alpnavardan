@@ -20,17 +20,21 @@ import {
   Route as RouteIcon,
   Rss,
   Settings as SettingsIcon,
+  ShieldCheck,
   Star,
   Ticket,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Field } from "@/components/admin/admin-ui";
-import { useAdminAuth } from "@/lib/admin-auth-client";
-import { ADMIN_MANAGER_NAME, ADMIN_USERNAME } from "@/lib/admin-auth";
+import { useAuth, logoutEverywhere, type SessionUser } from "@/lib/admin-auth-client";
+import { useUi } from "@/lib/store";
+import { navigate } from "@/hooks/use-hash-route";
+import { ADMIN_EMAIL } from "@/lib/admin-auth";
+import { ROLE_FA, isPanelRole } from "@/lib/roles";
+import { InitialsAvatar } from "@/components/site/ui-bits";
 import { DashboardSection } from "@/components/views/admin/sections/dashboard";
 import { ProgramsSection } from "@/components/views/admin/sections/programs";
 import { ArticlesSection } from "@/components/views/admin/sections/articles";
@@ -48,6 +52,7 @@ import { HomeSection } from "@/components/views/admin/sections/home";
 import { MediaSection } from "@/components/views/admin/sections/media";
 import { TracksSection } from "@/components/views/admin/sections/tracks";
 import { AuditSection } from "@/components/views/admin/sections/audit";
+import { UsersSection } from "@/components/views/admin/sections/users";
 
 /** No-op external store subscription (hydration detection via useSyncExternalStore). */
 const emptySubscribe = () => () => {};
@@ -63,6 +68,7 @@ export type AdminSectionKey =
   | "media"
   | "home"
   | "team"
+  | "users"
   | "bookings"
   | "comments"
   | "testimonials"
@@ -82,6 +88,7 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon 
   { key: "media", label: "رسانه‌ها", sub: "کتابخانه مرکزی رسانه سایت", icon: FolderOpen },
   { key: "home", label: "صفحه اصلی", sub: "هیرو و ترتیب بخش‌های صفحه اول", icon: Home },
   { key: "team", label: "اعضای گروه", sub: "اعضای گروه و سرپرستان", icon: Users },
+  { key: "users", label: "کاربران", sub: "حساب‌ها و سطوح دسترسی پنل", icon: UserCog },
   { key: "bookings", label: "ثبت‌نام‌ها", sub: "ثبت‌نام‌های برنامه‌ها", icon: Ticket },
   { key: "comments", label: "دیدگاه‌ها", sub: "بازبینی دیدگاه‌های سایت", icon: MessageSquare },
   { key: "testimonials", label: "نظرسنجی‌ها", sub: "نظرات کوهنوردان", icon: Star },
@@ -91,95 +98,51 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon 
   { key: "audit", label: "گزارش فعالیت‌ها", sub: "تاریخچه عملیات مدیران", icon: History },
 ];
 
-/** Admin login gate — username + password card (user request: ورود با یوزر admin). */
-function LoginGate() {
-  const setToken = useAdminAuth((s) => s.setToken);
-  const [username, setUsername] = useState(ADMIN_USERNAME);
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+/** بخش‌های فقط-مدیر — ویرایشگر نمی‌بیند (سمت سرور هم با guardAdmin قفل است). */
+const ADMIN_ONLY: AdminSectionKey[] = ["users", "settings", "audit"];
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!password.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { ok?: boolean; token?: string; name?: string; error?: string }
-        | null;
-      if (!res.ok || !data?.ok || !data.token) {
-        setError(data?.error ?? "ورود ناموفق بود.");
-        return;
-      }
-      setToken(data.token);
-      toast.success(`ورود موفق — ${data.name ?? ADMIN_MANAGER_NAME} خوش آمدید.`);
-    } catch {
-      setError("ارتباط با سرور برقرار نشد.");
-    } finally {
-      setBusy(false);
-    }
-  };
+function navForRole(role: string | undefined) {
+  return NAV.filter((item) => isPanelRole(role) && (role === "admin" || !ADMIN_ONLY.includes(item.key)));
+}
 
+/** گیت ورود پنل — ورود فقط از صفحه ورود/ثبت‌نام سایت (حساب‌های با نقش پنلی). */
+function PanelGate({ user }: { user: SessionUser | null }) {
+  const openLogin = useUi((s) => s.openLogin);
   return (
     <div className="flex min-h-[72vh] items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-card p-7 shadow-card sm:p-9">
-        <div className="flex flex-col items-center text-center">
-          <div className="relative flex size-16 items-center justify-center rounded-2xl bg-forest shadow-card">
-            <Mountain className="size-8 text-white" />
-            <span className="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-sun" aria-hidden />
-          </div>
-          <h1 className="mt-4 font-display text-2xl text-forest-ink">پنل مدیریت آلپ نوردان تهران</h1>
-          <p className="mt-1 text-xs leading-6 text-smoke">
-            دسترسی فقط برای مدیران گروه — نام کاربری و رمز عبور را وارد کنید.
-          </p>
+      <div className="w-full max-w-md rounded-2xl border border-line bg-card p-7 text-center shadow-card sm:p-9">
+        <div className="relative mx-auto flex size-16 items-center justify-center rounded-2xl bg-forest shadow-card">
+          <Mountain className="size-8 text-white" />
+          <span className="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-sun" aria-hidden />
         </div>
-
-        <form onSubmit={submit} className="mt-7 space-y-4">
-          <Field label="نام کاربری">
-            <Input
-              type="text"
-              dir="ltr"
-              className="text-left"
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                setError("");
-              }}
-              placeholder="admin"
-              autoComplete="username"
-            />
-          </Field>
-          <Field label="رمز عبور مدیریت">
-            <Input
-              type="password"
-              dir="ltr"
-              className="text-left"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError("");
-              }}
-              placeholder="••••••••••"
-              autoComplete="current-password"
-              autoFocus
-            />
-          </Field>
-          {error ? (
-            <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-xs font-bold leading-5 text-bad">
-              {error}
+        <h1 className="mt-4 font-display text-2xl text-forest-ink">پنل مدیریت آلپ نوردان تهران</h1>
+        {user ? (
+          <>
+            <p className="mt-2 text-sm leading-7 text-smoke">
+              <b className="text-ink">{user.fullName}</b> عزیز، حساب شما دسترسی به پنل مدیریت ندارد.
+              <br />
+              برای دریافت دسترسی با مدیر سایت تماس بگیرید.
             </p>
-          ) : null}
-          <Button type="submit" className="h-11 w-full gap-2 text-sm" disabled={busy || !password.trim()}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <LogIn className="size-4" />}
-            ورود به پنل
-          </Button>
-        </form>
+            <Button variant="outline" className="mt-6 gap-2" onClick={() => void logoutEverywhere()}>
+              <LogOut className="size-4" />
+              خروج از حساب
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-sm leading-7 text-smoke">
+              ورود به پنل از همان صفحهٔ ورود/ثبت‌نام سایت انجام می‌شود — فقط حساب‌هایی که مدیر برایشان
+              سطح دسترسی پنل تعیین کرده باشد وارد می‌شوند.
+            </p>
+            <Button className="mt-6 h-11 w-full gap-2 text-sm" onClick={() => openLogin()}>
+              <LogIn className="size-4" />
+              ورود با حساب سایت
+            </Button>
+            <p className="mt-4 rounded-xl bg-sand px-3 py-2.5 text-[11px] leading-5 text-smoke" dir="ltr">
+              {ADMIN_EMAIL}
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -216,10 +179,9 @@ function NavButton({
   );
 }
 
-/** Full admin CMS — auth gate + sidebar layout + section router. */
+/** Full admin CMS — session gate + role-scoped sidebar + section router. */
 export default function AdminView() {
-  const token = useAdminAuth((s) => s.token);
-  const clear = useAdminAuth((s) => s.clear);
+  const user = useAuth((s) => s.user);
   const [section, setSection] = useState<AdminSectionKey>("dashboard");
 
   // Persisted-store gate: «false» on the server render, «true» on the client —
@@ -238,16 +200,21 @@ export default function AdminView() {
     );
   }
 
-  if (!token) return <LoginGate />;
+  if (!user || !isPanelRole(user.role)) return <PanelGate user={user} />;
 
-  const current = NAV.find((n) => n.key === section) ?? NAV[0];
-  const logout = () => {
-    clear();
+  const nav = navForRole(user.role);
+  const current = nav.find((n) => n.key === section) ?? nav[0];
+  const activeKey = current.key;
+  const logout = async () => {
+    await logoutEverywhere();
+    useUi.getState().setUser(null);
     toast.success("از پنل مدیریت خارج شدید.");
+    navigate("/");
   };
 
   const sections: Record<AdminSectionKey, ComponentType<{ go?: (s: AdminSectionKey) => void }>> = {
-    dashboard: DashboardSection,
+    // DashboardSection «go» را به‌صورت string می‌گیرد — سازگار با AdminSectionKey
+    dashboard: DashboardSection as ComponentType<{ go?: (s: AdminSectionKey) => void }>,
     programs: ProgramsSection,
     peaks: PeaksSection,
     tracks: TracksSection,
@@ -257,6 +224,7 @@ export default function AdminView() {
     media: MediaSection,
     home: HomeSection,
     team: TeamSection,
+    users: UsersSection,
     bookings: BookingsSection,
     comments: CommentsSection,
     testimonials: TestimonialsSection,
@@ -265,15 +233,15 @@ export default function AdminView() {
     settings: SettingsSection,
     audit: AuditSection,
   };
-  const Active = sections[section];
+  const Active = sections[activeKey];
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-16 pt-4 lg:px-6 lg:pt-6">
       {/* Mobile: horizontal scrollable tab bar */}
       <nav aria-label="بخش‌های پنل مدیریت" className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 lg:hidden">
         <div className="flex w-max gap-1.5">
-          {NAV.map((item) => (
-            <NavButton key={item.key} item={item} mobile active={item.key === section} onClick={() => setSection(item.key)} />
+          {nav.map((item) => (
+            <NavButton key={item.key} item={item} mobile active={item.key === activeKey} onClick={() => setSection(item.key)} />
           ))}
         </div>
       </nav>
@@ -293,17 +261,22 @@ export default function AdminView() {
               </div>
             </div>
             <div className="mb-2 flex items-center gap-2 rounded-xl bg-forest-tint px-2.5 py-2">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-forest text-[10px] font-extrabold text-white" aria-hidden>
-                آ‌د
-              </span>
+              {user.avatar ? (
+                <img src={user.avatar} alt="" className="size-7 shrink-0 rounded-full object-cover" />
+              ) : (
+                <InitialsAvatar name={user.fullName} size={28} className="shrink-0" />
+              )}
               <div className="min-w-0">
-                <p className="truncate text-[11.5px] font-bold text-forest-ink">{ADMIN_MANAGER_NAME}</p>
-                <p className="text-[10px] text-smoke">مدیر سایت</p>
+                <p className="truncate text-[11.5px] font-bold text-forest-ink">{user.fullName}</p>
+                <p className="flex items-center gap-1 text-[10px] text-smoke">
+                  {user.role === "admin" ? <ShieldCheck className="size-3 text-forest" /> : null}
+                  {ROLE_FA[user.role as keyof typeof ROLE_FA] ?? user.role}
+                </p>
               </div>
             </div>
             <nav aria-label="بخش‌های پنل مدیریت" className="space-y-1">
-              {NAV.map((item) => (
-                <NavButton key={item.key} item={item} active={item.key === section} onClick={() => setSection(item.key)} />
+              {nav.map((item) => (
+                <NavButton key={item.key} item={item} active={item.key === activeKey} onClick={() => setSection(item.key)} />
               ))}
             </nav>
           </div>
@@ -326,7 +299,7 @@ export default function AdminView() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={logout}
+                onClick={() => void logout()}
                 className="gap-1.5 border-bad-tint text-bad hover:bg-bad-tint hover:text-bad"
               >
                 <LogOut className="size-4" />

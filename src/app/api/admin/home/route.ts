@@ -34,7 +34,7 @@ export async function readHomeConfig() {
 }
 
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   try {
     return NextResponse.json({ ok: true, ...(await readHomeConfig()) });
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   const body = (await req.json().catch(() => null)) as
     | { hero?: unknown; sections?: unknown }

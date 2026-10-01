@@ -9,7 +9,7 @@ const CONFIRMED = "تاییدشده";
 
 /** GET /api/admin/bookings — every booking, newest first. */
 export async function GET(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   const items = await db.booking.findMany({ orderBy: { createdAt: "desc" } });
   return NextResponse.json({ items, total: items.length });
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
 
 /** PUT /api/admin/bookings — {id, status}. Cancelling frees the seats (floor 0). */
 export async function PUT(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
 
   const body = (await req.json().catch(() => null)) as { id?: string; status?: string } | null;
@@ -70,7 +70,7 @@ export async function PUT(req: NextRequest) {
 
 /** DELETE /api/admin/bookings?id= — remove the row (seats are NOT re-freed; keep simple). */
 export async function DELETE(req: NextRequest) {
-  const denied = guard(req);
+  const denied = await guard(req);
   if (denied) return denied;
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return apiErr("شناسه رزرو الزامی است.");
