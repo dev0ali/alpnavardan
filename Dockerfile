@@ -42,9 +42,11 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --include=dev
 
 # باگ شناخته‌شده npm (cli#4828): لاک‌فایلِ ساخته‌شده روی ویندوز هیچ‌کدام از
-# باینری‌های نیتیو لینوکسی را ندارد (lightningcss، tailwindcss/oxide، swc و...).
-# با --os/--cpu/--libc npm درخت وابستگی را انگار روی لینوکس است کامل می‌کند.
-RUN npm install --no-save --os=linux --cpu=x64 --libc=glibc
+# باینری‌های نیتیو لینوکسی را ندارد (lightningcss، tailwindcss/oxide، swc، sharp و...).
+# این اسکریپت همهٔ وابستگی‌های optional لینوکسیِ درخت را پیدا و نصب می‌کند.
+RUN LIST=$(node -e 'const fs=require("fs");const S=["-linux-x64-gnu","-linux-x64"];const r=fs.readdirSync("node_modules").flatMap(d=>d.startsWith("@")?fs.readdirSync("node_modules/"+d).map(s=>d+"/"+s):[d]);const out={};for(const p of r){let j;try{j=JSON.parse(fs.readFileSync("node_modules/"+p+"/package.json","utf8"))}catch(e){continue}for(const[n,v]of Object.entries(j.optionalDependencies||{})){if(S.some(s=>n.endsWith(s)))out[n]=v}}console.log(Object.entries(out).map(([n,v])=>n+"@"+v).join(" "))') \
+ && echo "linux natives: $LIST" \
+ && npm install --no-save $LIST
 
 # کل سورس + دیتابیس SQLite + تاریخچه گیت (.git)
 COPY . .
