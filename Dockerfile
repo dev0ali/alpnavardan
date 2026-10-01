@@ -41,11 +41,10 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --include=dev
 
-# باگ npm: لاک‌فایلی که روی ویندوز ساخته می‌شود باینری‌های نیتیو لینوکسی
-# (lightningcss و swc) را ندارد؛ همین‌جا با نسخهٔ دقیق نصب‌شان می‌کنیم.
-RUN LC_V=$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/lightningcss/package.json","utf8")).version') \
- && NEXT_V=$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/next/package.json","utf8")).version') \
- && npm install --no-save "lightningcss-linux-x64-gnu@$LC_V" "@next/swc-linux-x64-gnu@$NEXT_V"
+# باگ شناخته‌شده npm (cli#4828): لاک‌فایلِ ساخته‌شده روی ویندوز هیچ‌کدام از
+# باینری‌های نیتیو لینوکسی را ندارد (lightningcss، tailwindcss/oxide، swc و...).
+# با --os/--cpu/--libc npm درخت وابستگی را انگار روی لینوکس است کامل می‌کند.
+RUN npm install --no-save --os=linux --cpu=x64 --libc=glibc
 
 # کل سورس + دیتابیس SQLite + تاریخچه گیت (.git)
 COPY . .
