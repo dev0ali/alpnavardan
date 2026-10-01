@@ -327,6 +327,17 @@
   filter: brightness(0.92) saturate(1.15);
 }
 
+/* Peak map pins (mountain glyph) — pop on hover/focus of the pin link */
+.peak-pin-glyph {
+  transition: transform 0.15s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.peak-pin-link:hover .peak-pin-glyph,
+.peak-pin-link:focus-visible .peak-pin-glyph {
+  transform: scale(1.35);
+}
+
 /* ── شب کوهستان: cinematic depth on heroes ──
    Photos keep their daylight brightness in dark mode everywhere else;
    hero images get a deeper, cooler overlay + slight dim so white display

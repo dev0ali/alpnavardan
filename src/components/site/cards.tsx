@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { faNumber, faPrice, toFa, isoToJalali, seasonOfJalaliMonth, type FaSeasonTone } from "@/lib/fa";
 import { useWishlist } from "@/lib/wishlist";
 import { useCompare, MAX_COMPARE } from "@/lib/compare";
+import { PEAK_FALLBACK_IMAGE } from "@/lib/images";
 import { DifficultyBadge, StatusBadge, Stars } from "./ui-bits";
 import type { Program, Peak, Article, Report } from "@/lib/types";
 
@@ -188,7 +189,7 @@ export function PeakCard({ peak }: { peak: Peak }) {
     <article className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1">
       <Link href={href} className="img-sweep relative block aspect-[4/3] overflow-hidden" aria-label={`صفحه قله ${peak.name}`}>
         <Image
-          src={peak.image}
+          src={peak.image || PEAK_FALLBACK_IMAGE}
           alt={peak.name}
           fill
           sizes="(max-width:768px) 100vw, 300px"

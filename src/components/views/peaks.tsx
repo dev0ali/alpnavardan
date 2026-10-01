@@ -116,7 +116,6 @@ export function PeaksView() {
   const [q, setQ] = useState("");
   const [diff, setDiff] = useState("همه");
   const [view, setView] = useState<"grid" | "table">("grid");
-  const [selected, setSelected] = useState<Peak | null>(null);
 
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
@@ -184,37 +183,13 @@ export function PeaksView() {
           </div>
         </div>
 
-        {/* Iran map */}
+        {/* Iran map — peak pins link straight to the peak pages */}
         <div className="mb-8">
-          <IranMap peaks={peaks} onSelect={(p) => setSelected(p)} />
+          <IranMap peaks={peaks} />
         </div>
 
         {/* Weather strip */}
         <WeatherStrip peaks={peaks} />
-
-        {/* Selected peak highlight from map */}
-        {selected && (
-          <div className="mb-6 rounded-2xl border border-sun/50 bg-sun-tint p-5 flex flex-wrap items-center gap-4">
-            <div className="flex-1 min-w-[220px]">
-              <h3 className="font-bold text-lg text-forest-ink">{selected.name}</h3>
-              <p className="text-sm text-smoke mt-1 leading-7">{selected.description}</p>
-              <p className="text-[13px] text-smoke mt-1">
-                ارتفاع: <b className="text-ink">{toFa(selected.height)}</b> متر · استان {selected.province} · بهترین فصل: {selected.bestSeason}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <a
-                href={`/peaks/${encodeURIComponent(selected.name)}`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-forest px-5 h-10 text-white text-sm font-bold hover:bg-forest-deep transition-colors"
-              >
-                صفحهٔ قله
-              </a>
-              <button onClick={() => setSelected(null)} className="text-sm font-bold text-forest-ink hover:underline underline-offset-4">
-                بستن ✕
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Content */}
         {isLoading ? (

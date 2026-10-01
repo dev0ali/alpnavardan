@@ -137,4 +137,6 @@ export const IMAGES = {
 };
 
 export const HERO_IMG = IMAGES.hero;
+/** پیش‌فرض کارت قله‌های بدون تصویر — رشتهٔ خالی به src نرود (console error). */
+export const PEAK_FALLBACK_IMAGE = C(2);
 export { IMAGES };
