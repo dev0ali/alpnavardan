@@ -133,12 +133,12 @@ const TRACKS: TrackSeed[] = [
 /* ── New programs (برای مسیرهای بدون برنامه — دو مورد گذشته برای «پایان‌یافتهٔ» خودکار) ── */
 
 const PEAK_IMAGE: Record<string, string> = {
-  "دماوند": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/7f12aa9d1bb9.jpg",
-  "توچال": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/b144bbaaa516.jpg",
-  "سبلان": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/91fe28a2b724.jpg",
-  "الوند": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/e25821d2dfd4.jpg",
-  "زردکوه بختیاری": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/0e7ed3660f94.jpg",
-  "علم‌کوه": "https://z-cdn.chatglm.cn/image-search-mcp/images-ppt/04c775d403e4.jpg",
+  "دماوند": "/cdn/image-search-mcp/images-ppt/7f12aa9d1bb9.jpg",
+  "توچال": "/cdn/image-search-mcp/images-ppt/b144bbaaa516.jpg",
+  "سبلان": "/cdn/image-search-mcp/images-ppt/91fe28a2b724.jpg",
+  "الوند": "/cdn/image-search-mcp/images-ppt/e25821d2dfd4.jpg",
+  "زردکوه بختیاری": "/cdn/image-search-mcp/images-ppt/0e7ed3660f94.jpg",
+  "علم‌کوه": "/cdn/image-search-mcp/images-ppt/04c775d403e4.jpg",
 };
 
 const GUIDE_ARMIN = JSON.stringify({ name: "سید آرمین دریاباری", role: "سرپرست ارشد گروه", initials: "آ‌د" });

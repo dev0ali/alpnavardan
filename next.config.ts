@@ -20,10 +20,9 @@ const nextConfig: NextConfig = {
     };
   },
   images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "z-cdn.chatglm.cn" },
-      { protocol: "https", hostname: "sfile.chatglm.cn" },
-    ],
+    // تصاویر مستقیم و بدون بهینه‌سروِ پروکسی سرو می‌شوند —
+    // یعنی بدون پیشوند /_next/image در آدرس‌ها. همه تصاویر لوکال‌اند (public/cdn).
+    unoptimized: true,
   },
 };
 
