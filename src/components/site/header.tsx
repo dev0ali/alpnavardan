@@ -9,7 +9,7 @@ import { isPanelRole, ROLE_FA } from "@/lib/roles";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Menu, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon, ShieldCheck, Settings2 } from "lucide-react";
+import { Menu, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/hooks/use-hash-route";
 import { LoginModal } from "./login-modal";
@@ -194,7 +194,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                 {panelUser && (
                   <Button
                     size="sm"
-                    className="hidden xl:inline-flex gap-1.5 bg-forest hover:bg-forest-deep"
+                    className="hidden md:inline-flex gap-1.5 bg-forest hover:bg-forest-deep"
                     onClick={() => navigate("/cgpanel")}
                     title="ورود به پنل مدیریت"
                   >
@@ -221,14 +221,6 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                         <ShieldCheck className="size-4 text-forest" />
                         {ROLE_FA[panelUser.role as keyof typeof ROLE_FA] ?? panelUser.role}
                       </DropdownMenuItem>
-                    )}
-                    {panelUser && (
-                      <>
-                        <DropdownMenuItem onClick={() => navigate("/cgpanel")}>
-                          <Settings2 className="size-4" /> پنل ادمین
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                      </>
                     )}
                     <DropdownMenuItem onClick={() => navigate("/profile")}>
                       <UserRound className="size-4" /> پروفایل من

@@ -1,22 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { guardAdmin, auditActor, apiErr, dbError, parseJson } from "@/lib/admin-helpers";
+import { guardAdmin, auditActor, apiErr, dbError } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getSessionUser, hashPassword } from "@/lib/auth";
 import { isValidEmail, isValidPhone, normalizeDigits } from "@/lib/fa";
 import { PANEL_ROLES, type PanelRole } from "@/lib/roles";
+import { defaultDocsFor, normalizeDocs, type UserDoc } from "@/lib/user-docs";
 
 export const dynamic = "force-dynamic";
 
 /* ── انواع ── */
-
-interface UserDoc {
-  id: string;
-  name: string;
-  url: string;
-  ext: string;
-  dateLabel: string;
-}
 
 interface BookingRow {
   id: string;
@@ -64,7 +57,7 @@ const shape = (m: MemberRow) => ({
   avatar: m.avatar,
   label: m.label,
   labelColor: m.labelColor,
-  docs: parseJson<UserDoc[]>(m.docsJson, []),
+  docs: normalizeDocs(JSON.parse(m.docsJson || "[]")) ?? [],
   plan: m.plan,
   city: m.city,
   experience: m.experience,
@@ -154,6 +147,7 @@ export async function POST(req: NextRequest) {
         city: "",
         experience: "",
         trackingCode: "",
+        docsJson: await defaultDocsFor(),
       },
       select: SAFE_SELECT,
     });
@@ -255,19 +249,51 @@ export async function PUT(req: NextRequest) {
   }
 
   if (body?.docs !== undefined) {
-    if (!Array.isArray(body.docs)) return apiErr("ساختار مدارک نامعتبر است.");
-    const docs = body.docs
-      .filter((d): d is Record<string, unknown> => !!d && typeof d === "object")
-      .map((d, i) => ({
-        id: String(d.id ?? `doc-${Date.now()}-${i}`),
-        name: String(d.name ?? "مدرک").slice(0, 60),
-        url: String(d.url ?? ""),
-        ext: String(d.ext ?? "").toLowerCase(),
-        dateLabel: String(d.dateLabel ?? ""),
-      }))
-      .filter((d) => d.url.startsWith("/uploads/docs/"));
+    const docs = normalizeDocs(body.docs);
+    if (!docs) return apiErr("ساختار مدارک نامعتبر است.");
     data.docsJson = JSON.stringify(docs);
     if (data.docsJson !== target.docsJson) changes.push("مدارک");
+  }
+
+  if (body?.newField !== undefined) {
+    const nf = body.newField as Record<string, unknown>;
+    const name = String(nf?.name ?? "").trim().slice(0, 60);
+    const kind = nf?.kind === "send" ? "send" : nf?.kind === "receive" ? "receive" : null;
+    const forAll = Boolean(nf?.forAll);
+    if (name.length < 2) return apiErr("نام فیلد را وارد کنید (دست‌کم ۲ نویسه).");
+    if (!kind) return apiErr("نوع فیلد (ارسالی/دریافتی) را انتخاب کنید.");
+    const entry: UserDoc = {
+      id: `doc-${Date.now().toString(36)}`,
+      name,
+      kind,
+      global: forAll,
+      userFile: null,
+      userStatus: "none",
+      adminFile: null,
+    };
+    const own = normalizeDocs(JSON.parse(target.docsJson || "[]")) ?? [];
+    if (own.some((d) => d.name === name)) return apiErr("فیلدی با این نام برای این کاربر وجود دارد.");
+    data.docsJson = JSON.stringify([...own, entry]);
+    changes.push(`فیلد «${name}»`);
+
+    if (forAll) {
+      // قالب سراسری + افزودن به همه کاربران بلا استثنا
+      const { addDocTemplate } = await import("@/lib/user-docs");
+      await addDocTemplate({ id: entry.id, name, kind });
+      const others = await db.member.findMany({
+        where: { NOT: { id } },
+        select: { id: true, docsJson: true },
+      });
+      for (const m of others) {
+        const list = normalizeDocs(JSON.parse(m.docsJson || "[]")) ?? [];
+        if (list.some((d) => d.tplId === entry.id || d.name === name)) continue;
+        await db.member.update({
+          where: { id: m.id },
+          data: { docsJson: JSON.stringify([...list, { ...entry, id: entry.id, tplId: entry.id }]) },
+        });
+      }
+      changes.push("برای همه کاربران");
+    }
   }
 
   if (Object.keys(data).length === 0) {

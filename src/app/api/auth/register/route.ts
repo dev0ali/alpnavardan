@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { findMemberByIdentifier, hashPassword, sessionCookieFor } from "@/lib/auth";
+import { defaultDocsFor } from "@/lib/user-docs";
 import { isValidEmail, isValidPhone, normalizeDigits } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
       trackingCode: "",
       role: "member",
       passwordHash: hashPassword(password),
+      docsJson: await defaultDocsFor(),
     },
   });
 

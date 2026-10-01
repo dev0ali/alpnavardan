@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
 import { AccountSettings } from "@/components/site/account-settings";
+import { MemberDocs } from "@/components/site/member-docs";
 import { TrackingQr } from "@/components/site/qr-code";
 import { SummitCertificateDialog, CertificateDocument, type CertBooking } from "@/components/site/certificate";
 import { useUi } from "@/lib/store";
@@ -60,11 +61,6 @@ function canSelfCancel(startISO?: string): boolean {
   return start - Date.now() > CANCEL_CUTOFF_DAYS * 86_400_000;
 }
 
-const DOCS = [
-  { name: "کارت ملی", status: "تاییدشده", tone: "ok" as const },
-  { name: "بیمه ورزشی", status: "منقضی شده", tone: "warn" as const },
-  { name: "گواهی سلامت", status: "در انتظار بررسی", tone: "muted" as const },
-];
 
 /* ── سطوح عضویت — gamification ladder based on registered climbs ── */
 const LEVELS = [
@@ -487,34 +483,9 @@ export function ProfileView() {
           ))}
         </TabsContent>
 
-        <TabsContent value="docs" className="mt-6 space-y-3">
-          {DOCS.map((d) => (
-            <div key={d.name} className="bg-card rounded-xl border border-line p-4 flex flex-wrap items-center gap-4">
-              <FileCheck2 className="size-6 text-forest-ink" />
-              <div className="flex-1 min-w-[180px]">
-                <h3 className="font-bold text-[15px]">{d.name}</h3>
-                <p className="text-xs text-smoke mt-0.5">فایل اسکن‌شده — cards/{d.name}.pdf</p>
-              </div>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold",
-                  d.tone === "ok" && "bg-ok-tint text-ok",
-                  d.tone === "warn" && "bg-warn-tint text-warn",
-                  d.tone === "muted" && "bg-sand text-smoke"
-                )}
-              >
-                {d.tone === "ok" && <BadgeCheck className="size-3.5" />}
-                {d.tone === "warn" && <Clock3 className="size-3.5" />}
-                {d.status}
-              </span>
-              {d.tone === "warn" && (
-                <Button size="sm" variant="amber" className="gap-1.5">
-                  <RefreshCcw className="size-3.5" />
-                  تمدید
-                </Button>
-              )}
-            </div>
-          ))}
+        <TabsContent value="docs" className="mt-6">
+          <h2 className="text-lg font-bold text-forest-ink mb-3">مدارک من</h2>
+          <MemberDocs />
         </TabsContent>
 
         <TabsContent value="settings" className="mt-6">

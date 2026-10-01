@@ -3,22 +3,28 @@
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowDownToLine,
   Ban,
   BadgeCheck,
   CalendarDays,
+  CheckCircle2,
+  Eye,
   FileCheck2,
   FileText,
   ImagePlus,
   Info,
   Loader2,
   Mountain,
+  Plus,
   Search,
+  SendHorizonal,
   ShieldCheck,
   Tag,
   Trash2,
   UserCog,
   UserPlus,
   Users as UsersIcon,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -61,12 +67,23 @@ import { cn } from "@/lib/utils";
  * مدارک (آپلود/مشاهده/حذف) و ثبت‌نام‌های انجام‌شده.
  */
 
-interface UserDoc {
-  id: string;
+interface DocFile {
   name: string;
   url: string;
   ext: string;
   dateLabel: string;
+}
+
+/** ردیف مدرک — ارسالی (گروه ← کاربر) یا دریافتی (کاربر ← گروه با تایید ادمین). */
+interface UserDoc {
+  id: string;
+  tplId?: string;
+  name: string;
+  kind: "send" | "receive";
+  global: boolean;
+  userFile: DocFile | null;
+  userStatus: "none" | "pending" | "approved";
+  adminFile: DocFile | null;
 }
 
 interface BookingRow {
@@ -317,6 +334,20 @@ function ProfileTab({
 }
 
 /* ── تب ۳: مدارک ── */
+
+const KindBadge = ({ kind }: { kind: "send" | "receive" }) =>
+  kind === "send" ? (
+    <span className="inline-flex items-center gap-1 rounded-full bg-lake-tint px-2 py-0.5 text-[10.5px] font-bold text-lake">
+      <SendHorizonal className="size-3" />
+      ارسالی — برای کاربر
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10.5px] font-bold text-[#8a5f0a]">
+      <ArrowDownToLine className="size-3" />
+      دریافتی — از کاربر
+    </span>
+  );
+
 function DocsTab({
   docs,
   userId,
@@ -326,24 +357,27 @@ function DocsTab({
   userId: string;
   onChange: (docs: UserDoc[]) => void;
 }) {
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [fieldName, setFieldName] = useState("");
+  const [fieldKind, setFieldKind] = useState<"send" | "receive">("receive");
+  const [fieldForAll, setFieldForAll] = useState(false);
+  const [adding, setAdding] = useState(false);
 
-  const upload = async (file: File | undefined) => {
+  const patch = (id: string, patchDoc: Partial<UserDoc>) =>
+    onChange(docs.map((d) => (d.id === id ? { ...d, ...patchDoc } : d)));
+
+  /** آپلود فایل ادمین برای یک ردیف (ارسال به کاربر یا بایگانی دریافتی) */
+  const uploadAdminFile = async (doc: UserDoc, file: File | undefined) => {
     if (!file) return;
-    if (!name.trim()) {
-      toast.error("نام مدرک را وارد کنید (مثلاً کارت ملی).");
-      return;
-    }
-    setBusy(true);
+    setUploadingId(doc.id);
     try {
       const fd = new FormData();
       fd.append("file", file);
       const res = await fetch("/api/admin/users/docs", { method: "POST", body: fd });
       const out = (await res.json().catch(() => null)) as { ok?: boolean; url?: string; ext?: string; error?: string } | null;
       if (!res.ok || !out?.ok || !out.url) {
-        toast.error(out?.error ?? "آپلود مدرک انجام نشد.");
+        toast.error(out?.error ?? "آپلود فایل انجام نشد.");
         return;
       }
       const dateLabel = (() => {
@@ -353,67 +387,183 @@ function DocsTab({
           return "";
         }
       })();
-      onChange([
-        ...docs,
-        { id: `doc-${Date.now()}`, name: name.trim(), url: out.url, ext: out.ext ?? "", dateLabel },
-      ]);
-      setName("");
-      toast.success("مدرک آپلود شد — با «ذخیره» ثبت نهایی می‌شود.");
+      patch(doc.id, {
+        adminFile: { name: file.name.replace(/\.[^.]+$/, "").slice(0, 60), url: out.url, ext: out.ext ?? "", dateLabel },
+      });
+      toast.success("فایل آپلود شد — با «ذخیره» برای کاربر ثبت می‌شود.");
     } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = "";
+      setUploadingId(null);
     }
   };
 
-  const remove = (id: string) => onChange(docs.filter((d) => d.id !== id));
+  /** افزودن فیلد سفارشی — با تیک «برای همه» به همه کاربران هم اضافه می‌شود */
+  const addField = async () => {
+    setAdding(true);
+    const res = await adminApi<{ item: UserRow }>("/api/admin/users", {
+      method: "PUT",
+      body: { id: userId, newField: { name: fieldName.trim(), kind: fieldKind, forAll: fieldForAll } },
+    });
+    setAdding(false);
+    if (!res) return;
+    onChange(res.item.docs);
+    setFieldName("");
+    setFieldForAll(false);
+    toast.success(fieldForAll ? `فیلد «${fieldName.trim()}» برای همه کاربران اضافه شد.` : `فیلد «${fieldName.trim()}» اضافه شد.`);
+    void qc.invalidateQueries({ queryKey: ["admin-users"] });
+  };
 
   return (
-    <SectionCard title="مدارک کاربر" desc="اسکن کارت ملی، بیمه‌نامه، گواهی سلامت و… (PDF یا تصویر تا ۸ مگابایت)" icon={FileCheck2}>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[180px] flex-1">
-          <Field label="نام مدرک">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً کارت ملی" aria-label="نام مدرک" />
+    <div className="space-y-4">
+      <SectionCard title="مدارک کاربر" desc="ارسالی: فایل برای کاربر می‌فرستید (دانلود برای او آزاد است) · دریافتی: کاربر آپلود می‌کند و شما تایید می‌کنید" icon={FileCheck2}>
+        {docs.length === 0 ? (
+          <EmptyHint icon={FileText} title="فیلدی وجود ندارد." desc="از فرم پایین فیلد جدید بسازید." />
+        ) : (
+          <div className="space-y-3">
+            {docs.map((d) => (
+              <div key={d.id} className="rounded-xl border border-line bg-card p-3.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-extrabold text-forest-ink">{d.name}</p>
+                  <KindBadge kind={d.kind} />
+                  {d.global ? (
+                    <span className="rounded-full bg-forest-tint px-2 py-0.5 text-[10px] font-bold text-forest-ink">پیش‌فرض همه</span>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => onChange(docs.filter((x) => x.id !== d.id))}
+                    className="ms-auto grid size-7 place-items-center rounded-lg text-smoke transition-colors hover:bg-bad-tint hover:text-bad"
+                    aria-label={`حذف فیلد ${d.name}`}
+                    title="حذف فیلد"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+
+                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                  {/* فایل ادمین */}
+                  <div className="rounded-lg border border-line bg-sand/50 p-2.5">
+                    <p className="mb-1.5 text-[10.5px] font-bold text-smoke">فایل گروه (ارسال به کاربر)</p>
+                    {d.adminFile ? (
+                      <div className="flex items-center gap-2">
+                        <FileText className="size-4 shrink-0 text-forest-ink" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-bold text-ink">{d.adminFile.name}</span>
+                        <a href={d.adminFile.url} target="_blank" rel="noreferrer" className="grid size-7 place-items-center rounded-lg border border-line text-forest-ink hover:bg-forest-tint" title="مشاهده فایل">
+                          <Eye className="size-3.5" />
+                        </a>
+                        <button type="button" onClick={() => patch(d.id, { adminFile: null })} className="grid size-7 place-items-center rounded-lg text-smoke hover:bg-bad-tint hover:text-bad" title="حذف فایل">
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <AdminFileUpload busy={uploadingId === d.id} onFile={(f) => void uploadAdminFile(d, f)} />
+                    )}
+                  </div>
+
+                  {/* فایل کاربر */}
+                  <div className="rounded-lg border border-line bg-sand/50 p-2.5">
+                    <p className="mb-1.5 text-[10.5px] font-bold text-smoke">فایل کاربر</p>
+                    {d.userFile ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <FileText className="size-4 shrink-0 text-forest-ink" />
+                          <span className="min-w-0 flex-1 truncate text-xs font-bold text-ink">{d.userFile.name}</span>
+                          <a href={d.userFile.url} target="_blank" rel="noreferrer" className="grid size-7 place-items-center rounded-lg border border-line text-forest-ink hover:bg-forest-tint" title="مشاهده مدرک کاربر">
+                            <Eye className="size-3.5" />
+                          </a>
+                        </div>
+                        {d.userStatus === "approved" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2 py-0.5 text-[10.5px] font-bold text-ok">
+                            <CheckCircle2 className="size-3" /> تایید شده
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10.5px] font-bold text-[#8a5f0a]">در انتظار تایید</span>
+                        )}
+                        <div className="flex gap-1.5">
+                          {d.userStatus !== "approved" && (
+                            <Button type="button" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => patch(d.id, { userStatus: "approved" })}>
+                              <CheckCircle2 className="size-3" />
+                              تایید
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 border-bad-tint text-[11px] text-bad hover:bg-bad-tint"
+                            onClick={() => patch(d.id, { userFile: null, userStatus: "none" })}
+                          >
+                            <XCircle className="size-3" />
+                            رد و حذف
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="py-1 text-[11px] text-smoke">فایلی از کاربر دریافت نشده است.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      {/* افزودن فیلد جدید */}
+      <SectionCard title="افزودن فیلد مدرک" desc="نام فیلد را بنویسید و نوع آن را انتخاب کنید — ارسالی برای کاربر یا دریافتی از کاربر" icon={Plus}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="نام فیلد">
+            <Input value={fieldName} onChange={(e) => setFieldName(e.target.value)} placeholder="مثلاً گواهی فدراسیون" aria-label="نام فیلد" />
+          </Field>
+          <Field label="نوع فیلد">
+            <Select value={fieldKind} onValueChange={(v) => setFieldKind(v as "send" | "receive")}>
+              <SelectTrigger className="w-full bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="receive">دریافتی — کاربر آپلود می‌کند، شما تایید می‌کنید</SelectItem>
+                <SelectItem value="send">ارسالی — شما آپلود می‌کنید، کاربر دانلود می‌کند</SelectItem>
+              </SelectContent>
+            </Select>
           </Field>
         </div>
-        <input ref={fileRef} type="file" accept=".pdf,image/*" className="hidden" onChange={(e) => void upload(e.target.files?.[0])} />
-        <Button type="button" size="sm" className="gap-1.5" onClick={() => fileRef.current?.click()} disabled={busy}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <FileCheck2 className="size-4" />}
-          آپلود مدرک
+        <label className="mt-3 flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-sand/60 px-3 py-2.5">
+          <input type="checkbox" checked={fieldForAll} onChange={(e) => setFieldForAll(e.target.checked)} className="size-4 accent-[#2D5016]" />
+          <span className="text-xs font-bold text-forest-ink">این فیلد برای همه کاربران اضافه شود</span>
+          <span className="text-[11px] text-smoke">(و برای کاربران تازه به‌صورت خودکار باشد)</span>
+        </label>
+        <Button type="button" size="sm" className="mt-3 gap-1.5" onClick={() => void addField()} disabled={adding || fieldName.trim().length < 2}>
+          {adding ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+          افزودن فیلد
         </Button>
-      </div>
+      </SectionCard>
+    </div>
+  );
+}
 
-      <div className="mt-3 space-y-2">
-        {docs.length === 0 ? (
-          <EmptyHint icon={FileText} title="مدرکی ثبت نشده است." desc="با فرم بالا اولین مدرک را آپلود کنید." />
-        ) : (
-          docs.map((d) => (
-            <div key={d.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5">
-              <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg text-[10px] font-extrabold", d.ext === "pdf" ? "bg-bad-tint text-bad" : "bg-forest-tint text-forest-ink")}>
-                {d.ext === "pdf" ? "PDF" : "IMG"}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-forest-ink">{d.name}</p>
-                <p className="text-[11px] text-smoke">{d.dateLabel ? `آپلود: ${d.dateLabel}` : ""}</p>
-              </div>
-              <a
-                href={d.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-9 items-center rounded-lg border border-line px-3 text-xs font-bold text-forest-ink transition-colors hover:bg-forest-tint"
-              >
-                مشاهده
-              </a>
-              <Button type="button" variant="ghost" size="sm" className="size-9 p-0 text-bad hover:text-bad hover:bg-bad-tint" onClick={() => remove(d.id)} aria-label={`حذف ${d.name}`} title="حذف مدرک">
-                <Trash2 className="size-4" />
-              </Button>
-            </div>
-          ))
-        )}
-        <p className="text-[11px] leading-5 text-smoke">
-          آپلود فایل بلافاصله انجام می‌شود؛ فهرست نهایی با دکمهٔ «ذخیره» ثبت می‌شود. کاربر {toFa(docs.length)} مدرک دارد.
-        </p>
-      </div>
-    </SectionCard>
+/** ورودی فایل کوچک برای ردیف ادمین */
+function AdminFileUpload({ busy, onFile }: { busy: boolean; onFile: (f: File | undefined) => void }) {
+  const ref = useRef<HTMLInputElement | null>(null);
+  return (
+    <>
+      <input
+        ref={ref}
+        type="file"
+        accept=".pdf,image/*"
+        className="hidden"
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          if (ref.current) ref.current.value = "";
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => ref.current?.click()}
+        disabled={busy}
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-forest/40 bg-forest-tint/40 px-2.5 text-[11px] font-bold text-forest-ink transition-colors hover:bg-forest-tint"
+      >
+        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ImagePlus className="size-3.5" />}
+        آپلود فایل
+      </button>
+    </>
   );
 }
 

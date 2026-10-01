@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { ADMIN_EMAIL, ADMIN_MANAGER_NAME, ADMIN_TOKEN, isAdmin } from "@/lib/admin-auth";
 import { SESSION_COOKIE, type PanelRole } from "@/lib/roles";
+import { defaultDocsFor } from "@/lib/user-docs";
 
 /**
  * احراز هویت کاربرمحور — جایگزین ورود جداگانه ادمین:
@@ -204,6 +205,7 @@ export function ensureAdminUser(): Promise<{ id: string }> {
           trackingCode: "",
           role: "admin" satisfies PanelRole,
           passwordHash: hashPassword(ADMIN_TOKEN),
+          docsJson: await defaultDocsFor(),
         },
         select: { id: true },
       });
