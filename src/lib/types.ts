@@ -1,0 +1,195 @@
+/** Shared API payload types (RTL Persian site — labels arrive pre-formatted). */
+
+export interface ItineraryDay {
+  day: number;
+  title: string;
+  desc: string;
+  alt: number;
+}
+
+export interface MealRow {
+  day: number;
+  stay: string;
+  breakfast: boolean;
+  lunch: boolean;
+  dinner: boolean;
+}
+
+export interface GearGroup {
+  group: string;
+  items: string[];
+}
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+export interface GuideInfo {
+  name: string;
+  role: string;
+  initials: string;
+}
+
+export interface Program {
+  id: string;
+  slug: string;
+  title: string;
+  peakName: string;
+  category: string;
+  province: string;
+  difficulty: string;
+  status: string;
+  durationDays: number;
+  nights: number;
+  maxAlt: number;
+  priceMember: number;
+  priceGuest: number;
+  startDateLabel: string;
+  endDateLabel: string;
+  startISO: string;
+  /** تاریخ بازگشت (ISO) — رنگی‌شدن بازهٔ سفر در تقویم تا روز بازگشت. */
+  endISO: string;
+  regDeadlineLabel: string;
+  capacity: number;
+  booked: number;
+  rating: number;
+  reviewsCount: number;
+  image: string;
+  summary: string;
+  description: string;
+  itinerary: ItineraryDay[];
+  meals: MealRow[];
+  gear: GearGroup[];
+  faq: FaqItem[];
+  includes: string[];
+  excludes: string[];
+  guide: GuideInfo;
+  departureTime?: string;
+  trackSlug?: string;
+  featured: boolean;
+}
+
+export interface ProgramListResponse {
+  items: Program[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface Waypoint {
+  title: string;
+  alt: number;
+}
+
+export interface Peak {
+  id: string;
+  name: string;
+  height: number;
+  province: string;
+  range: string;
+  difficulty: string;
+  status: string;
+  bestSeason: string;
+  image: string;
+  description: string;
+  mapX: number;
+  mapY: number;
+  /** Real WGS84 coordinates — position on Google Maps + the Iran SVG map (0/0 = unknown → legacy mapX/mapY fallback). */
+  lat: number;
+  lng: number;
+  programsCount: number;
+  route?: Waypoint[] | null;
+  /** Slug of a connected GPS track (admin-managed, optional). */
+  trackSlug?: string;
+  /** قله سیمرغی — نشان «سیمرغی» روی صفحات عمومی (جایگزین «ویژه»). */
+  simorgh?: boolean;
+}
+
+export interface Article {
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  cover: string;
+  category: string;
+  level: string;
+  author: string;
+  authorRole: string;
+  readTime: number;
+  publishedLabel: string;
+  views: number;
+  tags: string[];
+}
+
+export interface ReportStats {
+  distance: string;
+  altitude: string;
+  duration: string;
+  gain: string;
+}
+
+export interface Report {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  cover: string;
+  author: string;
+  authorRole: string;
+  dateLabel: string;
+  programTitle: string;
+  difficulty: string;
+  durationLabel: string;
+  content: string;
+  stats: ReportStats;
+  images: string[];
+  type?: string;
+  trackSlug?: string;
+  likes: number;
+}
+
+export interface CommentItem {
+  id: string;
+  name: string;
+  body: string;
+  dateLabel: string;
+}
+
+export interface GalleryPhoto {
+  id: string;
+  url: string;
+  title: string;
+  dateLabel: string;
+  location: string;
+  peak: string;
+  photographer: string;
+  category: string;
+  tall: boolean;
+}
+
+export interface Testimonial {
+  id: string;
+  name: string;
+  role: string;
+  content: string;
+  rating: number;
+  programLabel: string;
+  initials: string;
+}
+
+export interface SiteStats {
+  successfulClimbs: number;
+  peaksClimbed: number;
+  activeMembers: number;
+  yearsExperience: number;
+  satisfaction: number;
+  programsCount: number;
+}
+
+export interface ContentBlock {
+  type: "p" | "h" | "quote" | "list";
+  text?: string;
+  items?: string[];
+}

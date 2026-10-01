@@ -1,0 +1,934 @@
+     1→"use client";
+     2→
+     3→import { useEffect, useState } from "react";
+     4→import { useQuery } from "@tanstack/react-query";
+     5→import { toast } from "sonner";
+     6→import Image from "next/image";
+     7→import {
+     8→  CalendarDays, Clock3, Mountain, MapPin, Users, Check, Minus, X,
+     9→  Share2, Send, MessageCircle, Link2, FileCheck2, Copy, Landmark,
+    10→  Loader2, CircleCheck, BadgeCheck, Printer, PackageCheck,
+    11→  Sunrise, Sunset, TriangleAlert, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Snowflake,
+    12→} from "lucide-react";
+    13→import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+    14→import { Progress } from "@/components/ui/progress";
+    15→import { Input } from "@/components/ui/input";
+    16→import { Label } from "@/components/ui/label";
+    17→import { Textarea } from "@/components/ui/textarea";
+    18→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+    19→import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+    20→import { Button } from "@/components/ui/button";
+    21→import { Breadcrumb, DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
+    22→import { AppLink as Link } from "@/components/site/app-link";
+    23→import { ProgramMiniCard } from "@/components/site/cards";
+    24→import { ElevationChart } from "@/components/site/elevation-chart";
+    25→import { GpsTrack } from "@/components/site/gps-track";
+    26→import { Countdown } from "@/components/site/countdown";
+    27→import { faNumber, faPrice, toFa, isValidPhone, normalizeDigits, faDateParts } from "@/lib/fa";
+    28→import { canRegister, isProgramEnded } from "@/lib/status";
+    29→import { cn } from "@/lib/utils";
+    30→import type { Program, Report } from "@/lib/types";
+    31→
+    32→interface DetailPayload {
+    33→  program: Program;
+    34→  similar: Program[];
+    35→}
+    36→
+    37→/* ── گزارش‌های سفرهای مرتبط (B4) — matched by peak name ── */
+    38→function RelatedReports({ peakName }: { peakName: string }) {
+    39→  const { data } = useQuery({
+    40→    queryKey: ["reports", "peak", peakName],
+    41→    queryFn: () =>
+    42→      fetch(`/api/reports?peak=${encodeURIComponent(peakName)}`).then((r) => r.json() as Promise<{ items: Report[] }>),
+    43→  });
+    44→  const items = (data?.items ?? []).slice(0, 3);
+    45→  if (items.length === 0) return null;
+    46→  return (
+    47→    <section aria-labelledby="related-reports">
+    48→      <h2 id="related-reports" className="text-2xl text-forest-ink mb-4">گزارش سفرهای مرتبط با این قله</h2>
+    49→      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    50→        {items.map((r) => (
+    51→          <Link key={r.slug} href={`/reports/${r.slug}`} className="group bg-card rounded-xl border border-line overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all">
+    52→            <span className="relative block h-36 overflow-hidden">
+    53→              <img src={r.cover} alt={r.title} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+    54→              <span className="absolute top-2 right-2 rounded-full bg-white/90 px-2.5 py-0.5 text-[10.5px] font-bold text-forest-ink backdrop-blur">
+    55→                {r.type ?? "کوهنوردی"}
+    56→              </span>
+    57→            </span>
+    58→            <span className="block p-4">
+    59→              <span className="block font-bold text-[14.5px] leading-7 text-forest-ink line-clamp-2 group-hover:underline underline-offset-4">{r.title}</span>
+    60→              <span className="mt-2 flex items-center justify-between text-[11.5px] text-smoke">
+    61→                <span>{r.author}</span>
+    62→                <span>{r.dateLabel}</span>
+    63→              </span>
+    64→            </span>
+    65→          </Link>
+    66→        ))}
+    67→      </div>
+    68→      <Link href="/reports" className="inline-flex items-center gap-1.5 text-sm font-bold text-forest-ink mt-4 hover:underline underline-offset-4">
+    69→        مشاهده همهٔ گزارش سفرها
+    70→        <span aria-hidden="true">←</span>
+    71→      </Link>
+    72→    </section>
+    73→  );
+    74→}
+    75→
+    76→interface AdvisoryItem {
+    77→  peak: string;
+    78→  tempFa: string;
+    79→  snowLineFa: string;
+    80→  sunrise?: string;
+    81→  sunset?: string;
+    82→  advisory?: { level: "good" | "caution" | "danger"; title: string; text: string };
+    83→  source?: "open-meteo" | "mock";
+    84→  daily?: { label: string; icon: string; tMaxFa: string; tMinFa: string }[];
+    85→}
+    86→
+    87→const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
+    88→  sun: Sun,
+    89→  "cloud-sun": CloudSun,
+    90→  "cloud-fog": CloudFog,
+    91→  wind: Wind,
+    92→  cloud: Cloud,
+    93→  "cloud-rain": CloudRain,
+    94→  snow: CloudSnow,
+    95→  storm: CloudLightning,
+    96→};
+    97→
+    98→/**
+    99→ * پیش‌بینی هوا و هشدار ایمنی — shares /api/weather with peaks.
+   100→ * Shows a mountain-safety banner (storm/snow/rain/fog/wind) + sunrise/sunset
+   101→ * and snow-line chips + the 5-day mini outlook for the program's peak.
+   102→ */
+   103→function WeatherAdvisory({ peakName }: { peakName: string }) {
+   104→  const { data, isLoading } = useQuery({
+   105→    queryKey: ["weather", peakName],
+   106→    queryFn: () =>
+   107→      fetch(`/api/weather?peaks=${encodeURIComponent(peakName)}`).then((r) => r.json() as Promise<{ items: AdvisoryItem[] }>),
+   108→  });
+   109→  const w = data?.items?.[0];
+   110→  const a = w?.advisory;
+   111→
+   112→  return (
+   113→    <section aria-labelledby="weather" className="print:hidden">
+   114→      <h2 id="weather" className="text-2xl text-forest-ink mb-4">وضعیت هوا و ایمنی صعود</h2>
+   115→      <div className="rounded-2xl border border-line bg-card shadow-card p-5">
+   116→        {isLoading || !w ? (
+   117→          <div className="h-28 rounded-xl skeleton-fa" />
+   118→        ) : (
+   119→          <div className="space-y-4">
+   120→            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-stretch">
+   121→              {a && (
+   122→                <div
+   123→                  className={cn(
+   124→                    "rounded-xl border p-4 flex items-start gap-3",
+   125→                    a.level === "danger" && "border-bad/30 bg-bad/10",
+   126→                    a.level === "caution" && "border-sun/40 bg-sun/10",
+   127→                    a.level === "good" && "border-ok/30 bg-ok/10"
+   128→                  )}
+   129→                  role="status"
+   130→                >
+   131→                  {a.level === "danger" ? (
+   132→                    <TriangleAlert className="size-6 shrink-0 text-bad mt-0.5" />
+   133→                  ) : a.level === "caution" ? (
+   134→                    <CloudSun className="size-6 shrink-0 text-[#a8760c] mt-0.5" />
+   135→                  ) : (
+   136→                    <BadgeCheck className="size-6 shrink-0 text-ok mt-0.5" />
+   137→                  )}
+   138→                  <div>
+   139→                    <div
+   140→                      className={cn(
+   141→                        "font-bold text-[15px]",
+   142→                        a.level === "danger" && "text-bad",
+   143→                        a.level === "caution" && "text-[#8a5f0a]",
+   144→                        a.level === "good" && "text-ok"
+   145→                      )}
+   146→                    >
+   147→                      {a.title}
+   148→                    </div>
+   149→                    <p className="text-[13.5px] text-ink/80 leading-7 mt-1">{a.text}</p>
+   150→                  </div>
+   151→                </div>
+   152→              )}
+   153→              <div className="grid grid-cols-3 md:grid-cols-1 lg:grid-cols-3 gap-2 md:w-[260px]">
+   154→                {[
+   155→                  { icon: Sunrise, label: "طلوع خورشید", value: w.sunrise ?? "—" },
+   156→                  { icon: Sunset, label: "غروب خورشید", value: w.sunset ?? "—" },
+   157→                  { icon: Snowflake, label: "خط برف", value: w.snowLineFa },
+   158→                ].map(({ icon: I, label, value }) => (
+   159→                  <div key={label} className="rounded-xl border border-line bg-background/60 py-3 px-2 text-center">
+   160→                    <I className="size-4.5 text-sun mx-auto" />
+   161→                    <div className="text-[13px] font-bold text-ink mt-1" dir="ltr">{value}</div>
+   162→                    <div className="text-[10.5px] text-smoke mt-0.5">{label}</div>
+   163→                  </div>
+   164→                ))}
+   165→              </div>
+   166→            </div>
+   167→            {w.daily && w.daily.length > 0 && (
+   168→              <div className="grid grid-cols-5 gap-2">
+   169→                {w.daily.map((d) => {
+   170→                  const DIcon = WICON[d.icon] ?? Sun;
+   171→                  return (
+   172→                    <div key={d.label} className="text-center rounded-lg border border-line bg-background/60 py-2" title={`${d.label}: بیشینه ${d.tMaxFa} · کمینه ${d.tMinFa}`}>
+   173→                      <span className="block text-[10px] font-medium text-smoke leading-none">{d.label}</span>
+   174→                      <DIcon className="size-4.5 mx-auto mt-1.5 text-lake" />
+   175→                      <span className="block text-[11px] font-bold text-ink mt-1.5 leading-none" dir="ltr">
+   176→                        {d.tMaxFa} / {d.tMinFa}
+   177→                      </span>
+   178→                    </div>
+   179→                  );
+   180→                })}
+   181→              </div>
+   182→            )}
+   183→            <p className="text-[11px] text-smoke flex items-center gap-1.5">
+   184→              <Sun className="size-3.5 text-sun" />
+   185→              پیش‌بینی ۵ روزه برای قله {peakName} — {w.source === "open-meteo" ? "دادهٔ زندهٔ Open-Meteo" : "داده نمایشی"}
+   186→            </p>
+   187→          </div>
+   188→        )}
+   189→      </div>
+   190→    </section>
+   191→  );
+   192→}
+   193→
+   194→export function ProgramDetailView({ slug }: { slug: string }) {
+   195→  const { data, isLoading, isError } = useQuery({
+   196→    queryKey: ["program", slug],
+   197→    queryFn: () => fetch(`/api/programs/${slug}`).then((r) => r.json() as Promise<DetailPayload>),
+   198→  });
+   199→
+   200→  if (isLoading) {
+   201→    return (
+   202→      <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-10">
+   203→        <div className="aspect-[21/8] rounded-2xl skeleton-fa" />
+   204→        <div className="mt-8"><CardSkeleton /></div>
+   205→      </div>
+   206→    );
+   207→  }
+   208→  if (isError || !data?.program) {
+   209→    return (
+   210→      <div className="mx-auto max-w-[1200px] px-4 py-24 text-center">
+   211→        <h1 className="text-2xl text-forest-ink">برنامه یافت نشد</h1>
+   212→        <a href="/programs" className="text-forest-ink underline underline-offset-4 mt-4 inline-block">
+   213→          بازگشت به فهرست برنامه‌ها
+   214→        </a>
+   215→      </div>
+   216→    );
+   217→  }
+   218→
+   219→  const p = data.program;
+   220→  return (
+   221→    <div className="animate-in-fa">
+   222→      <BreadcrumbBar title={p.title} />
+   223→      <DetailHero program={p} />
+   224→      <StickyInfoBar program={p} />
+   225→      <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-10">
+   226→        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 items-start">
+   227→          <Main program={p} />
+   228→          <Sidebar program={p} similar={data.similar} />
+   229→        </div>
+   230→        <div className="mt-10 border-t border-line pt-10">
+   231→          <RelatedReports peakName={p.peakName} />
+   232→        </div>
+   233→      </div>
+   234→    </div>
+   235→  );
+   236→}
+   237→
+   238→function BreadcrumbBar({ title }: { title: string }) {
+   239→  return (
+   240→    <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-5 pb-4">
+   241→      <Breadcrumb items={[{ label: "خانه", href: "/" }, { label: "برنامه‌ها", href: "/programs" }, { label: title }]} />
+   242→    </div>
+   243→  );
+   244→}
+   245→
+   246→function DetailHero({ program: p }: { program: Program }) {
+   247→  return (
+   248→    <section className="relative h-[380px] md:h-[460px]">
+   249→      <Image src={p.image} alt={p.title} fill priority className="object-cover" sizes="100vw" />
+   250→      <div className="absolute inset-0 hero-overlay-b" />
+   251→      <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
+   252→        <div className="flex flex-wrap gap-2 mb-4">
+   253→          <DifficultyBadge difficulty={p.difficulty} />
+   254→          <StatusBadge status={p.status} />
+   255→          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
+   256→            <CalendarDays className="size-3.5 text-[#1e3a63]" />
+   257→            مدت: {toFa(p.durationDays)} روز
+   258→          </span>
+   259→          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
+   260→            <Mountain className="size-3.5 text-[#1e3a63]" />
+   261→            ارتفاع: {faNumber(p.maxAlt)} متر
+   262→          </span>
+   263→        </div>
+   264→        <h1 className="font-display text-white text-[30px] md:text-[44px] leading-snug">{p.title}</h1>
+   265→        <p className="text-white/85 text-sm md:text-[15px] mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+   266→          <span className="inline-flex items-center gap-1.5">
+   267→            <MapPin className="size-4 text-sun" />
+   268→            {p.province} — {p.peakName}
+   269→          </span>
+   270→          <span className="inline-flex items-center gap-1.5">
+   271→            <CalendarDays className="size-4 text-sun" />
+   272→            {p.startDateLabel} تا {p.endDateLabel}
+   273→          </span>
+   274→          <span className="inline-flex items-center gap-1.5">
+   275→            <Users className="size-4 text-sun" />
+   276→            ظرفیت {toFa(p.capacity)} نفر
+   277→          </span>
+   278→        </p>
+   279→        {!faDateParts(p.startISO)?.past && (
+   280→          <div className="mt-4">
+   281→            <Countdown
+   282→              iso={p.startISO}
+   283→              variant="inline"
+   284→              className="rounded-full bg-sun text-ink-on-sun px-4 h-8 text-[13px] shadow-card"
+   285→            />
+   286→          </div>
+   287→        )}
+   288→      </div>
+   289→    </section>
+   290→  );
+   291→}
+   292→
+   293→/* Sticky info bar (audit: 5 zones, collapses on mobile to price + CTA) */
+   294→function StickyInfoBar({ program: p }: { program: Program }) {
+   295→  const [open, setOpen] = useState(false);
+   296→  const remaining = p.capacity - p.booked;
+   297→  const ended = isProgramEnded(p);
+   298→  return (
+   299→    <>
+   300→      <div className="sticky top-16 lg:top-20 z-40 bg-background/95 backdrop-blur border-b border-line shadow-card print:hidden">
+   301→        <div className="mx-auto max-w-[1200px] px-4 md:px-6 h-16 flex items-center gap-4 justify-between">
+   302→          <div className="hidden md:flex items-center gap-6 text-sm">
+   303→            <span className="inline-flex items-center gap-2">
+   304→              <CalendarDays className="size-4 text-forest-ink" />
+   305→              <b>{p.startDateLabel}</b>
+   306→            </span>
+   307→            <span className="w-px h-6 bg-line" />
+   308→            <span className="inline-flex items-center gap-2">
+   309→              <Clock3 className="size-4 text-forest-ink" />
+   310→              {toFa(p.durationDays)} روز / {toFa(p.nights)} شب
+   311→            </span>
+   312→            <span className="w-px h-6 bg-line" />
+   313→            <span className="inline-flex items-center gap-2">
+   314→              <Mountain className="size-4 text-forest-ink" />
+   315→              <DifficultyBadge difficulty={p.difficulty} />
+   316→            </span>
+   317→            <span className="w-px h-6 bg-line" />
+   318→            <span className="text-forest-ink font-extrabold">{faPrice(p.priceMember)}</span>
+   319→            <span className="w-px h-6 bg-line" />
+   320→            <span className={cn("text-[13px] font-bold", remaining > 3 ? "text-ok" : "text-bad")}>
+   321→              {remaining > 0 ? `${toFa(remaining)} جای باقی‌مانده` : "تکمیل ظرفیت"}
+   322→            </span>
+   323→          </div>
+   324→          <span className="md:hidden font-extrabold text-forest-ink text-lg">{faPrice(p.priceMember)}</span>
+   325→          {ended ? (
+   326→            <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink/8 text-smoke font-bold h-10 px-4 text-sm border border-line">
+   327→              پایان یافته
+   328→            </span>
+   329→          ) : (
+   330→            <Button variant="amber" className="shrink-0" onClick={() => setOpen(true)} disabled={remaining <= 0}>
+   331→              {remaining > 0 ? "ثبت‌نام در برنامه" : "تکمیل ظرفیت"}
+   332→            </Button>
+   333→          )}
+   334→        </div>
+   335→      </div>
+   336→      <BookingModal program={p} open={open} onOpenChange={setOpen} />
+   337→    </>
+   338→  );
+   339→}
+   340→
+   341→function Main({ program: p }: { program: Program }) {
+   342→  const paragraphs = p.description.split("\n\n");
+   343→  return (
+   344→    <main className="space-y-10 min-w-0">
+   345→      {/* درباره سفر */}
+   346→      <section aria-labelledby="about-trip">
+   347→        <h2 id="about-trip" className="text-2xl text-forest-ink mb-4">درباره سفر</h2>
+   348→        <div className="space-y-4 text-[15.5px] leading-8 text-ink/90">
+   349→          {paragraphs.map((t, i) => (
+   350→            <p key={i}>{t}</p>
+   351→          ))}
+   352→        </div>
+   353→      </section>
+   354→
+   355→      {/* وضعیت هوا و هشدار ایمنی — live Open-Meteo advisory */}
+   356→      <WeatherAdvisory peakName={p.peakName} />
+   357→
+   358→      {/* برنامه روزشمار — timeline markers on the RIGHT */}
+   359→      <section aria-labelledby="itinerary">
+   360→        <h2 id="itinerary" className="text-2xl text-forest-ink mb-5">برنامه روزشمار</h2>
+   361→        <ol className="relative border-r-2 border-forest/25 pr-6 space-y-6">
+   362→          {p.itinerary.map((d) => (
+   363→            <li key={d.day} className="relative">
+   364→              <span className="absolute -right-[37px] top-0 size-8 rounded-full bg-forest text-white grid place-items-center text-sm font-bold shadow-card">
+   365→                {toFa(d.day)}
+   366→              </span>
+   367→              <div className="bg-card rounded-xl border border-line p-5 shadow-card">
+   368→                <div className="flex flex-wrap items-center justify-between gap-2">
+   369→                  <h3 className="font-bold text-[15.5px] text-ink leading-7">{d.title}</h3>
+   370→                  <span className="inline-flex items-center gap-1 rounded-full bg-forest-tint text-forest-ink px-2.5 py-0.5 text-xs font-bold">
+   371→                    <Mountain className="size-3.5" />
+   372→                    {faNumber(d.alt)} متر
+   373→                  </span>
+   374→                </div>
+   375→                <p className="text-sm text-smoke leading-7 mt-2">{d.desc}</p>
+   376→              </div>
+   377→            </li>
+   378→          ))}
+   379→        </ol>
+   380→      </section>
+   381→
+   382→      {/* جدول اقامت و وعده‌ها */}
+   383→      <section aria-labelledby="meals">
+   384→        <h2 id="meals" className="text-2xl text-forest-ink mb-4">جدول اقامت و وعده‌ها</h2>
+   385→        <div className="rounded-2xl border border-line bg-card overflow-hidden overflow-x-auto scrollbar-slim">
+   386→          <table className="w-full min-w-[520px] text-right text-sm">
+   387→            <thead>
+   388→              <tr className="bg-forest-tint text-forest-ink">
+   389→                <th className="py-3 px-4 font-bold">روز</th>
+   390→                <th className="py-3 px-4 font-bold">اقامت</th>
+   391→                <th className="py-3 px-4 font-bold">صبحانه</th>
+   392→                <th className="py-3 px-4 font-bold">ناهار</th>
+   393→                <th className="py-3 px-4 font-bold">شام</th>
+   394→              </tr>
+   395→            </thead>
+   396→            <tbody>
+   397→              {p.meals.map((m, i) => (
+   398→                <tr key={m.day} className={cn("border-t border-line", i % 2 === 1 && "bg-cream/60")}>
+   399→                  <td className="py-3 px-4 font-bold text-forest-ink">روز {toFa(m.day)}</td>
+   400→                  <td className="py-3 px-4">{m.stay}</td>
+   401→                  <td className="py-3 px-4">{m.breakfast ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+   402→                  <td className="py-3 px-4">{m.lunch ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+   403→                  <td className="py-3 px-4">{m.dinner ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+   404→                </tr>
+   405→              ))}
+   406→            </tbody>
+   407→          </table>
+   408→        </div>
+   409→      </section>
+   410→
+   411→      {/* لوازم مورد نیاز — چک‌لیست تعاملی با ذخیرهٔ محلی */}
+   412→      <section aria-labelledby="gear">
+   413→        <h2 id="gear" className="text-2xl text-forest-ink mb-4">لوازم مورد نیاز</h2>
+   414→        <GearChecklist slug={p.slug} groups={p.gear} />
+   415→      </section>
+   416→
+   417→      {/* مسیر GPS و پروفایل ارتفاع — B2: GPS track + LTR elevation profile (D5) */}
+   418→      <section aria-labelledby="route">
+   419→        <h2 id="route" className="text-2xl text-forest-ink mb-4">مسیر GPS و پروفایل ارتفاع</h2>
+   420→        <GpsTrack slug={p.slug} itinerary={p.itinerary} peakName={p.peakName} />
+   421→        <div className="mt-5">
+   422→          <ElevationChart itinerary={p.itinerary} />
+   423→        </div>
+   424→      </section>
+   425→
+   426→      {/* اعضا و سرپرست */}
+   427→      <section aria-labelledby="crew">
+   428→        <h2 id="crew" className="text-2xl text-forest-ink mb-4">اعضا و سرپرست</h2>
+   429→        <div className="bg-card rounded-2xl border border-line p-5 flex flex-wrap items-center gap-5">
+   430→          <div className="flex items-center gap-3">
+   431→            <InitialsAvatar name={p.guide.name} size={56} ring />
+   432→            <div>
+   433→              <div className="text-[13px] text-smoke">سرپرست برنامه</div>
+   434→              <div className="font-bold">{p.guide.name}</div>
+   435→              <div className="text-xs text-forest-ink mt-0.5">{p.guide.role}</div>
+   436→            </div>
+   437→          </div>
+   438→          <span className="w-px h-10 bg-line hidden sm:block" />
+   439→          <div className="flex items-center">
+   440→            {["علی رضایی", "مریم کوثری", "حسین امیری", "زهرا نادری", "رضا شریفی", "نازنین فراهانی", "امید کریمی"].map((n, i) => (
+   441→              <span key={n} className={cn(i > 0 && "-mr-3")} title={n}>
+   442→                <InitialsAvatar name={n} size={40} className="ring-2 ring-white" />
+   443→              </span>
+   444→            ))}
+   445→            <span className="-mr-3 size-10 rounded-full bg-sand text-forest-ink text-[13px] font-bold grid place-items-center ring-2 ring-white">
+   446→              +{toFa(7)}
+   447→            </span>
+   448→          </div>
+   449→        </div>
+   450→      </section>
+   451→
+   452→      {/* سوالات متداول */}
+   453→      <section aria-labelledby="faq">
+   454→        <h2 id="faq" className="text-2xl text-forest-ink mb-4">سوالات متداول</h2>
+   455→        <Accordion type="single" collapsible className="bg-card rounded-2xl border border-line px-5">
+   456→          {p.faq.map((f, i) => (
+   457→            <AccordionItem key={i} value={`faq-${i}`} className="border-line last:border-0">
+   458→              <AccordionTrigger className="text-right text-[15px] font-bold hover:text-forest-ink hover:no-underline py-4">
+   459→                {f.q}
+   460→              </AccordionTrigger>
+   461→              <AccordionContent className="text-sm leading-8 text-smoke">{f.a}</AccordionContent>
+   462→            </AccordionItem>
+   463→          ))}
+   464→        </Accordion>
+   465→      </section>
+   466→
+   467→      {/* هزینه‌ها — D4: managed in admin as «هزینه‌ها»، نمایش دو ستونه */}
+   468→      <section aria-labelledby="costs">
+   469→        <h2 id="costs" className="text-2xl text-forest-ink mb-4">هزینه‌ها</h2>
+   470→        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   471→          <div className="rounded-xl border border-ok/30 bg-ok-tint p-5">
+   472→            <h3 className="font-bold text-ok flex items-center gap-2 mb-3">
+   473→              <CircleCheck className="size-5" />
+   474→              شامل هزینه
+   475→            </h3>
+   476→            <ul className="space-y-2">
+   477→              {p.includes.map((it) => (
+   478→                <li key={it} className="flex items-start gap-2 text-sm text-ink/85 leading-7">
+   479→                  <Check className="size-4 text-ok mt-1 shrink-0" />
+   480→                  {it}
+   481→                </li>
+   482→              ))}
+   483→            </ul>
+   484→          </div>
+   485→          <div className="rounded-xl border border-bad/30 bg-bad-tint p-5">
+   486→            <h3 className="font-bold text-bad flex items-center gap-2 mb-3">
+   487→              <X className="size-5" />
+   488→              شامل هزینه نمی‌شود
+   489→            </h3>
+   490→            <ul className="space-y-2">
+   491→              {p.excludes.map((it) => (
+   492→                <li key={it} className="flex items-start gap-2 text-sm text-ink/85 leading-7">
+   493→                  <Minus className="size-4 text-bad mt-1 shrink-0" />
+   494→                  {it}
+   495→                </li>
+   496→              ))}
+   497→            </ul>
+   498→          </div>
+   499→        </div>
+   500→      </section>
+   501→    </main>
+   502→  );
+   503→}
+   504→
+   505→function Sidebar({ program: p, similar }: { program: Program; similar: Program[] }) {
+   506→  const [open, setOpen] = useState(false);
+   507→  const [copied, setCopied] = useState(false);
+   508→  const filled = p.capacity > 0 ? Math.round((p.booked / p.capacity) * 100) : 0;
+   509→  const remaining = p.capacity - p.booked;
+   510→  const ended = isProgramEnded(p);
+   511→
+   512→  const pageUrl = typeof window !== "undefined" ? window.location.href : "";
+   513→  const shareText = `${p.title} | گروه کوهنوردی آلپ نوردان تهران`;
+   514→
+   515→  const copyLink = async () => {
+   516→    try {
+   517→      await navigator.clipboard.writeText(pageUrl);
+   518→      setCopied(true);
+   519→      toast.success("لینک برنامه کپی شد.");
+   520→      setTimeout(() => setCopied(false), 2000);
+   521→    } catch {
+   522→      toast.error("کپی لینک ممکن نشد.");
+   523→    }
+   524→  };
+   525→
+   526→  /** Web Share sheet — falls back to copying the link. */
+   527→  const nativeShare = async () => {
+   528→    if (typeof navigator !== "undefined" && navigator.share) {
+   529→      try {
+   530→        await navigator.share({ title: p.title, text: shareText, url: pageUrl });
+   531→        return;
+   532→      } catch {
+   533→        return; // user dismissed the sheet
+   534→      }
+   535→    }
+   536→    await copyLink();
+   537→  };
+   538→
+   539→  const openShare = (url: string) => {
+   540→    window.open(url, "_blank", "noopener,noreferrer");
+   541→  };
+   542→
+   543→  const printPage = () => {
+   544→    toast.info("در پنجرهٔ چاپ، گزینهٔ «حالت پس‌زمینه» را روشن کنید تا تصاویر هم چاپ شوند.");
+   545→    setTimeout(() => window.print(), 350);
+   546→  };
+   547→
+   548→  return (
+   549→    <aside className="space-y-6 lg:sticky lg:top-36 print:hidden">
+   550→      {/* Booking card */}
+   551→      <div className="bg-card rounded-2xl border border-line shadow-card p-5" aria-label="رزرو برنامه">
+   552→        <h3 className="text-lg font-bold text-forest-ink">هزینه ثبت‌نام</h3>
+   553→        <div className="mt-3.5 space-y-2.5 text-[15px]">
+   554→          <div className="flex items-center justify-between">
+   555→            <span className="text-smoke">اعضای گروه</span>
+   556→            <span className="font-extrabold text-forest-ink">{faPrice(p.priceMember)}</span>
+   557→          </div>
+   558→          <div className="flex items-center justify-between">
+   559→            <span className="text-smoke">مهمان</span>
+   560→            <span className="font-medium text-ink/80">{faPrice(p.priceGuest)}</span>
+   561→          </div>
+   562→        </div>
+   563→
+   564→        <div className="mt-4">
+   565→          <div className="flex items-center justify-between text-[13px] mb-2">
+   566→            <span className="text-smoke">ظرفیت: {toFa(p.booked)} از {toFa(p.capacity)} تکمیل شده</span>
+   567→            <span className={cn("font-bold", remaining <= 3 ? "text-bad" : "text-forest-ink")}>
+   568→              {remaining > 0 ? `${toFa(remaining)} جای مانده` : "تکمیل"}
+   569→            </span>
+   570→          </div>
+   571→          <Progress value={filled} className="h-2 bg-sand [&>div]:bg-sun" aria-label={`ظرفیت تکمیل‌شده ${toFa(filled)} درصد`} />
+   572→        </div>
+   573→
+   574→        {ended ? (
+   575→          <div className="mt-5 rounded-xl bg-ink/5 border border-line p-3.5 text-center text-sm font-bold text-smoke">
+   576→            تاریخ این برنامه گذشته و ثبت‌نام آن بسته شده است.
+   577→          </div>
+   578→        ) : (
+   579→          <Button variant="amber" className="w-full h-12 mt-5 text-base" onClick={() => setOpen(true)} disabled={remaining <= 0}>
+   580→            {remaining > 0 ? "ثبت‌نام در برنامه" : "تکمیل ظرفیت"}
+   581→          </Button>
+   582→        )}
+   583→        <p className="text-xs text-smoke text-center mt-3 flex items-center justify-center gap-1.5">
+   584→          <Clock3 className="size-3.5" />
+   585→          مهلت ثبت‌نام: {p.regDeadlineLabel}
+   586→        </p>
+   587→
+   588→        {p.departureTime && (
+   589→          <div className="mt-3 rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
+   590→            <span className="text-smoke inline-flex items-center gap-1.5">
+   591→              <Clock3 className="size-3.5 text-forest-ink" />
+   592→              ساعت حرکت
+   593→            </span>
+   594→            <b className="text-forest-ink tabular-fa">{p.departureTime}</b>
+   595→          </div>
+   596→        )}
+   597→      </div>
+   598→
+   599→      {/* چک‌لیست مدارک — D7: static, non-interactive (clicks never toggle) */}
+   600→      <div className="bg-card rounded-2xl border border-line shadow-card p-5">
+   601→        <h3 className="font-bold text-forest-ink mb-1 flex items-center gap-2">
+   602→          <FileCheck2 className="size-5" />
+   603→          چک‌لیست مدارک
+   604→        </h3>
+   605→        <p className="text-[11.5px] text-smoke mb-3.5 leading-5">مدارک الزامی برای حضور در برنامه — هنگام مراجعه به دفتر همراه داشته باشید.</p>
+   606→        <ul className="space-y-2">
+   607→          {["کارت ملی", "بیمه ورزشی معتبر", "گواهی سلامت", "گواهی گذراندن دوره کارآموزی"].map((d) => (
+   608→            <li key={d} className="flex items-center gap-2.5 rounded-lg bg-sand/60 border border-line/70 px-3 py-2 text-[13.5px] text-ink select-none" aria-label={`${d} — مدرک الزامی`}>
+   609→              <span className="size-5 rounded-md bg-forest-tint grid place-items-center shrink-0" aria-hidden="true">
+   610→                <FileCheck2 className="size-3.5 text-forest-ink" />
+   611→              </span>
+   612→              {d}
+   613→            </li>
+   614→          ))}
+   615→        </ul>
+   616→      </div>
+   617→
+   618→      {/* اشتراک‌گذاری — هر دکمه مقصد واقعی خودش را باز می‌کند */}
+   619→      <div className="bg-card rounded-2xl border border-line shadow-card p-5">
+   620→        <h3 className="font-bold text-forest-ink mb-3 flex items-center gap-2">
+   621→          <Share2 className="size-5" />
+   622→          اشتراک‌گذاری
+   623→        </h3>
+   624→        <div className="grid grid-cols-4 gap-2">
+   625→          {[
+   626→            {
+   627→              Icon: Send,
+   628→              label: "تلگرام",
+   629→              cls: "hover:bg-lake-tint hover:text-lake",
+   630→              go: () => openShare(`https://t.me/share/url?url=${encodeURIComponent(pageUrl)}&text=${encodeURIComponent(shareText)}`),
+   631→            },
+   632→            {
+   633→              Icon: MessageCircle,
+   634→              label: "واتساپ",
+   635→              cls: "hover:bg-ok-tint hover:text-ok",
+   636→              go: () => openShare(`https://wa.me/?text=${encodeURIComponent(`${shareText}\n${pageUrl}`)}`),
+   637→            },
+   638→            {
+   639→              Icon: Share2,
+   640→              label: "اشتراک‌گذاری",
+   641→              cls: "hover:bg-sun-tint hover:text-sun-deep",
+   642→              go: () => void nativeShare(),
+   643→            },
+   644→            {
+   645→              Icon: Link2,
+   646→              label: "کپی لینک",
+   647→              cls: "hover:bg-forest-tint hover:text-forest-ink",
+   648→              go: () => void copyLink(),
+   649→            },
+   650→          ].map(({ Icon, label, cls, go }) => (
+   651→            <button
+   652→              key={label}
+   653→              onClick={go}
+   654→              aria-label={label}
+   655→              title={label}
+   656→              className={cn("h-11 rounded-xl border border-line grid place-items-center text-smoke transition-colors", cls)}
+   657→            >
+   658→              <Icon className="size-5" />
+   659→            </button>
+   660→          ))}
+   661→        </div>
+   662→        {copied && <p className="text-xs text-ok mt-2.5 flex items-center gap-1"><CircleCheck className="size-3.5" /> لینک کپی شد</p>}
+   663→        <button
+   664→          onClick={printPage}
+   665→          className="mt-2 w-full h-11 rounded-xl border border-line text-smoke hover:bg-sand hover:text-ink transition-colors flex items-center justify-center gap-2 text-sm font-medium"
+   666→        >
+   667→          <Printer className="size-4.5" />
+   668→          چاپ برنامه (PDF)
+   669→        </button>
+   670→      </div>
+   671→
+   672→      {/* برنامه‌های مشابه */}
+   673→      {similar.length > 0 && (
+   674→        <div className="bg-card rounded-2xl border border-line shadow-card p-5">
+   675→          <h3 className="font-bold text-forest-ink mb-3">برنامه‌های مشابه</h3>
+   676→          <div className="space-y-3">
+   677→            {similar.map((s) => (
+   678→              <ProgramMiniCard key={s.id} program={s} />
+   679→            ))}
+   680→          </div>
+   681→        </div>
+   682→      )}
+   683→
+   684→      <BookingModal program={p} open={open} onOpenChange={setOpen} />
+   685→    </aside>
+   686→  );
+   687→}
+   688→
+   689→const PAY_CARD = "6037-9917-5801-3027";
+   690→const PAY_CARD_DIGITS = "6037991758013027";
+   691→const PAY_CARD_NAME = "سید آرمین دریاباری";
+   692→const PAY_BANK = "بانک ملی";
+   693→const PAY_PHONE_DISPLAY = "۰۹۱۶۲۷۹۴۵۴";
+   694→const PAY_TG = "https://t.me/+98916279454";
+   695→const PAY_WA = "https://wa.me/98916279454";
+   696→
+   697→function BookingModal({ program: p, open, onOpenChange }: { program: Program; open: boolean; onOpenChange: (v: boolean) => void }) {
+   698→  const [name, setName] = useState("");
+   699→  const [phone, setPhone] = useState("");
+   700→  const [email, setEmail] = useState("");
+   701→  const [guests, setGuests] = useState(1);
+   702→  const [note, setNote] = useState("");
+   703→  const [loading, setLoading] = useState(false);
+   704→  const [done, setDone] = useState<string | null>(null);
+   705→  const [copiedCard, setCopiedCard] = useState(false);
+   706→
+   707→  const remaining = p.capacity - p.booked;
+   708→  const ended = isProgramEnded(p);
+   709→
+   710→  const copyCard = async () => {
+   711→    try {
+   712→      await navigator.clipboard.writeText(PAY_CARD_DIGITS);
+   713→      setCopiedCard(true);
+   714→      toast.success("شماره کارت کپی شد.");
+   715→      setTimeout(() => setCopiedCard(false), 2200);
+   716→    } catch {
+   717→      toast.error("کپی شماره کارت ممکن نشد.");
+   718→    }
+   719→  };
+   720→
+   721→  const submit = async () => {
+   722→    if (ended) {
+   723→      toast.error("ثبت‌نام این برنامه پایان یافته است.");
+   724→      return;
+   725→    }
+   726→    if (!name.trim() || !isValidPhone(phone)) {
+   727→      toast.error("نام و شماره موبایل معتبر (۰۹xxxxxxxxx) الزامی است.");
+   728→      return;
+   729→    }
+   730→    setLoading(true);
+   731→    try {
+   732→      const res = await fetch("/api/booking", {
+   733→        method: "POST",
+   734→        headers: { "Content-Type": "application/json" },
+   735→        body: JSON.stringify({ programSlug: p.slug, fullName: name, phone: normalizeDigits(phone), email, guests, note }),
+   736→      });
+   737→      const data = await res.json();
+   738→      if (data.ok) {
+   739→        setDone(data.trackingCode);
+   740→        toast.success(data.message);
+   741→      } else {
+   742→        toast.error(data.error ?? "ثبت‌نام انجام نشد.");
+   743→      }
+   744→    } catch {
+   745→      toast.error("ارتباط با سرور برقرار نشد.");
+   746→    } finally {
+   747→      setLoading(false);
+   748→    }
+   749→  };
+   750→
+   751→  return (
+   752→    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) setTimeout(() => setDone(null), 300); }}>
+   753→      <DialogContent dir="rtl" className="sm:max-w-[460px] bg-cream rounded-2xl max-h-[88vh] overflow-y-auto scrollbar-slim">
+   754→        {done ? (
+   755→          /* D13 — پس از ثبت‌نام: کارت‌به‌کارت به جای QRcode */
+   756→          <div className="py-2">
+   757→            <div className="text-center">
+   758→              <BadgeCheck className="size-14 text-ok mx-auto" />
+   759→              <h2 className="text-xl font-bold text-forest-ink mt-3">ثبت‌نام شما انجام شد!</h2>
+   760→              <p className="text-[13px] text-smoke mt-1.5 leading-6">
+   761→                برای نهایی‌شدن ثبت‌نام، مبلغ زیر را کارت‌به‌کارت کنید و تصویر رسید را ارسال کنید.
+   762→              </p>
+   763→            </div>
+   764→
+   765→            <div className="mt-4 rounded-2xl bg-card border border-line p-4 shadow-card">
+   766→              <div className="flex items-center justify-between gap-2">
+   767→                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-forest-ink">
+   768→                  <Landmark className="size-4" />
+   769→                  {PAY_BANK}
+   770→                </span>
+   771→                <span className="text-[11.5px] text-smoke">کارت به کارت</span>
+   772→              </div>
+   773→              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-3" dir="ltr">
+   774→                <span className="font-extrabold text-forest-ink text-lg tracking-wider tabular-nums" style={{ fontFamily: "Vazirmatn" }}>
+   775→                  {PAY_CARD}
+   776→                </span>
+   777→                <button
+   778→                  onClick={copyCard}
+   779→                  aria-label="کپی شماره کارت"
+   780→                  title="کپی شماره کارت"
+   781→                  className="size-9 shrink-0 grid place-items-center rounded-lg bg-card border border-line text-smoke hover:text-forest-ink hover:border-forest/40 transition-colors"
+   782→                >
+   783→                  {copiedCard ? <CircleCheck className="size-4.5 text-ok" /> : <Copy className="size-4.5" />}
+   784→                </button>
+   785→              </div>
+   786→              <div className="mt-2.5 flex items-center justify-between text-[13px]">
+   787→                <span className="text-smoke">به نام</span>
+   788→                <b className="text-ink">{PAY_CARD_NAME}</b>
+   789→              </div>
+   790→              <div className="mt-1.5 flex items-center justify-between text-[13px]">
+   791→                <span className="text-smoke">مبلغ قابل پرداخت</span>
+   792→                <b className="text-forest-ink">{faPrice(p.priceMember * guests)}</b>
+   793→              </div>
+   794→              <div className="mt-1.5 flex items-center justify-between text-[13px]">
+   795→                <span className="text-smoke">کد پیگیری</span>
+   796→                <b className="text-ink tabular-fa">{toFa(done)}</b>
+   797→              </div>
+   798→            </div>
+   799→
+   800→            <div className="mt-4 rounded-2xl bg-sun-tint border border-sun/40 p-4">
+   801→              <p className="text-[13px] leading-7 text-ink/85">
+   802→                پس از واریز، تصویر رسید را در تلگرام یا واتس‌اپ به شماره‌ی
+   803→                <b className="text-forest-ink tabular-fa"> {PAY_PHONE_DISPLAY} </b>
+   804→                ارسال کنید تا ثبت‌نام‌تان نهایی شود.
+   805→              </p>
+   806→              <div className="mt-3 grid grid-cols-2 gap-2.5">
+   807→                <a
+   808→                  href={PAY_TG}
+   809→                  target="_blank"
+   810→                  rel="noopener noreferrer"
+   811→                  className="h-11 rounded-xl bg-lake-tint text-lake border border-lake/30 hover:bg-lake hover:text-white transition-colors flex items-center justify-center gap-2 text-sm font-bold"
+   812→                >
+   813→                  <Send className="size-4.5" />
+   814→                  ارسال در تلگرام
+   815→                </a>
+   816→                <a
+   817→                  href={PAY_WA}
+   818→                  target="_blank"
+   819→                  rel="noopener noreferrer"
+   820→                  className="h-11 rounded-xl bg-ok-tint text-ok border border-ok/30 hover:bg-ok hover:text-white transition-colors flex items-center justify-center gap-2 text-sm font-bold"
+   821→                >
+   822→                  <MessageCircle className="size-4.5" />
+   823→                  ارسال در واتس‌اپ
+   824→                </a>
+   825→              </div>
+   826→            </div>
+   827→
+   828→            <Button className="w-full h-11 mt-4 bg-forest hover:bg-forest-deep" onClick={() => onOpenChange(false)}>
+   829→              متوجه شدم
+   830→            </Button>
+   831→          </div>
+   832→        ) : (
+   833→          <>
+   834→            <DialogHeader className="text-right">
+   835→              <DialogTitle className="text-lg text-forest-ink">ثبت‌نام در برنامه</DialogTitle>
+   836→              <DialogDescription className="text-sm leading-7">
+   837→                {p.title} — {p.startDateLabel}
+   838→              </DialogDescription>
+   839→            </DialogHeader>
+   840→            <div className="space-y-3.5">
+   841→              <div className="space-y-1.5">
+   842→                <Label htmlFor="bk-name">نام و نام خانوادگی</Label>
+   843→                <Input id="bk-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً سارا محمدی" className="h-11" />
+   844→              </div>
+   845→              <div className="grid grid-cols-2 gap-3">
+   846→                <div className="space-y-1.5">
+   847→                  <Label htmlFor="bk-phone">شماره موبایل</Label>
+   848→                  <Input id="bk-phone" inputMode="numeric" dir="ltr" className="text-left h-11" value={toFa(phone)} onChange={(e) => setPhone(e.target.value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))))} placeholder="۰۹۱۲…" />
+   849→                </div>
+   850→                <div className="space-y-1.5">
+   851→                  <Label htmlFor="bk-guests">تعداد نفرات</Label>
+   852→                  <Select dir="rtl" value={String(guests)} onValueChange={(v) => setGuests(Number(v))}>
+   853→                    <SelectTrigger id="bk-guests" className="h-11 bg-card">
+   854→                      <SelectValue />
+   855→                    </SelectTrigger>
+   856→                    <SelectContent>
+   857→                      {Array.from({ length: Math.min(6, Math.max(1, remaining)) }).map((_, i) => (
+   858→                        <SelectItem key={i} value={String(i + 1)}>{toFa(i + 1)} نفر</SelectItem>
+   859→                      ))}
+   860→                    </SelectContent>
+   861→                  </Select>
+   862→                </div>
+   863→              </div>
+   864→              <div className="space-y-1.5">
+   865→                <Label htmlFor="bk-email">ایمیل (اختیاری)</Label>
+   866→                <Input id="bk-email" type="email" dir="ltr" className="text-left h-11" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+   867→              </div>
+   868→              <div className="space-y-1.5">
+   869→                <Label htmlFor="bk-note">توضیحات (اختیاری)</Label>
+   870→                <Textarea id="bk-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="هر نکته‌ای که سرپرست باید بداند…" className="h-20" />
+   871→              </div>
+   872→              <div className="rounded-xl bg-forest-tint p-3.5 text-sm flex items-center justify-between">
+   873→                <span className="text-smoke">مبلغ قابل پرداخت ({toFa(guests)} نفر)</span>
+   874→                <b className="text-forest-ink">{faPrice(p.priceMember * guests)}</b>
+   875→              </div>
+   876→              <Button className="w-full h-12 bg-forest hover:bg-forest-deep text-base" onClick={submit} disabled={loading}>
+   877→                {loading ? <Loader2 className="size-5 animate-spin" /> : "تایید و ثبت‌نام"}
+   878→              </Button>
+   879→              <p className="text-[11px] text-smoke text-center leading-5">
+   880→                پرداخت پس از تماس کارشناسان و صدور پیش‌فاکتور انجام می‌شود.
+   881→              </p>
+   882→            </div>
+   883→          </>
+   884→        )}
+   885→      </DialogContent>
+   886→    </Dialog>
+   887→  );
+   888→}
+   889→
+   890→/* ── چک‌لیست تجهیزات — B4: static display (no toggling) ── */
+   891→function GearChecklist({ groups }: { slug: string; groups: { group: string; items: string[] }[] }) {
+   892→  const total = groups.reduce((n, g) => n + g.items.length, 0);
+   893→
+   894→  return (
+   895→    <div>
+   896→      <div className="rounded-2xl border border-line bg-gradient-to-l from-forest-tint to-card p-4 md:p-5 flex flex-wrap items-center gap-4 mb-4">
+   897→        <div className="flex-1 min-w-[220px]">
+   898→          <b className="text-forest-ink text-[15px]">فهرست استاندارد تجهیزات گروه</b>
+   899→          <p className="text-xs text-smoke mt-1.5 leading-6">
+   900→            این فهرست بر پایهٔ تجربهٔ سرپرستان گروه تنظیم شده است؛ پیش از حرکت آن را بازبینی کنید.
+   901→          </p>
+   902→        </div>
+   903→        <span className="inline-flex items-center gap-1.5 rounded-full bg-forest text-white text-xs font-bold px-3.5 py-1.5 tabular-fa">
+   904→          <PackageCheck className="size-4" />
+   905→          {toFa(total)} قلم
+   906→        </span>
+   907→      </div>
+   908→
+   909→      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+   910→        {groups.map((g) => (
+   911→          <div key={g.group} className="bg-card rounded-xl border border-line p-4">
+   912→            <h3 className="font-bold text-[15px] text-forest-ink mb-3 flex items-center justify-between gap-2">
+   913→              {g.group}
+   914→              <span className="text-[11px] font-bold rounded-full bg-sand text-smoke px-2 py-0.5 tabular-fa">
+   915→                {toFa(g.items.length)} قلم
+   916→              </span>
+   917→            </h3>
+   918→            <ul className="grid grid-cols-1 gap-x-4 gap-y-1">
+   919→              {g.items.map((it) => (
+   920→                <li key={it} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 -mx-2 text-[13.5px] text-ink/90">
+   921→                  <span className="size-5 rounded-md bg-forest-tint grid place-items-center shrink-0" aria-hidden="true">
+   922→                    <Check className="size-3.5 text-forest-ink" />
+   923→                  </span>
+   924→                  <span className="leading-6">{it}</span>
+   925→                </li>
+   926→              ))}
+   927→            </ul>
+   928→          </div>
+   929→        ))}
+   930→      </div>
+   931→    </div>
+   932→  );
+   933→}
+   934→

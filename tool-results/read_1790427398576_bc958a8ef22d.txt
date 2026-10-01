@@ -1,0 +1,221 @@
+     1→---
+     2→Task ID: 1
+     3→Agent: main (Z.ai Code)
+     4→Task: Produce complete corrected Figma specification for Persian mountain-climbing site "همراه کوه" (diagnostic + 9 page specs + component library + RTL checklist + Figma tech recs)
+     5→
+     6→Work Log:
+     7→- Attempted to read /home/z/my-project/upload/Multi-page website design.make — upload storage empty, file not present; noted transparently in deliverable.
+     8→- Produced 5-step specification document and saved to /home/z/my-project/hamrah-kooh-figma-spec.md.
+     9→
+    10→Stage Summary:
+    11→- Deliverable: hamrah-kooh-figma-spec.md (Step 1 diagnostic with 12 fixes, Step 2 full specs for 9 pages with idiomatic Persian copy, Step 3 22-component library table, Step 4 RTL fix checklist, Step 5 variables/naming/pages/prototype flows).
+    12→- This was a design-spec task, no Next.js development performed; no webDevReview cron created.
+    13→---
+    14→Task ID: 2
+    15→Agent: main (Z.ai Code)
+    16→Task: Re-inspect re-uploaded "Multi-page website design.make"
+    17→
+    18→Work Log:
+    19→- Searched /home/z/my-project/upload, full /home/z tree (*.make), /tmp, /mnt, /srv, /app, /workspace — file not delivered to sandbox again (2nd failure).
+    20→
+    21→Stage Summary:
+    22→- Upload gateway is not syncing files to the sandbox. Advised user: paste JSON as text, try .zip/.txt rename, or screenshots; offered to build live RTL prototype of the spec as fallback.
+    23→---
+    24→Task ID: 3
+    25→Agent: main (Z.ai Code)
+    26→Task: Third upload attempt (ai_chat.json, meta.json, make_repos.json, manifest.json)
+    27→
+    28→Work Log:
+    29→- Upload dir now exists but is EMPTY; full-disk sweep found no trace of the 4 files. Third consecutive delivery failure.
+    30→- Verified outbound internet works (curl to gist/raw.githubusercontent.com returns HTTP 302/301) -> direct-URL fetch is a viable alternative channel.
+    31→
+    32→Stage Summary:
+    33→- Upload gateway -> sandbox path confirmed broken. Offered: (a) host files and give me a direct URL to curl, (b) paste JSON as chat text, (c) build live RTL prototype from spec instead.
+    34→---
+    35→Task ID: 4
+    36→Agent: main (Z.ai Code)
+    37→Task: Analyze user's published Figma Make site (spree-pic-85328830.figma.site) against delivered spec
+    38→
+    39→Work Log:
+    40→- Fetched HTML/CSS/JS bundles; confirmed Vazirmatn+Lalezar load, extracted 674 Persian strings, found sticky classes, 0 empty-state/masonry code.
+    41→- Rendered site with agent-browser at 1440/768/375; screenshotted all 8 views (home, programs, program detail, peaks, articles, article detail, gallery incl. masonry+lightbox, membership incl. stepper, about, contact), mobile drawer.
+    42→- DOM text verification (innerText) for all suspected typos — corrected several false visual reads: توچال/آذر ۱۴۰۳/کارت ملی/افتتاح/همه سختی‌ها/plans all CORRECT.
+    43→- Confirmed real issues: drawer logo scrambled glyphs; homepage gallery grid dead space; stepper/panel mismatch; tablet header cramp; prices ASCII comma + «ت» (12+); Latin day digits 1-4 on timeline; فنی purple badge; mixed amber/green primary CTA; emoji icons; informal «داره»; © ۱۴۰۳; missing login modal, province/date filters, active chips, pagination, empty states, real Iran map, elevation axis labels.
+    44→- Appended VERIFIED AUDIT addendum to hamrah-kooh-figma-spec.md.
+    45→
+    46→Stage Summary:
+    47→- Site is ~85% spec-complete and largely correct RTL; 6 P0 bugs, 6 P1 inconsistencies, 7 missing features documented with fixes in spec addendum.
+    48→---
+    49→Task ID: 5
+    50→Agent: main (Z.ai Code)
+    51→Task: Build and launch the real همراه کوه website (user reported "website is not launched") — full-stack RTL Persian mountain-club site per hamrah-kooh-figma-spec.md + audit addendum
+    52→
+    53→Work Log:
+    54→- Confirmed figma.site still returns HTTP 200 from sandbox; decision: proceed to build the real Next.js site (the audit addendum was already extracted in Task 4).
+    55→- Prisma schema rebuilt: Program, Peak, Article, Report, Comment, GalleryImage, Testimonial, Booking, Member, ContactMessage, NewsletterSubscriber → db pushed to SQLite.
+    56→- Image assets: 6 image-search queries (57 OSS URLs on z-cdn.chatglm.cn); curated map in src/lib/images.ts; assigned to programs/peaks/articles/reports/gallery/hero.
+    57→- Seeded prisma/seed.ts with ALL spec Persian copy: 6 programs (incl. 5-day Damavand itinerary, meals table, gear groups, FAQ, includes/excludes), 6 peaks with map coords, 6 articles with [TIP]/[WARN]/[CHECK] blocks, 4 trip reports with stats + galleries, 12 gallery photos with full metadata, 4 testimonials.
+    58→- 15 API routes: programs (filters+sort+pagination+month), programs/[slug], peaks, articles (+tab, popular), articles/[slug], reports, reports/[slug], reports/[slug]/comments, gallery, testimonials, stats, booking, membership, contact, newsletter. All validated (phone/nationalId/email regex, Persian-digit normalization).
+    59→- Frontend (single / route, hash router #/...): sticky RTL header (desktop nav + active underline, ≤lg hamburger, drawer from RIGHT, auth dropdown), OTP login modal (InputOTP, demo code ۱۲۳۴), dark footer (© ۱۴۰۵ via live Jalali converter), newsletter band.
+    60→- 13 views: Home (hero/stats/programs/peaks tabs/reports masonry/articles/6-tile gallery grid no dead cell/team/testimonials RTL carousel/why-us/newsletter), Programs list (search+5 filters+active chips+empty state+RTL pagination), Program detail (breadcrumb, 5-zone sticky bar, RTL day timeline w/ Persian digits, meals table, gear chips, route sketch + SVG elevation chart RTL w/ Y axis labels, crew avatars, FAQ, cancellation tiers, booking sidebar w/ capacity progress + docs checklist + share + similar, booking modal → tracking code), Peaks (search+difficulty filter+SVG Iran map w/ pulsing pins+legend+grid/table toggle), Reports list+detail (breadcrumb, author card, like button, masonry gallery, route stats cards, comments w/ live POST, related), Articles list (tabs+featured split+پربازدیدترین) + detail (numbered steps, info boxes, tags, feedback widget, related), Gallery (albums→masonry→lightbox w/ RTL caption bar + correct prev/next arrows), Membership (3 plans, benefits, 4-step stepper RTL synced to panel, upload tiles, payment summary, tracking code), Profile (login-gated, header card, 4 tabs, doc statuses w/ تمدید), About (story timeline, values, certs, stats, team), Contact (form→API, info cards, map card, FAQ), 404 view.
+    61→- Design system in globals.css: forest/sun/lake/ok/warn/bad tokens, Vazirmatn+Lalezar via Google Fonts, RTL masonry columns, skeleton shimmer, scrollbar styling.
+    62→- QA loop (agent-browser): fixed toFa missing import in lightbox (runtime crash), missing aboutHero key (blank about hero src), sticky+fill image warning, drawer staying open on route change (hashchange listener), carousel arrows flipped for RTL (بعدی=← on left), booking/membership/contact/comment POST flows verified end-to-end with tracking codes, OTP login verified, Persian price/«تومان» + Jalali © ۱۴۰۵ confirmed, desktop 1440 + mobile 375 verified.
+    63→- Final: lint 0 errors (1 benign font-link warning), fresh console 0 errors on all 13 routes, dev server healthy on :3000.
+    64→
+    65→Stage Summary:
+    66→- The real website IS NOW LAUNCHED at the / route (preview panel): full RTL Persian multi-page experience with live SQLite data, working forms (booking/membership/contact/newsletter/comments), OTP login, gallery lightbox, Iran map, elevation chart, RTL pagination/empty states — all spec copy and audit P0/P1 fixes applied (Persian digits ۰-۹ with ٬ separator, «تومان», فنی badge red not purple, no emoji icons, formal tone, hamburger ≤768, stepper synced).
+    67→- Design/data sources: hamrah-kooh-figma-spec.md (authoritative) + images.ts URL map + prisma/seed.ts.
+    68→---
+    69→Task ID: 6 (webDevReview round 1)
+    70→Agent: main (Z.ai Code) — cron review
+    71→Task: Assess status, QA via agent-browser, then add features + styling polish
+    72→
+    73→Work Log:
+    74→- QA baseline: all main routes sweep → 0 console errors; dev server healthy on :3000.
+    75→- NEW FEATURE — علاقه‌مندی‌ها (wishlist): src/lib/wishlist.ts (zustand + localStorage persist), WishlistButton heart on ProgramCard images, header heart icon with live count badge (desktop) + drawer row, new #/favorites view (grid + empty state + clear-all strip + «شاید این‌ها را هم بپسندید» suggestions), route wired in page.tsx. Verified: heart → badge ۲ → favorites page renders both programs.
+    76→- NEW FEATURE — Peak weather: GET /api/weather?peaks=… (deterministic per-day pseudo-forecast: temp/condition/wind/humidity/snow-line, Persian digits), WeatherStrip on Peaks page (5 cards, lake-tint gradient panel, Lucide weather icons + legend note). Verified rendering.
+    77→- NEW FEATURE — Real «برنامه‌های من»: GET /api/bookings?phone=09… joins Booking→Program; Profile programs tab now shows REAL bookings for the logged-in phone (thumbnail, guests, tracking code) with fallback note when none. Verified by logging in with ۰۹۱۲۳۴۵۶۷۸۹ → shows Damavand booking کد پیگیری ۲۸۴۶.
+    78→- NEW FEATURE — Reading UX: ReadingProgress gradient bar pinned top on program/report/article detail; ScrollFab back-to-top (bottom-left, appears >640px scroll, respects sonner toasts on the right).
+    79→- STYLING — framer-motion AnimatePresence page transitions (fade+rise 0.22s, mode=wait, keyed by route) on ALL views; ken-burns 22s cinematic zoom on homepage hero (respecting prefers-reduced-motion); wishlist heart glassy button styling.
+    80→- Verification: lint 0 errors (1 benign font-link warning remains), fresh browser console 0 errors, booking/weather/favorites APIs return correct Persian payloads.
+    81→
+    82→Stage Summary:
+    83→- Site remains fully stable; added wishlist (persisted), weather widget, real booking history in profile, reading progress + FAB, motion transitions + ken-burns hero.
+    84→- Files added: lib/wishlist.ts, api/weather/route.ts, api/bookings/route.ts, views/favorites.tsx, site/scroll-ui.tsx. Modified: cards.tsx (WishlistButton), header.tsx (badge+drawer row), peaks.tsx (WeatherStrip), profile.tsx (real bookings), page.tsx (route+motion+FAB), globals.css (ken-burns), home.tsx (hero wrapper).
+    85→
+    86→Unresolved risks / next-phase recommendations:
+    87→- Auth is demo OTP (any phone + code ۱۲۳۴); next round could add session persistence (localStorage) so profile survives reloads.
+    88→- Weather is deterministic mock; swap-in of a real provider (e.g., open-meteo) would be a drop-in change in api/weather/route.ts.
+    89→- Gallery albums use fixed Persian names per category; could be made data-driven from DB categories.
+    90→- Consider /sitemap-ish SEO touches + og-image for share.
+    91→---
+    92→Task ID: 7 (webDevReview round 2)
+    93→Agent: main (Z.ai Code) — cron review
+    94→Task: Assess status, QA via agent-browser, then add features + styling polish (fix-first policy)
+    95→
+    96→Work Log:
+    97→- QA baseline: lint 0 errors; agent-browser sweep of ALL routes (home, programs+detail, peaks, reports+detail, articles+detail, gallery, membership, profile, favorites, about, contact, 404) at 1440px and spot-checks at 375px → 0 console errors, no visual regressions. Decision: phase stable → proceed with new features (no P0 bugs found).
+    98→- Subagent note: planned items all touch shared files (header.tsx, page.tsx) → executed inline sequentially to avoid merge conflicts; no subagent fanned out this round.
+    99→- NEW FEATURE — Session persistence: src/lib/store.ts now uses zustand persist (localStorage key «hk-auth», partialize=user only, skipHydration=true); SiteProviders rehydrates on mount + sets authHydrated flag; header renders a pulsing skeleton pill until hydrated (no SSR mismatch, no login-button flash). Verified: OTP login → localStorage {"state":{"user":{"name":"کوهنورد همراه","phone":"09123456789"}}} → reload → user pill «کوهنورد همراه» restored → #/profile shows greeting + phone + real bookings.
+   100→- NEW FEATURE — Global search: GET /api/search?q= (≥2 chars; parallel prisma queries over Program/Peak/Article(title/excerpt/tags)/Report with 4-per-group caps); src/components/site/search-dialog.tsx (shadcn CommandDialog, 300ms debounce + AbortController, grouped results with thumbnails + Persian meta, quick-link shortcuts when empty, fa hints footer); header search button (desktop, aria-label with Ctrl+K), drawer row «جستجو در سایت», ⌘K/Ctrl+K global hotkey with preventDefault. Verified: Ctrl+K → «دماوند» → grouped برنامه/قله/گزارش results → ArrowDown+Enter navigated to #/peaks/دماوند; mobile drawer → search opens dialog with quick links.
+   101→- NEW FEATURE — Peak detail pages: GET /api/peaks/[slug] (slug = URL-encoded Persian peak name, 404 JSON on miss; bundles peak + related programs (peakName match) + related gallery photos (peak match, 8)); src/components/views/peak-detail.tsx: hero (badges + display title + glassy height pill + onDark breadcrumb), 4 fact cards, about card with auto-summary sentence, single-peak weather card (reuses /api/weather), IranMap with single pulsing pin, related program grid (with empty state + CTA), photo grid → gallery, sticky sidebar (forest CTA card + شناسنامهٔ قله dl); route wired in page.tsx + reading-progress enabled for peaks detail; EmptyState 404 view. Cross-links fixed: PeakCard image/title/«جزئیات قله» now href #/peaks/<name>, PeakTable «عملیات» column is a REAL link (was dead text), map selected-panel gained «صفحهٔ قله» button. Verified at 1440: all sections render, 0 console errors.
+   102→- STYLING: CountUp component (framer-motion animate + useInView, faNumber formatting, «+» suffix) on homepage stat cards with gradient text (forest→sun), hover-lift + skeleton fallback while /api/stats loads; SectionHeader restyle (vertical forest→sun accent bar right of title; centered variant gets mountain-silhouette .peak-divider ornament); :focus-visible global forest ring; Tailwind v4 pitfall found & fixed — custom classes in @layer utilities ARE tree-shaken when undetected in source (.text-gradient-fa/.peak-divider missing from compiled CSS, computed background-image:none) → moved both to top-level CSS (like ken-burns) and applied .text-gradient-fa to stat numbers.
+   103→- SEO: layout metadata upgraded (metadataBase, title template «%s | همراه کوه», twitter card, robots, extra keywords) + JSON-LD @graph (Organization + WebSite, fa-IR) injected in body.
+   104→- Verification: lint 0 errors (same benign font warning); fresh console 0 errors across 16 routes incl. deep links + bogus route; screenshots at /tmp/qa-*.png.
+   105→
+   106→Stage Summary:
+   107→- Site now has: persistent OTP session (profile survives reload), ⌘K global search across all content, full peak detail pages (weather/map/programs/photos/شناسنامه) reachable from cards, table, map and search, animated gradient hero stats, restyled section headers, focus rings, richer SEO + structured data.
+   108→- Files added: api/search/route.ts, api/peaks/[slug]/route.ts, components/site/search-dialog.tsx, components/views/peak-detail.tsx. Modified: store.ts, providers.tsx, header.tsx, page.tsx, ui-bits.tsx (Breadcrumb onDark + CountUp + SectionHeader), cards.tsx (PeakCard links), iran-map.tsx (table links), peaks.tsx (panel link), home.tsx (CountUp stats), globals.css (focus-visible, text-gradient-fa, peak-divider), layout.tsx (metadata + JSON-LD).
+   109→
+   110→Unresolved risks / next-phase recommendations:
+   111→- Peak detail has no elevation profile (peaks table lacks route data) — could add a per-peak route sketch to the seed.
+   112→- Search covers 4 content types; add GalleryImage titles if users need photo search.
+   113→- Weather remains deterministic mock (same note as round 1).
+   114→- og-image file still absent (twitter card uses summary_large_image without image) — generate a branded og image next round.
+   115→---
+   116→Task ID: 8 (webDevReview round 3)
+   117→Agent: main (Z.ai Code) — cron review
+   118→Task: Assess status, agent-browser QA, then implement next-phase recommendations (live weather, peak route profiles, gallery search, og-image, print stylesheet)
+   119→
+   120→Work Log:
+   121→- QA baseline: lint 0 errors; agent-browser sweep of 15 routes at start → 0 page errors; dev server healthy on :3000. Phase stable → proceeded with feature queue from Task 7 recommendations.
+   122→- NEW FEATURE — Live weather (Open-Meteo): api/weather/route.ts rewritten — per-peak lat/lon map (6 peaks), fetch current + daily(5d) + hourly freezing_level with 4s AbortSignal.timeout; WMO codes → Persian labels/icons (barani/barfi/ra'd-o-barq…); snow line from midday freezing-level isotherm (rounded to 50m); 5-day mini outlook with Persian weekday labels (Intl fa-IR: امروز/فردا/دوشنبه…); 20-min in-memory cache; unknown peaks or any error → previous deterministic mock fallback. Verified live: Damavand ۰° (storm front in forecast), Alvand ۲۲°.
+   123→- Weather UI upgraded: WeatherStrip cards gained 5-day mini forecast row (icon + tMax°) + pulsing live/mocking source badge («دادهٔ زندهٔ Open-Meteo» vs «داده نمایشی»); PeakWeather card on peak detail gained full 5-day row with tMax/tMin; new icons cloud-rain/snow/storm mapped in both WICON maps.
+   124→- NEW FEATURE — Peak route profiles: Peak model + `route` JSON column (db:push), waypoint seeds for all 6 peaks in prisma/seed.ts + one-off prisma/peak-routes.ts backfill (✓ 6 rows). ElevationChart got variant="route" (ایستگاه N labels, dynamic Y floor for low peaks like الوند/توچال, adaptive 500/1000m grid, route-specific direction note). api/peaks/[slug] parses route → peak-detail renders «پروفایل مسیر صعود» section.
+   125→- BUG (env quirk) fixed: long-running dev server held a Prisma client generated BEFORE the route column existed (SELECT omitted route; JSON.parse(undefined) → null). Cannot restart dev server (system-managed) → api/peaks/[slug] now falls back to $queryRaw`SELECT route FROM Peak WHERE id = ${id}` when the generated field is absent. Also learned $queryRaw must be tagged-template (call-form throws PrismaClientValidationError).
+   126→- BUG fixed: SearchDialog crashed (TypeError reading 'length') when a payload without `photos` arrived — total & photo group now defensive (`data.photos?.length ?? 0`, `(data.photos ?? []).map`). NOTE: Turbopack Fast Refresh missed the first edit (stale chunk served); a `touch` forced rebuild. NOTE: `agent-browser errors --clear` did NOT reset the old session's accumulated buffer — verified 0 real errors in a FRESH --session round8 sweep (home, program detail, gallery, contact, 404 → all 0).
+   127→- NEW FEATURE — Gallery in global search: /api/search adds galleryImage query (title/location/peak/photographer/category, take 4); search-dialog gained «تصاویر گالری» group (thumb + location + عکاس) linking to #/gallery; dialog description updated. Verified: «دماوند» → 5 groups incl. photo results.
+   128→- STYLING/SEO — Brand assets: AI-generated og-image (1344×768, snow volcano over forest-green valley, no text) → public/og-image.png (also /download/); layout metadata wired og:image + twitter:image + dimensions/alt; public/manifest.json (fa/rtl, theme #2D5016, bg #FAFAF7) + metadata.manifest. Verified served + meta tags present.
+   129→- STYLING — Print stylesheet: @media print rules in globals.css (kill sticky/negative margins/animations, break-inside avoid, white bg); print:hidden on header, footer, ScrollFab, ReadingProgress, program-detail sticky info bar + sidebar; new «چاپ برنامه (PDF)» button in share card (Printer icon + background-graphics toast tip). Verified via agent-browser PDF export: clean 4-page document (hero, 5-day RTL timeline, meals table, gear, route sketch + elevation chart).
+   130→- Final: lint 0 errors (same benign font-link warning); fresh-session sweep 0 page errors; screenshots in /tmp/qa-*.png.
+   131→
+   132→Stage Summary:
+   133→- Site gained: real Open-Meteo forecasts (current + 5-day, Persian, graceful fallback), per-peak route elevation profiles, gallery photo search, branded og-image + PWA manifest, one-click printable/PDF itinerary.
+   134→- Files added: prisma/peak-routes.ts, public/og-image.png, public/manifest.json. Modified: prisma/schema.prisma (+Peak.route), prisma/seed.ts (route seeds), api/weather, api/peaks/[slug] (raw-SQL fallback + route), api/search (+photos), search-dialog (photos group + guards), peaks.tsx (WeatherStrip 5-day + source badge), peak-detail.tsx (route chart + 5-day weather + icons), elevation-chart.tsx (variant="route"), program-detail.tsx (print button + print:hidden), header/footer/scroll-ui (print:hidden), globals.css (@media print), layout.tsx (og/twitter/manifest).
+   135→
+   136→Unresolved risks / next-phase recommendations:
+   137→- Open-Meteo coords are hardcoded for the 6 seeded peaks; add lat/lon columns to Peak when peaks become data-driven/admin-editable.
+   138→- Weather cache is per-process memory; fine for demo, switch to a persistent cache if traffic grows.
+   139→- Dev server restart will fold the raw-SQL route fallback into the normal Prisma field path (both work today).
+   140→- og-image is static/brand-level; per-page dynamic OG (React Satori) could be a future polish item.
+   141→- Stale-chunk gotcha: if a client edit doesn't appear, `touch` the file or restart dev server; and always confirm errors in a fresh agent-browser session (--session).
+   142→---
+   143→Task ID: 9 (webDevReview round 4)
+   144→Agent: main (Z.ai Code) — cron review
+   145→Task: Assess status, agent-browser QA, then implement next round of features + styling (dark mode, comparison, gear checklist, QR codes, member levels)
+   146→
+   147→Work Log:
+   148→- QA baseline: lint 0 errors; agent-browser sweep 0 page errors; discovered dev server had died (port 3000 refused) → restarted with nohup bun run dev (healthy again). NOTE: server can hang (port open, no response) after many parallel agent-browser sessions — restart fixes it; keep browser sessions sequential.
+   149→- NEW FEATURE — Dark mode «شب کوهستان» (biggest change): converted ALL custom design tokens in globals.css from static hex into CSS variables (light values identical → light mode pixel-unchanged) + full .dark palette (deep pine surfaces #0f140d/#171f12, moonlight text #ece9dd, leaf-green ink tokens). Brand solids (bg-forest/bg-sun) stay static so hero/footer/CTA identity is preserved.
+   150→  - Class migrations (perl, word-boundary): text-forest→text-forest-ink (151), text-forest-deep→text-forest-ink-strong (6), solid bg-white→bg-card (glassy bg-white/NN kept), bg-sun…text-ink→text-ink-on-sun (9, dark espresso on amber).
+   151→  - SVGs adapted via CSS vars: ElevationChart (line/grid/labels/points), IranMap (land gradient/stroke/pin ring/name), route sketch in program-detail, about-page map paths.
+   152→  - ThemeProvider (next-themes, attribute=class, defaultTheme=system) in SiteProviders; ThemeToggle pill in header desktop cluster + DrawerThemeRow in mobile drawer (useSyncExternalStore mounted-guard — react-hooks/set-state-in-effect rule rejects setState-in-effect pattern); split viewport themeColor light/dark.
+   153→  - Dark-variant CSS for text-gradient-fa, peak-divider, skeleton-fa, scrollbar thumb. Fixed regressions found in QA: footer bg-ink (adaptive!) → bg-forest-dark (static brand), program-detail sticky bar bg-white/95 → bg-background/95.
+   154→- NEW FEATURE — مقایسهٔ برنامه‌ها (program comparison): src/lib/compare.ts (zustand persist, max 3, toggle returns added/removed/full → toast on limit); CompareButton (Scale icon, bottom-right of ProgramCard image, mirrors WishlistButton); site/compare-bar.tsx floating bar (framer-motion slide-up, live thumbnails w/ hover-remove, compact 1-line layout on mobile, hidden on #/compare, CTA disabled until 2); views/compare.tsx (#/compare RTL table — sticky labels column on right, 12 rows incl. difficulty badge, capacity chip, stars, «کمترین قیمت» chip on lowest member price, includes preview, per-column remove + CTA row; horizontal scroll on mobile). ScrollFab auto-raises (bottom-24) while compare bar visible. Route wired in page.tsx.
+   155→- NEW FEATURE — چک‌لیست تجهیزات: src/lib/gear.ts (zustand persist per-program); GearChecklist in program-detail — forest progress strip «آمادگی تجهیزات: n از m», per-group n/m counters, checkbox rows w/ line-through, بازنشانی button, print-friendly. GOTCHA fixed: zustand selector must return stable ref — (s)=>s.done[slug] ?? [] allocates per-call → "getSnapshot should be cached" infinite-loop crash; use (s)=>s.done[slug] with ?? [] outside.
+   156→- NEW FEATURE — QR کد پیگیری: qrcode + @types/qrcode added; site/qr-code.tsx TrackingQr (client toDataURL, 2x retina, brand-green modules on white plate, skeleton while rendering) wired into booking success dialog, membership success, profile booking rows (hidden sm:grid + sr-only).
+   157→- NEW FEATURE — سطوح عضویت (gamification): 4-level ladder in profile (تازه‌کار/کوهنورد/قله‌پیما/همراه کوه طلایی) with lucide icon badges, amber Progress toward next level («۲ صعود تا سطح …»), header stats now REAL (bookings count + active programs) replacing hardcoded ۶/۳; decorative ridge glow.
+   158→- Verification: lint 0 errors (1 benign font warning); light-mode pixel-intact (spot screenshots home/programs/favorites); dark-mode sweep across home/programs/program detail/peaks/peak detail/reports/gallery/membership/about/contact/compare/profile/404 → 0 console errors; verified end-to-end: OTP login → profile level card w/ real stats + booking QR, booking submit → success dialog w/ QR + tracking code ۴۱۱۸, compare select→bar→table, gear check → localStorage hk-gear persisted; mobile 375px: drawer theme row, compact compare bar, gear checklist, compare table scroll.
+   159→
+   160→Stage Summary:
+   161→- Site gained: complete dark theme (system default + manual toggle, token-driven, SVG-safe), program comparison tool (persisted, max 3, floating bar + RTL table w/ price highlight), interactive persisted gear checklist, scannable QR tracking codes in booking/membership/profile, member-level gamification with real booking stats.
+   162→- Files added: lib/compare.ts, lib/gear.ts, site/theme-toggle.tsx, site/compare-bar.tsx, site/qr-code.tsx, views/compare.tsx. Modified: globals.css (token system + .dark), providers.tsx (ThemeProvider), layout.tsx (themeColor), header.tsx (toggle + drawer row), cards.tsx (CompareButton), page.tsx (route + bar), program-detail.tsx (gear checklist + QR + sticky-bar fix), membership.tsx (QR), profile.tsx (levels + QR + real stats), scroll-ui.tsx (FAB raise), elevation-chart/iran-map/about-contact (SVG vars), footer.tsx (bg-forest-dark fix).
+   163→
+   164→Unresolved risks / next-phase recommendations:
+   165→- Light mode is visually unchanged; a dedicated dark-mode polish pass on hero photos (slightly dim via overlay in dark) could add depth.
+   166→- Weather API latency: external Open-Meteo can delay first peaks render; a prefetch/warm-up or faster cache TTL tune could smooth it.
+   167→- Dev server may hang after many concurrent browser sessions (observed twice) — if pages stop responding, pkill -f "next dev" + restart.
+   168→- Compare view could gain a «مقایسه با برنامهٔ محبوب» quick-add; gear checklist could offer «چیدمان استاندارد باشگاه» preset button.
+   169→- next round idea: per-page dynamic OG images (Satori) + article comments (Comment model already exists for reports).
+   170→---
+   171→Task ID: 10 (webDevReview round 5)
+   172→Agent: main (Z.ai Code) — cron review
+   173→Task: Assess status, agent-browser QA (fix-first), then article comments + gear preset + compare quick-add + dark-hero polish + scroll reveals
+   174→
+   175→Work Log:
+   176→- QA baseline: lint 0 errors (same benign font warning); agent-browser sweep of 15 routes light mode → 0 errors; dev server healthy on :3000.
+   177→- BUG (P0) found & fixed: ThemeToggle hydration mismatch — SSR rendered Moon/«switch to dark theme», client with STORED dark theme rendered Sun/«switch to light theme» → full React hydration teardown for dark-mode users (drawer row was already guarded; pill was not). Fix: `shownDark = mounted && dark` gates icon AND aria-label; `title` already guarded. Verified in fresh session: dark reload → 0 errors. GOTCHA: agent-browser `open` between hash URLs does NOT reload the page (next-themes keeps old theme) — force `about:blank` in between; `errors` accumulates per-session, always re-verify in a fresh --session.
+   178→- Browser resource crash hit once (Chrome "pthread_create EAGAIN", DevToolsActivePort missing) after many sessions → `pkill -f agent-browser/chrom(ium)` + single sequential session fixes it. Keep ONE session per QA round.
+   179→- NEW FEATURE — Article comments (دیدگاه مقاله): Comment model + `articleSlug String?` (reportSlug now @default("")), db:push; one-off prisma/article-comments.ts backfill (5 demo comments on kafsh-kuhnvardi + taghzie-ab-rasani, idempotent re-run guard); api/articles/[slug]/comments GET+POST — typed Prisma try/catch with raw-SQL fallback ($queryRaw SELECT / $executeRaw INSERT with generated id) because the long-running dev server still holds the pre-articleSlug client (same env quirk as round 8); validation: name required, body ≥5 chars, ≤800, 404 on unknown article; dateLabel via faTodayShort (zero-padded Jalali). UI in ArticleDetailView mirrors report-detail (InitialsAvatar rows, count in heading, inline form, invalidateQueries, sonner toasts). Verified: API GET/POST, UI live post → «رهام آزمایشی» appeared, then removed test rows; mobile 375 stacks correctly.
+   180→- NEW FEATURE — Gear preset «چیدمان استاندارد باشگاه»: gear.ts + checkAll(slug, items) (Set-merge, store-stable); GearChecklist shows PackageCheck outline button while count < total → checks ALL items + toast «…موارد شخصی را هم بررسی کنید»; reset button stays. Verified: click → toast + «آمادگی تجهیزات: ۱۶ از ۱۶» + reset appears.
+   181→- NEW FEATURE — Compare quick-add «محبوب‌ترین برنامهٔ فصل»: compare.tsx computes top-booked program NOT already in list; QuickAddCard (sun-tint gradient, thumb, booked/price/seats meta, forest add button) below EmptyState when compare is empty AND below the table while picked.length < 3; quickAdd uses store toggle → added/full toasts. Verified: empty state shows card → click → toast + table with 1 column → suggestion re-points to next program; خالی کردن restores.
+   182→- STYLING — «شب کوهستان» hero depth: .dark .hero-overlay/.hero-overlay-b deepened to near-black green gradients; .dark .page-hero img brightness(.64) saturate(.9) (new page-hero class on SectionHeaderlessHero — also gained overflow-hidden it was missing); light mode verified pixel-identical via before/after screenshots.
+   183→- STYLING — Hover gradient sweep: .img-sweep::after (bottom 32% ink gradient, fades in .45s on .group:hover, pointer-events none) applied to ProgramCard (lg+sm), PeakCard, ArticleCard (normal+featured), ReportCard image links — badges/buttons keep z-index, wishlist/compare remain clickable.
+   184→- STYLING — Scroll-reveal: SectionHeader (both variants) now motion.div with shared headerReveal (opacity 0→1, y 22→0, once, -60px margin, expo-out 0.5s) → all section titles across views rise into view; CountUp already animated so stats stay consistent.
+   185→- Final: lint 0 errors; fresh-session sweep of 17 routes (incl. both article-comment pages + bogus) → 0 console errors; mobile 375 article+comments verified; dev.log shows only Prisma query logs.
+   186→
+   187→Stage Summary:
+   188→- Round 5 delivered: article commenting (DB+API+UI, live-posting), club-standard gear preset, compare-page quick-add suggestion engine, cinematic dark-mode heroes, image hover sweeps, scroll-reveal section headers — plus one real P0 fix (dark-theme hydration) and two env gotchas documented (hash-open no-reload, browser session exhaustion).
+   189→- Files added: api/articles/[slug]/comments/route.ts, prisma/article-comments.ts (one-off, reusable pattern). Modified: prisma/schema.prisma (+articleSlug), lib/gear.ts (+checkAll), views/articles.tsx (comments section), views/program-detail.tsx (preset button + PackageCheck), views/compare.tsx (suggestion + QuickAddCard), views/view-helpers.tsx (page-hero), site/ui-bits.tsx (headerReveal motion), site/cards.tsx (img-sweep ×5), globals.css (dark hero rules, .img-sweep), site/theme-toggle.tsx (hydration fix).
+   190→
+   191→Unresolved risks / next-phase recommendations:
+   192→- Raw-SQL fallbacks in article-comments route only needed while dev server holds the stale Prisma client — a server restart folds them into the typed path (both work; harmless to keep).
+   193→- Comment moderation is display-only (posted comments appear instantly, same as reports); an isApproved column + review queue could be added if abuse matters.
+   194→- Suggestion engine picks top-booked program globally; could be refined to same-peak/same-difficulty neighbors for smarter compare pairing.
+   195→- QuickAddCard on compare uses faPrice for member price — guest price not shown (intentional, keeps card compact).
+   196→- Mobile verification for this round was spot-check only (article+comments); full mobile sweep recommended if layout-heavy work lands next.
+   197→---
+   198→Task ID: 11 (webDevReview round 6)
+   199→Agent: main (Z.ai Code) — cron review
+   200→Task: Assess status, agent-browser QA (fix-first), then weather advisory + sunrise/sunset, achievements system, smart compare scoring, styling pass (glow card, scroll cue, EmptyState)
+   201→
+   202→Work Log:
+   203→- QA baseline: lint 0 errors (same benign font warning); fresh-session sweep of 18 routes light+dark+mobile-375 → 0 console errors. Dev server died once mid-round (ERR_CONNECTION_REFUSED, known env quirk) → nohup restart, healthy.
+   204→- BUG FIXES (9 dark-mode contrast defects — white plates + theme-flipping text = invisible in «شب کوهستان»): WishlistButton/CompareButton icons (bg-white/85 + text-ink/70 → fixed #1a1a1a ink), PeakTable status chip, footer newsletter input text+placeholder, peak-detail 5-day chips (→ bg-card + border, theme-aware), program-detail hero «مدت/ارتفاع» chips + route-sketch caption (fixed inks), programs-list filter panel (bg-white/70 → bg-card), gallery camera chip. All visually verified in dark screenshots.
+   205→- NEW FEATURE — Weather advisory + sun times (Open-Meteo): api/weather gained daily sunrise/sunset/wind_speed_10m_max; new `advisory` engine (danger: thunderstorm ≥95 or heavy snow 73-77/85-86; caution: rain, fog, wind ≥35 km/h; good: stable window) with Persian titles/texts; mock fallback gets advisory too; faTime() → Persian «۰۵:۵۲». PeakWeather card: grid-cols-5 with طلوع/غروب cells + advisory strip. Program detail: new «وضعیت هوا و ایمنی صعود» section (between درباره سفر and روزشمار, print:hidden) — colored banner + sunrise/sunset/snow-line chips + 5-day mini row + live-source note. Verified LIVE: Damavand thunderstorm danger banner, sunrise ۰۵:۵۲.
+   206→- NEW FEATURE — دستاوردها (achievements): lib/achievements.ts (7 badges in 3 tiers, pure achievementProgress(sources, celebrated), GEAR_FULL_ITEMS=10); persisted useUnlocked store (hk-achievements, skipHydration → rehydrate-then-compute so reloads never re-toast); site/achievement-watcher.tsx mounted once in SiteProviders — subscribes wishlist/compare/gear/session/bookings (shared queryKey cache, no extra fetch) and fires one-time sonner toasts; profile AchievementsBoard (tier chips bronze/silver/gold, progress bars «۱ از ۳», BadgeCheck on earned, «n از ۷ نشان کسب شده»). E2E verified: heart a program → toast «دستاورد تازه: کاشف رؤیاها»; board shows عضو باشگاه/کاشف رؤیاها/اولین صعود earned; reload → NO duplicate toasts.
+   207→- NEW FEATURE — Smart compare suggestion engine: replaced first-match (difficulty OR province of first pick) with weighted scoring against ALL picks — same peak +3, difficulty +2, province +2, price proximity ≤1.5, booked×0.1 tiebreaker. Verified: empty compare → «محبوب‌ترین برنامهٔ فصل»; after pick → «نزدیک به انتخاب شما» with re-pointed suggestion.
+   208→- STYLING — .premium-glow: animated amber sheen travelling the border rim (mask-composite 2px rim, dark variant, prefers-reduced-motion guard) on the featured membership card. STYLING — Hero scroll cue: «بیشتر ببینید» + bouncing chevron in the hero's left sky corner (button + scrollIntoView — a hash href would have broken the hash router; initial bottom-center placement was covered by the overlapping stats bar, moved to bottom-[74px] left-5); stats section gained id=club-stats + scroll-mt-24. STYLING — EmptyState polish: layered mountain-ridge SVG footer + soft sun-glow blur behind the icon circle + ring (applies site-wide: compare empty, filtered lists, 404-ish states).
+   209→- Final: lint 0 errors; fresh-session (r11f) sweep 18 routes → 0 errors; mobile 375 light-mode advisory section stacks correctly; screenshots /tmp/qa-r11*.png.
+   210→
+   211→Stage Summary:
+   212→- Round 6 delivered: mountain-safety weather advisory with sun times on program + peak pages, a full achievements/gamification layer (badges, toasts, profile board), a weighted compare suggestion engine, and three styling upgrades (premium glow border, hero scroll cue, illustrated empty states) — plus 9 dark-mode contrast bug fixes.
+   213→- Files added: lib/achievements.ts, site/achievement-watcher.tsx. Modified: api/weather (sun times + advisory), peak-detail (5 stat cells + advisory strip), program-detail (WeatherAdvisory section), profile (AchievementsBoard), compare (scoring engine), membership (premium-glow), home (scroll cue + club-stats id), ui-bits (EmptyState), cards/footer/gallery/programs-list (dark-mode fixes), globals.css (premium-glow), providers.tsx (watcher mount).
+   214→
+   215→Unresolved risks / next-phase recommendations:
+   216→- Advisory thresholds are heuristic (35 km/h wind, WMO code buckets) — could be tuned per-peak exposure or linked to program difficulty.
+   217→- Achievements could gain rare badges tied to server data (reports read, comments posted, gallery shares) — needs new API surface or client-side counters.
+   218→- GEAR_FULL_ITEMS=10 is a heuristic for "checklist complete"; exact per-program totals would need the gear list length in the program payload.
+   219→- Weather cache still per-process memory (same note as round 3); stale-chunk gotcha (touch file if edit not served) and dev-server-hang (restart) both re-confirmed this round.
+   220→- Full light-mode pixel diff vs round 5 not re-verified for EmptyState (visual change is intentional); rest of light UI untouched.
+   221→

@@ -1,0 +1,275 @@
+/** Persian digit + formatting helpers (RTL-first). */
+
+const FA_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+
+/** Convert any number/string of Latin digits to Persian digits. */
+export function toFa(input: number | string): string {
+  return String(input).replace(/\d/g, (d) => FA_DIGITS[Number(d)]);
+}
+
+/** 8500000 -> «۸٬۵۰۰٬۰۰۰» with U+066C thousands separator. */
+export function faNumber(n: number): string {
+  const rounded = Math.round(n);
+  const grouped = rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "٬");
+  return toFa(grouped);
+}
+
+/** 8500000 -> «۸٬۵۰۰٬۰۰۰ تومان». */
+export function faPrice(n: number): string {
+  return `${faNumber(n)} تومان`;
+}
+
+/** «+۲۵۰» style suffix with Persian digits. */
+export function faPlus(n: number): string {
+  return `${toFa(n)}+`;
+}
+
+/** Persian month names for building labels. */
+export const FA_MONTHS = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
+];
+
+/** Season of a Jalali month (1–12) — drives the program-card season chip. */
+export type FaSeasonTone = "spring" | "summer" | "autumn" | "winter";
+export function seasonOfJalaliMonth(jm: number): { label: string; tone: FaSeasonTone } {
+  if (jm <= 3) return { label: "بهاره", tone: "spring" };
+  if (jm <= 6) return { label: "تابستانه", tone: "summer" };
+  if (jm <= 9) return { label: "پاییزه", tone: "autumn" };
+  return { label: "زمستانه", tone: "winter" };
+}
+
+/** Difficulty → color token mapping (audit P1 #7: no purple). */
+export const DIFFICULTY_COLORS: Record<
+  string,
+  { bg: string; text: string; dot: string }
+> = {
+  "آسان": { bg: "bg-ok-tint", text: "text-ok", dot: "bg-ok" },
+  "متوسط": { bg: "bg-sun-tint", text: "text-sun-deep", dot: "bg-sun" },
+  "دشوار": { bg: "bg-warn-tint", text: "text-warn", dot: "bg-warn" },
+  "فنی": { bg: "bg-bad-tint", text: "text-bad", dot: "bg-bad" },
+};
+
+export function difficultyColor(d: string) {
+  return DIFFICULTY_COLORS[d] ?? DIFFICULTY_COLORS["متوسط"];
+}
+
+/** Program status → badge classes. */
+export const STATUS_COLORS: Record<string, string> = {
+  "در حال ثبت‌نام": "bg-ok-tint text-ok",
+  "تکمیل ظرفیت": "bg-bad-tint text-bad",
+  "در حال اجرا": "bg-lake-tint text-lake",
+  "به‌زودی": "bg-sand text-smoke",
+  "پایان یافته": "bg-ink/8 text-smoke border border-line",
+};
+
+export function statusColor(s: string) {
+  return STATUS_COLORS[s] ?? "bg-sand text-smoke";
+}
+
+/** Validate Iranian mobile (09xxxxxxxxx). */
+export function isValidPhone(v: string): boolean {
+  return /^09\d{9}$/.test(v.trim());
+}
+
+/** Validate Iranian national ID (کد ملی, 10 digits). */
+export function isValidNationalId(v: string): boolean {
+  return /^\d{10}$/.test(v.trim());
+}
+
+/** Validate email. */
+export function isValidEmail(v: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+}
+
+/** Latin-digit-aware digits for OTP etc. */
+export function normalizeDigits(input: string): string {
+  return input
+    .replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
+
+/* ── Jalali ⇄ Gregorian conversion — jalaali-js algorithm (break-years table,
+   same family as moment-jalaali; verified against ICU fa calendar round-trip). ── */
+
+const div = (a: number, b: number) => Math.trunc(a / b);
+const mod = (a: number, b: number) => a - Math.trunc(a / b) * b;
+
+const BREAKS = [
+  -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324,
+  2394, 2456, 3178,
+];
+
+function jalCal(jy: number, withoutLeap = false): { leap: number; gy: number; march: number } {
+  const bl = BREAKS.length;
+  const gy = jy + 621;
+  let leapJ = -14;
+  let jp = BREAKS[0];
+  let jm = 0;
+  let jump = 0;
+  if (jy < jp || jy >= BREAKS[bl - 1]) throw new Error("Invalid Jalali year " + jy);
+  for (let i = 1; i < bl; i += 1) {
+    jm = BREAKS[i];
+    jump = jm - jp;
+    if (jy < jm) break;
+    leapJ = leapJ + div(jump, 33) * 8 + div(mod(jump, 33), 4);
+    jp = jm;
+  }
+  let n = jy - jp;
+  leapJ = leapJ + div(n, 33) * 8 + div(mod(n, 33) + 3, 4);
+  if (mod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+  const leapG = div(gy, 4) - div((div(gy, 100) + 1) * 3, 4) - 150;
+  const march = 20 + leapJ - leapG;
+  let leap = 0;
+  if (!withoutLeap) {
+    if (jump - n < 6) n = n - jump + div(jump + 4, 33) * 33;
+    leap = mod(mod(n + 1, 33) - 1, 4);
+    if (leap === -1) leap = 4;
+  }
+  return { leap, gy, march };
+}
+
+/** Jalali day number → Gregorian Y/M/D. */
+function d2g(jdn: number): { gy: number; gm: number; gd: number } {
+  let j = 4 * jdn + 139361631;
+  j = j + div(div(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+  const i = div(mod(j, 1461), 4) * 5 + 308;
+  const gd = div(mod(i, 153), 5) + 1;
+  const gm = mod(div(i, 153), 12) + 1;
+  const gy = div(j, 1461) - 100100 + div(8 - gm, 6);
+  return { gy, gm, gd };
+}
+
+/** Gregorian Y/M/D → Jalali day number. */
+function g2d(gy: number, gm: number, gd: number): number {
+  let d = div((gy + div(gm - 8, 6) + 100100) * 1461, 4) + div(153 * mod(gm + 9, 12) + 2, 5) + gd - 34840408;
+  d = d - div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) + 752;
+  return d;
+}
+
+/** Gregorian → Jalali date conversion. */
+function gregorianToJalali(gy: number, gm: number, gd: number): [number, number, number] {
+  const jdn = g2d(gy, gm, gd);
+  let jy = d2g(jdn).gy - 621;
+  const r = jalCal(jy);
+  const jdn1f = g2d(r.gy, 3, r.march);
+  let k = jdn - jdn1f;
+  let jm: number;
+  let jd: number;
+  if (k >= 0) {
+    if (k <= 185) {
+      jm = 1 + div(k, 31);
+      jd = mod(k, 31) + 1;
+      return [jy, jm, jd];
+    }
+    k -= 186;
+  } else {
+    jy -= 1;
+    k += 179;
+    if (r.leap === 1) k += 1;
+  }
+  jm = 7 + div(k, 30);
+  jd = mod(k, 30) + 1;
+  return [jy, jm, jd];
+}
+
+/** «۲۶ شهریور ۱۴۰۵» — today in the Persian calendar. */
+export function faToday(date: Date = new Date()): string {
+  const [jy, jm, jd] = gregorianToJalali(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  return `${toFa(jd)} ${FA_MONTHS[jm - 1]} ${toFa(jy)}`;
+}
+
+/** «۱۴۰۵/۰۶/۲۶» style short label. */
+export function faTodayShort(date: Date = new Date()): string {
+  const [jy, jm, jd] = gregorianToJalali(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  return toFa(`${jy}/${String(jm).padStart(2, "0")}/${String(jd).padStart(2, "0")}`);
+}
+
+/* ── Jalali calendar grid helpers (تقویم برنامه سفر) ── */
+
+/** Jalali → Gregorian (inverse of gregorianToJalali). */
+export function jalaliToGregorian(jy: number, jm: number, jd: number): [number, number, number] {
+  const r = jalCal(jy, true);
+  const g = d2g(g2d(r.gy, 3, r.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1);
+  return [g.gy, g.gm, g.gd];
+}
+
+/** Jalali leap year (jalaali-js: leap when jalCal leap === 0). */
+export function isJalaliLeap(jy: number): boolean {
+  return jalCal(jy).leap === 0;
+}
+
+/** Days in a Jalali month — 1-6: 31, 7-11: 30, 12: 29/30. */
+export function jalaliMonthLength(jy: number, jm: number): number {
+  if (jm <= 6) return 31;
+  if (jm <= 11) return 30;
+  return isJalaliLeap(jy) ? 30 : 29;
+}
+
+/** Iranian weekday header, Saturday-first (شنبه … جمعه). */
+export const FA_WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+export const FA_WEEKDAYS_SHORT = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+
+/**
+ * Parse an ISO date «YYYY-MM-DD» into Jalali parts WITHOUT Date() —
+ * avoids UTC/timezone drift on date-only strings.
+ */
+export function isoToJalali(iso: string): { jy: number; jm: number; jd: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return null;
+  const [jy, jm, jd] = gregorianToJalali(Number(m[1]), Number(m[2]), Number(m[3]));
+  return { jy, jm, jd };
+}
+
+/** ISO date → { label «۲۵ مهر», yearLabel «۲۵ مهر ۱۴۰۵», jy, jm, jd, past? } */
+export function faDateParts(
+  iso: string,
+  today: Date = new Date()
+): { jy: number; jm: number; jd: number; label: string; yearLabel: string; past: boolean } | null {
+  const p = isoToJalali(iso);
+  if (!p) return null;
+  const t = gregorianToJalali(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  const todayKey = t[0] * 10000 + t[1] * 100 + t[2];
+  const key = p.jy * 10000 + p.jm * 100 + p.jd;
+  return {
+    ...p,
+    label: `${toFa(p.jd)} ${FA_MONTHS[p.jm - 1]}`,
+    yearLabel: `${toFa(p.jd)} ${FA_MONTHS[p.jm - 1]} ${toFa(p.jy)}`,
+    past: key < todayKey,
+  };
+}
+
+/** Jalali (jy, jm) grid metadata: weekday index of day 1 (Sat=0) + days count. */
+export function jalaliGridMeta(jy: number, jm: number): { firstWeekday: number; days: number } {
+  const [gy, gm, gd] = jalaliToGregorian(jy, jm, 1);
+  const jsDay = new Date(gy, gm - 1, gd).getDay(); // 0=Sun … 6=Sat
+  // NaN-proof: an invalid date must degrade to a valid grid, never crash
+  const firstWeekday = Number.isFinite(jsDay) ? (jsDay + 1) % 7 : 0;
+  return { firstWeekday, days: jalaliMonthLength(jy, jm) };
+}
+
+/** Today's Jalali parts (for the calendar «امروز» marker). */
+export function todayJalali(date: Date = new Date()): { jy: number; jm: number; jd: number } {
+  const [jy, jm, jd] = gregorianToJalali(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  return { jy, jm, jd };
+}
+
+/** «شنبه ۲۶ مهر» — weekday + day + month for compact chips. */
+export function faWeekdayDate(iso: string): string {
+  const p = isoToJalali(iso);
+  if (!p) return "";
+  const [gy, gm, gd] = jalaliToGregorian(p.jy, p.jm, p.jd);
+  const jsDay = new Date(gy, gm - 1, gd).getDay();
+  const wd = FA_WEEKDAYS[(jsDay + 1) % 7];
+  return `${wd} ${toFa(p.jd)} ${FA_MONTHS[p.jm - 1]}`;
+}

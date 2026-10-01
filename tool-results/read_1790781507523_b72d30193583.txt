@@ -1,0 +1,831 @@
+     1→"use client";
+     2→
+     3→import { useState, type ComponentType } from "react";
+     4→import { useQuery } from "@tanstack/react-query";
+     5→import {
+     6→  Backpack,
+     7→  BedDouble,
+     8→  CalendarClock,
+     9→  ChevronDown,
+    10→  ChevronUp,
+    11→  CircleHelp,
+    12→  Coins,
+    13→  Image as ImageIcon,
+    14→  Info,
+    15→  Loader2,
+    16→  Mountain,
+    17→  Pencil,
+    18→  Plus,
+    19→  Route,
+    20→  Star,
+    21→  UserRound,
+    22→  UtensilsCrossed,
+    23→  X,
+    24→} from "lucide-react";
+    25→import { toast } from "sonner";
+    26→import { Button } from "@/components/ui/button";
+    27→import { Input } from "@/components/ui/input";
+    28→import { Textarea } from "@/components/ui/textarea";
+    29→import { Switch } from "@/components/ui/switch";
+    30→import {
+    31→  Dialog,
+    32→  DialogContent,
+    33→  DialogFooter,
+    34→  DialogHeader,
+    35→  DialogTitle,
+    36→} from "@/components/ui/dialog";
+    37→import {
+    38→  Table,
+    39→  TableBody,
+    40→  TableCell,
+    41→  TableHead,
+    42→  TableHeader,
+    43→  TableRow,
+    44→} from "@/components/ui/table";
+    45→import {
+    46→  DeleteButton,
+    47→  EmptyHint,
+    48→  Field,
+    49→  MiniIconBtn,
+    50→  NumField,
+    51→  RowShell,
+    52→  SelectField,
+    53→  SectionCard,
+    54→  TextField,
+    55→  AdminLoading,
+    56→} from "@/components/admin/admin-ui";
+    57→import { MediaPicker } from "@/components/admin/media-picker";
+    58→import { TrackLinkSelect } from "@/components/views/admin/sections/tracks";
+    59→import { adminApi } from "@/components/admin/api";
+    60→import { faDateParts, faPrice, statusColor, toFa } from "@/lib/fa";
+    61→import type { FaqItem, GearGroup, GuideInfo, ItineraryDay, MealRow } from "@/lib/types";
+    62→
+    63→/* ── Options ── */
+    64→
+    65→const CATEGORIES = ["صعود قله", "اردوی آموزشی", "طبیعت‌گردی", "سفر چندروزه"] as const;
+    66→const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
+    67→const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته"] as const;
+    68→const DEPARTURE_TIMES = [
+    69→  "۰۴:۰۰",
+    70→  "۰۴:۳۰",
+    71→  "۰۵:۰۰",
+    72→  "۰۵:۳۰",
+    73→  "۰۶:۰۰",
+    74→  "۰۶:۳۰",
+    75→  "۰۷:۰۰",
+    76→  "۰۷:۳۰",
+    77→  "۰۸:۰۰",
+    78→  "۱۴:۰۰",
+    79→  "۱۷:۰۰",
+    80→  "۲۰:۰۰",
+    81→] as const;
+    82→
+    83→interface ProgramRow {
+    84→  id: string;
+    85→  slug: string;
+    86→  title: string;
+    87→  peakName: string;
+    88→  category: string;
+    89→  province: string;
+    90→  difficulty: string;
+    91→  status: string;
+    92→  durationDays: number;
+    93→  nights: number;
+    94→  maxAlt: number;
+    95→  priceMember: number;
+    96→  priceGuest: number;
+    97→  startDateLabel: string;
+    98→  endDateLabel: string;
+    99→  startISO: string;
+   100→  regDeadlineLabel: string;
+   101→  capacity: number;
+   102→  booked: number;
+   103→  rating: number;
+   104→  reviewsCount: number;
+   105→  image: string;
+   106→  summary: string;
+   107→  description: string;
+   108→  itinerary: ItineraryDay[];
+   109→  meals: MealRow[];
+   110→  gear: GearGroup[];
+   111→  faq: FaqItem[];
+   112→  includes: string[];
+   113→  excludes: string[];
+   114→  guide: GuideInfo;
+   115→  departureTime?: string;
+   116→  trackSlug?: string;
+   117→  featured: boolean;
+   118→}
+   119→
+   120→interface ProgramForm {
+   121→  id: string | null;
+   122→  slug: string;
+   123→  title: string;
+   124→  peakName: string;
+   125→  province: string;
+   126→  category: string;
+   127→  difficulty: string;
+   128→  status: string;
+   129→  featured: boolean;
+   130→  startISO: string;
+   131→  durationDays: number;
+   132→  nights: number;
+   133→  regDeadlineLabel: string;
+   134→  capacity: number;
+   135→  departureTime: string;
+   136→  priceMember: number;
+   137→  priceGuest: number;
+   138→  maxAlt: number;
+   139→  rating: number;
+   140→  reviewsCount: number;
+   141→  image: string;
+   142→  summary: string;
+   143→  description: string;
+   144→  itinerary: ItineraryDay[];
+   145→  meals: MealRow[];
+   146→  gear: GearGroup[];
+   147→  faq: FaqItem[];
+   148→  includes: string[];
+   149→  excludes: string[];
+   150→  guideName: string;
+   151→  guideRole: string;
+   152→  trackSlug: string;
+   153→}
+   154→
+   155→function emptyForm(): ProgramForm {
+   156→  return {
+   157→    id: null,
+   158→    slug: "",
+   159→    title: "",
+   160→    peakName: "",
+   161→    province: "",
+   162→    category: "صعود قله",
+   163→    difficulty: "متوسط",
+   164→    status: "در حال ثبت‌نام",
+   165→    featured: false,
+   166→    startISO: "",
+   167→    durationDays: 2,
+   168→    nights: 1,
+   169→    regDeadlineLabel: "",
+   170→    capacity: 12,
+   171→    departureTime: "۰۵:۰۰",
+   172→    priceMember: 0,
+   173→    priceGuest: 0,
+   174→    maxAlt: 0,
+   175→    rating: 4.5,
+   176→    reviewsCount: 0,
+   177→    image: "",
+   178→    summary: "",
+   179→    description: "",
+   180→    itinerary: [],
+   181→    meals: [],
+   182→    gear: [],
+   183→    faq: [],
+   184→    includes: [],
+   185→    excludes: [],
+   186→    guideName: "",
+   187→    guideRole: "",
+   188→    trackSlug: "",
+   189→  };
+   190→}
+   191→
+   192→function toForm(p: ProgramRow): ProgramForm {
+   193→  return {
+   194→    id: p.id,
+   195→    slug: p.slug,
+   196→    title: p.title,
+   197→    peakName: p.peakName,
+   198→    province: p.province,
+   199→    category: p.category,
+   200→    difficulty: p.difficulty,
+   201→    status: p.status,
+   202→    featured: p.featured,
+   203→    startISO: p.startISO,
+   204→    durationDays: p.durationDays,
+   205→    nights: p.nights,
+   206→    regDeadlineLabel: p.regDeadlineLabel,
+   207→    capacity: p.capacity,
+   208→    departureTime: p.departureTime ?? "",
+   209→    priceMember: p.priceMember,
+   210→    priceGuest: p.priceGuest,
+   211→    maxAlt: p.maxAlt,
+   212→    rating: p.rating,
+   213→    reviewsCount: p.reviewsCount,
+   214→    image: p.image,
+   215→    summary: p.summary,
+   216→    description: p.description,
+   217→    itinerary: Array.isArray(p.itinerary) ? p.itinerary : [],
+   218→    meals: Array.isArray(p.meals) ? p.meals : [],
+   219→    gear: Array.isArray(p.gear) ? p.gear : [],
+   220→    faq: Array.isArray(p.faq) ? p.faq : [],
+   221→    includes: Array.isArray(p.includes) ? p.includes : [],
+   222→    excludes: Array.isArray(p.excludes) ? p.excludes : [],
+   223→    guideName: p.guide?.name ?? "",
+   224→    guideRole: p.guide?.role ?? "",
+   225→    trackSlug: p.trackSlug ?? "",
+   226→  };
+   227→}
+   228→
+   229→function initialsFrom(name: string): string {
+   230→  const parts = name.trim().split(/\s+/).filter(Boolean);
+   231→  if (parts.length === 0) return "";
+   232→  return parts.slice(0, 2).map((p) => p.charAt(0)).join("·");
+   233→}
+   234→
+   235→function addDaysIso(iso: string, days: number): string {
+   236→  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+   237→  const d = new Date(`${iso}T00:00:00`);
+   238→  if (Number.isNaN(d.getTime())) return "";
+   239→  d.setDate(d.getDate() + days);
+   240→  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+   241→}
+   242→
+   243→/** Generic editable string list (هزینه‌های شامل / شامل نمی‌شود). */
+   244→function StringListEditor({
+   245→  title,
+   246→  icon,
+   247→  items,
+   248→  onChange,
+   249→  placeholder,
+   250→  addLabel,
+   251→}: {
+   252→  title: string;
+   253→  icon: ComponentType<{ className?: string }>;
+   254→  items: string[];
+   255→  onChange: (next: string[]) => void;
+   256→  placeholder: string;
+   257→  addLabel: string;
+   258→}) {
+   259→  return (
+   260→    <SectionCard title={title} icon={icon}>
+   261→      <div className="space-y-2">
+   262→        {items.map((it, i) => (
+   263→          <div key={i} className="flex items-center gap-2">
+   264→            <Input
+   265→              value={it}
+   266→              placeholder={placeholder}
+   267→              aria-label={`${title} ${toFa(i + 1)}`}
+   268→              onChange={(e) => onChange(items.map((v, j) => (j === i ? e.target.value : v)))}
+   269→            />
+   270→            <MiniIconBtn
+   271→              icon={X}
+   272→              title="حذف ردیف"
+   273→              tone="danger"
+   274→              onClick={() => onChange(items.filter((_, j) => j !== i))}
+   275→            />
+   276→          </div>
+   277→        ))}
+   278→        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange([...items, ""])}>
+   279→          <Plus className="size-4" />
+   280→          {addLabel}
+   281→        </Button>
+   282→      </div>
+   283→    </SectionCard>
+   284→  );
+   285→}
+   286→
+   287→/* ── Editor dialog ── */
+   288→
+   289→function ProgramEditor({
+   290→  form,
+   291→  onClose,
+   292→  onSaved,
+   293→}: {
+   294→  form: ProgramForm;
+   295→  onClose: () => void;
+   296→  onSaved: () => void;
+   297→}) {
+   298→  const [f, setF] = useState<ProgramForm>(form);
+   299→  const [busy, setBusy] = useState(false);
+   300→  const [pickerOpen, setPickerOpen] = useState(false);
+   301→
+   302→  const set = <K extends keyof ProgramForm>(key: K, value: ProgramForm[K]) =>
+   303→    setF((prev) => ({ ...prev, [key]: value }));
+   304→
+   305→  const moveRow = (i: number, dir: -1 | 1, key: "itinerary" | "meals") => {
+   306→    setF((prev) => {
+   307→      const arr = [...prev[key]];
+   308→      const j = i + dir;
+   309→      if (j < 0 || j >= arr.length) return prev;
+   310→      [arr[i], arr[j]] = [arr[j], arr[i]];
+   311→      return { ...prev, [key]: arr };
+   312→    });
+   313→  };
+   314→
+   315→  const endPreview = f.startISO && f.durationDays > 0 ? faDateParts(addDaysIso(f.startISO, f.durationDays - 1)) : null;
+   316→
+   317→  const save = async () => {
+   318→    if (!f.title.trim() || !f.slug.trim()) {
+   319→      toast.error("عنوان و اسلاگ برنامه الزامی است.");
+   320→      return;
+   321→    }
+   322→    setBusy(true);
+   323→    const payload = {
+   324→      ...f,
+   325→      id: f.id ?? undefined,
+   326→      guide: {
+   327→        name: f.guideName.trim(),
+   328→        role: f.guideRole.trim(),
+   329→        initials: initialsFrom(f.guideName),
+   330→      },
+   331→      startDateLabel: faDateParts(f.startISO)?.yearLabel ?? "",
+   332→      endDateLabel: endPreview?.yearLabel ?? "",
+   333→    };
+   334→    const res = await adminApi("/api/admin/programs", { method: f.id ? "PUT" : "POST", body: payload });
+   335→    setBusy(false);
+   336→    if (!res) return;
+   337→    toast.success(f.id ? "برنامه با موفقیت به‌روزرسانی شد." : "برنامه جدید با موفقیت ثبت شد.");
+   338→    onSaved();
+   339→  };
+   340→
+   341→  return (
+   342→    <Dialog open onOpenChange={(o) => !o && onClose()}>
+   343→      <DialogContent className="max-w-3xl gap-0 overflow-hidden p-0">
+   344→        <DialogHeader className="border-b border-line bg-sand/60 px-5 py-4 text-right">
+   345→          <DialogTitle className="font-display text-xl text-forest-ink">
+   346→            {f.id ? "ویرایش برنامه" : "برنامه جدید"}
+   347→          </DialogTitle>
+   348→        </DialogHeader>
+   349→
+   350→        <div className="scrollbar-slim max-h-[68vh] space-y-4 overflow-y-auto px-5 py-4">
+   351→          {/* اطلاعات پایه */}
+   352→          <SectionCard title="اطلاعات پایه" desc="نام، مقصد و دسته‌بندی برنامه" icon={Info}>
+   353→            <div className="grid gap-3 sm:grid-cols-2">
+   354→              <TextField label="عنوان برنامه" value={f.title} onChange={(v) => set("title", v)} placeholder="صعود قله دماوند — جنوبی" className="sm:col-span-2" />
+   355→              <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="damavand-south" hint="لاتین و بدون فاصله — یکتا" />
+   356→              <TextField label="قله / مقصد" value={f.peakName} onChange={(v) => set("peakName", v)} placeholder="دماوند" />
+   357→              <TextField label="استان" value={f.province} onChange={(v) => set("province", v)} placeholder="مازندران" />
+   358→              <SelectField label="دسته‌بندی" value={f.category} onChange={(v) => set("category", v)} options={CATEGORIES} />
+   359→              <SelectField label="سطح دشواری" value={f.difficulty} onChange={(v) => set("difficulty", v)} options={DIFFICULTIES} />
+   360→              <SelectField label="وضعیت" value={f.status} onChange={(v) => set("status", v)} options={STATUSES} />
+   361→              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
+   362→                <div>
+   363→                  <p className="text-xs font-bold text-forest-ink">برنامه ویژه</p>
+   364→                  <p className="text-[11px] text-smoke">در صفحه اصلی و بخش پیشنهادی نمایش داده می‌شود.</p>
+   365→                </div>
+   366→                <Switch checked={f.featured} onCheckedChange={(v) => set("featured", v)} aria-label="برنامه ویژه" />
+   367→              </div>
+   368→            </div>
+   369→          </SectionCard>
+   370→
+   371→          {/* زمان‌بندی */}
+   372→          <SectionCard title="زمان‌بندی" desc="تاریخ حرکت، مدت سفر و ساعت حرکت" icon={CalendarClock}>
+   373→            <div className="grid gap-3 sm:grid-cols-3">
+   374→              <Field label="تاریخ حرکت (میلادی)" hint={faDateParts(f.startISO)?.yearLabel ? `تقویم خورشیدی: ${faDateParts(f.startISO)?.yearLabel}` : undefined}>
+   375→                <Input
+   376→                  type="date"
+   377→                  dir="ltr"
+   378→                  className="text-left"
+   379→                  value={f.startISO}
+   380→                  onChange={(e) => set("startISO", e.target.value)}
+   381→                />
+   382→              </Field>
+   383→              <NumField label="مدت (روز)" value={f.durationDays} onChange={(v) => set("durationDays", v)} />
+   384→              <NumField label="شب‌مانی" value={f.nights} onChange={(v) => set("nights", v)} />
+   385→              <NumField label="ظرفیت (نفر)" value={f.capacity} onChange={(v) => set("capacity", v)} />
+   386→              <TextField label="مهلت ثبت‌نام" value={f.regDeadlineLabel} onChange={(v) => set("regDeadlineLabel", v)} placeholder="تا ۱۰ مهر" />
+   387→              <SelectField label="ساعت حرکت" value={f.departureTime} onChange={(v) => set("departureTime", v)} options={DEPARTURE_TIMES} />
+   388→            </div>
+   389→            {f.durationDays > 0 ? (
+   390→              <p className="mt-3 rounded-lg bg-forest-tint px-3 py-2 text-[11px] font-bold leading-5 text-forest-ink">
+   391→                مدت سفر: {toFa(f.durationDays)} روز و {toFa(f.nights)} شب
+   392→                {endPreview ? ` — تاریخ پایان (تخمینی): ${endPreview.yearLabel}` : ""}
+   393→              </p>
+   394→            ) : null}
+   395→          </SectionCard>
+   396→
+   397→          {/* قیمت و ظرفیت */}
+   398→          <SectionCard title="قیمت و ارتفاع" desc="هزینه اعضا و مهمان‌ها، نقطه اوج و امتیاز" icon={Coins}>
+   399→            <div className="grid gap-3 sm:grid-cols-3">
+   400→              <NumField label="هزینه عضو (تومان)" value={f.priceMember} onChange={(v) => set("priceMember", v)} hint={f.priceMember > 0 ? faPrice(f.priceMember) : undefined} />
+   401→              <NumField label="هزینه مهمان (تومان)" value={f.priceGuest} onChange={(v) => set("priceGuest", v)} />
+   402→              <NumField label="بالاترین ارتفاع (متر)" value={f.maxAlt} onChange={(v) => set("maxAlt", v)} />
+   403→              <NumField label="امتیاز (۰ تا ۵)" value={f.rating} onChange={(v) => set("rating", v)} />
+   404→              <NumField label="تعداد دیدگاه‌ها" value={f.reviewsCount} onChange={(v) => set("reviewsCount", v)} />
+   405→            </div>
+   406→          </SectionCard>
+   407→
+   408→          {/* تصویر */}
+   409→          <SectionCard title="تصویر شاخص" desc="کاور برنامه در کارت‌ها و صفحه جزئیات" icon={ImageIcon}>
+   410→            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+   411→              <TextField label="آدرس تصویر" value={f.image} onChange={(v) => set("image", v)} placeholder="https://…" className="flex-1" />
+   412→              <div className="flex items-end gap-2">
+   413→                {f.image ? (
+   414→                  <img src={f.image} alt="پیش‌نمایش تصویر برنامه" className="size-14 rounded-xl border border-line object-cover" />
+   415→                ) : null}
+   416→                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
+   417→                  <ImageIcon className="size-4" />
+   418→                  انتخاب از رسانه‌ها
+   419→                </Button>
+   420→              </div>
+   421→            </div>
+   422→          </SectionCard>
+   423→
+   424→          {/* خلاصه و معرفی */}
+   425→          <SectionCard title="خلاصه و معرفی" desc="متنی که در کارت برنامه و ابتدای صفحه جزئیات دیده می‌شود" icon={Mountain}>
+   426→            <div className="space-y-3">
+   427→              <Field label="خلاصه (یک تا دو جمله)">
+   428→                <Input value={f.summary} onChange={(e) => set("summary", e.target.value)} placeholder="صعود قله ۵۶۱۰ متری با…" />
+   429→              </Field>
+   430→              <Field label="معرفی کامل" hint="پاراگراف‌ها را با یک خط خالی از هم جدا کنید.">
+   431→                <Textarea rows={5} value={f.description} onChange={(e) => set("description", e.target.value)} />
+   432→              </Field>
+   433→            </div>
+   434→          </SectionCard>
+   435→
+   436→          {/* مسیر روزشمار */}
+   437→          <SectionCard title="مسیر روزشمار" desc="برنامه روزبه‌روز صعود — ترتیب روزها با فلش‌ها قابل جابه‌جایی است" icon={Route}>
+   438→            <TrackLinkSelect value={f.trackSlug} onChange={(v) => set("trackSlug", v)} />
+   439→            <div className="space-y-2.5">
+   440→              {f.itinerary.map((row, i) => (
+   441→                <RowShell key={i}>
+   442→                  <div className="flex items-start gap-2">
+   443→                    <span className="mt-1 flex size-9 shrink-0 flex-col items-center justify-center rounded-lg bg-forest text-white">
+   444→                      <span className="text-[9px] leading-3">روز</span>
+   445→                      <span className="text-xs font-extrabold leading-3">{toFa(i + 1)}</span>
+   446→                    </span>
+   447→                    <div className="min-w-0 flex-1 space-y-2">
+   448→                      <Input
+   449→                        value={row.title}
+   450→                        placeholder={`عنوان روز ${toFa(i + 1)} — مثلاً حرکت از تهران`}
+   451→                        aria-label={`عنوان روز ${toFa(i + 1)}`}
+   452→                        onChange={(e) =>
+   453→                          set("itinerary", f.itinerary.map((r, j) => (j === i ? { ...r, title: e.target.value } : r)))
+   454→                        }
+   455→                      />
+   456→                      <Textarea
+   457→                        rows={1}
+   458→                        value={row.desc}
+   459→                        placeholder="توضیح مسیر و برنامه روز"
+   460→                        aria-label={`توضیح روز ${toFa(i + 1)}`}
+   461→                        onChange={(e) =>
+   462→                          set("itinerary", f.itinerary.map((r, j) => (j === i ? { ...r, desc: e.target.value } : r)))
+   463→                        }
+   464→                      />
+   465→                      <div className="flex items-center gap-2">
+   466→                        <Input
+   467→                          type="number"
+   468→                          dir="ltr"
+   469→                          className="w-28 text-left"
+   470→                          value={row.alt}
+   471→                          aria-label={`ارتفاع روز ${toFa(i + 1)}`}
+   472→                          onChange={(e) =>
+   473→                            set("itinerary", f.itinerary.map((r, j) => (j === i ? { ...r, alt: Number(e.target.value) || 0 } : r)))
+   474→                          }
+   475→                        />
+   476→                        <span className="text-[11px] text-smoke">ارتفاع (متر)</span>
+   477→                      </div>
+   478→                    </div>
+   479→                    <div className="flex flex-col gap-0.5">
+   480→                      <MiniIconBtn icon={ChevronUp} title="انتقال به بالا" onClick={() => moveRow(i, -1, "itinerary")} disabled={i === 0} />
+   481→                      <MiniIconBtn icon={ChevronDown} title="انتقال به پایین" onClick={() => moveRow(i, 1, "itinerary")} disabled={i === f.itinerary.length - 1} />
+   482→                      <MiniIconBtn icon={X} title="حذف روز" tone="danger" onClick={() => set("itinerary", f.itinerary.filter((_, j) => j !== i))} />
+   483→                    </div>
+   484→                  </div>
+   485→                </RowShell>
+   486→              ))}
+   487→              <Button
+   488→                type="button"
+   489→                variant="outline"
+   490→                size="sm"
+   491→                className="gap-1.5"
+   492→                onClick={() => set("itinerary", [...f.itinerary, { day: f.itinerary.length + 1, title: "", desc: "", alt: 0 }])}
+   493→              >
+   494→                <Plus className="size-4" />
+   495→                افزودن روز
+   496→              </Button>
+   497→            </div>
+   498→          </SectionCard>
+   499→
+   500→          {/* Meals editor — full-width rows with stay + switches */}
+   501→          <SectionCard title="اقامت و وعده‌ها" desc="اقامتگاه و وعده‌های غذایی هر روز" icon={UtensilsCrossed}>
+   502→            <div className="space-y-2.5">
+   503→              {f.meals.map((row, i) => (
+   504→                <RowShell key={i}>
+   505→                  <div className="flex flex-wrap items-center gap-2">
+   506→                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-forest text-xs font-extrabold text-white">
+   507→                      {toFa(i + 1)}
+   508→                    </span>
+   509→                    <Input
+   510→                      value={row.stay}
+   511→                      placeholder="اقامتگاه — مثلاً پناهگاه بارگاه سوم"
+   512→                      aria-label={`اقامت روز ${toFa(i + 1)}`}
+   513→                      className="min-w-40 flex-1"
+   514→                      onChange={(e) =>
+   515→                        set("meals", f.meals.map((r, j) => (j === i ? { ...r, stay: e.target.value } : r)))
+   516→                      }
+   517→                    />
+   518→                    {(
+   519→                      [
+   520→                        ["breakfast", "صبحانه"],
+   521→                        ["lunch", "ناهار"],
+   522→                        ["dinner", "شام"],
+   523→                      ] as const
+   524→                    ).map(([key, label]) => (
+   525→                      <label key={key} className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-sand px-2.5 py-1.5">
+   526→                        <Switch
+   527→                          checked={row[key]}
+   528→                          onCheckedChange={(v) =>
+   529→                            set("meals", f.meals.map((r, j) => (j === i ? { ...r, [key]: v } : r)))
+   530→                          }
+   531→                          aria-label={`${label} روز ${toFa(i + 1)}`}
+   532→                          className="scale-90"
+   533→                        />
+   534→                        <span className="text-[11px] font-bold text-forest-ink">{label}</span>
+   535→                      </label>
+   536→                    ))}
+   537→                    <MiniIconBtn icon={X} title="حذف ردیف" tone="danger" onClick={() => set("meals", f.meals.filter((_, j) => j !== i))} />
+   538→                  </div>
+   539→                </RowShell>
+   540→              ))}
+   541→              <Button
+   542→                type="button"
+   543→                variant="outline"
+   544→                size="sm"
+   545→                className="gap-1.5"
+   546→                onClick={() =>
+   547→                  set("meals", [...f.meals, { day: f.meals.length + 1, stay: "", breakfast: true, lunch: true, dinner: false }])
+   548→                }
+   549→              >
+   550→                <BedDouble className="size-4" />
+   551→                افزودن روز اقامت
+   552→              </Button>
+   553→            </div>
+   554→          </SectionCard>
+   555→
+   556→          {/* تجهیزات */}
+   557→          <SectionCard title="تجهیزات" desc="گروه‌بندی فهرست تجهیزات مورد نیاز" icon={Backpack}>
+   558→            <div className="space-y-3">
+   559→              {f.gear.map((g, gi) => (
+   560→                <RowShell key={gi}>
+   561→                  <div className="flex items-center gap-2">
+   562→                    <Input
+   563→                      value={g.group}
+   564→                      placeholder="نام گروه — مثلاً پوشاک"
+   565→                      aria-label={`نام گروه ${toFa(gi + 1)}`}
+   566→                      onChange={(e) => set("gear", f.gear.map((x, j) => (j === gi ? { ...x, group: e.target.value } : x)))}
+   567→                    />
+   568→                    <MiniIconBtn icon={X} title="حذف گروه" tone="danger" onClick={() => set("gear", f.gear.filter((_, j) => j !== gi))} />
+   569→                  </div>
+   570→                  <div className="mt-2 space-y-1.5 border-r-2 border-forest-tint pr-3">
+   571→                    {g.items.map((item, ii) => (
+   572→                      <div key={ii} className="flex items-center gap-2">
+   573→                        <Input
+   574→                          value={item}
+   575→                          placeholder="قلم تجهیزات"
+   576→                          aria-label={`قلم ${toFa(ii + 1)} گروه ${toFa(gi + 1)}`}
+   577→                          onChange={(e) =>
+   578→                            set(
+   579→                              "gear",
+   580→                              f.gear.map((x, j) =>
+   581→                                j === gi ? { ...x, items: x.items.map((v, k) => (k === ii ? e.target.value : v)) } : x
+   582→                              )
+   583→                            )
+   584→                          }
+   585→                        />
+   586→                        <MiniIconBtn
+   587→                          icon={X}
+   588→                          title="حذف قلم"
+   589→                          tone="danger"
+   590→                          onClick={() =>
+   591→                            set(
+   592→                              "gear",
+   593→                              f.gear.map((x, j) => (j === gi ? { ...x, items: x.items.filter((_, k) => k !== ii) } : x))
+   594→                            )
+   595→                          }
+   596→                        />
+   597→                      </div>
+   598→                    ))}
+   599→                    <Button
+   600→                      type="button"
+   601→                      variant="ghost"
+   602→                      size="sm"
+   603→                      className="gap-1.5 text-forest-ink"
+   604→                      onClick={() =>
+   605→                        set("gear", f.gear.map((x, j) => (j === gi ? { ...x, items: [...x.items, ""] } : x)))
+   606→                      }
+   607→                    >
+   608→                      <Plus className="size-3.5" />
+   609→                      افزودن قلم
+   610→                    </Button>
+   611→                  </div>
+   612→                </RowShell>
+   613→              ))}
+   614→              <Button
+   615→                type="button"
+   616→                variant="outline"
+   617→                size="sm"
+   618→                className="gap-1.5"
+   619→                onClick={() => set("gear", [...f.gear, { group: "", items: [""] }])}
+   620→              >
+   621→                <Plus className="size-4" />
+   622→                افزودن گروه
+   623→              </Button>
+   624→            </div>
+   625→          </SectionCard>
+   626→
+   627→          {/* FAQ */}
+   628→          <SectionCard title="سوالات متداول" desc="پرسش و پاسخ‌های پرتکرار این برنامه" icon={CircleHelp}>
+   629→            <div className="space-y-2.5">
+   630→              {f.faq.map((row, i) => (
+   631→                <RowShell key={i}>
+   632→                  <div className="space-y-2">
+   633→                    <div className="flex items-center gap-2">
+   634→                      <Input
+   635→                        value={row.q}
+   636→                        placeholder={`پرسش ${toFa(i + 1)}`}
+   637→                        aria-label={`پرسش ${toFa(i + 1)}`}
+   638→                        onChange={(e) => set("faq", f.faq.map((r, j) => (j === i ? { ...r, q: e.target.value } : r)))}
+   639→                      />
+   640→                      <MiniIconBtn icon={X} title="حذف پرسش" tone="danger" onClick={() => set("faq", f.faq.filter((_, j) => j !== i))} />
+   641→                    </div>
+   642→                    <Textarea
+   643→                      rows={2}
+   644→                      value={row.a}
+   645→                      placeholder="پاسخ"
+   646→                      aria-label={`پاسخ پرسش ${toFa(i + 1)}`}
+   647→                      onChange={(e) => set("faq", f.faq.map((r, j) => (j === i ? { ...r, a: e.target.value } : r)))}
+   648→                    />
+   649→                  </div>
+   650→                </RowShell>
+   651→              ))}
+   652→              <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => set("faq", [...f.faq, { q: "", a: "" }])}>
+   653→                <Plus className="size-4" />
+   654→                افزودن پرسش
+   655→              </Button>
+   656→            </div>
+   657→          </SectionCard>
+   658→
+   659→          {/* سرپرست برنامه */}
+   660→          <SectionCard title="سرپرست برنامه" desc="نام و نقش سرپرستِ همراه گروه" icon={UserRound}>
+   661→            <div className="grid gap-3 sm:grid-cols-2">
+   662→              <TextField label="نام سرپرست" value={f.guideName} onChange={(v) => set("guideName", v)} placeholder="مهدی رضایی" />
+   663→              <TextField label="نقش" value={f.guideRole} onChange={(v) => set("guideRole", v)} placeholder="سرپرست صعود" />
+   664→            </div>
+   665→            {f.guideName.trim() ? (
+   666→              <p className="mt-2 text-[11px] text-smoke">حروف اول نمایشی: «{initialsFrom(f.guideName)}»</p>
+   667→            ) : null}
+   668→          </SectionCard>
+   669→
+   670→          {/* هزینه‌ها */}
+   671→          <div className="grid gap-4 lg:grid-cols-2">
+   672→            <StringListEditor
+   673→              title="شامل هزینه"
+   674→              icon={Coins}
+   675→              items={f.includes}
+   676→              onChange={(v) => set("includes", v)}
+   677→              placeholder="مثلاً وسیله نقلیه رفت و برگشت"
+   678→              addLabel="افزودن ردیف"
+   679→            />
+   680→            <StringListEditor
+   681→              title="هزینه‌ها — شامل نمی‌شود"
+   682→              icon={X}
+   683→              items={f.excludes}
+   684→              onChange={(v) => set("excludes", v)}
+   685→              placeholder="مثلاً اجاره کوله و باتوم"
+   686→              addLabel="افزودن ردیف"
+   687→            />
+   688→          </div>
+   689→        </div>
+   690→
+   691→        <DialogFooter className="gap-2 border-t border-line bg-sand/60 px-5 py-3 sm:justify-start">
+   692→          <Button type="button" onClick={save} disabled={busy} className="min-w-36 gap-2">
+   693→            {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+   694→            ذخیره برنامه
+   695→          </Button>
+   696→          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+   697→            انصراف
+   698→          </Button>
+   699→        </DialogFooter>
+   700→      </DialogContent>
+   701→
+   702→      <MediaPicker
+   703→        open={pickerOpen}
+   704→        onOpenChange={setPickerOpen}
+   705→        onPick={(url) => {
+   706→          if (typeof url === "string") set("image", url);
+   707→        }}
+   708→        title="انتخاب تصویر برنامه"
+   709→      />
+   710→    </Dialog>
+   711→  );
+   712→}
+   713→
+   714→/* ── List section ── */
+   715→
+   716→export function ProgramsSection() {
+   717→  const [editorOpen, setEditorOpen] = useState(false);
+   718→  const [form, setForm] = useState<ProgramForm>(emptyForm);
+   719→
+   720→  const { data: items, isPending, refetch } = useQuery({
+   721→    queryKey: ["admin-programs"],
+   722→    queryFn: () => adminApi<{ items: ProgramRow[] }>("/api/admin/programs").then((d) => d?.items ?? []),
+   723→  });
+   724→
+   725→  const openNew = () => {
+   726→    setForm(emptyForm());
+   727→    setEditorOpen(true);
+   728→  };
+   729→  const openEdit = (p: ProgramRow) => {
+   730→    setForm(toForm(p));
+   731→    setEditorOpen(true);
+   732→  };
+   733→
+   734→  const remove = async (p: ProgramRow) => {
+   735→    const res = await adminApi(`/api/admin/programs?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
+   736→    if (!res) return;
+   737→    toast.success(`برنامه «${p.title}» حذف شد.`);
+   738→    void refetch();
+   739→  };
+   740→
+   741→  if (isPending || !items) return <AdminLoading />;
+   742→
+   743→  return (
+   744→    <div className="rounded-2xl border border-line bg-card shadow-card">
+   745→      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
+   746→        <p className="text-sm font-extrabold text-forest-ink">
+   747→          {toFa(items.length)} برنامه ثبت شده
+   748→        </p>
+   749→        <Button size="sm" className="gap-1.5" onClick={openNew}>
+   750→          <Plus className="size-4" />
+   751→          برنامه جدید
+   752→        </Button>
+   753→      </div>
+   754→
+   755→      {items.length === 0 ? (
+   756→        <EmptyHint icon={Mountain} title="هنوز برنامه‌ای ثبت نشده است." desc="با دکمه «برنامه جدید» اولین برنامه صعود را بسازید." />
+   757→      ) : (
+   758→        <div className="scrollbar-slim overflow-x-auto">
+   759→          <Table>
+   760→            <TableHeader>
+   761→              <TableRow className="border-line bg-sand/50 hover:bg-transparent">
+   762→                <TableHead className="text-right">عنوان</TableHead>
+   763→                <TableHead className="text-right">شروع</TableHead>
+   764→                <TableHead className="text-right">وضعیت</TableHead>
+   765→                <TableHead className="text-right">ظرفیت</TableHead>
+   766→                <TableHead className="text-right">ویژه</TableHead>
+   767→                <TableHead className="text-right">عملیات</TableHead>
+   768→              </TableRow>
+   769→            </TableHeader>
+   770→            <TableBody>
+   771→              {items.map((p) => (
+   772→                <TableRow key={p.id} className="border-line">
+   773→                  <TableCell>
+   774→                    <p className="font-bold text-forest-ink">{p.title}</p>
+   775→                    <p className="text-[11px] text-smoke">
+   776→                      {p.peakName} — {p.category}
+   777→                    </p>
+   778→                  </TableCell>
+   779→                  <TableCell className="whitespace-nowrap text-xs">
+   780→                    {faDateParts(p.startISO)?.yearLabel ?? toFa(p.startISO)}
+   781→                  </TableCell>
+   782→                  <TableCell>
+   783→                    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusColor(p.status)}`}>
+   784→                      {p.status}
+   785→                    </span>
+   786→                  </TableCell>
+   787→                  <TableCell className="whitespace-nowrap text-xs">
+   788→                    <span className="tabular-fa font-bold">{toFa(p.booked)}</span>
+   789→                    <span className="text-smoke"> / {toFa(p.capacity)}</span>
+   790→                  </TableCell>
+   791→                  <TableCell>
+   792→                    {p.featured ? (
+   793→                      <Star className="size-4 fill-sun text-sun-deep" aria-label="برنامه ویژه" />
+   794→                    ) : (
+   795→                      <span className="text-smoke">—</span>
+   796→                    )}
+   797→                  </TableCell>
+   798→                  <TableCell>
+   799→                    <div className="flex items-center gap-1">
+   800→                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEdit(p)}>
+   801→                        <Pencil className="size-3.5" />
+   802→                        ویرایش
+   803→                      </Button>
+   804→                      <DeleteButton
+   805→                        onConfirm={() => void remove(p)}
+   806→                        message={`برنامه «${p.title}» برای همیشه حذف می‌شود. مطمئنید؟`}
+   807→                      />
+   808→                    </div>
+   809→                  </TableCell>
+   810→                </TableRow>
+   811→              ))}
+   812→            </TableBody>
+   813→          </Table>
+   814→        </div>
+   815→      )}
+   816→
+   817→      {editorOpen ? (
+   818→        <ProgramEditor
+   819→          key={form.id ?? "new"}
+   820→          form={form}
+   821→          onClose={() => setEditorOpen(false)}
+   822→          onSaved={() => {
+   823→            setEditorOpen(false);
+   824→            void refetch();
+   825→          }}
+   826→        />
+   827→      ) : null}
+   828→    </div>
+   829→  );
+   830→}
+   831→

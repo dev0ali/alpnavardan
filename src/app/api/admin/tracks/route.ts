@@ -1,0 +1,248 @@
+import { NextRequest, NextResponse } from "next/server";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { db } from "@/lib/db";
+import { guard, apiErr, dbError, parseJson } from "@/lib/admin-helpers";
+import { logAudit } from "@/lib/audit";
+import { computeStats, parseTrackFile, simplify, type TrackPoint, type TrackWaypoint } from "@/lib/gpx";
+
+export const dynamic = "force-dynamic";
+
+const VALID_TYPES = new Set(["gpx", "kml", "kmz"]);
+const TRACK_DIR = "uploads/tracks";
+
+type Row = Record<string, unknown>;
+
+/** Row → API shape without the heavy JSON payloads (stats + links only). */
+function stripHeavy(row: Row): Row {
+  const { pointsJson: _p, waypointsJson: _w, ...rest } = row;
+  return rest;
+}
+
+function withWaypoints(row: Row): Row {
+  return { ...stripHeavy(row), waypoints: parseJson<TrackWaypoint[]>(row.waypointsJson, []) };
+}
+
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, n));
+}
+
+/** Sanitize an original filename into a safe on-disk basename (keeps latin/digits/dash). */
+function safeBaseName(original: string): string {
+  const base = original.split(/[\\/]/).pop() ?? "track";
+  const stem = base.replace(/\.[^.]+$/, "");
+  const cleaned = stem
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "")
+    .slice(0, 60);
+  return cleaned || "track";
+}
+
+/** Absolute filesystem path for a stored fileUrl (best-effort unlink support). */
+function fsPathForUrl(fileUrl: string): string | null {
+  if (!fileUrl.startsWith(`/${TRACK_DIR}/`)) return null;
+  return path.join(process.cwd(), "public", fileUrl);
+}
+
+/** GET /api/admin/tracks            → list (heavy payloads stripped)
+ *  GET /api/admin/tracks?id=<id>   → single track incl. parsed points (editor preview) */
+export async function GET(req: NextRequest) {
+  const denied = guard(req);
+  if (denied) return denied;
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (id) {
+    try {
+      const row = await db.track.findUnique({ where: { id } });
+      if (!row) return apiErr("مسیر مورد نظر یافت نشد.", 404);
+      return NextResponse.json({
+        ok: true,
+        item: {
+          ...withWaypoints(row),
+          points: parseJson<TrackPoint[]>(row.pointsJson, []),
+        },
+      });
+    } catch (e) {
+      return dbError(e);
+    }
+  }
+
+  try {
+    const rows = await db.track.findMany({ orderBy: { createdAt: "desc" } });
+    return NextResponse.json({ items: rows.map(stripHeavy), total: rows.length });
+  } catch (e) {
+    return dbError(e);
+  }
+}
+
+/** POST multipart/form-data — file + name (+ optional description/peakName).
+ *  Parses + computes stats + simplifies server-side, stores the original file
+ *  under public/uploads/tracks/<YYYY-MM>/ and creates the DB row. */
+export async function POST(req: NextRequest) {
+  const denied = guard(req);
+  if (denied) return denied;
+
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return apiErr("بدنه درخواست باید multipart/form-data باشد.");
+  }
+
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return apiErr("فایل مسیر (GPX/KML/KMZ) الزامی است.");
+  }
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) return apiErr("نام مسیر الزامی است.");
+
+  const description = String(form.get("description") ?? "").trim();
+  const peakName = String(form.get("peakName") ?? "").trim();
+
+  let parsed: ReturnType<typeof parseTrackFile>;
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    parsed = parseTrackFile(file.name, buffer);
+
+    // Store the original file — public/uploads/tracks/<YYYY-MM>/<sanitized>.<ext>
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const dir = path.join(process.cwd(), "public", TRACK_DIR, ym);
+    await mkdir(dir, { recursive: true });
+    const base = safeBaseName(file.name);
+    const ext = parsed.fileType;
+    const fileName = `${base}.${ext}`;
+    const fileUrl = `/${TRACK_DIR}/${ym}/${fileName}`;
+    await writeFile(path.join(dir, fileName), buffer);
+
+    const stats = computeStats(parsed.points);
+    const simplified = simplify(parsed.points);
+
+    const row = await db.track.create({
+      data: {
+        name,
+        description,
+        peakName,
+        color: "#d9364c",
+        width: 4,
+        opacity: 0.9,
+        distanceKm: stats.distanceKm,
+        minElevation: stats.minElevation,
+        maxElevation: stats.maxElevation,
+        elevationGain: stats.elevationGain,
+        elevationLoss: stats.elevationLoss,
+        startElevation: stats.startElevation,
+        endElevation: stats.endElevation,
+        durationMin: stats.durationMin,
+        pointsCount: stats.pointsCount,
+        pointsJson: JSON.stringify(simplified),
+        waypointsJson: JSON.stringify(parsed.waypoints ?? []),
+        originalName: file.name,
+        fileType: ext,
+        fileUrl,
+        published: true,
+        featured: false,
+      },
+    });
+
+    await logAudit("مدیر", "create", "مسیر", row.id, `«${name}» — ${file.name}`);
+    return NextResponse.json({ ok: true, item: withWaypoints(row) });
+  } catch (e) {
+    if (e instanceof Error && /فایل|فرمت/.test(e.message)) return apiErr(e.message, 400);
+    console.error("[admin-tracks]", e);
+    return apiErr("ذخیره‌سازی مسیر انجام نشد.", 500);
+  }
+}
+
+/** PUT ?id= — metadata edits (name, description, color, width, opacity,
+ *  published, featured, peakName, programSlug, reportSlug, waypoints[]). */
+export async function PUT(req: NextRequest) {
+  const denied = guard(req);
+  if (denied) return denied;
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return apiErr("شناسه مسیر الزامی است.");
+  const body = (await req.json().catch(() => null)) as Row | null;
+  if (!body) return apiErr("بدنه درخواست نامعتبر است.");
+
+  const data: Row = {};
+  if ("name" in body) {
+    const name = String(body.name ?? "").trim();
+    if (!name) return apiErr("نام مسیر نمی‌تواند خالی باشد.");
+    data.name = name;
+  }
+  for (const key of ["description", "peakName", "programSlug", "reportSlug"] as const) {
+    if (key in body) data[key] = String(body[key] ?? "").trim();
+  }
+  if ("color" in body) {
+    const color = String(body.color ?? "").trim();
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) return apiErr("رنگ مسیر نامعتبر است.");
+    data.color = color;
+  }
+  if ("width" in body) data.width = clamp(Math.round(Number(body.width) || 4), 2, 8);
+  if ("opacity" in body) data.opacity = clamp(Number(body.opacity) || 0.9, 0.3, 1);
+  if ("published" in body) data.published = Boolean(body.published);
+  if ("featured" in body) data.featured = Boolean(body.featured);
+  // Client sends the full waypoint array — server stringifies.
+  if ("waypoints" in body) {
+    const wps = Array.isArray(body.waypoints) ? body.waypoints : [];
+    data.waypointsJson = JSON.stringify(
+      wps.map((w) => {
+        const wp = w as Record<string, unknown>;
+        const out: Record<string, unknown> = {
+          lat: Number(wp.lat) || 0,
+          lng: Number(wp.lng) || 0,
+          name: String(wp.name ?? "").trim() || "نقطه",
+        };
+        if (wp.type) out.type = String(wp.type);
+        if (wp.ele !== undefined && wp.ele !== null && Number.isFinite(Number(wp.ele))) out.ele = Number(wp.ele);
+        return out;
+      })
+    );
+  }
+
+  if (Object.keys(data).length === 0) return apiErr("تغییری برای ذخیره ارسال نشده است.");
+
+  try {
+    const current = await db.track.findUnique({ where: { id } });
+    if (!current) return apiErr("مسیر مورد نظر یافت نشد.", 404);
+    const row = await db.track.update({ where: { id }, data: { ...data, updatedAt: new Date() } });
+    await logAudit("مدیر", "update", "مسیر", id, `«${row.name}»`);
+    return NextResponse.json({ ok: true, item: withWaypoints(row) });
+  } catch (e) {
+    return dbError(e);
+  }
+}
+
+/** DELETE ?id= — remove the row and best-effort unlink the stored original. */
+export async function DELETE(req: NextRequest) {
+  const denied = guard(req);
+  if (denied) return denied;
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return apiErr("شناسه مسیر الزامی است.");
+
+  try {
+    const row = await db.track.findUnique({ where: { id } });
+    if (!row) return apiErr("مسیر مورد نظر یافت نشد.", 404);
+    await db.track.delete({ where: { id } });
+
+    let fileRemoved = false;
+    const fsPath = fsPathForUrl(row.fileUrl);
+    if (fsPath) {
+      try {
+        await unlink(fsPath);
+        fileRemoved = true;
+      } catch {
+        fileRemoved = false;
+      }
+    }
+
+    await logAudit("مدیر", "delete", "مسیر", id, `«${row.name}»${fileRemoved ? " (فایل حذف شد)" : ""}`);
+    return NextResponse.json({ ok: true, fileRemoved });
+  } catch (e) {
+    return dbError(e);
+  }
+}

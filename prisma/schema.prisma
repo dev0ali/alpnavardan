@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Program {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  title            String
+  peakName         String
+  category         String
+  province         String
+  difficulty       String
+  status           String
+  durationDays     Int
+  nights           Int
+  maxAlt           Int
+  priceMember      Int
+  priceGuest       Int
+  startDateLabel   String
+  endDateLabel     String
+  startISO         String
+  endISO           String   @default("")
+  regDeadlineLabel String
+  capacity         Int
+  booked           Int
+  rating           Float
+  reviewsCount     Int
+  image            String
+  summary          String
+  description      String
+  itinerary        String
+  meals            String
+  gear             String
+  faq              String
+  includes         String
+  excludes         String
+  guide            String
+  departureTime    String   @default("")
+  trackSlug        String   @default("")
+  featured         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+}
+
+model Peak {
+  id            String @id @default(cuid())
+  name          String
+  height        Int
+  province      String
+  range         String
+  difficulty    String
+  status        String
+  bestSeason    String
+  image         String
+  description   String
+  mapX          Float
+  mapY          Float
+  lat           Float  @default(0)
+  lng           Float  @default(0)
+  programsCount Int
+  route         String @default("[]")
+  trackSlug     String @default("")
+  simorgh       Boolean @default(false)
+}
+
+/** امتیاز کاربران لاگین‌شده به برنامه‌ها و گزارش‌ها (B6). */
+model Rating {
+  id        String   @id @default(cuid())
+  kind      String
+  slug      String
+  userName  String
+  value     Int
+  createdAt DateTime @default(now())
+
+  @@unique([kind, slug, userName])
+}
+
+model Article {
+  slug           String  @id
+  title          String
+  excerpt        String
+  content        String
+  cover          String
+  category       String
+  level          String
+  author         String
+  authorRole     String
+  readTime       Int
+  publishedLabel String
+  publishedISO   String
+  views          Int
+  tags           String
+  kind           String   @default("مقاله")
+}
+
+model Report {
+  id            String @id @default(cuid())
+  slug          String @unique
+  title         String
+  excerpt       String
+  cover         String
+  author        String
+  authorRole    String
+  dateLabel     String
+  dateISO       String
+  programTitle  String
+  difficulty    String
+  durationLabel String
+  content       String
+  stats         String
+  images        String
+  type          String   @default("کوهنوردی")
+  likes         Int
+  trackSlug     String   @default("")
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  reportSlug  String   @default("")
+  articleSlug String?
+  name        String
+  body        String
+  dateLabel   String
+  createdAt   DateTime @default(now())
+}
+
+model GalleryImage {
+  id           String  @id @default(cuid())
+  url          String
+  title        String
+  dateLabel    String
+  location     String
+  peak         String
+  photographer String
+  category     String
+  tall         Boolean @default(false)
+  alt          String  @default("")
+  caption      String  @default("")
+  description  String  @default("")
+  folder       String  @default("عمومی")
+  tags         String  @default("[]")
+}
+
+model Testimonial {
+  id           String @id @default(cuid())
+  name         String
+  role         String
+  content      String
+  rating       Int
+  programLabel String
+  initials     String
+}
+
+model Booking {
+  id           String    @id @default(cuid())
+  programSlug  String
+  fullName     String
+  phone        String
+  email        String
+  guests       Int       @default(1)
+  note         String
+  trackingCode String
+  status       String    @default("تاییدشده")
+  cancelledAt  DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model Member {
+  id           String   @id @default(cuid())
+  fullName     String
+  nationalId   String
+  birthLabel   String
+  phone        String
+  email        String
+  plan         String
+  city         String
+  experience   String
+  trackingCode String
+  createdAt    DateTime @default(now())
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String
+  subject   String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model TeamMember {
+  id        String  @id @default(cuid())
+  name      String
+  role      String
+  bio       String  @default("")
+  image     String  @default("")
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now())
+}
+
+model Track {
+  id             String   @id @default(cuid())
+  name           String
+  description    String   @default("")
+  color          String   @default("#d9364c")
+  width          Int      @default(4)
+  opacity        Float    @default(0.9)
+  distanceKm     Float    @default(0)
+  minElevation   Int      @default(0)
+  maxElevation   Int      @default(0)
+  elevationGain  Int      @default(0)
+  elevationLoss  Int      @default(0)
+  startElevation Int      @default(0)
+  endElevation   Int      @default(0)
+  durationMin    Int      @default(0)
+  pointsCount    Int      @default(0)
+  pointsJson     String
+  waypointsJson  String   @default("[]")
+  originalName   String   @default("")
+  fileType       String   @default("")
+  fileUrl        String   @default("")
+  peakName       String   @default("")
+  programSlug    String   @default("")
+  reportSlug     String   @default("")
+  published      Boolean  @default(true)
+  featured       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  entity    String
+  entityId  String   @default("")
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+}

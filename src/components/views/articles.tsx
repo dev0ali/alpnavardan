@@ -1,0 +1,347 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Flame, ThumbsUp, ThumbsDown, Send, Loader2, MessagesSquare } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { InitialsAvatar } from "@/components/site/ui-bits";
+import { ArticleCard } from "@/components/site/cards";
+import { RichHtml } from "@/components/site/rich-html";
+import { SectionHeaderlessHero } from "./view-helpers";
+import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
+import { faNumber, toFa } from "@/lib/fa";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { useRecent } from "@/lib/recent";
+import { useReading } from "@/lib/reading";
+import { useUi } from "@/lib/store";
+import type { Article, CommentItem } from "@/lib/types";
+
+const TABS = ["همه", "مبتدی", "متوسط", "حرفه‌ای", "تجهیزات", "ایمنی", "تغذیه", "آب و هوا"];
+
+interface Payload {
+  items: Article[];
+  popular: Article[];
+}
+
+export function ArticlesListView() {
+  const [tab, setTab] = useState("همه");
+  const { data, isLoading } = useQuery({
+    queryKey: ["articles", tab],
+    queryFn: () => fetch(`/api/articles?tab=${encodeURIComponent(tab)}`).then((r) => r.json() as Promise<Payload>),
+  });
+
+  const items = data?.items ?? [];
+  const [featured, ...rest] = items;
+
+  return (
+    <div className="animate-in-fa">
+      <SectionHeaderlessHero title="مقالات آموزشی" subtitle="دانش کوهستان، پیش از پا گذاشتن بر مسیر" imageKey="articlesHero" />
+
+      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
+        {/* Tabs */}
+        <div className="flex gap-1 border-b border-line overflow-x-auto no-scrollbar mb-8" role="tablist" aria-label="دسته‌بندی مقالات">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={cn(
+                "relative px-4 py-2.5 text-[15px] font-medium whitespace-nowrap transition-colors",
+                tab === t ? "text-forest-ink font-bold" : "text-smoke hover:text-ink"
+              )}
+            >
+              {t}
+              {tab === t && <span className="absolute bottom-0 right-2 left-2 h-[3px] rounded-full bg-forest" />}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-8 items-start">
+          {/* Main */}
+          <div className="min-w-0 space-y-6">
+            {isLoading ? (
+              <GridSkeleton count={4} />
+            ) : items.length === 0 ? (
+              <EmptyState
+                title="مقاله‌ای یافت نشد"
+                text="از سربرگ‌های دیگر استفاده کنید یا همه مقالات را ببینید."
+                actionLabel="مشاهده همه"
+                onAction={() => setTab("همه")}
+              />
+            ) : (
+              <>
+                {tab === "همه" && featured && <ArticleCard article={featured} featured />}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {(tab === "همه" ? rest : items).map((a) => (
+                    <ArticleCard key={a.slug} article={a} />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Sidebar: پربازدیدترین */}
+          <aside className="bg-card rounded-2xl border border-line shadow-card p-5 lg:sticky lg:top-36">
+            <h3 className="font-bold text-forest-ink flex items-center gap-2 mb-4">
+              <Flame className="size-5 text-sun" />
+              پربازدیدترین
+            </h3>
+            <ol className="space-y-4">
+              {(data?.popular ?? []).map((a, i) => (
+                <li key={a.slug}>
+                  <a href={`/articles/${a.slug}`} className="group flex items-start gap-3">
+                    <span className="font-display text-2xl text-sun leading-none w-7 shrink-0 text-center pt-0.5">
+                      {toFa(i + 1)}
+                    </span>
+                    <div>
+                      <h4 className="text-sm font-bold leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
+                        {a.title}
+                      </h4>
+                      <span className="text-xs text-smoke mt-1 block">{faNumber(a.views)} بازدید</span>
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Article detail ── */
+export function ArticleDetailView({ slug }: { slug: string }) {
+  const [feedback, setFeedback] = useState<"yes" | "no" | null>(null);
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({
+    queryKey: ["article", slug],
+    queryFn: () => fetch(`/api/articles/${slug}`).then((r) => r.json() as Promise<{ article: Article; related: Article[] }>),
+  });
+  const recordRecent = useRecent((s) => s.record);
+  const user = useUi((s) => s.user);
+  const recordArticleRead = useReading((s) => s.recordArticle);
+
+  // Remember this article in the visitor's «بازدیدهای اخیر» trail + reading badges.
+  useEffect(() => {
+    if (data?.article) {
+      recordRecent({
+        kind: "article",
+        slug: data.article.slug,
+        title: data.article.title,
+        image: data.article.cover,
+        meta: `${data.article.category} · ${toFa(data.article.readTime)} دقیقه مطالعه`,
+      });
+      recordArticleRead(data.article.slug);
+    }
+  }, [data, recordRecent, recordArticleRead]);
+
+  // دیدگاه‌های مقاله — same live-posting pattern as trip reports
+  const { data: commentsData } = useQuery({
+    queryKey: ["article-comments", slug],
+    queryFn: () => fetch(`/api/articles/${slug}/comments`).then((r) => r.json() as Promise<{ comments: CommentItem[] }>),
+  });
+  const comments = commentsData?.comments ?? [];
+  const [name, setName] = useState("");
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const submitComment = async (e?: React.MouseEvent) => {
+    if (e && !useUi.getState().requireAuth(e, "ثبت دیدگاه")) return;
+    if (!name.trim() || body.trim().length < 5) {
+      toast.error("نام و متن دیدگاه (حداقل ۵ نویسه) را وارد کنید.");
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await fetch(`/api/articles/${slug}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, body }),
+      });
+      const out = await res.json();
+      if (out.ok) {
+        toast.success("دیدگاه شما ثبت شد؛ سپاس از همراهی شما.");
+        setName("");
+        setBody("");
+        qc.invalidateQueries({ queryKey: ["article-comments", slug] });
+      } else {
+        toast.error(out.error ?? "ثبت دیدگاه انجام نشد.");
+      }
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-4 py-16 space-y-4">
+        <div className="h-9 w-2/3 rounded skeleton-fa" />
+        <div className="aspect-[16/7] rounded-2xl skeleton-fa" />
+        <div className="h-64 rounded-2xl skeleton-fa" />
+      </div>
+    );
+  }
+  if (!data?.article) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-4 py-24 text-center">
+        <h1 className="text-2xl text-forest-ink">مقاله یافت نشد</h1>
+        <a href="/articles" className="text-forest-ink underline underline-offset-4 mt-4 inline-block">بازگشت به مقالات</a>
+      </div>
+    );
+  }
+
+  const a = data.article;
+
+  return (
+    <div className="animate-in-fa">
+      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-5 pb-2">
+        <nav aria-label="مسیر صفحه" className="flex items-center gap-1 text-sm text-smoke">
+          <a href="/" className="hover:text-forest-ink">خانه</a>
+          <span className="opacity-50">‹</span>
+          <a href="/articles" className="hover:text-forest-ink">مقالات</a>
+          <span className="opacity-50">‹</span>
+          <span className="font-medium text-forest-ink">{a.title}</span>
+        </nav>
+      </div>
+
+      <header className="mx-auto max-w-[820px] px-4 md:px-6 pt-4 text-center">
+        <div className="flex items-center justify-center gap-2 mb-3">
+          <span className="rounded-full bg-forest-tint text-forest-ink px-3 py-1 text-xs font-bold">{a.category}</span>
+          <span className="text-xs text-smoke">{a.level}</span>
+        </div>
+        <h1 className="text-[28px] md:text-[38px] text-forest-ink leading-snug">{a.title}</h1>
+        <p className="text-sm text-smoke mt-3 flex flex-wrap items-center justify-center gap-x-2.5">
+          <b className="text-ink">{a.author}</b>
+          <span className="opacity-40">|</span>
+          {a.authorRole}
+          <span className="opacity-40">|</span>
+          {a.publishedLabel}
+          <span className="opacity-40">|</span>
+          {toFa(a.readTime)} دقیقه مطالعه
+        </p>
+      </header>
+
+      <div className="mx-auto max-w-[1100px] px-4 md:px-6 mt-8">
+        <div className="relative aspect-[16/7] rounded-2xl overflow-hidden shadow-card">
+          <img src={a.cover} alt={a.title} className="absolute inset-0 w-full h-full object-cover" />
+        </div>
+      </div>
+
+      {/* Body — rich HTML از ادیتور یا رندر سازگارِ متن سادهٔ قدیمی */}
+      <RichHtml
+        html={a.content}
+        className="mx-auto max-w-[720px] px-4 md:px-6 mt-10 text-[15.5px] leading-9 text-ink/90 text-right"
+        plainClassName="mx-auto max-w-[720px] px-4 md:px-6 mt-10 space-y-5 text-[15.5px] leading-9 text-ink/90 text-right"
+      />
+
+      {/* Tags */}
+      <div className="mx-auto max-w-[720px] px-4 md:px-6 mt-8 flex flex-wrap gap-2">
+        {a.tags.map((t) => (
+          <span key={t} className="rounded-full bg-sand text-ink/75 px-3.5 py-1 text-[13px]">
+            #{t}
+          </span>
+        ))}
+      </div>
+
+      {/* Feedback widget */}
+      <div className="mx-auto max-w-[720px] px-4 md:px-6 mt-8">
+        <div className="bg-card rounded-2xl border border-line p-5 text-center">
+          <p className="font-bold text-[15px]">آیا این مقاله برای شما مفید بود؟</p>
+          <div className="flex items-center justify-center gap-3 mt-4">
+            <button
+              onClick={() => {
+                setFeedback("yes");
+                toast.success("سپاس از بازخورد شما!");
+              }}
+              className={cn(
+                "inline-flex items-center gap-2 h-11 px-6 rounded-xl border font-bold text-sm transition-colors",
+                feedback === "yes" ? "bg-ok-tint border-ok/40 text-ok" : "border-line hover:border-ok hover:text-ok"
+              )}
+            >
+              <ThumbsUp className="size-4" />
+              بله
+            </button>
+            <button
+              onClick={() => {
+                setFeedback("no");
+                toast.success("نظر شما ثبت شد؛ محتوای مقالات را بهبود می‌دهیم.");
+              }}
+              className={cn(
+                "inline-flex items-center gap-2 h-11 px-6 rounded-xl border font-bold text-sm transition-colors",
+                feedback === "no" ? "bg-bad-tint border-bad/40 text-bad" : "border-line hover:border-bad hover:text-bad"
+              )}
+            >
+              <ThumbsDown className="size-4" />
+              خیر
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Comments (دیدگاه‌ها) */}
+      <div className="mx-auto max-w-[820px] px-4 md:px-6 mt-12">
+        <h2 className="text-2xl text-forest-ink mb-5 flex items-center gap-2">
+          <MessagesSquare className="size-5 text-sun" />
+          دیدگاه‌ها ({toFa(comments.length)})
+        </h2>
+        <div className="space-y-3 mb-6">
+          {comments.length === 0 && (
+            <p className="text-smoke text-sm bg-card border border-dashed border-line rounded-xl p-5 text-center">
+              هنوز دیدگاهی ثبت نشده؛ نخستین نفر باشید.
+            </p>
+          )}
+          {comments.map((c) => (
+            <div key={c.id} className="bg-card rounded-xl border border-line p-4 flex gap-3">
+              <InitialsAvatar name={c.name} size={40} />
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <b className="text-sm">{c.name}</b>
+                  <span className="text-xs text-smoke">{c.dateLabel}</span>
+                </div>
+                <p className="text-sm leading-7 mt-1 text-ink/85">{c.body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="bg-card rounded-2xl border border-line p-5">
+          <h3 className="font-bold mb-3">دیدگاه خود را بنویسید...</h3>
+          {user ? (
+            <div className="grid sm:grid-cols-[220px_1fr] gap-3">
+              <Input value={name || user.name} onChange={(e) => setName(e.target.value)} placeholder="نام شما" className="h-11 bg-sand/60" aria-label="نام شما" readOnly tabIndex={-1} />
+              <div className="flex gap-2">
+                <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="متن دیدگاه…" className="min-h-11 h-11 py-2.5 resize-none" aria-label="متن دیدگاه" />
+                <Button onClick={(e) => submitComment(e)} disabled={sending} className="h-11 px-5 bg-forest hover:bg-forest-deep shrink-0" aria-label="ارسال دیدگاه">
+                  {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={(e) => useUi.getState().requireAuth(e, "ثبت دیدگاه")}
+              className="w-full rounded-xl border border-dashed border-forest/35 bg-forest-tint/50 hover:bg-forest-tint transition-colors p-4 text-center text-sm font-bold text-forest-ink"
+            >
+              برای ثبت دیدگاه، ابتدا وارد حساب خود شوید
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Related */}
+      <div className="mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
+        <h2 className="text-2xl text-forest-ink mb-5">مقالات مرتبط</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {data.related.map((rel) => (
+            <ArticleCard key={rel.slug} article={rel} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

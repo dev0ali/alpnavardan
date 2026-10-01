@@ -1,0 +1,294 @@
+"use client";
+
+import { type ComponentType, type ReactNode } from "react";
+import { Loader2, Trash2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+/* ── Shared admin form widgets — one visual language for every editor ── */
+
+/** Labeled field wrapper (vertical). */
+export function Field({
+  label,
+  hint,
+  children,
+  className = "",
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`space-y-1.5 ${className}`}>
+      <Label className="text-xs font-bold text-forest-ink">{label}</Label>
+      {children}
+      {hint ? <p className="text-[11px] leading-5 text-smoke">{hint}</p> : null}
+    </div>
+  );
+}
+
+/** Labeled text input. */
+export function TextField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  hint,
+  className,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  hint?: string;
+  className?: string;
+  type?: string;
+}) {
+  return (
+    <Field label={label} hint={hint} className={className}>
+      <Input
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </Field>
+  );
+}
+
+/** Labeled number input (LTR digits inside, RTL label outside). */
+export function NumField({
+  label,
+  value,
+  onChange,
+  hint,
+  className,
+  placeholder,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  hint?: string;
+  className?: string;
+  placeholder?: string;
+}) {
+  return (
+    <Field label={label} hint={hint} className={className}>
+      <Input
+        type="number"
+        dir="ltr"
+        className="text-left"
+        value={Number.isFinite(value) ? value : 0}
+        placeholder={placeholder}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          onChange(Number.isFinite(n) ? n : 0);
+        }}
+      />
+    </Field>
+  );
+}
+
+/** Labeled Select dropdown (Persian option values). */
+export function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder = "انتخاب کنید",
+  className,
+  hint,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: readonly string[];
+  placeholder?: string;
+  className?: string;
+  hint?: string;
+}) {
+  return (
+    <Field label={label} hint={hint} className={className}>
+      <Select value={value || undefined} onValueChange={onChange} dir="rtl">
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o} value={o}>
+              {o}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+/** Titled section card used inside the big editors. */
+export function SectionCard({
+  title,
+  desc,
+  icon: Icon,
+  children,
+  className = "",
+}: {
+  title: string;
+  desc?: string;
+  icon?: ComponentType<{ className?: string }>;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`rounded-2xl border border-line bg-sand/60 p-4 ${className}`}>
+      <div className="mb-3 flex items-center gap-2.5">
+        {Icon ? (
+          <span className="flex size-8 items-center justify-center rounded-lg bg-forest-tint text-forest-ink">
+            <Icon className="size-4" />
+          </span>
+        ) : null}
+        <div>
+          <h4 className="text-sm font-bold text-forest-ink">{title}</h4>
+          {desc ? <p className="text-[11px] leading-4 text-smoke">{desc}</p> : null}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Bordered row shell for dynamic list editors. */
+export function RowShell({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`rounded-xl border border-line bg-card p-3 shadow-card ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Small square icon button (reorder / add / remove in dynamic rows). */
+export function MiniIconBtn({
+  icon: Icon,
+  title,
+  onClick,
+  disabled,
+  tone = "neutral",
+}: {
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: "neutral" | "danger" | "accent";
+}) {
+  const tones = {
+    neutral: "text-smoke hover:bg-forest-tint hover:text-forest-ink",
+    danger: "text-bad hover:bg-bad-tint hover:text-bad",
+    accent: "text-forest-ink hover:bg-forest-tint",
+  } as const;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      title={title}
+      aria-label={title}
+      disabled={disabled}
+      onClick={onClick}
+      className={`size-8 shrink-0 rounded-lg ${tones[tone]}`}
+    >
+      <Icon className="size-4" />
+    </Button>
+  );
+}
+
+/** Trash button with an RTL confirm dialog. */
+export function DeleteButton({
+  onConfirm,
+  message = "این رکورد برای همیشه حذف می‌شود. مطمئنید؟",
+  title = "حذف",
+}: {
+  onConfirm: () => void;
+  message?: string;
+  title?: string;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          title={title}
+          aria-label={title}
+          className="size-8 shrink-0 rounded-lg text-bad hover:bg-bad-tint hover:text-bad"
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="text-forest-ink">تایید حذف</AlertDialogTitle>
+          <AlertDialogDescription>{message}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>انصراف</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={onConfirm}
+            className="bg-bad text-white hover:bg-bad/90"
+          >
+            بله، حذف کن
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Centered spinner while a section loads its data. */
+export function AdminLoading({ label = "در حال بارگذاری…" }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-16 text-smoke" role="status">
+      <Loader2 className="size-5 animate-spin text-forest" />
+      <span className="text-sm">{label}</span>
+    </div>
+  );
+}
+
+/** Empty-state hint for lists without rows. */
+export function EmptyHint({
+  icon: Icon,
+  title,
+  desc,
+}: {
+  icon?: ComponentType<{ className?: string }>;
+  title: string;
+  desc?: string;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-14 text-center">
+      {Icon ? <Icon className="size-10 text-smoke/60" /> : null}
+      <p className="text-sm font-bold text-forest-ink">{title}</p>
+      {desc ? <p className="max-w-sm text-xs leading-6 text-smoke">{desc}</p> : null}
+    </div>
+  );
+}

@@ -1,0 +1,643 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { Maximize, Minus, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/**
+ * TrackMapView — real slippy map (OpenStreetMap raster tiles) under the GPS
+ * track polyline. Shared by the public TrackView (wikiloc-style sync) and the
+ * admin tracks editor (click-on-map waypoint placement).
+ *
+ * - Web-Mercator projection, integer zoom levels, screen-space rendering:
+ *   every commit projects vertices to viewport pixels; panning translates the
+ *   layer via CSS transform (no re-render), releasing commits the new center.
+ * - Wheel/±/double-click zoom (wheel is non-passive + preventDefault so the
+ *   page never scrolls over the map). Visible tiles capped at 60, keyed <img>
+ *   nodes are reused, onerror just hides the tile (graceful, no retry storm).
+ * - Start «شروع» (green) and end «پایان/قله» (dark-red) markers + waypoints are
+ *   constant-pixel HTML overlays — RTL never mirrors the math (dir="ltr" root).
+ */
+
+export interface TrackMapPoint {
+  lat: number;
+  lng: number;
+  ele?: number;
+}
+
+export interface TrackMapWaypoint {
+  lat: number;
+  lng: number;
+  name: string;
+  type?: string;
+  ele?: number;
+}
+
+export interface TrackMapClickInfo {
+  lat: number;
+  lng: number;
+  /** index into the ORIGINAL `points` array of the snapped vertex */
+  index: number;
+  /** true when the click was close enough to the line to feel "on the track" */
+  near: boolean;
+}
+
+/* ── shared geo helpers (track-view.tsx + admin tracks editor reuse these) ── */
+
+export const R_EARTH = 6371000;
+
+const toRad = (d: number) => (d * Math.PI) / 180;
+
+export function haversineM(a: TrackMapPoint, b: TrackMapPoint): number {
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+/** Elevation at every point (fallback for missing values). */
+export function elevationArray(points: TrackMapPoint[], fallback: number): number[] {
+  return points.map((p) => (typeof p.ele === "number" ? p.ele : fallback || 0));
+}
+
+/** Cumulative haversine distance (km) per point — index-aligned. */
+export function cumulativeKm(points: TrackMapPoint[]): number[] {
+  const cum: number[] = [0];
+  for (let i = 1; i < points.length; i++) {
+    cum.push(cum[i - 1] + haversineM(points[i - 1], points[i]) / 1000);
+  }
+  return cum;
+}
+
+/**
+ * Wikiloc orientation — «شروع از چپ، قله در راست». If the file was recorded
+ * from the summit down (the max-elevation point sits in the first 45٪ of the
+ * distance and the end is clearly lower), flip the display order so the
+ * profile ascends from the trailhead (left) to the summit (right).
+ */
+export function orientAscend(points: TrackMapPoint[]): TrackMapPoint[] {
+  const n = points.length;
+  if (n < 10 || points.some((p) => typeof p.ele !== "number")) return points;
+  const eles = elevationArray(points, 0);
+  const cumM: number[] = [0];
+  for (let i = 1; i < n; i++) cumM.push(cumM[i - 1] + haversineM(points[i - 1], points[i]));
+  const total = cumM[n - 1];
+  if (total <= 0) return points;
+  let maxIdx = 0;
+  for (let i = 1; i < n; i++) if (eles[i] > eles[maxIdx]) maxIdx = i;
+  const frac = cumM[maxIdx] / total;
+  const endsLower = eles[n - 1] < eles[maxIdx] - 30;
+  return frac < 0.45 && endsLower ? [...points].reverse() : points;
+}
+
+/** Does the track END at (or very near) its highest point? → label «قله». */
+export function summitAtEndOf(points: TrackMapPoint[]): boolean {
+  const n = points.length;
+  if (n === 0) return false;
+  const eles = elevationArray(points, typeof points[0]?.ele === "number" ? (points[0].ele as number) : 0);
+  const eMax = Math.max(...eles);
+  return eles[n - 1] >= eMax - 25;
+}
+
+/* ── Web-Mercator tile math ── */
+
+const TILE = 256;
+const MIN_Z = 3;
+const MAX_Z = 17;
+const MAX_VERTS = 1000; // polyline vertices rendered
+const MAX_HITS = 700; // hover/snap candidates sampled from the vertices
+const MAX_TILES = 60; // hard cap of visible tile <img> nodes
+const HOVER_PX = 26; // pointer→line distance for the wikiloc hover
+const SNAP_PX = 48; // admin click→line distance for waypoint placement
+
+const lngToWorldX = (lng: number, z: number) => ((lng + 180) / 360) * TILE * 2 ** z;
+const worldXToLng = (x: number, z: number) => (x / (TILE * 2 ** z)) * 360 - 180;
+const latToWorldY = (lat: number, z: number) => {
+  const s = Math.sin(toRad(Math.max(-85.05112878, Math.min(85.05112878, lat))));
+  return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * 2 ** z;
+};
+const worldYToLat = (y: number, z: number) => {
+  const n = Math.PI - (2 * Math.PI * y) / (TILE * 2 ** z);
+  return (180 / Math.PI) * Math.atan((Math.exp(n) - Math.exp(-n)) / 2);
+};
+const clampLat = (lat: number) => Math.max(-85, Math.min(85, lat));
+
+function fitView(
+  pts: TrackMapPoint[],
+  wps: TrackMapWaypoint[],
+  w: number,
+  h: number
+): { z: number; lat: number; lng: number } | null {
+  let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+  for (const p of pts) {
+    if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lng)) continue;
+    minLat = Math.min(minLat, p.lat); maxLat = Math.max(maxLat, p.lat);
+    minLng = Math.min(minLng, p.lng); maxLng = Math.max(maxLng, p.lng);
+  }
+  for (const wp of wps) {
+    if (!Number.isFinite(wp?.lat) || !Number.isFinite(wp?.lng)) continue;
+    minLat = Math.min(minLat, wp.lat); maxLat = Math.max(maxLat, wp.lat);
+    minLng = Math.min(minLng, wp.lng); maxLng = Math.max(maxLng, wp.lng);
+  }
+  if (!Number.isFinite(minLat) || !Number.isFinite(minLng)) return null;
+  const pad = 72;
+  let z = MAX_Z;
+  for (; z > MIN_Z; z--) {
+    const ww = lngToWorldX(maxLng, z) - lngToWorldX(minLng, z);
+    const wh = latToWorldY(minLat, z) - latToWorldY(maxLat, z);
+    if (ww <= w - pad * 2 && wh <= h - pad * 2) break;
+  }
+  const cx = (lngToWorldX(minLng, z) + lngToWorldX(maxLng, z)) / 2;
+  const cy = (latToWorldY(minLat, z) + latToWorldY(maxLat, z)) / 2;
+  return { z, lat: clampLat(worldYToLat(cy, z)), lng: worldXToLng(cx, z) };
+}
+
+interface TrackMapViewProps {
+  /** ordered polyline vertices (already display-oriented by the caller) */
+  points: TrackMapPoint[];
+  waypoints?: TrackMapWaypoint[];
+  color?: string;
+  lineWidth?: number;
+  opacity?: number;
+  name?: string;
+  /** map height in px (constant — the map does not scale with page width) */
+  height?: number;
+  startLabel?: string;
+  /** «auto» → «قله» when the displayed track ends at its summit, else «پایان» */
+  endLabel?: string;
+  /** controlled wikiloc hover (index into `points`) */
+  hoveredIndex?: number | null;
+  onHoverIndex?: (i: number | null) => void;
+  /** content of the elevation chip following the hover marker */
+  hoverLabel?: (index: number) => ReactNode;
+  showWaypointLabels?: boolean;
+  /** admin click-to-add mode (crosshair cursor + snap callback) */
+  addMode?: boolean;
+  onTrackClick?: (info: TrackMapClickInfo) => void;
+  onWaypointClick?: (index: number) => void;
+  selectedWaypoint?: number | null;
+  className?: string;
+}
+
+export function TrackMapView({
+  points,
+  waypoints,
+  color = "#d9364c",
+  lineWidth = 5.6,
+  opacity = 0.9,
+  name = "نقشهٔ مسیر",
+  height = 380,
+  startLabel = "شروع",
+  endLabel = "auto",
+  hoveredIndex = null,
+  onHoverIndex,
+  hoverLabel,
+  showWaypointLabels = false,
+  addMode = false,
+  onTrackClick,
+  onWaypointClick,
+  selectedWaypoint = null,
+  className,
+}: TrackMapViewProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [userView, setUserView] = useState<{ z: number; lat: number; lng: number } | null>(null);
+  const zoomAccum = useRef(0);
+  const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const lastAddRef = useRef(0);
+
+  /* measure the container (fixed-height box, width from layout) */
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      const w = Math.max(120, Math.round(r.width));
+      const h = Math.max(160, Math.round(r.height));
+      setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  /* render vertices — sampled, keeping the index map back to `points` */
+  const sampled = useMemo(() => {
+    const pts: TrackMapPoint[] = [];
+    const idx: number[] = [];
+    const n = points.length;
+    if (n >= 2) {
+      const stride = Math.max(1, Math.ceil(n / MAX_VERTS));
+      for (let i = 0; i < n; i += stride) {
+        const p = points[i];
+        if (Number.isFinite(p?.lat) && Number.isFinite(p?.lng)) {
+          pts.push(p);
+          idx.push(i);
+        }
+      }
+      const last = n - 1;
+      if (idx[idx.length - 1] !== last) {
+        const p = points[last];
+        if (Number.isFinite(p?.lat) && Number.isFinite(p?.lng)) {
+          pts.push(p);
+          idx.push(last);
+        }
+      }
+    }
+    return { pts, idx };
+  }, [points]);
+
+  const wps = useMemo(
+    () => (waypoints ?? []).filter((w) => Number.isFinite(w?.lat) && Number.isFinite(w?.lng)),
+    [waypoints]
+  );
+
+  /* view — derived: the auto-fit for the measured container until the user
+   * pans/zooms (then userView wins; refit clears it back to the fit). */
+  const fitted = useMemo(
+    () => (size.w >= 80 && sampled.pts.length >= 2 ? fitView(sampled.pts, wps, size.w, size.h) : null),
+    [size, sampled, wps]
+  );
+  const view = userView ?? fitted;
+
+  /* projection for the current committed view (screen-space px) */
+  const proj = useMemo(() => {
+    if (!view || size.w === 0 || sampled.pts.length < 2) return null;
+    const { z, lat, lng } = view;
+    const tlx = lngToWorldX(lng, z) - size.w / 2;
+    const tly = latToWorldY(lat, z) - size.h / 2;
+    const n = sampled.pts.length;
+    const xs = new Array<number>(n);
+    const ys = new Array<number>(n);
+    let d = "";
+    for (let i = 0; i < n; i++) {
+      const x = lngToWorldX(sampled.pts[i].lng, z) - tlx;
+      const y = latToWorldY(sampled.pts[i].lat, z) - tly;
+      xs[i] = x;
+      ys[i] = y;
+      d += `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return { z, tlx, tly, xs, ys, d };
+  }, [view, size, sampled]);
+
+  /* tile list — memoized on (zoom, quantized origin) so pans between tile
+   * boundaries do not rebuild it; positions come from the exact origin. */
+  const zq = proj?.z ?? 0;
+  const qx = proj ? Math.round(proj.tlx / 128) : 0;
+  const qy = proj ? Math.round(proj.tly / 128) : 0;
+  const tiles = useMemo(() => {
+    if (!proj) return [];
+    const z = proj.z;
+    const n = 2 ** z;
+    const tlx = Math.round(proj.tlx / 128) * 128;
+    const tly = Math.round(proj.tly / 128) * 128;
+    const x0 = Math.max(0, Math.floor(tlx / TILE) - 1);
+    const x1 = Math.min(n - 1, Math.floor((tlx + size.w) / TILE) + 1);
+    const y0 = Math.max(0, Math.floor(tly / TILE) - 1);
+    const y1 = Math.min(n - 1, Math.floor((tly + size.h) / TILE) + 1);
+    const ccx = (x0 + x1) / 2;
+    const ccy = (y0 + y1) / 2;
+    const list: { tx: number; ty: number; d2: number }[] = [];
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) list.push({ tx, ty, d2: (tx - ccx) ** 2 + (ty - ccy) ** 2 });
+    }
+    list.sort((a, b) => a.d2 - b.d2);
+    return list.slice(0, MAX_TILES).sort((a, b) => a.ty - b.ty || a.tx - b.tx);
+  }, [zq, qx, qy, size.w, size.h]);
+
+  const zoomAt = (clientX: number, clientY: number, dz: number) => {
+    if (!dz || !view || !proj || size.w === 0) return;
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const z0 = view.z;
+    const z1 = Math.min(MAX_Z, Math.max(MIN_Z, z0 + dz));
+    if (z1 === z0) return;
+    const scale = 2 ** (z1 - z0);
+    // keep the point under the cursor fixed while zooming
+    const ncx = (px + proj.tlx) * scale - px + size.w / 2;
+    const ncy = (py + proj.tly) * scale - py + size.h / 2;
+    setUserView({ z: z1, lat: clampLat(worldYToLat(ncy, z1)), lng: worldXToLng(ncx, z1) });
+  };
+
+  const zoomCenter = (dz: number) => {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, dz);
+  };
+
+  const refit = () => {
+    setUserView(fitView(sampled.pts, wps, size.w, size.h));
+  };
+
+  /* wheel zoom — NON-passive + preventDefault: the page must not scroll.
+   * Re-attached each render so the closure always sees the latest view. */
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomAccum.current += -e.deltaY / 100;
+      if (Math.abs(zoomAccum.current) >= 1) {
+        const step = Math.trunc(zoomAccum.current);
+        zoomAccum.current -= step;
+        zoomAt(e.clientX, e.clientY, step);
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  });
+
+  const nearestSampled = (clientX: number, clientY: number) => {
+    if (!proj) return null;
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
+    const { pts, idx } = sampled;
+    const step = Math.max(1, Math.floor(pts.length / MAX_HITS));
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < pts.length; i += step) {
+      const dx = proj.xs[i] - mx;
+      const dy = proj.ys[i] - my;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) return null;
+    return { i: best, index: idx[best], dist: Math.sqrt(bestD) };
+  };
+
+  const setDragTransform = (t: string) => {
+    if (layerRef.current) layerRef.current.style.transform = t;
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    dragRef.current = { x: e.clientX, y: e.clientY, moved: false };
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d) {
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      if (!d.moved && Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+      if (d.moved) setDragTransform(`translate(${dx}px, ${dy}px)`); // smooth CSS pan, no re-render
+      return;
+    }
+    if (onHoverIndex) {
+      const hit = nearestSampled(e.clientX, e.clientY);
+      onHoverIndex(hit && hit.dist <= HOVER_PX ? hit.index : null);
+    }
+  };
+
+  const cancelDrag = () => {
+    dragRef.current = null;
+    setDragTransform("");
+  };
+
+  const finishPointer = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDragTransform("");
+    if (!d) return;
+    if (d.moved) {
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      if (view) {
+        const z = view.z;
+        setUserView({
+          z,
+          lat: clampLat(worldYToLat(latToWorldY(view.lat, z) - dy, z)),
+          lng: worldXToLng(lngToWorldX(view.lng, z) - dx, z),
+        });
+      }
+      return;
+    }
+    // plain click (no drag) — let waypoint markers win, then add-mode / hover
+    const onMarker = (e.target as HTMLElement | null)?.closest?.("[data-wp]");
+    if (onMarker) return;
+    const hit = nearestSampled(e.clientX, e.clientY);
+    if (!hit) return;
+    if (addMode && onTrackClick) {
+      const now = Date.now();
+      if (now - lastAddRef.current > 300) {
+        lastAddRef.current = now;
+        const p = points[hit.index];
+        if (p) onTrackClick({ lat: p.lat, lng: p.lng, index: hit.index, near: hit.dist <= SNAP_PX });
+      }
+    } else if (onHoverIndex) {
+      onHoverIndex(hit.dist <= HOVER_PX ? hit.index : null);
+    }
+  };
+
+  /* hovered marker position — project the exact point for perfect sync */
+  const hoverPt = useMemo(() => {
+    if (hoveredIndex == null || !proj) return null;
+    const p = points[hoveredIndex];
+    if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
+    return {
+      x: lngToWorldX(p.lng, proj.z) - proj.tlx,
+      y: latToWorldY(p.lat, proj.z) - proj.tly,
+    };
+  }, [hoveredIndex, points, proj]);
+
+  const endTxt = endLabel === "auto" ? (summitAtEndOf(sampled.pts) ? "قله" : "پایان") : endLabel;
+
+  const ready = proj && sampled.pts.length >= 2;
+  const pz = proj?.z ?? 0;
+  const tlx = proj?.tlx ?? 0;
+  const tly = proj?.tly ?? 0;
+  const sx = (lng: number) => lngToWorldX(lng, pz) - tlx;
+  const sy = (lat: number) => latToWorldY(lat, pz) - tly;
+
+  return (
+    <div
+      ref={wrapRef}
+      dir="ltr"
+      style={{ height }}
+      className={cn(
+        "relative touch-none select-none overflow-hidden rounded-xl border border-line bg-[var(--map-land-1,#e9edde)]",
+        addMode ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing",
+        className
+      )}
+      aria-label={name}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finishPointer}
+      onPointerCancel={cancelDrag}
+      onPointerLeave={() => {
+        cancelDrag();
+        onHoverIndex?.(null);
+      }}
+      onDoubleClick={addMode ? undefined : (e) => zoomAt(e.clientX, e.clientY, 1)}
+    >
+      {/* tiles + polyline + markers — one layer, panned via CSS transform */}
+      <div ref={layerRef} className="absolute inset-0 will-change-transform">
+        {tiles.map((t) => (
+          <img
+            key={`${zq}/${t.tx}/${t.ty}`}
+            src={`https://tile.openstreetmap.org/${zq}/${t.tx}/${t.ty}.png`}
+            width={TILE}
+            height={TILE}
+            alt=""
+            draggable={false}
+            decoding="async"
+            onError={(e) => {
+              e.currentTarget.style.visibility = "hidden";
+            }}
+            className="pointer-events-none absolute"
+            style={{ left: t.tx * TILE - tlx, top: t.ty * TILE - tly }}
+          />
+        ))}
+
+        {ready ? (
+          <svg
+            width={size.w}
+            height={size.h}
+            className="pointer-events-none absolute left-0 top-0 overflow-visible"
+            aria-hidden="true"
+          >
+            <path
+              d={proj.d}
+              fill="none"
+              stroke={color}
+              strokeWidth={lineWidth}
+              strokeOpacity={opacity}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : null}
+
+        {/* waypoints — constant pixel size, optional tiny labels, clickable */}
+        {ready
+          ? wps.map((w, i) => (
+              <button
+                key={`wp-${i}`}
+                type="button"
+                data-wp
+                title={`${w.name}${w.type ? ` — ${w.type}` : ""}`}
+                aria-label={w.name}
+                aria-pressed={selectedWaypoint === i}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onWaypointClick?.(i);
+                }}
+                className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
+                style={{ left: sx(w.lng), top: sy(w.lat) }}
+              >
+                <span
+                  className={cn(
+                    "block size-[13px] rounded-full border-2 bg-white shadow",
+                    selectedWaypoint === i && "ring-2 ring-[#E8A838] ring-offset-1"
+                  )}
+                  style={{ borderColor: color }}
+                />
+                {showWaypointLabels ? (
+                  <span
+                    dir="rtl"
+                    className="absolute left-1/2 top-0 max-w-40 -translate-x-1/2 -translate-y-full truncate rounded-md border border-line bg-white/90 px-1 py-px text-[9.5px] font-bold leading-4 text-ink shadow-sm"
+                  >
+                    {w.name}
+                  </span>
+                ) : null}
+              </button>
+            ))
+          : null}
+
+        {/* start marker — «شروع» */}
+        {ready ? (
+          <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: sx(sampled.pts[0].lng), top: sy(sampled.pts[0].lat) }}>
+            <span className="block size-4 rounded-full border-[2.5px] border-white shadow" style={{ backgroundColor: "#16a34a" }} />
+            <span dir="rtl" className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[135%] rounded-full px-1.5 py-px text-[10px] font-extrabold leading-4 text-white shadow" style={{ backgroundColor: "#15803d" }}>
+              {startLabel}
+            </span>
+          </div>
+        ) : null}
+
+        {/* end marker — «پایان» or «قله» */}
+        {ready ? (
+          <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: sx(sampled.pts[sampled.pts.length - 1].lng), top: sy(sampled.pts[sampled.pts.length - 1].lat) }}>
+            <span className="block size-4 rounded-full border-[2.5px] border-white shadow" style={{ backgroundColor: "#7f1d1d" }} />
+            <span dir="rtl" className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[135%] rounded-full px-1.5 py-px text-[10px] font-extrabold leading-4 text-white shadow" style={{ backgroundColor: "#991b1b" }}>
+              {endTxt}
+            </span>
+          </div>
+        ) : null}
+
+        {/* wikiloc hover marker + elevation chip (kept on top of everything) */}
+        {hoverPt ? (
+          <>
+            <div className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2" style={{ left: hoverPt.x, top: hoverPt.y }}>
+              <span className="block size-3.5 rounded-full border-2 border-white shadow" style={{ backgroundColor: "#E8A838" }} />
+            </div>
+            {hoverLabel ? (
+              <div
+                dir="rtl"
+                role="status"
+                className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-full border border-line bg-card/95 px-3 py-1 text-[11px] font-bold whitespace-nowrap text-forest-ink shadow-card"
+                style={{ left: hoverPt.x, top: hoverPt.y }}
+              >
+                {hoverLabel(hoveredIndex as number)}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+
+      {/* zoom controls */}
+      <div className="absolute right-2 top-2 z-20 flex flex-col overflow-hidden rounded-lg border border-line bg-card shadow-card">
+        <button type="button" onClick={() => zoomCenter(1)} aria-label="بزرگ‌نمایی نقشه" className="flex size-8 items-center justify-center text-forest-ink transition-colors hover:bg-forest-tint">
+          <Plus className="size-4" />
+        </button>
+        <span className="h-px bg-line" />
+        <button type="button" onClick={() => zoomCenter(-1)} aria-label="کوچک‌نمایی نقشه" className="flex size-8 items-center justify-center text-forest-ink transition-colors hover:bg-forest-tint">
+          <Minus className="size-4" />
+        </button>
+        <span className="h-px bg-line" />
+        <button type="button" onClick={refit} aria-label="نمایش کل مسیر" className="flex size-8 items-center justify-center text-forest-ink transition-colors hover:bg-forest-tint">
+          <Maximize className="size-4" />
+        </button>
+      </div>
+
+      {/* add-mode hint */}
+      {addMode ? (
+        <div dir="rtl" className="absolute left-2 top-2 z-20 rounded-full bg-[#E8A838]/95 px-2.5 py-1 text-[10.5px] font-bold text-ink shadow">
+          روی خط مسیر کلیک کنید
+        </div>
+      ) : null}
+
+      {/* attribution (OSM tile policy) */}
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+        dir="ltr"
+        className="absolute bottom-1 left-1 z-20 rounded bg-white/80 px-1.5 py-0.5 text-[10px] leading-3 text-ink/80 hover:text-ink hover:underline"
+      >
+        © OpenStreetMap
+      </a>
+
+      {!ready ? (
+        <div dir="rtl" className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs text-smoke">
+          {sampled.pts.length < 2 ? "نقاطی برای نمایش روی نقشه نیست." : ""}
+        </div>
+      ) : null}
+    </div>
+  );
+}

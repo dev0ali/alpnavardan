@@ -1,0 +1,15 @@
+{
+  "name": "همراه کوه | باشگاه کوهنوردی و طبیعت‌گردی",
+  "short_name": "همراه کوه",
+  "description": "برنامه‌های صعود قله، اردوهای آموزشی و طبیعت‌گردی با تیمی حرفه‌ای در سراسر ایران.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAFAF7",
+  "theme_color": "#2D5016",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
