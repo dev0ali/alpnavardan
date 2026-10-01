@@ -11,7 +11,6 @@ import {
   Inbox,
   LayoutDashboard,
   Loader2,
-  LogIn,
   LogOut,
   MessageSquare,
   Mountain,
@@ -29,12 +28,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useAuth, logoutEverywhere, type SessionUser } from "@/lib/admin-auth-client";
+import { useAuth, logoutEverywhere } from "@/lib/admin-auth-client";
 import { useUi } from "@/lib/store";
 import { navigate } from "@/hooks/use-hash-route";
-import { ADMIN_EMAIL } from "@/lib/admin-auth";
 import { ROLE_FA, isPanelRole } from "@/lib/roles";
 import { InitialsAvatar } from "@/components/site/ui-bits";
+import { NotFoundView } from "@/components/views/view-helpers";
 import { DashboardSection } from "@/components/views/admin/sections/dashboard";
 import { ProgramsSection } from "@/components/views/admin/sections/programs";
 import { ArticlesSection } from "@/components/views/admin/sections/articles";
@@ -105,48 +104,12 @@ function navForRole(role: string | undefined) {
   return NAV.filter((item) => isPanelRole(role) && (role === "admin" || !ADMIN_ONLY.includes(item.key)));
 }
 
-/** گیت ورود پنل — ورود فقط از صفحه ورود/ثبت‌نام سایت (حساب‌های با نقش پنلی). */
-function PanelGate({ user }: { user: SessionUser | null }) {
-  const openLogin = useUi((s) => s.openLogin);
-  return (
-    <div className="flex min-h-[72vh] items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-card p-7 text-center shadow-card sm:p-9">
-        <div className="relative mx-auto flex size-16 items-center justify-center rounded-2xl bg-forest shadow-card">
-          <Mountain className="size-8 text-white" />
-          <span className="absolute -left-1.5 -top-1.5 size-4 rounded-full bg-sun" aria-hidden />
-        </div>
-        <h1 className="mt-4 font-display text-2xl text-forest-ink">پنل مدیریت آلپ نوردان تهران</h1>
-        {user ? (
-          <>
-            <p className="mt-2 text-sm leading-7 text-smoke">
-              <b className="text-ink">{user.fullName}</b> عزیز، حساب شما دسترسی به پنل مدیریت ندارد.
-              <br />
-              برای دریافت دسترسی با مدیر سایت تماس بگیرید.
-            </p>
-            <Button variant="outline" className="mt-6 gap-2" onClick={() => void logoutEverywhere()}>
-              <LogOut className="size-4" />
-              خروج از حساب
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className="mt-2 text-sm leading-7 text-smoke">
-              ورود به پنل از همان صفحهٔ ورود/ثبت‌نام سایت انجام می‌شود — فقط حساب‌هایی که مدیر برایشان
-              سطح دسترسی پنل تعیین کرده باشد وارد می‌شوند.
-            </p>
-            <Button className="mt-6 h-11 w-full gap-2 text-sm" onClick={() => openLogin()}>
-              <LogIn className="size-4" />
-              ورود با حساب سایت
-            </Button>
-            <p className="mt-4 rounded-xl bg-sand px-3 py-2.5 text-[11px] leading-5 text-smoke" dir="ltr">
-              {ADMIN_EMAIL}
-            </p>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
+/**
+ * گیت پنل — برای هر کسی که با حساب پنلی (مدیر/ویرایشگر) وارد نشده، دقیقاً
+ * همان صفحهٔ ۴۰۴ سایت رندر می‌شود تا وجود و نشانی پنل مدیریت لو نرود.
+ * پس از ورود ادمین از مودال سایت، useAuth به‌روز می‌شود و همین کامپوننت
+ * بی‌درنگ پنل را رندر می‌کند.
+ */
 
 function NavButton({
   item,
@@ -200,7 +163,7 @@ export default function AdminView() {
     );
   }
 
-  if (!user || !isPanelRole(user.role)) return <PanelGate user={user} />;
+  if (!user || !isPanelRole(user.role)) return <NotFoundView />;
 
   const nav = navForRole(user.role);
   const current = nav.find((n) => n.key === section) ?? nav[0];

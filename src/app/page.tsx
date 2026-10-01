@@ -24,6 +24,7 @@ import { FavoritesView } from "@/components/views/favorites";
 import { CompareView } from "@/components/views/compare";
 import { AboutView, ContactView } from "@/components/views/about-contact";
 import { TermsView, PrivacyView } from "@/components/views/terms-privacy";
+import { NotFoundView } from "@/components/views/view-helpers";
 import AdminView from "@/components/views/admin";
 import { navigate } from "@/hooks/use-hash-route";
 
@@ -130,19 +131,7 @@ export default function Page() {
       view = <AdminView />;
       break;
     default:
-      view = (
-        <div className="mx-auto max-w-[1200px] px-4 py-28 text-center">
-          <p className="font-display text-7xl text-forest-ink">۴۰۴</p>
-          <h1 className="text-2xl text-forest-ink mt-3">این مسیر را نیافتیم</h1>
-          <p className="text-smoke mt-2">نشانی واردشده در کوهستان گم شده است.</p>
-          <a
-            href="/"
-            className="inline-block mt-6 rounded-lg bg-forest hover:bg-forest-deep text-white h-12 leading-[3rem] px-8 font-bold transition-colors"
-          >
-            بازگشت به صفحه اصلی
-          </a>
-        </div>
-      );
+      view = <NotFoundView />;
   }
 
   return (
