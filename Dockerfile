@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # ایمیج «سورس‌دار»: کل پروژه + تاریخچه گیت (.git) داخل ایمیج است،
 # طوری که می‌شود داخل کانتینر کد زد، کامیت گرفت و مستقیم به گیت‌هاب push کرد.
 # هیچ رمز/توکنی داخل ایمیج ذخیره نمی‌شود؛ اعتبارنامه موقع اولین push وارد می‌شود
@@ -26,15 +24,28 @@ RUN git config --global user.name  "zxalireza" \
 RUN mkdir -p /root/.ssh \
  && ssh-keyscan -t rsa,ecdsa,ed25519 github.com > /root/.ssh/known_hosts 2>/dev/null || true
 
-ENV NODE_ENV=production \
-    NEXT_TELEMETRY_DISABLED=1 \
+ENV NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    DATABASE_URL=file:/app/db/custom.db
+    DATABASE_URL=file:/app/db/custom.db \
+    NPM_CONFIG_FETCH_RETRIES=8 \
+    NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=20000 \
+    NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000 \
+    NPM_CONFIG_FETCH_TIMEOUT=1200000
 
 # اول فقط فایل‌های وابستگی — لایه npm ci تا وقتی packageها عوض نشوند کش می‌ماند
+# (--include=dev: بیلد Next به پکیج‌های dev مثل tailwindcss/typescript نیاز دارد)
+# باگ npm: لاک‌فایلی که روی ویندوز ساخته می‌شود باینری‌های نیتیو لینوکسی
+# (lightningcss و swc) را ندارد؛ همین‌جا با نسخهٔ دقیق نصب‌شان می‌کنیم.
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --include=dev
+
+# باگ npm: لاک‌فایلی که روی ویندوز ساخته می‌شود باینری‌های نیتیو لینوکسی
+# (lightningcss و swc) را ندارد؛ همین‌جا با نسخهٔ دقیق نصب‌شان می‌کنیم.
+RUN LC_V=$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/lightningcss/package.json","utf8")).version') \
+ && NEXT_V=$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/next/package.json","utf8")).version') \
+ && npm install --no-save "lightningcss-linux-x64-gnu@$LC_V" "@next/swc-linux-x64-gnu@$NEXT_V"
 
 # کل سورس + دیتابیس SQLite + تاریخچه گیت (.git)
 COPY . .
@@ -42,6 +53,9 @@ COPY . .
 # کلاینت Prisma و بیلد پروداکشن (standalone)
 RUN npx prisma generate \
  && npm run build
+
+# فقط بعد از بیلد — تا npm ci پکیج‌های dev را حذف نکند
+ENV NODE_ENV=production
 
 EXPOSE 3000
 

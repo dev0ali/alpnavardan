@@ -11,10 +11,6 @@ services:
       # اگر پورت ۳۰۰۰ ویندوز اشغال بود (مثلاً سرور dev روشن است)،
       # با پورت دیگری بالا بیاور:  WEB_PORT=3001 docker compose up -d
       - "${WEB_PORT:-3000}:3000"
-    environment:
-      # در صورت نیاز به صفحه ادمین، مقدار بده و از کامنت درآور:
-      # - ADMIN_USERNAME=admin
-      # - ADMIN_PASSWORD=changeme
     volumes:
       # دیتابیس SQLite روی volume — با حذف و ساخت دوباره کانتینر، داده‌ها می‌مانند
       - db-data:/app/db
