@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BadgeCheck, Clock3, FileCheck2, FileBadge, RefreshCcw, LogIn, CalendarDays, Mountain, Trophy, Sprout, Award, Crown, QrCode, Medal, Heart, Scale, Backpack, Footprints, UserRound, CalendarX2, Ban, BookOpen, ScrollText, Phone } from "lucide-react";
+import { BadgeCheck, Clock3, FileCheck2, FileBadge, RefreshCcw, LogIn, CalendarDays, Mountain, Trophy, Sprout, Award, Crown, QrCode, Medal, Heart, Scale, Backpack, Footprints, UserRound, CalendarX2, Ban, BookOpen, ScrollText, Phone, Tag } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { AccountSettings } from "@/components/site/account-settings";
 import { TrackingQr } from "@/components/site/qr-code";
 import { SummitCertificateDialog, CertificateDocument, type CertBooking } from "@/components/site/certificate";
 import { useUi } from "@/lib/store";
+import { useAuth } from "@/lib/admin-auth-client";
 import { useWishlist } from "@/lib/wishlist";
 import { useCompare } from "@/lib/compare";
 import { useGear } from "@/lib/gear";
@@ -193,6 +194,7 @@ function AchievementsBoard({ bookingsCount }: { bookingsCount: number }) {
 
 export function ProfileView() {
   const { user, openLogin } = useUi();
+  const session = useAuth((s) => s.user);
   const qc = useQueryClient();
   const { data: bookingsData } = useQuery({
     queryKey: ["bookings", user?.phone],
@@ -270,10 +272,20 @@ export function ProfileView() {
         <div className="flex-1 min-w-[200px]">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-3xl leading-none pt-1.5">{user.name}</h1>
-            <span className="rounded-full bg-sun text-ink-on-sun text-xs font-bold px-3 py-1 inline-flex items-center gap-1.5">
-              <LevelIcon className="size-3.5" />
-              {level.current.name}
-            </span>
+            {session?.label ? (
+              <span
+                className="rounded-full text-xs font-bold px-3 py-1 inline-flex items-center gap-1.5"
+                style={session.labelColor ? { backgroundColor: session.labelColor, color: "#fff" } : undefined}
+              >
+                <Tag className="size-3.5" />
+                {session.label}
+              </span>
+            ) : (
+              <span className="rounded-full bg-sun text-ink-on-sun text-xs font-bold px-3 py-1 inline-flex items-center gap-1.5">
+                <LevelIcon className="size-3.5" />
+                {level.current.name}
+              </span>
+            )}
           </div>
           <p className="text-white/75 text-sm mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
             <span>عضو از دی ۱۴۰۲</span>

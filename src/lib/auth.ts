@@ -31,6 +31,10 @@ export interface SessionUser {
   role: string;
   avatar: string;
   hasPassword: boolean;
+  /** برچسب دلخواه مدیر کنار نام کاربر (خالی = سطح خودکار) */
+  label: string;
+  /** رنگ پس‌زمینهٔ برچسب (hex؛ خالی = پیش‌فرض) */
+  labelColor: string;
 }
 
 /* ── Password hashing (scrypt) ── */
@@ -140,6 +144,8 @@ export async function getSessionUser(req: NextRequest): Promise<SessionUser | nu
       role: "admin",
       avatar: "",
       hasPassword: true,
+      label: "",
+      labelColor: "",
     };
   }
   const member = await db.member.findUnique({ where: { id: session.uid } });
@@ -152,6 +158,8 @@ export async function getSessionUser(req: NextRequest): Promise<SessionUser | nu
     role: member.role,
     avatar: member.avatar,
     hasPassword: member.passwordHash !== "",
+    label: member.label,
+    labelColor: member.labelColor,
   };
 }
 

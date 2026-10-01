@@ -53,6 +53,8 @@ export async function POST(req: NextRequest) {
       role: member.role,
       avatar: member.avatar,
       hasPassword: member.passwordHash !== "",
+      label: member.label,
+      labelColor: member.labelColor,
     },
   });
 }

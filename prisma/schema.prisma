@@ -187,6 +187,12 @@ model Member {
   role         String   @default("member")
   /** عکس پروفایل — dataURL فشرده‌شده سمت کلاینت */
   avatar       String   @default("")
+  /** برچسب دلخواه کنار نام کاربر (جایگزین سطح خودکار وقتی پر باشد) */
+  label        String   @default("")
+  /** رنگ پس‌زمینهٔ برچسب (hex مثل #E8A838؛ خالی = رنگ پیش‌فرض) */
+  labelColor   String   @default("")
+  /** مدارک کاربر — [{id,name,url,ext,dateLabel}] */
+  docsJson     String   @default("[]")
 }
 
 model ContactMessage {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { guardAdmin, auditActor, apiErr, dbError } from "@/lib/admin-helpers";
+import { guardAdmin, auditActor, apiErr, dbError, parseJson } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { getSessionUser, hashPassword } from "@/lib/auth";
@@ -8,6 +8,28 @@ import { PANEL_ROLES, type PanelRole } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
+/* ── انواع ── */
+
+interface UserDoc {
+  id: string;
+  name: string;
+  url: string;
+  ext: string;
+  dateLabel: string;
+}
+
+interface BookingRow {
+  id: string;
+  programSlug: string;
+  programTitle: string;
+  programImage: string;
+  startDateLabel: string;
+  guests: number;
+  trackingCode: string;
+  status: string;
+  createdAt: string;
+}
+
 const SAFE_SELECT = {
   id: true,
   fullName: true,
@@ -15,23 +37,37 @@ const SAFE_SELECT = {
   phone: true,
   role: true,
   avatar: true,
+  label: true,
+  labelColor: true,
+  docsJson: true,
   plan: true,
+  city: true,
+  experience: true,
   trackingCode: true,
   createdAt: true,
   passwordHash: true,
 };
 
-const shape = (m: {
+type MemberRow = {
   id: string; fullName: string; email: string; phone: string; role: string;
-  avatar: string; plan: string; trackingCode: string; createdAt: Date; passwordHash: string;
-}) => ({
+  avatar: string; label: string; labelColor: string; docsJson: string;
+  plan: string; city: string; experience: string; trackingCode: string;
+  createdAt: Date; passwordHash: string;
+};
+
+const shape = (m: MemberRow) => ({
   id: m.id,
   fullName: m.fullName,
   email: m.email,
   phone: m.phone,
   role: m.role,
   avatar: m.avatar,
+  label: m.label,
+  labelColor: m.labelColor,
+  docs: parseJson<UserDoc[]>(m.docsJson, []),
   plan: m.plan,
+  city: m.city,
+  experience: m.experience,
   trackingCode: m.trackingCode,
   createdAt: m.createdAt,
   hasPassword: m.passwordHash !== "",
@@ -40,10 +76,43 @@ const shape = (m: {
 const parseRole = (v: unknown): PanelRole | null =>
   PANEL_ROLES.includes(v as PanelRole) ? (v as PanelRole) : null;
 
-/** GET /api/admin/users — همه حساب‌ها با نقش و وضعیت رمز (فقط مدیر). */
+/** ثبت‌نام‌های کاربر — تطبیق با ایمیل یا موبایل ثبت‌شده در ثبت‌نام‌ها. */
+async function bookingsFor(member: MemberRow): Promise<BookingRow[]> {
+  const ids = [member.phone, member.email].map((v) => v.trim()).filter(Boolean);
+  if (ids.length === 0) return [];
+  const bookings = await db.booking.findMany({
+    where: { OR: ids.flatMap((v) => [{ phone: v }, { email: v }]) },
+    orderBy: { createdAt: "desc" },
+  });
+  const programs = await db.program.findMany({
+    select: { slug: true, title: true, image: true, startDateLabel: true },
+  });
+  const bySlug = new Map(programs.map((p) => [p.slug, p]));
+  return bookings.map((b) => ({
+    id: b.id,
+    programSlug: b.programSlug,
+    programTitle: bySlug.get(b.programSlug)?.title ?? b.programSlug,
+    programImage: bySlug.get(b.programSlug)?.image ?? "",
+    startDateLabel: bySlug.get(b.programSlug)?.startDateLabel ?? "",
+    guests: b.guests,
+    trackingCode: b.trackingCode,
+    status: b.status,
+    createdAt: b.createdAt.toISOString(),
+  }));
+}
+
+/** GET /api/admin/users — فهرست حساب‌ها؛ ?id= → جزئیات یک کاربر با ثبت‌نام‌ها. */
 export async function GET(req: NextRequest) {
   const denied = await guardAdmin(req);
   if (denied) return denied;
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (id) {
+    const member = await db.member.findUnique({ where: { id }, select: SAFE_SELECT });
+    if (!member) return apiErr("کاربر یافت نشد.", 404);
+    return NextResponse.json({ ok: true, item: shape(member), bookings: await bookingsFor(member) });
+  }
+
   const members = await db.member.findMany({ orderBy: { createdAt: "desc" }, select: SAFE_SELECT });
   return NextResponse.json({ items: members.map(shape), total: members.length });
 }
@@ -95,7 +164,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** PUT /api/admin/users — تغییر نقش، نام یا بازنشانی رمز یک حساب. */
+/** PUT /api/admin/users — ویرایش کامل: نام، ایمیل، موبایل، رمز، نقش، آواتار، لیبل و رنگ، مدارک. */
 export async function PUT(req: NextRequest) {
   const denied = await guardAdmin(req);
   if (denied) return denied;
@@ -106,10 +175,43 @@ export async function PUT(req: NextRequest) {
   const id = String(body?.id ?? "");
   if (!id) return apiErr("شناسه کاربر الزامی است.");
 
-  const target = await db.member.findUnique({ where: { id } });
+  const target = await db.member.findUnique({ where: { id }, select: SAFE_SELECT });
   if (!target) return apiErr("کاربر یافت نشد.", 404);
 
   const data: Record<string, unknown> = {};
+  const changes: string[] = [];
+
+  if (body?.fullName !== undefined) {
+    const fullName = String(body.fullName).trim();
+    if (fullName.length < 3) return apiErr("نام و نام خانوادگی را کامل وارد کنید.");
+    if (fullName !== target.fullName) { data.fullName = fullName; changes.push("نام"); }
+  }
+
+  if (body?.email !== undefined) {
+    const email = String(body.email).trim();
+    if (email && !isValidEmail(email)) return apiErr("ایمیل واردشده معتبر نیست.");
+    if (email !== target.email) {
+      if (email) {
+        const dup = await db.member.findFirst({ where: { email, NOT: { id } } });
+        if (dup) return apiErr("ایمیل واردشده متعلق به حساب دیگری است.", 409);
+      }
+      data.email = email;
+      changes.push("ایمیل");
+    }
+  }
+
+  if (body?.phone !== undefined) {
+    const phone = normalizeDigits(String(body.phone)).trim();
+    if (phone && !isValidPhone(phone)) return apiErr("شماره موبایل معتبر نیست (۰۹xxxxxxxxx).");
+    if (phone !== target.phone) {
+      if (phone) {
+        const dup = await db.member.findFirst({ where: { phone, NOT: { id } } });
+        if (dup) return apiErr("شماره موبایل متعلق به حساب دیگری است.", 409);
+      }
+      data.phone = phone;
+      changes.push("موبایل");
+    }
+  }
 
   if (body?.role !== undefined) {
     const role = parseRole(body.role);
@@ -121,31 +223,60 @@ export async function PUT(req: NextRequest) {
       const admins = await db.member.count({ where: { role: "admin" } });
       if (admins <= 1) return apiErr("حداقل یک مدیر باید باقی بماند — ابتدا مدیر دیگری تعیین کنید.");
     }
-    data.role = role;
-  }
-
-  if (body?.fullName !== undefined) {
-    const fullName = String(body.fullName).trim();
-    if (fullName.length < 3) return apiErr("نام و نام خانوادگی را کامل وارد کنید.");
-    data.fullName = fullName;
+    if (role !== target.role) { data.role = role; changes.push(`نقش → ${role}`); }
   }
 
   if (body?.password !== undefined) {
     const password = String(body.password);
-    if (password.length < 6) return apiErr("رمز عبور باید دست‌کم ۶ نویسه باشد.");
-    data.passwordHash = hashPassword(password);
+    if (password.length > 0) {
+      if (password.length < 6) return apiErr("رمز عبور باید دست‌کم ۶ نویسه باشد.");
+      data.passwordHash = hashPassword(password);
+      changes.push("بازنشانی رمز");
+    }
   }
 
-  if (Object.keys(data).length === 0) return apiErr("چیزی برای به‌روزرسانی ارسال نشده است.");
+  if (body?.avatar !== undefined) {
+    const avatar = String(body.avatar);
+    if (avatar !== "" && !avatar.startsWith("data:image/")) return apiErr("آواتار فقط تصویر مجاز است.");
+    if (avatar.length > 300 * 1024) return apiErr("حجم تصویر پروفایل زیاد است.");
+    if (avatar !== target.avatar) { data.avatar = avatar; changes.push("عکس پروفایل"); }
+  }
+
+  if (body?.label !== undefined || body?.labelColor !== undefined) {
+    const label = body?.label !== undefined ? String(body.label).trim().slice(0, 40) : target.label;
+    const labelColor = body?.labelColor !== undefined ? String(body.labelColor).trim() : target.labelColor;
+    const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+    if (labelColor && !hex.test(labelColor)) return apiErr("رنگ برچسب باید کد hex معتبر باشد (مثل #E8A838).");
+    if (label !== target.label || labelColor !== target.labelColor) {
+      data.label = label;
+      data.labelColor = labelColor;
+      changes.push(label ? `برچسب «${label}»` : "حذف برچسب");
+    }
+  }
+
+  if (body?.docs !== undefined) {
+    if (!Array.isArray(body.docs)) return apiErr("ساختار مدارک نامعتبر است.");
+    const docs = body.docs
+      .filter((d): d is Record<string, unknown> => !!d && typeof d === "object")
+      .map((d, i) => ({
+        id: String(d.id ?? `doc-${Date.now()}-${i}`),
+        name: String(d.name ?? "مدرک").slice(0, 60),
+        url: String(d.url ?? ""),
+        ext: String(d.ext ?? "").toLowerCase(),
+        dateLabel: String(d.dateLabel ?? ""),
+      }))
+      .filter((d) => d.url.startsWith("/uploads/docs/"));
+    data.docsJson = JSON.stringify(docs);
+    if (data.docsJson !== target.docsJson) changes.push("مدارک");
+  }
+
+  if (Object.keys(data).length === 0) {
+    return NextResponse.json({ ok: true, item: shape(target), unchanged: true });
+  }
 
   try {
     const member = await db.member.update({ where: { id }, data, select: SAFE_SELECT });
-    const what = [
-      data.role !== undefined ? `نقش → ${data.role}` : "",
-      data.fullName !== undefined ? "نام" : "",
-      data.passwordHash !== undefined ? "بازنشانی رمز" : "",
-    ].filter(Boolean).join("، ");
-    await logAudit(actor, "update", "کاربر", id, `${member.fullName} — ${what}`);
+    await logAudit(actor, "update", "کاربر", id, `${member.fullName} — ${changes.join("، ")}`);
     return NextResponse.json({ ok: true, item: shape(member) });
   } catch (e) {
     return dbError(e);

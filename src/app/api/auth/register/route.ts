@@ -78,6 +78,8 @@ export async function POST(req: NextRequest) {
     role: member.role,
     avatar: member.avatar,
     hasPassword: true,
+    label: member.label,
+    labelColor: member.labelColor,
   };
   const res = NextResponse.json({ ok: true, user });
   res.cookies.set(sessionCookieFor(member));

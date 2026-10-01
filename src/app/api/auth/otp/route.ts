@@ -39,6 +39,8 @@ export async function POST(req: NextRequest) {
     role: member.role,
     avatar: member.avatar,
     hasPassword: false,
+    label: member.label,
+    labelColor: member.labelColor,
   };
   const res = NextResponse.json({ ok: true, user, isPanel: isPanelRole(member.role) });
   res.cookies.set(sessionCookieFor(member));

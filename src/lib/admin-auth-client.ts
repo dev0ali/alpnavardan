@@ -16,6 +16,10 @@ export interface SessionUser {
   role: string;
   avatar: string;
   hasPassword: boolean;
+  /** برچسب دلخواه مدیر کنار نام کاربر (خالی = سطح خودکار) */
+  label: string;
+  /** رنگ پس‌زمینهٔ برچسب (hex؛ خالی = پیش‌فرض) */
+  labelColor: string;
 }
 
 interface AuthState {

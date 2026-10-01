@@ -152,7 +152,10 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 
   const submitComment = async (e?: React.MouseEvent) => {
     if (e && !useUi.getState().requireAuth(e, "ثبت دیدگاه")) return;
-    if (!name.trim() || body.trim().length < 5) {
+    // نام مؤثر — فیلد نام برای کاربر لاگین‌شده فقط‌خواندنی است و نام حساب را
+    // نمایش می‌دهد؛ state فقط وقتی پر می‌شود که کاربر چیزی تایپ کرده باشد.
+    const finalName = name.trim() || user?.name?.trim() || "";
+    if (!finalName || body.trim().length < 5) {
       toast.error("نام و متن دیدگاه (حداقل ۵ نویسه) را وارد کنید.");
       return;
     }
@@ -161,7 +164,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
       const res = await fetch(`/api/articles/${slug}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, body }),
+        body: JSON.stringify({ name: finalName, body }),
       });
       const out = await res.json();
       if (out.ok) {
