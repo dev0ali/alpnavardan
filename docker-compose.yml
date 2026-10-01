@@ -1,0 +1,33 @@
+# اجرای سایت:          docker compose up -d --build
+# ورود به کانتینر:     docker compose exec web bash
+# (داخل کانتینر، /app همان ریپوی کامل با .git است — کامیت و push مستقیم به گیت‌هاب)
+
+services:
+  web:
+    build: .
+    image: alpnavardan:latest
+    container_name: alpnavardan
+    ports:
+      # اگر پورت ۳۰۰۰ ویندوز اشغال بود (مثلاً سرور dev روشن است)،
+      # با پورت دیگری بالا بیاور:  WEB_PORT=3001 docker compose up -d
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      # در صورت نیاز به صفحه ادمین، مقدار بده و از کامنت درآور:
+      # - ADMIN_USERNAME=admin
+      # - ADMIN_PASSWORD=changeme
+    volumes:
+      # دیتابیس SQLite روی volume — با حذف و ساخت دوباره کانتینر، داده‌ها می‌مانند
+      - db-data:/app/db
+      # کانفیگ گیت + توکن ذخیره‌شده گیت‌هاب بین ری‌استارت‌ها حفظ می‌شود
+      - git-home:/root
+      # ── حالت SSH (اختیاری) ──
+      # الان کلید SSH روی این سیستم نداری؛ روش پیش‌فرض همان HTTPS+توکن است.
+      # اگر بعداً کلید ساختید و به گیت‌هاب اضافه شد، خط زیر را از کامنت درآورید و
+      # داخل کانتینر ریموت را عوض کنید:
+      #   git remote set-url origin git@github.com:dev0ali/alpnavardan.git
+      # - "${USERPROFILE}/.ssh:/root/.ssh:ro"
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  git-home:
