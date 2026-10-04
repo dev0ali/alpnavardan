@@ -721,3 +721,5 @@ Work Log:
 Stage Summary:
 - All round-8 requests implemented and browser-verified: tracks now render over a REAL OpenStreetMap map with clear شروع/پایان-قله markers everywhere (program pages, peak pages, reports at compact size); admin track editor places waypoints by clicking the line (no coordinates); peaks-page map no longer scrolls the page; Peak «ویژه» replaced by «قله سیمرغی» flag + badge; peak editor is a wide 4-tab dialog with multi-track attach from the named track list; rich editor menu renamed «المان‌ها» and legacy content now edits WYSIWYG (same as public render); all create/edit dialogs close only via X; calendar colors multi-day trips endISO-accurately with اعزام/بازگشت markers and Mountain/Tent category icons; track selection is required for programs and reports.
 - Open/deferred: RBAC 8-role fine-grained permissions, version history, per-row SEO (master brief); Track.peakName is by-name (renaming a peak does not re-point attached tracks); picking a track already linked to another program re-points its programSlug silently.
+test
+test2
