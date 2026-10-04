@@ -55,6 +55,7 @@ import {
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { adminApi } from "@/components/admin/api";
 import { useAuth } from "@/lib/admin-auth-client";
+import { useUi } from "@/lib/store";
 import { ROLE_FA, type PanelRole } from "@/lib/roles";
 import { toFa } from "@/lib/fa";
 import { fileToAvatarDataUrl } from "@/lib/avatar";
@@ -648,7 +649,19 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
       return;
     }
     setBusy(true);
-    const res = await adminApi("/api/admin/users", {
+    const out = await adminApi<{
+      item: {
+        id: string;
+        fullName: string;
+        email: string;
+        phone: string;
+        role: string;
+        avatar: string;
+        hasPassword: boolean;
+        label: string;
+        labelColor: string;
+      };
+    }>("/api/admin/users", {
       method: "PUT",
       body: {
         id: f.id,
@@ -664,7 +677,22 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
       },
     });
     setBusy(false);
-    if (!res) return;
+    if (!out) return;
+    // ویرایش حساب خودِ مدیر — نشست کلاینت بی‌درنگ تازه شود (لیبل کنار نام پروفایل)
+    if (isMe && out.item) {
+      useAuth.getState().setUser({
+        id: out.item.id,
+        fullName: out.item.fullName,
+        email: out.item.email,
+        phone: out.item.phone,
+        role: out.item.role,
+        avatar: out.item.avatar,
+        hasPassword: out.item.hasPassword,
+        label: out.item.label,
+        labelColor: out.item.labelColor,
+      });
+      useUi.getState().setUser({ name: out.item.fullName, phone: out.item.phone, email: out.item.email || undefined });
+    }
     toast.success("اطلاعات کاربر ذخیره شد.");
     onSaved();
   };
@@ -879,6 +907,9 @@ export function UsersSection() {
           onSaved={() => {
             setEditing(null);
             void qc.invalidateQueries({ queryKey: ["admin-users"] });
+            // برچسب کاربر = نقش سرپرست برنامه — کش‌های عمومی هم تازه شوند
+            void qc.invalidateQueries({ queryKey: ["programs"] });
+            void qc.invalidateQueries({ queryKey: ["bookings"] });
           }}
         />
       ) : null}

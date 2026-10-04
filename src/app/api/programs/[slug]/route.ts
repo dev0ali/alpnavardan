@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { effectiveStatus } from "@/lib/status";
+import { applyGuideLabels } from "@/lib/guide-label";
 
 export const dynamic = "force-dynamic";
 
@@ -32,5 +33,9 @@ export async function GET(
     take: 2,
     orderBy: { createdAt: "desc" },
   });
-  return NextResponse.json({ program: hydrate(program), similar: similarRows.map(hydrate) });
+  const [programHydrated, ...similar] = await applyGuideLabels([
+    hydrate(program),
+    ...similarRows.map(hydrate),
+  ]);
+  return NextResponse.json({ program: programHydrated, similar });
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { effectiveStatus } from "@/lib/status";
 import { sweepExpiredPrograms } from "@/lib/sweep";
+import { applyGuideLabels } from "@/lib/guide-label";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
 
 
   return NextResponse.json({
-    items: rows.map(hydrate),
+    items: await applyGuideLabels(rows.map(hydrate)),
     total,
     page,
     pageSize,

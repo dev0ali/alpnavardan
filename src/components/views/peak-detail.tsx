@@ -70,19 +70,7 @@ function PeakTracksSection({ name, tracks }: { name: string; tracks: PeakTrackIt
                 : "border-line bg-card text-ink hover:border-forest/40 hover:bg-forest-tint/50"
             )}
           >
-            <span className="flex items-center gap-1.5 text-sm font-bold">
-              {t.name}
-              {t.featured && (
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[9px] font-bold",
-                    selected.id === t.id ? "bg-white/20 text-white" : "bg-sun-tint text-sun-deep"
-                  )}
-                >
-                  ویژه
-                </span>
-              )}
-            </span>
+            <span className="flex items-center gap-1.5 text-sm font-bold">{t.name}</span>
             <span className={cn("block text-[11px] mt-0.5", selected.id === t.id ? "text-white/80" : "text-smoke")}>
               ≈ {faDecimal(t.distanceKm)} کیلومتر · بیشینه {faNumber(t.maxElevation)} متر
             </span>

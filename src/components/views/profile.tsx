@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { BadgeCheck, Clock3, FileCheck2, FileBadge, RefreshCcw, LogIn, CalendarDays, Mountain, Trophy, Sprout, Award, Crown, QrCode, Medal, Heart, Scale, Backpack, Footprints, UserRound, CalendarX2, Ban, BookOpen, ScrollText, Phone, Tag } from "lucide-react";
@@ -192,6 +192,22 @@ export function ProfileView() {
   const { user, openLogin } = useUi();
   const session = useAuth((s) => s.user);
   const qc = useQueryClient();
+
+  // همگام‌سازی نشست با سرور در هر باز شدن پروفایل — ادیت برچسب/نقش از پنل ادمین
+  // بدون خروج/ورود مجدد همین‌جا دیده می‌شود.
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then(async (r) => {
+        if (!r.ok) return;
+        const d = (await r.json()) as { ok?: boolean; user?: import("@/lib/admin-auth-client").SessionUser };
+        if (d?.ok && d.user) {
+          useAuth.getState().setUser(d.user);
+          useUi.getState().setUser({ name: d.user.fullName, phone: d.user.phone, email: d.user.email || undefined });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const { data: bookingsData } = useQuery({
     queryKey: ["bookings", user?.phone],
     queryFn: () => fetch(`/api/bookings?phone=${encodeURIComponent(user!.phone)}`).then((r) => r.json() as Promise<{ items: MyBooking[] }>),
