@@ -22,7 +22,9 @@ import { cn } from "@/lib/utils";
  * - Wheel/±/double-click zoom (wheel is non-passive + preventDefault so the
  *   page never scrolls over the map). Visible tiles capped at 60, keyed <img>
  *   nodes are reused, onerror just hides the tile (graceful, no retry storm).
- * - Start «شروع» (green) and end «پایان/قله» (dark-red) markers + waypoints are
+ * - Start «شروع» (green), end «پایان/قله» (dark-red) and mid-track summit «قله»
+ *   (there-and-back routes, where the end would repeat the start) markers +
+ *   waypoints are
  *   constant-pixel HTML overlays — RTL never mirrors the math (dir="ltr" root).
  */
 
@@ -456,7 +458,21 @@ export function TrackMapView({
     };
   }, [hoveredIndex, points, proj]);
 
-  const endTxt = endLabel === "auto" ? (summitAtEndOf(sampled.pts) ? "قله" : "پایان") : endLabel;
+  const endAtSummit = summitAtEndOf(sampled.pts);
+  const endTxt = endLabel === "auto" ? (endAtSummit ? "قله" : "پایان") : endLabel;
+
+  /* highest vertex of the sampled polyline (−1 when no elevation data) */
+  const nS = sampled.pts.length;
+  let summitIdx = -1;
+  for (let i = 0; i < nS; i++) {
+    const e = sampled.pts[i].ele;
+    if (typeof e === "number" && (summitIdx < 0 || e > (sampled.pts[summitIdx].ele as number))) summitIdx = i;
+  }
+  /* there-and-back route — the line returns to its trailhead, so the «پایان»
+   * marker would land on top of «شروع»: hide it and pin «قله» on the mid-track
+   * highest point instead */
+  const summitMid = endLabel === "auto" && !endAtSummit && summitIdx > 0 && summitIdx < nS - 1;
+  const roundTrip = summitMid && haversineM(sampled.pts[0], sampled.pts[nS - 1]) < 150;
 
   const ready = proj && sampled.pts.length >= 2;
   const pz = proj?.z ?? 0;
@@ -570,8 +586,18 @@ export function TrackMapView({
           </div>
         ) : null}
 
-        {/* end marker — «پایان» or «قله» */}
-        {ready ? (
+        {/* summit pin — «قله» on the highest point when it sits mid-track (there-and-back routes) */}
+        {ready && summitMid ? (
+          <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: sx(sampled.pts[summitIdx].lng), top: sy(sampled.pts[summitIdx].lat) }}>
+            <span className="block size-4 rounded-full border-[2.5px] border-white shadow" style={{ backgroundColor: "#7f1d1d" }} />
+            <span dir="rtl" className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[135%] rounded-full px-1.5 py-px text-[10px] font-extrabold leading-4 text-white shadow" style={{ backgroundColor: "#991b1b" }}>
+              قله
+            </span>
+          </div>
+        ) : null}
+
+        {/* end marker — «پایان» or «قله» (hidden on there-and-back routes: it would sit on «شروع») */}
+        {ready && !roundTrip ? (
           <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: sx(sampled.pts[sampled.pts.length - 1].lng), top: sy(sampled.pts[sampled.pts.length - 1].lat) }}>
             <span className="block size-4 rounded-full border-[2.5px] border-white shadow" style={{ backgroundColor: "#7f1d1d" }} />
             <span dir="rtl" className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-[135%] rounded-full px-1.5 py-px text-[10px] font-extrabold leading-4 text-white shadow" style={{ backgroundColor: "#991b1b" }}>
