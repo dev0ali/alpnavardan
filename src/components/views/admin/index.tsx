@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ComponentType } from "react";
+import { Fragment, useState, useSyncExternalStore, type ComponentType } from "react";
 import {
   BookOpen,
   ExternalLink,
   FolderOpen,
   History,
   Home,
-  Images,
   Inbox,
   LayoutDashboard,
   Loader2,
@@ -38,7 +37,6 @@ import { DashboardSection } from "@/components/views/admin/sections/dashboard";
 import { ProgramsSection } from "@/components/views/admin/sections/programs";
 import { ArticlesSection } from "@/components/views/admin/sections/articles";
 import { ReportsSection } from "@/components/views/admin/sections/reports";
-import { GallerySection } from "@/components/views/admin/sections/gallery";
 import { TeamSection } from "@/components/views/admin/sections/team";
 import { BookingsSection } from "@/components/views/admin/sections/bookings";
 import { MessagesSection } from "@/components/views/admin/sections/messages";
@@ -58,16 +56,15 @@ const emptySubscribe = () => () => {};
 
 export type AdminSectionKey =
   | "dashboard"
+  | "home"
   | "programs"
-  | "peaks"
-  | "tracks"
   | "reports"
   | "articles"
-  | "gallery"
+  | "peaks"
+  | "tracks"
   | "media"
-  | "home"
-  | "team"
   | "users"
+  | "team"
   | "bookings"
   | "comments"
   | "testimonials"
@@ -76,25 +73,24 @@ export type AdminSectionKey =
   | "settings"
   | "audit";
 
-const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon }[] = [
+const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon; group?: string }[] = [
   { key: "dashboard", label: "داشبورد", sub: "نمای کلی گروه", icon: LayoutDashboard },
-  { key: "programs", label: "برنامه‌ها", sub: "مدیریت برنامه‌های صعود و سفر", icon: Mountain },
-  { key: "peaks", label: "قله‌ها", sub: "بانک اطلاعات قله‌های ایران", icon: MountainSnow },
-  { key: "tracks", label: "مسیرها و Trackها", sub: "واردات GPX/KML و مدیریت مسیر", icon: RouteIcon },
-  { key: "reports", label: "گزارش سفرها", sub: "روایت‌های صعود اعضا", icon: BookOpen },
-  { key: "articles", label: "مقالات و صفحات", sub: "مرجع دانش کوهنوردی", icon: Newspaper },
-  { key: "gallery", label: "گالری", sub: "آرشیو تصاویر کوهستان", icon: Images },
-  { key: "media", label: "رسانه‌ها", sub: "کتابخانه مرکزی رسانه سایت", icon: FolderOpen },
   { key: "home", label: "صفحه اصلی", sub: "هیرو و ترتیب بخش‌های صفحه اول", icon: Home },
-  { key: "team", label: "اعضای گروه", sub: "اعضای گروه و سرپرستان", icon: Users },
-  { key: "users", label: "کاربران", sub: "حساب‌ها و سطوح دسترسی پنل", icon: UserCog },
-  { key: "bookings", label: "ثبت‌نام‌ها", sub: "ثبت‌نام‌های برنامه‌ها", icon: Ticket },
-  { key: "comments", label: "دیدگاه‌ها", sub: "بازبینی دیدگاه‌های سایت", icon: MessageSquare },
-  { key: "testimonials", label: "نظرسنجی‌ها", sub: "نظرات کوهنوردان", icon: Star },
-  { key: "messages", label: "پیام‌ها", sub: "صندوق تماس با ما", icon: Inbox },
-  { key: "newsletter", label: "خبرنامه", sub: "مشترکان خبرنامه", icon: Rss },
-  { key: "settings", label: "تنظیمات سایت", sub: "هویت برند، تماس، فوتر و SEO", icon: SettingsIcon },
-  { key: "audit", label: "گزارش فعالیت‌ها", sub: "تاریخچه عملیات مدیران", icon: History },
+  { key: "programs", label: "برنامه‌ها", sub: "مدیریت برنامه‌های صعود و سفر", icon: Mountain, group: "محتوی" },
+  { key: "reports", label: "گزارش سفرها", sub: "روایت‌های صعود اعضا", icon: BookOpen, group: "محتوی" },
+  { key: "articles", label: "مقالات و صفحات", sub: "مرجع دانش کوهنوردی", icon: Newspaper, group: "محتوی" },
+  { key: "peaks", label: "قله‌ها", sub: "بانک اطلاعات قله‌های ایران", icon: MountainSnow, group: "محتوی" },
+  { key: "tracks", label: "مسیرها و Trackها", sub: "واردات GPX/KML و مدیریت مسیر", icon: RouteIcon, group: "محتوی" },
+  { key: "media", label: "رسانه‌ها", sub: "کتابخانه مرکزی رسانه سایت — پوشه‌ها، تصاویر و دسته‌ها", icon: FolderOpen, group: "محتوی" },
+  { key: "users", label: "کاربران", sub: "حساب‌ها و سطوح دسترسی پنل", icon: UserCog, group: "مدیریت اعضا" },
+  { key: "team", label: "اعضای گروه", sub: "اعضای گروه و سرپرستان", icon: Users, group: "مدیریت اعضا" },
+  { key: "bookings", label: "ثبت‌نام‌ها", sub: "ثبت‌نام‌های برنامه‌ها", icon: Ticket, group: "مدیریت اعضا" },
+  { key: "comments", label: "دیدگاه‌ها", sub: "بازبینی دیدگاه‌های سایت", icon: MessageSquare, group: "مدیریت اعضا" },
+  { key: "testimonials", label: "نظرسنجی‌ها", sub: "نظرات کوهنوردان", icon: Star, group: "مدیریت اعضا" },
+  { key: "messages", label: "پیام‌ها", sub: "صندوق تماس با ما", icon: Inbox, group: "مدیریت اعضا" },
+  { key: "newsletter", label: "خبرنامه", sub: "مشترکان خبرنامه", icon: Rss, group: "مدیریت اعضا" },
+  { key: "settings", label: "تنظیمات سایت", sub: "هویت برند، تماس، فوتر و SEO", icon: SettingsIcon, group: "مدیریت اعضا" },
+  { key: "audit", label: "گزارش فعالیت‌ها", sub: "تاریخچه عملیات مدیران", icon: History, group: "مدیریت اعضا" },
 ];
 
 /** بخش‌های فقط-مدیر — ویرایشگر نمی‌بیند (سمت سرور هم با guardAdmin قفل است). */
@@ -183,7 +179,6 @@ export default function AdminView() {
     tracks: TracksSection,
     reports: ReportsSection,
     articles: ArticlesSection,
-    gallery: GallerySection,
     media: MediaSection,
     home: HomeSection,
     team: TeamSection,
@@ -202,9 +197,16 @@ export default function AdminView() {
     <div className="mx-auto max-w-[1280px] px-4 pb-16 pt-4 lg:px-6 lg:pt-6">
       {/* Mobile: horizontal scrollable tab bar */}
       <nav aria-label="بخش‌های پنل مدیریت" className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 lg:hidden">
-        <div className="flex w-max gap-1.5">
-          {nav.map((item) => (
-            <NavButton key={item.key} item={item} mobile active={item.key === activeKey} onClick={() => setSection(item.key)} />
+        <div className="flex w-max items-center gap-1.5">
+          {nav.map((item, i) => (
+            <Fragment key={item.key}>
+              {item.group && item.group !== nav[i - 1]?.group && (
+                <span className="px-1 text-[10px] font-bold text-smoke" aria-hidden>
+                  {item.group}
+                </span>
+              )}
+              <NavButton item={item} mobile active={item.key === activeKey} onClick={() => setSection(item.key)} />
+            </Fragment>
           ))}
         </div>
       </nav>
@@ -238,8 +240,15 @@ export default function AdminView() {
               </div>
             </div>
             <nav aria-label="بخش‌های پنل مدیریت" className="space-y-1">
-              {nav.map((item) => (
-                <NavButton key={item.key} item={item} active={item.key === activeKey} onClick={() => setSection(item.key)} />
+              {nav.map((item, i) => (
+                <Fragment key={item.key}>
+                  {item.group && item.group !== nav[i - 1]?.group && (
+                    <p className="px-3 pb-1 pt-3 text-[10px] font-bold text-smoke" aria-hidden>
+                      — {item.group} —
+                    </p>
+                  )}
+                  <NavButton item={item} active={item.key === activeKey} onClick={() => setSection(item.key)} />
+                </Fragment>
               ))}
             </nav>
           </div>

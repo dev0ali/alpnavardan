@@ -50,11 +50,13 @@ export interface UploadMediaResult {
  */
 export function uploadMediaFiles(
   files: File[],
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  folder?: string
 ): Promise<UploadMediaResult> {
   return new Promise((resolve) => {
     const fd = new FormData();
     files.forEach((f) => fd.append("file", f));
+    if (folder && folder.trim()) fd.append("folder", folder.trim());
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/admin/media");
     xhr.upload.onprogress = (e) => {

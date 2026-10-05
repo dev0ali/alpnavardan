@@ -3,8 +3,12 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/gallery — photo grid with category/folder filters + free-text search.
- *  All params are optional: with none, behaves exactly as the original endpoint. */
+/**
+ * GET /api/gallery — photo grid with category/folder filters + free-text search.
+ * All params are optional: with none, behaves exactly as the original endpoint.
+ * پاسخ همیشه «categories» را هم دارد: دسته‌های واقعی تصاویر (∪ رجیستری پنل) —
+ * تب‌های گالری عمومی از همین فهرست ساخته می‌شود.
+ */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const category = sp.get("category") ?? "همه";
@@ -31,6 +35,22 @@ export async function GET(req: NextRequest) {
       ? Math.min(200, Math.floor(Number(pageSizeRaw)))
       : undefined;
 
-  const photos = await db.galleryImage.findMany({ where, ...(take ? { take } : {}) });
-  return NextResponse.json({ items: photos, total: photos.length });
+  const [photos, grouped] = await Promise.all([
+    db.galleryImage.findMany({ where, ...(take ? { take } : {}) }),
+    db.galleryImage.groupBy({ by: ["category"], _count: { _all: true } }),
+  ]);
+
+  // دسته‌های پنل («mediaCategories») ∪ دسته‌های واقعی تصاویر
+  let registry: string[] = [];
+  try {
+    const row = await db.setting.findUnique({ where: { key: "mediaCategories" } });
+    const arr = row ? JSON.parse(row.value) : [];
+    if (Array.isArray(arr)) registry = arr.map((n: unknown) => String(n).trim()).filter(Boolean);
+  } catch {
+    /* بدون رجیستری هم دسته‌های واقعی کافی است */
+  }
+  const names = new Set<string>([...registry, ...grouped.map((g) => g.category).filter((c) => c && c.trim() !== "")]);
+  const categories = [...names].sort((a, b) => a.localeCompare(b, "fa"));
+
+  return NextResponse.json({ items: photos, total: photos.length, categories });
 }

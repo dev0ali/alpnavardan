@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ImageOff, Camera } from "lucide-react";
+import { Camera } from "lucide-react";
 import { SectionHeaderlessHero } from "./view-helpers";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { Lightbox } from "@/components/site/lightbox";
@@ -10,25 +10,28 @@ import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import type { GalleryPhoto } from "@/lib/types";
 
-const TABS: { label: string; key: string }[] = [
-  { label: "همه", key: "همه" },
-  { label: "قله‌ها", key: "قلل" }, // دستهٔ ذخیره‌شده در دیتابیس «قلل» است؛ برچسب نمایشی «قله‌ها»
-  { label: "طبیعت", key: "طبیعت" },
-  { label: "گروه", key: "گروه" },
-  { label: "اردو", key: "اردو" },
-];
+interface GalleryResp {
+  items: GalleryPhoto[];
+  categories?: string[];
+}
 
 export function GalleryView() {
   const [tab, setTab] = useState("همه");
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [albumMode, setAlbumMode] = useState(true);
 
+  // یک بار کل کتابخانه + دسته‌ها — تب‌ها از خود داده ساخته می‌شوند (مدیریت از پنل)
   const { data, isLoading } = useQuery({
-    queryKey: ["gallery", tab],
-    queryFn: () => fetch(`/api/gallery?category=${encodeURIComponent(tab)}`).then((r) => r.json() as Promise<{ items: GalleryPhoto[] }>),
+    queryKey: ["gallery"],
+    queryFn: () => fetch("/api/gallery").then((r) => r.json() as Promise<GalleryResp>),
   });
 
-  const photos = useMemo(() => data?.items ?? [], [data]);
+  const allPhotos = useMemo(() => data?.items ?? [], [data]);
+  const tabs = useMemo(() => ["همه", ...(data?.categories ?? [])], [data]);
+  const photos = useMemo(
+    () => (tab === "همه" ? allPhotos : allPhotos.filter((p) => p.category === tab)),
+    [allPhotos, tab]
+  );
   const albums = useMemo(() => {
     const map = new Map<string, GalleryPhoto[]>();
     photos.forEach((p) => {
@@ -46,23 +49,23 @@ export function GalleryView() {
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
           <div className="flex gap-1 border-b border-line overflow-x-auto no-scrollbar flex-1 min-w-[280px]" role="tablist" aria-label="دسته‌بندی گالری">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <button
-                key={t.key}
+                key={t}
                 role="tab"
-                aria-selected={tab === t.key}
+                aria-selected={tab === t}
                 onClick={() => {
-                  setTab(t.key);
+                  setTab(t);
                   setAlbumMode(true);
                   setLightbox(null);
                 }}
                 className={cn(
                   "relative px-4 py-2.5 text-[15px] font-medium whitespace-nowrap transition-colors",
-                  tab === t.key ? "text-forest-ink font-bold" : "text-smoke hover:text-ink"
+                  tab === t ? "text-forest-ink font-bold" : "text-smoke hover:text-ink"
                 )}
               >
-                {t.label}
-                {tab === t.key && <span className="absolute bottom-0 right-2 left-2 h-[3px] rounded-full bg-forest" />}
+                {t}
+                {tab === t && <span className="absolute bottom-0 right-2 left-2 h-[3px] rounded-full bg-forest" />}
               </button>
             ))}
           </div>
@@ -75,12 +78,15 @@ export function GalleryView() {
           <EmptyState title="تصویری یافت نشد" text="دسته دیگری را انتخاب کنید." />
         ) : albumMode ? (
           <>
-            {/* Album cards */}
+            {/* Album cards — یکی به‌ازای هر دستهٔ پرشده */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
               {albums.map(([cat, list]) => (
                 <button
                   key={cat}
-                  onClick={() => setAlbumMode(false)}
+                  onClick={() => {
+                    setTab(cat);
+                    setAlbumMode(false);
+                  }}
                   className="group relative rounded-2xl overflow-hidden shadow-card hover:shadow-card-hover transition-all hover:-translate-y-1 text-right"
                 >
                   <div className="relative aspect-[4/3]">
@@ -88,10 +94,10 @@ export function GalleryView() {
                     <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/20 to-transparent" />
                   </div>
                   <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                    <h3 className="font-bold text-lg">{cat === "قلل" ? "قله‌های البرز" : cat === "طبیعت" ? "زاگرس بهاری" : cat === "گروه" ? "همراهان در مسیر" : "اردوهای آموزشی"}</h3>
+                    <h3 className="font-bold text-lg">{cat}</h3>
                     <p className="text-[13px] text-white/80 mt-0.5">{toFa(list.length)} عکس</p>
                   </div>
-                  <span className="absolute top-3 left-3 size-9 grid place-items-center rounded-full bg-white/90 text-[#1e3a63]">
+                  <span className="absolute top-3 left-3 size-9 grid place-items-center rounded-full bg-white/90 text-forest-ink">
                     <Camera className="size-4.5" />
                   </span>
                 </button>
