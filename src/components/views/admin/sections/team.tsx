@@ -82,7 +82,7 @@ function TeamEditor({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader className="text-right">
           <DialogTitle className="font-display text-xl text-forest-ink">
             {f.id ? `ویرایش: ${f.name}` : "عضو جدید تیم"}

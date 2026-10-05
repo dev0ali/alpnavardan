@@ -530,7 +530,7 @@ export function ProfileView() {
 
       {/* لغو ثبت‌نام — confirmation guard before freeing the seats */}
       <AlertDialog open={!!cancelTarget} onOpenChange={(v) => !v && setCancelTarget(null)} dir="rtl">
-        <AlertDialogContent className="max-w-[420px]">
+        <AlertDialogContent className="sm:max-w-[420px]">
           <AlertDialogHeader className="text-right">
             <AlertDialogTitle className="text-forest-ink flex items-center gap-2">
               <CalendarX2 className="size-5 text-bad" />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
   FileText,
@@ -11,13 +11,34 @@ import {
   Newspaper,
   Pencil,
   Plus,
+  Tag,
   Tags,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -49,6 +70,13 @@ import { legacyToHtml } from "@/lib/legacy-content";
 
 const KINDS = ["مقاله", "صفحه"] as const;
 const LEVELS = ["مبتدی", "متوسط", "حرفه‌ای", "تجهیزات", "ایمنی", "تغذیه", "آب و هوا"] as const;
+
+const DEFAULT_CATEGORY = "عمومی";
+
+interface CategoryInfo {
+  name: string;
+  count: number;
+}
 
 interface ArticleRow {
   id: string;
@@ -147,20 +175,225 @@ const EDITOR_TABS: EditorTabDef[] = [
   { key: "tags", label: "برچسب‌ها", icon: Tags },
 ];
 
+/* ── Category manager — ساخت / تغییر نام / حذف دسته‌های محتوا ── */
+
+function ArticleCategoryManagerDialog({
+  open,
+  onOpenChange,
+  categories,
+  onChanged,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  categories: CategoryInfo[];
+  onChanged: () => void;
+}) {
+  const [newName, setNewName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+
+  const create = async () => {
+    const name = newName.trim();
+    if (!name) {
+      toast.error("نام دسته را وارد کنید.");
+      return;
+    }
+    setBusy(true);
+    const res = await adminApi("/api/admin/articles/categories", { method: "POST", body: { name } });
+    setBusy(false);
+    if (!res) return;
+    toast.success(`دستهٔ «${name}» ساخته شد.`);
+    setNewName("");
+    onChanged();
+  };
+
+  const rename = async (from: string) => {
+    const to = renameValue.trim();
+    if (!to) {
+      toast.error("نام تازهٔ دسته را وارد کنید.");
+      return;
+    }
+    setBusy(true);
+    const res = await adminApi("/api/admin/articles/categories", { method: "POST", body: { name: from, renameTo: to } });
+    setBusy(false);
+    if (!res) return;
+    toast.success(`دستهٔ «${from}» به «${to}» تغییر نام یافت.`);
+    setRenaming(null);
+    setRenameValue("");
+    onChanged();
+  };
+
+  const remove = async (name: string) => {
+    const res = await adminApi(`/api/admin/articles/categories?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+    if (!res) return;
+    toast.success(`دستهٔ «${name}» حذف شد و محتواهای آن به «${DEFAULT_CATEGORY}» منتقل شد.`);
+    onChanged();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] max-w-[calc(100%-2rem)] min-[32rem]:max-w-md overflow-y-auto" dir="rtl">
+        <DialogHeader className="text-right">
+          <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest-ink">
+            <Tags className="size-5 text-forest" />
+            مدیریت دسته‌بندی‌های محتوا
+          </DialogTitle>
+          <DialogDescription>
+            دسته‌ها در ویرایش مقاله و صفحه و فیلترهای محتوا استفاده می‌شوند.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex gap-2 rounded-xl border border-dashed border-line bg-sand/50 p-2.5">
+          <Input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="نام دستهٔ جدید — مثال: تجهیزات"
+            aria-label="نام دستهٔ جدید"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void create();
+              }
+            }}
+          />
+          <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={create} disabled={busy}>
+            <Plus className="size-4" />
+            ایجاد
+          </Button>
+        </div>
+
+        <div className="scrollbar-slim max-h-[46vh] space-y-2 overflow-y-auto pl-1">
+          {categories.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-smoke">
+              هنوز دسته‌ای ثبت نشده است.
+            </p>
+          ) : (
+            categories.map((c) => {
+              const isProtected = c.name === DEFAULT_CATEGORY;
+              const isRenaming = renaming === c.name;
+              return (
+                <div key={c.name} className="rounded-xl border border-line bg-card p-2.5 shadow-card">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sun-tint text-sun-deep">
+                      <Tag className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-forest-ink">{c.name}</p>
+                      <p className="text-[11px] text-smoke">
+                        {c.count > 0 ? `${toFa(c.count)} محتوا` : "بدون محتوا"}
+                        {isProtected ? " · دستهٔ پیش‌فرض" : ""}
+                      </p>
+                    </div>
+                    {isRenaming ? null : (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="تغییر نام دسته"
+                          aria-label={`تغییر نام دسته ${c.name}`}
+                          disabled={busy || isProtected}
+                          onClick={() => {
+                            setRenaming(c.name);
+                            setRenameValue(c.name);
+                          }}
+                          className="size-8 shrink-0 rounded-lg text-smoke hover:bg-forest-tint hover:text-forest-ink"
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              title="حذف دسته"
+                              aria-label={`حذف دسته ${c.name}`}
+                              disabled={busy || isProtected}
+                              className="size-8 shrink-0 rounded-lg text-bad hover:bg-bad-tint hover:text-bad"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent dir="rtl">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-forest-ink">دستهٔ «{c.name}» حذف شود؟</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                دسته حذف می‌شود و {c.count > 0 ? `${toFa(c.count)} محتوای آن` : "هر محتوایی که در آن باشد"} به
+                                «{DEFAULT_CATEGORY}» منتقل می‌شود. محتواها حذف نمی‌شوند.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>انصراف</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => void remove(c.name)} className="bg-bad text-white hover:bg-bad/90">
+                                بله، حذف کن
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </>
+                    )}
+                  </div>
+                  {isRenaming ? (
+                    <div className="mt-2 flex gap-2 border-t border-line pt-2.5">
+                      <Input
+                        value={renameValue}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        aria-label="نام تازهٔ دسته"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void rename(c.name);
+                          }
+                        }}
+                      />
+                      <Button type="button" size="sm" className="shrink-0" onClick={() => void rename(c.name)} disabled={busy}>
+                        تایید
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => {
+                          setRenaming(null);
+                          setRenameValue("");
+                        }}
+                      >
+                        انصراف
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /* ── Editor dialog ── */
 
 function ArticleEditor({
   form,
+  categories,
+  onManageCategories,
   onClose,
   onSaved,
 }: {
   form: ArticleForm;
+  categories: CategoryInfo[];
+  onManageCategories: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [f, setF] = useState<ArticleForm>(form);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [catMode, setCatMode] = useState<"pick" | "new">("pick");
   const authorLock = useAuthorFromSession();
 
   const set = <K extends keyof ArticleForm>(key: K, value: ArticleForm[K]) =>
@@ -181,7 +414,7 @@ function ArticleEditor({
       excerpt: f.excerpt,
       content: f.content,
       cover: f.cover,
-      category: f.category,
+      category: f.category.trim() || DEFAULT_CATEGORY,
       level: f.level,
       author: authorLock.name,
       authorRole: authorLock.role,
@@ -292,7 +525,78 @@ function ArticleEditor({
               <TextField label="عنوان" value={f.title} onChange={(v) => set("title", v)} placeholder="تجهیزات ضروری برای صعود زمستانی" className="sm:col-span-2" />
               <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="winter-gear-guide" hint={f.isNew ? "لاتین و بدون فاصله — یکتا" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."} />
               <SelectField label="نوع محتوا" value={f.kind} onChange={(v) => set("kind", v)} options={KINDS} />
-              <TextField label="دسته‌بندی" value={f.category} onChange={(v) => set("category", v)} placeholder="تجهیزات" />
+              {/* دسته‌بندی — از لیست (قابل مدیریت) یا جدید */}
+              <Field label="دسته‌بندی">
+                {catMode === "pick" ? (
+                  <div className="flex gap-2">
+                    <Select value={f.category || undefined} onValueChange={(v) => set("category", v)} dir="rtl">
+                      <SelectTrigger aria-label="دسته‌بندی محتوا" className="w-full">
+                        <SelectValue placeholder="انتخاب دسته" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((c) => (
+                          <SelectItem key={c.name} value={c.name}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0 gap-1.5"
+                      onClick={() => {
+                        setCatMode("new");
+                        set("category", "");
+                      }}
+                    >
+                      <Plus className="size-4" />
+                      جدید
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      title="مدیریت دسته‌بندی‌ها"
+                      aria-label="مدیریت دسته‌بندی‌ها"
+                      className="shrink-0"
+                      onClick={onManageCategories}
+                    >
+                      <Tags className="size-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Input
+                      value={f.category}
+                      onChange={(e) => set("category", e.target.value)}
+                      placeholder="نام دستهٔ جدید"
+                      autoFocus
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => setCatMode("pick")}
+                    >
+                      لیست
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      title="مدیریت دسته‌بندی‌ها"
+                      aria-label="مدیریت دسته‌بندی‌ها"
+                      className="shrink-0"
+                      onClick={onManageCategories}
+                    >
+                      <Tags className="size-4" />
+                    </Button>
+                  </div>
+                )}
+              </Field>
               <SelectField label="سطح" value={f.level} onChange={(v) => set("level", v)} options={LEVELS} />
               <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
               <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
@@ -344,11 +648,19 @@ function ArticleEditor({
 export function ArticlesSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ArticleForm>(() => emptyForm("مقاله"));
+  const [catMgrOpen, setCatMgrOpen] = useState(false);
+  const qc = useQueryClient();
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-articles"],
     queryFn: () => adminApi<{ items: ArticleRow[] }>("/api/admin/articles").then((d) => d?.items ?? []),
   });
+
+  const { data: catData } = useQuery({
+    queryKey: ["admin-article-categories"],
+    queryFn: () => adminApi<{ categories: CategoryInfo[] }>("/api/admin/articles/categories"),
+  });
+  const categories = catData?.categories ?? [];
 
   const openNew = (kind: string) => {
     setForm(emptyForm(kind));
@@ -373,6 +685,10 @@ export function ArticlesSection() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
         <p className="text-sm font-extrabold text-forest-ink">{toFa(items.length)} محتوا ثبت شده</p>
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setCatMgrOpen(true)}>
+            <Tags className="size-4" />
+            دسته‌بندی‌ها
+          </Button>
           <Button size="sm" className="gap-1.5" onClick={() => openNew("مقاله")}>
             <Plus className="size-4" />
             مقاله جدید
@@ -441,6 +757,8 @@ export function ArticlesSection() {
         <ArticleEditor
           key={form.slug || "new"}
           form={form}
+          categories={categories}
+          onManageCategories={() => setCatMgrOpen(true)}
           onClose={() => setEditorOpen(false)}
           onSaved={() => {
             setEditorOpen(false);
@@ -448,6 +766,16 @@ export function ArticlesSection() {
           }}
         />
       ) : null}
+
+      <ArticleCategoryManagerDialog
+        open={catMgrOpen}
+        onOpenChange={setCatMgrOpen}
+        categories={categories}
+        onChanged={() => {
+          void qc.invalidateQueries({ queryKey: ["admin-article-categories"] });
+          void qc.invalidateQueries({ queryKey: ["admin-articles"] });
+        }}
+      />
     </div>
   );
 }

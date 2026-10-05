@@ -242,7 +242,7 @@ export function MediaPicker({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" dir="rtl">
+      <DialogContent className="max-w-[calc(100%-2rem)] min-[44rem]:max-w-2xl" dir="rtl">
         <DialogHeader className="text-right">
           <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest-ink">
             <Images className="size-5 text-forest" />

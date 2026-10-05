@@ -604,7 +604,7 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
   if (isError || !data?.item || !autoStats) {
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-forest-ink">خطا در خواندن مسیر</DialogTitle>
           </DialogHeader>

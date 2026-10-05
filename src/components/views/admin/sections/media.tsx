@@ -143,7 +143,7 @@ function MediaDeleteButton({ onConfirm }: { onConfirm: () => void }) {
 function MediaPreviewDialog({ item, onClose }: { item: MediaItem; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl" dir="rtl">
+      <DialogContent className="max-w-[calc(100%-2rem)] min-[44rem]:max-w-2xl" dir="rtl">
         <DialogHeader className="text-right">
           <DialogTitle className="font-display text-xl text-forest-ink">
             {item.title || "بدون عنوان"}
@@ -277,7 +277,7 @@ export function MediaEditDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto" dir="rtl">
+      <DialogContent className="max-h-[90vh] max-w-[calc(100%-2rem)] min-[44rem]:max-w-2xl overflow-y-auto" dir="rtl">
         <DialogHeader className="text-right">
           <DialogTitle className="font-display text-xl text-forest-ink">ویرایش تصویر</DialogTitle>
           <DialogDescription>فرادادهٔ تصویر را کامل کنید تا در جستجو بهتر پیدا شود.</DialogDescription>
@@ -714,7 +714,7 @@ function FolderManagerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto" dir="rtl">
+      <DialogContent className="max-h-[85vh] sm:max-w-lg overflow-y-auto" dir="rtl">
         <DialogHeader className="text-right">
           <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest-ink">
             <FolderOpen className="size-5 text-forest" />
@@ -821,7 +821,7 @@ function CategoryManagerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto" dir="rtl">
+      <DialogContent className="max-h-[85vh] sm:max-w-md overflow-y-auto" dir="rtl">
         <DialogHeader className="text-right">
           <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest-ink">
             <Tags className="size-5 text-forest" />

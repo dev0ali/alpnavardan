@@ -84,7 +84,7 @@ export function SummitCertificateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl bg-cream p-0 max-h-[92vh] overflow-y-auto scrollbar-slim" dir="rtl">
+      <DialogContent className="max-w-[calc(100%-2rem)] min-[50rem]:max-w-3xl bg-cream p-0 max-h-[92vh] overflow-y-auto scrollbar-slim" dir="rtl">
         <DialogHeader className="sr-only">
           <DialogTitle>گواهی ثبت‌نام صعود — {booking.fullName}</DialogTitle>
           <DialogDescription>گواهی رسمی ثبت‌نام در برنامهٔ {p.title} از {settings.clubName}</DialogDescription>
