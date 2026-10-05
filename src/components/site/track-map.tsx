@@ -40,6 +40,8 @@ export interface TrackMapWaypoint {
   name: string;
   type?: string;
   ele?: number;
+  /** متن دلخواه بالای نشانگر — همیشه روی نقشه دیده می‌شود */
+  label?: string;
 }
 
 export interface TrackMapClickInfo {
@@ -542,38 +544,48 @@ export function TrackMapView({
 
         {/* waypoints — constant pixel size, optional tiny labels, clickable */}
         {ready
-          ? wps.map((w, i) => (
-              <button
-                key={`wp-${i}`}
-                type="button"
-                data-wp
-                title={`${w.name}${w.type ? ` — ${w.type}` : ""}`}
-                aria-label={w.name}
-                aria-pressed={selectedWaypoint === i}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onWaypointClick?.(i);
-                }}
-                className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-                style={{ left: sx(w.lng), top: sy(w.lat) }}
-              >
-                <span
-                  className={cn(
-                    "block size-[13px] rounded-full border-2 bg-white shadow",
-                    selectedWaypoint === i && "ring-2 ring-[#E8A838] ring-offset-1"
-                  )}
-                  style={{ borderColor: color }}
-                />
-                {showWaypointLabels ? (
+          ? wps.map((w, i) => {
+              // لیبل دلخواه همیشه دیده می‌شود؛ در غیر این صورت نام فقط وقتی
+              // showWaypointLabels فعال است
+              const chipText = w.label?.trim() ? w.label.trim() : showWaypointLabels ? w.name : "";
+              return (
+                <button
+                  key={`wp-${i}`}
+                  type="button"
+                  data-wp
+                  title={`${w.name}${w.type ? ` — ${w.type}` : ""}`}
+                  aria-label={w.name}
+                  aria-pressed={selectedWaypoint === i}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onWaypointClick?.(i);
+                  }}
+                  className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
+                  style={{ left: sx(w.lng), top: sy(w.lat) }}
+                >
                   <span
-                    dir="rtl"
-                    className="absolute left-1/2 top-0 max-w-40 -translate-x-1/2 -translate-y-full truncate rounded-md border border-line bg-white/90 px-1 py-px text-[9.5px] font-bold leading-4 text-ink shadow-sm"
-                  >
-                    {w.name}
-                  </span>
-                ) : null}
-              </button>
-            ))
+                    className={cn(
+                      "block size-[13px] rounded-full border-2 bg-white shadow",
+                      selectedWaypoint === i && "ring-2 ring-[#E8A838] ring-offset-1"
+                    )}
+                    style={{ borderColor: color }}
+                  />
+                  {chipText ? (
+                    <span
+                      dir="rtl"
+                      className={cn(
+                        "absolute left-1/2 top-0 max-w-44 -translate-x-1/2 -translate-y-full truncate rounded-md border px-1 py-px text-[9.5px] font-bold leading-4 shadow-sm",
+                        w.label?.trim()
+                          ? "border-forest/40 bg-forest text-white"
+                          : "border-line bg-white/90 text-ink"
+                      )}
+                    >
+                      {chipText}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })
           : null}
 
         {/* start marker — «شروع» */}

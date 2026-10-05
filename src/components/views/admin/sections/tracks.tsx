@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   Route as RouteIcon,
+  Tag,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import {
   NumField,
   TextField,
 } from "@/components/admin/admin-ui";
+import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { adminApi } from "@/components/admin/api";
 import { useAuth } from "@/lib/admin-auth-client";
 import { TrackMapView, cumulativeKm, haversineM, type TrackMapClickInfo } from "@/components/site/track-map";
@@ -67,6 +69,8 @@ interface TrackWaypoint {
   name: string;
   type?: string;
   ele?: number;
+  /** متن دلخواه بالای نشانگر روی نقشه */
+  label?: string;
 }
 
 interface TrackRow {
@@ -81,6 +85,10 @@ interface TrackRow {
   maxElevation: number;
   elevationGain: number;
   elevationLoss: number;
+  distanceToSummitKm: number;
+  returnDistanceKm: number;
+  summitElevation: number;
+  elevationFromStart: number;
   pointsCount: number;
   originalName: string;
   fileType: string;
@@ -97,7 +105,14 @@ interface TrackRowFull extends TrackRow {
   waypoints: TrackWaypoint[];
 }
 
-interface MetaForm {
+interface SummitStats {
+  distanceToSummitKm: number;
+  returnDistanceKm: number;
+  summitElevation: number;
+  elevationFromStart: number;
+}
+
+interface MetaForm extends SummitStats {
   name: string;
   description: string;
   peakName: string;
@@ -106,47 +121,106 @@ interface MetaForm {
   opacity: number;
 }
 
+/** آمار اوج را از نقاط مسیر (نقشه) می‌خواند — مبنای مقداردهی خودکار فیلدها. */
+function statsFromPoints(points: { lat: number; lng: number; ele?: number }[]): SummitStats {
+  const finite = points.filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng));
+  const cum = cumulativeKm(finite);
+  const totalKm = cum[cum.length - 1] ?? 0;
+  let summitIdx = -1;
+  for (let i = 0; i < finite.length; i++) {
+    const e = finite[i].ele;
+    if (typeof e === "number" && (summitIdx < 0 || e > (finite[summitIdx].ele as number))) summitIdx = i;
+  }
+  const toSummitKm = summitIdx >= 0 ? (cum[summitIdx] ?? 0) : 0;
+  const summitEle = summitIdx >= 0 ? Math.round(finite[summitIdx].ele as number) : 0;
+  const startEle = typeof finite[0]?.ele === "number" ? Math.round(finite[0].ele as number) : 0;
+  return {
+    distanceToSummitKm: Math.round(toSummitKm * 100) / 100,
+    returnDistanceKm: Math.round((totalKm - toSummitKm) * 100) / 100,
+    summitElevation: summitEle,
+    elevationFromStart: Math.max(0, summitEle - startEle),
+  };
+}
+
+/** مقدار ذخیره‌شده یا (اگر صفر است) مقدار خودکار از نقشه. */
+const storedOrAuto = (stored: number, auto: number) => (stored ? stored : auto);
+
 /* ── Shared metadata fields (upload step 2 + edit dialog) ── */
 
 function MetaFields({ f, set }: { f: MetaForm; set: <K extends keyof MetaForm>(k: K, v: MetaForm[K]) => void }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <TextField label="نام مسیر" value={f.name} onChange={(v) => set("name", v)} placeholder="مسیر جنوبی دماوند" className="sm:col-span-2" />
-      <TextField label="قله مرتبط" value={f.peakName} onChange={(v) => set("peakName", v)} placeholder="دماوند" />
-      <Field label="رنگ مسیر">
-        <div className="flex h-10 items-center gap-2">
-          {TRACK_COLORS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              aria-label={`رنگ ${c.label}`}
-              title={c.label}
-              onClick={() => set("color", c.value)}
-              className={`size-7 rounded-full border-2 transition-transform ${
-                f.color === c.value ? "scale-110 border-forest-ink" : "border-transparent hover:scale-105"
-              }`}
-              style={{ backgroundColor: c.value }}
-            />
-          ))}
-          <span className="mr-1 text-[11px] text-smoke" dir="ltr">{f.color}</span>
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField label="نام مسیر" value={f.name} onChange={(v) => set("name", v)} placeholder="مسیر جنوبی دماوند" className="sm:col-span-2" />
+        <TextField label="قله مرتبط" value={f.peakName} onChange={(v) => set("peakName", v)} placeholder="دماوند" />
+        <Field label="رنگ مسیر">
+          <div className="flex h-10 items-center gap-2">
+            {TRACK_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                aria-label={`رنگ ${c.label}`}
+                title={c.label}
+                onClick={() => set("color", c.value)}
+                className={`size-7 rounded-full border-2 transition-transform ${
+                  f.color === c.value ? "scale-110 border-forest-ink" : "border-transparent hover:scale-105"
+                }`}
+                style={{ backgroundColor: c.value }}
+              />
+            ))}
+            <span className="mr-1 text-[11px] text-smoke" dir="ltr">{f.color}</span>
+          </div>
+        </Field>
+        <NumField label="ضخامت خط (۲ تا ۸)" value={f.width} onChange={(v) => set("width", Math.min(8, Math.max(2, Math.round(v))))} />
+        <Field label="شفافیت" hint={`${toFa(Math.round(f.opacity * 100))}٪`}>
+          <input
+            type="range"
+            min="0.3"
+            max="1"
+            step="0.05"
+            value={f.opacity}
+            onChange={(e) => set("opacity", Number(e.target.value))}
+            className="mt-2 h-2 w-full accent-[var(--forest,#2f6f4f)]"
+            aria-label="شفافیت خط مسیر"
+          />
+        </Field>
+        <Field label="توضیحات" className="sm:col-span-2">
+          <Input value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="یادداشت کوتاه دربارهٔ این مسیر…" />
+        </Field>
+      </div>
+
+      {/* پارامترهای اوج — خودکار از نقشه خوانده می‌شوند و قابل ویرایش‌اند */}
+      <div className="rounded-2xl border border-forest/25 bg-forest-tint/40 p-3.5">
+        <p className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-forest-ink">
+          <Mountain className="size-4" />
+          پارامترهای قله — به‌صورت خودکار از روی نقشه خوانده شده‌اند
+        </p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <NumField
+            label="مسافت تا قله (km)"
+            value={f.distanceToSummitKm}
+            onChange={(v) => set("distanceToSummitKm", Math.max(0, Math.round(v * 100) / 100))}
+          />
+          <NumField
+            label="مسافت برگشت (km)"
+            value={f.returnDistanceKm}
+            onChange={(v) => set("returnDistanceKm", Math.max(0, Math.round(v * 100) / 100))}
+          />
+          <NumField
+            label="ارتفاع قله (متر)"
+            value={f.summitElevation}
+            onChange={(v) => set("summitElevation", Math.max(0, Math.round(v)))}
+          />
+          <NumField
+            label="ارتفاع از نقطهٔ شروع (متر)"
+            value={f.elevationFromStart}
+            onChange={(v) => set("elevationFromStart", Math.max(0, Math.round(v)))}
+          />
         </div>
-      </Field>
-      <NumField label="ضخامت خط (۲ تا ۸)" value={f.width} onChange={(v) => set("width", Math.min(8, Math.max(2, Math.round(v))))} />
-      <Field label="شفافیت" hint={`${toFa(Math.round(f.opacity * 100))}٪`}>
-        <input
-          type="range"
-          min="0.3"
-          max="1"
-          step="0.05"
-          value={f.opacity}
-          onChange={(e) => set("opacity", Number(e.target.value))}
-          className="mt-2 h-2 w-full accent-[var(--forest,#2f6f4f)]"
-          aria-label="شفافیت خط مسیر"
-        />
-      </Field>
-      <Field label="توضیحات" className="sm:col-span-2">
-        <Input value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="یادداشت کوتاه دربارهٔ این مسیر…" />
-      </Field>
+        <p className="mt-2 text-[10.5px] leading-5 text-smoke">
+          این چهار مقدار هنگام بارگذاری از فایل GPS محاسبه می‌شوند؛ در صورت نیاز همین‌جا دستی تصحیح کنید.
+        </p>
+      </div>
     </div>
   );
 }
@@ -215,7 +289,7 @@ function WaypointManager({
 
   return (
     <div className="space-y-3">
-      {/* toolbar — افزودن نشانگر با کلیک روی مسیر (بدون ورود مختصات) */}
+      {/* toolbar — افزودن نشانگر با کلیک روی نقشه (بدون ورود مختصات) */}
       <div className="rounded-xl border border-line bg-sand/60 p-3">
         <Button
           type="button"
@@ -226,16 +300,17 @@ function WaypointManager({
           onClick={() => onToggleAddMode(!addMode)}
         >
           <MapPin className="size-4" />
-          {addMode ? "حالت افزودن فعال است — روی خط مسیر کلیک کنید" : "افزودن نشانگر روی مسیر"}
+          {addMode ? "حالت افزودن فعال است — روی نقشه کلیک کنید" : "افزودن نشانگر روی مسیر"}
         </Button>
         <p className="mt-2 text-[10.5px] leading-5 text-smoke">
-          با کلیک روی قسمتی از خط مسیر در نقشه، نزدیک‌ترین نقطهٔ مسیر ثابت می‌شود و نشانگر جدید همان‌جا ثبت می‌گردد؛ سپس می‌توانید نام و نوع آن را همین‌جا ویرایش کنید.
+          هر جای نقشه کلیک کنید؛ نشانگر به نزدیک‌ترین نقطهٔ خط مسیر می‌چسبد. پس از افزودن، نام و «متن بالای نقطه» را
+          همین‌جا بنویسید تا روی خود نقشه نمایش داده شود.
         </p>
       </div>
 
       {waypoints.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line bg-card p-4 text-center text-xs text-smoke">
-          هنوز نقطهٔ راهنما (Waypoint) ثبت نشده است — با کلیک روی خط مسیر در نقشه اضافه کنید.
+          هنوز نقطهٔ راهنما (Waypoint) ثبت نشده است — با کلیک روی نقشه اضافه کنید.
         </p>
       ) : (
         <div className="scrollbar-slim max-h-72 space-y-2 overflow-y-auto pl-1">
@@ -289,6 +364,23 @@ function WaypointManager({
                   <MiniIconBtn icon={X} title="حذف نقطه" tone="danger" onClick={() => onChange(waypoints.filter((_, j) => j !== i))} />
                 </div>
               </div>
+
+              {/* متن بالای نقطه — روی خود نقشه بالای نشانگر نمایش داده می‌شود */}
+              <div className="mt-2 space-y-1">
+                <Label className="flex items-center gap-1 text-[10px] font-bold text-smoke">
+                  <Tag className="size-3" />
+                  متن بالای نقطه (روی نقشه نمایش داده می‌شود)
+                </Label>
+                <Input
+                  value={w.label ?? ""}
+                  onChange={(e) => patch(i, { label: e.target.value })}
+                  onClick={(e) => e.stopPropagation()}
+                  placeholder="مثلاً: آبشار یا بارگاه سوم"
+                  className="h-9 text-xs"
+                  aria-label={`متن بالای نقطه ${toFa(i + 1)}`}
+                />
+              </div>
+
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-smoke">
                 <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 ring-1 ring-line" dir="ltr">
                   <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
@@ -306,7 +398,12 @@ function WaypointManager({
   );
 }
 
-/* ── Upload dialog (2 steps: file → metadata) ── */
+/* ── Upload dialog (2 tabs: file → metadata) — هم‌قاب ادیتورهای برنامه/گزارش ── */
+
+const UPLOAD_TABS: EditorTabDef[] = [
+  { key: "file", label: "۱. بارگذاری فایل", icon: UploadCloud },
+  { key: "meta", label: "۲. مشخصات مسیر", icon: RouteIcon },
+];
 
 function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [file, setFile] = useState<File | null>(null);
@@ -314,7 +411,18 @@ function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [peakName, setPeakName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState<TrackRow | null>(null);
-  const [f, setF] = useState<MetaForm>({ name: "", description: "", peakName: "", color: "#d9364c", width: 4, opacity: 0.9 });
+  const [f, setF] = useState<MetaForm>({
+    name: "",
+    description: "",
+    peakName: "",
+    color: "#d9364c",
+    width: 4,
+    opacity: 0.9,
+    distanceToSummitKm: 0,
+    returnDistanceKm: 0,
+    summitElevation: 0,
+    elevationFromStart: 0,
+  });
   const [saving, setSaving] = useState(false);
 
   const set = <K extends keyof MetaForm>(k: K, v: MetaForm[K]) => setF((prev) => ({ ...prev, [k]: v }));
@@ -350,8 +458,16 @@ function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       }
       const item = out.item;
       setUploaded(item);
-      setF((prev) => ({ ...prev, name: item.name, peakName: item.peakName || prev.peakName }));
-      toast.success(`فایل مسیر خوانده شد — ${toFa(item.pointsCount)} نقطه و ${faNumber(item.elevationGain)} متر صعود.`);
+      setF((prev) => ({
+        ...prev,
+        name: item.name,
+        peakName: item.peakName || prev.peakName,
+        distanceToSummitKm: item.distanceToSummitKm,
+        returnDistanceKm: item.returnDistanceKm,
+        summitElevation: item.summitElevation,
+        elevationFromStart: item.elevationFromStart,
+      }));
+      toast.success(`فایل مسیر خوانده شد — ${toFa(item.pointsCount)} نقطه و ${faNumber(item.elevationGain)} متر صعود. اکنون تب «مشخصات مسیر» را تکمیل کنید.`);
     } catch {
       toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
@@ -374,14 +490,36 @@ function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-line bg-sand/60 px-5 py-4 text-right">
-          <DialogTitle className="font-display text-xl text-forest-ink">بارگذاری مسیر جدید</DialogTitle>
-        </DialogHeader>
-
-        <div className="scrollbar-slim max-h-[66vh] space-y-4 overflow-y-auto px-5 py-4">
+    <TabbedEditorDialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+      title="بارگذاری مسیر جدید"
+      description="ابتدا فایل GPX/KML/KMZ را بارگذاری کنید، سپس در تب دوم مشخصات را تکمیل نمایید."
+      tabs={UPLOAD_TABS}
+      footer={
+        <>
           {!uploaded ? (
+            <Button type="button" onClick={upload} disabled={uploading} className="min-w-36 gap-2">
+              {uploading ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}
+              بارگذاری و بررسی
+            </Button>
+          ) : (
+            <Button type="button" onClick={saveMeta} disabled={saving} className="min-w-36 gap-2">
+              {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+              ذخیره مسیر
+            </Button>
+          )}
+          <Button type="button" variant="ghost" onClick={onClose} disabled={uploading || saving}>
+            انصراف
+          </Button>
+        </>
+      }
+    >
+      {(active) => (
+        <div className="space-y-4">
+          {active === "file" ? (
             <>
               <Field label="فایل مسیر" hint="فرمت‌های GPX، KML و KMZ پشتیبانی می‌شوند — حداکثر چند مگابایت.">
                 <Input
@@ -401,7 +539,7 @@ function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 پس از بارگذاری، نقاط مسیر استخراج و آمار مسافت/ارتفاع به‌صورت خودکار محاسبه می‌شود.
               </div>
             </>
-          ) : (
+          ) : uploaded ? (
             <>
               {/* parsed preview */}
               <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-forest-tint/50 p-4 sm:grid-cols-4">
@@ -422,31 +560,27 @@ function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               </p>
               <MetaFields f={f} set={set} />
             </>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-line bg-card p-10 text-center">
+              <UploadCloud className="mx-auto size-8 text-smoke/60" aria-hidden />
+              <p className="mt-3 text-sm font-bold text-forest-ink">ابتدا فایل مسیر را بارگذاری کنید</p>
+              <p className="mt-1 text-xs leading-6 text-smoke">
+                پس از بارگذاری موفق در تب «۱. بارگذاری فایل»، آمار مسیر به‌صورت خودکار این‌جا پر می‌شود تا ویرایش کنید.
+              </p>
+            </div>
           )}
         </div>
-
-        <DialogFooter className="gap-2 border-t border-line bg-sand/60 px-5 py-3 sm:justify-start">
-          {!uploaded ? (
-            <Button type="button" onClick={upload} disabled={uploading} className="min-w-36 gap-2">
-              {uploading ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}
-              بارگذاری و بررسی
-            </Button>
-          ) : (
-            <Button type="button" onClick={saveMeta} disabled={saving} className="min-w-36 gap-2">
-              {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-              ذخیره مسیر
-            </Button>
-          )}
-          <Button type="button" variant="ghost" onClick={onClose} disabled={uploading || saving}>
-            انصراف
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+    </TabbedEditorDialog>
   );
 }
 
-/* ── Edit dialog: metadata + waypoint manager ── */
+/* ── Edit dialog: big tabbed frame (اطلاعات مسیر · نقشه و نشانگرها) ── */
+
+const EDITOR_TABS: EditorTabDef[] = [
+  { key: "meta", label: "اطلاعات مسیر", icon: RouteIcon },
+  { key: "map", label: "نقشه و نشانگرها", icon: MapPin },
+];
 
 function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: () => void; onSaved: () => void }) {
   const { data, isPending, isError } = useQuery({
@@ -460,8 +594,14 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
   const [addMode, setAddMode] = useState(false);
   const [selectedWp, setSelectedWp] = useState<number | null>(null);
 
+  /* آمار خودکار از نقاط ذخیره‌شده — مبنای پیش‌فرض فیلدهای قابل ویرایش */
+  const autoStats = useMemo(
+    () => (data?.item ? statsFromPoints(data.item.points ?? []) : null),
+    [data]
+  );
+
   if (isPending) return <AdminLoading label="در حال خواندن مسیر…" />;
-  if (isError || !data?.item) {
+  if (isError || !data?.item || !autoStats) {
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-w-md">
@@ -478,16 +618,25 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
   }
 
   const item = data.item;
-  const meta: MetaForm = f ?? { name: item.name, description: item.description, peakName: item.peakName, color: item.color, width: item.width, opacity: item.opacity };
+  const meta: MetaForm = f ?? {
+    name: item.name,
+    description: item.description,
+    peakName: item.peakName,
+    color: item.color,
+    width: item.width,
+    opacity: item.opacity,
+    distanceToSummitKm: storedOrAuto(item.distanceToSummitKm, autoStats.distanceToSummitKm),
+    returnDistanceKm: storedOrAuto(item.returnDistanceKm, autoStats.returnDistanceKm),
+    summitElevation: storedOrAuto(item.summitElevation, autoStats.summitElevation),
+    elevationFromStart: storedOrAuto(item.elevationFromStart, autoStats.elevationFromStart),
+  };
   const wps = waypoints ?? item.waypoints ?? [];
   const set = <K extends keyof MetaForm>(k: K, v: MetaForm[K]) => setF({ ...meta, [k]: v });
 
-  /* کلیک روی خط مسیر در نقشه → نشانگر جدید روی نزدیک‌ترین رأس (چسبیده به مسیر) */
+  /* کلیک روی نقشه → نشانگر جدید روی نزدیک‌ترین رأس مسیر.
+   * کلیک خارج از خط هم پذیرفته می‌شود (کاربر خواسته باشد نقطه را حدوداً بگذارد)؛
+   * نشانگر به نزدیک‌ترین رأس می‌چسبد تا فاصله‌سنجی درست بماند. */
   const handleMapClick = (info: TrackMapClickInfo) => {
-    if (!info.near) {
-      toast.error("برای افزودن نشانگر، روی خط مسیر کلیک کنید تا به مسیر بچسبد.");
-      return;
-    }
     if (waypoints == null) return;
     const src = (item.points ?? [])[info.index];
     const next: TrackWaypoint = {
@@ -517,47 +666,68 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-line bg-sand/60 px-5 py-4 text-right">
-          <DialogTitle className="font-display text-xl text-forest-ink">ویرایش مسیر — {item.name}</DialogTitle>
-        </DialogHeader>
-
-        <div className="scrollbar-slim max-h-[68vh] space-y-4 overflow-y-auto px-5 py-4">
-          <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-forest-tint/50 p-4 sm:grid-cols-4">
-            {[
-              { label: "تعداد نقاط", value: toFa(item.pointsCount) },
-              { label: "مسافت", value: `${toFa(item.distanceKm)} کیلومتر` },
-              { label: "مجموع صعود", value: `+${faNumber(item.elevationGain)} متر` },
-              { label: "حداکثر ارتفاع", value: `${faNumber(item.maxElevation)} متر` },
-            ].map((s) => (
-              <div key={s.label} className="text-center">
-                <div className="font-display text-lg font-extrabold text-forest-ink">{s.value}</div>
-                <div className="mt-0.5 text-[11px] text-smoke">{s.label}</div>
+    <TabbedEditorDialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+      title={`ویرایش مسیر — ${item.name}`}
+      description="مشخصات و پارامترهای قله در تب اول؛ نقشهٔ بزرگ و نشانگرها در تب دوم. همهٔ تغییرها با «ذخیره تغییرات» ثبت می‌شوند."
+      tabs={EDITOR_TABS}
+      footer={
+        <>
+          <Button type="button" onClick={save} disabled={saving} className="min-w-36 gap-2">
+            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+            ذخیره تغییرات
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+            انصراف
+          </Button>
+        </>
+      }
+    >
+      {(active) => (
+        <div className="space-y-4">
+          {active === "meta" ? (
+            <>
+              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-forest-tint/50 p-4 sm:grid-cols-4">
+                {[
+                  { label: "تعداد نقاط", value: toFa(item.pointsCount) },
+                  { label: "مسافت", value: `${toFa(item.distanceKm)} کیلومتر` },
+                  { label: "مجموع صعود", value: `+${faNumber(item.elevationGain)} متر` },
+                  { label: "حداکثر ارتفاع", value: `${faNumber(item.maxElevation)} متر` },
+                ].map((s) => (
+                  <div key={s.label} className="text-center">
+                    <div className="font-display text-lg font-extrabold text-forest-ink">{s.value}</div>
+                    <div className="mt-0.5 text-[11px] text-smoke">{s.label}</div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-
-          <MetaFields f={meta} set={set} />
-
-          {/* نقشهٔ واقعی + نشانگرها — افزودن با کلیک روی خط مسیر */}
-          <div>
-            <h4 className="mb-2 text-sm font-bold text-forest-ink">پیش‌نمایش روی نقشه و نقاط راهنما (Waypointها)</h4>
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_280px]">
-              <TrackMapView
-                points={item.points ?? []}
-                waypoints={wps}
-                color={meta.color}
-                lineWidth={meta.width * 1.4}
-                opacity={meta.opacity}
-                name={`نقشهٔ ویرایش مسیر — ${item.name}`}
-                height={340}
-                showWaypointLabels
-                addMode={addMode}
-                selectedWaypoint={selectedWp}
-                onTrackClick={handleMapClick}
-                onWaypointClick={(i) => setSelectedWp((prev) => (prev === i ? null : i))}
-              />
+              <MetaFields f={meta} set={set} />
+            </>
+          ) : (
+            /* نقشهٔ بزرگ (تقریباً تمام‌عرض دیالوگ) + نشانگرها در ستون کنار */
+            <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_330px]">
+              <div className="min-w-0 space-y-2">
+                <TrackMapView
+                  points={item.points ?? []}
+                  waypoints={wps}
+                  color={meta.color}
+                  lineWidth={meta.width * 1.4}
+                  opacity={meta.opacity}
+                  name={`نقشهٔ ویرایش مسیر — ${item.name}`}
+                  height={520}
+                  showWaypointLabels
+                  addMode={addMode}
+                  selectedWaypoint={selectedWp}
+                  onTrackClick={handleMapClick}
+                  onWaypointClick={(i) => setSelectedWp((prev) => (prev === i ? null : i))}
+                />
+                <p className="text-[11px] leading-5 text-smoke">
+                  در حالت افزودن، هر کلیک روی نقشه یک نشانگر می‌سازد که به نزدیک‌ترین نقطهٔ خط مسیر می‌چسبد. متنِ بالای
+                  هر نشانگر را در ستون کنار وارد کنید.
+                </p>
+              </div>
               <div className="min-w-0">
                 <WaypointManager
                   waypoints={wps}
@@ -572,20 +742,10 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
                 />
               </div>
             </div>
-          </div>
+          )}
         </div>
-
-        <DialogFooter className="gap-2 border-t border-line bg-sand/60 px-5 py-3 sm:justify-start">
-          <Button type="button" onClick={save} disabled={saving} className="min-w-36 gap-2">
-            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-            ذخیره تغییرات
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
-            انصراف
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+    </TabbedEditorDialog>
   );
 }
 

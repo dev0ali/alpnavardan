@@ -55,6 +55,14 @@ export interface TrackData {
   startElevation: number;
   endElevation: number;
   durationMin: number;
+  /** مسافت مبدأ تا قله (km) — وقتی صفر باشد نمایش داده نمی‌شود */
+  distanceToSummitKm?: number;
+  /** مسافت برگشت (km) */
+  returnDistanceKm?: number;
+  /** ارتفاع قله (متر) */
+  summitElevation?: number;
+  /** اختلاف ارتفاع قله تا نقطهٔ شروع (متر) */
+  elevationFromStart?: number;
   pointsCount: number;
   points: TrackPoint[];
   waypoints: TrackWaypoint[];
@@ -190,8 +198,11 @@ export function TrackView({ track, size = "full" }: { track: TrackData; size?: "
 
   const stats = [
     { label: "مسافت", value: `${faDecimal(track.distanceKm)} کیلومتر` },
+    ...(track.distanceToSummitKm ? [{ label: "مسافت تا قله", value: `${faDecimal(track.distanceToSummitKm)} کیلومتر` }] : []),
+    ...(track.returnDistanceKm ? [{ label: "مسافت برگشت", value: `${faDecimal(track.returnDistanceKm)} کیلومتر` }] : []),
     { label: "حداقل ارتفاع", value: `${faNumber(track.minElevation)} متر` },
-    { label: "حداکثر ارتفاع", value: `${faNumber(track.maxElevation)} متر` },
+    ...(track.summitElevation ? [{ label: "ارتفاع قله", value: `${faNumber(track.summitElevation)} متر` }] : []),
+    ...(track.elevationFromStart ? [{ label: "صعود از نقطهٔ شروع", value: `+${faNumber(track.elevationFromStart)} متر` }] : []),
     { label: "مجموع صعود", value: `+${faNumber(track.elevationGain)} متر` },
     { label: "مجموع فرود", value: `${faNumber(track.elevationLoss)} متر` },
     ...(prof.durationLabel ? [{ label: "زمان تقریبی", value: prof.durationLabel }] : []),

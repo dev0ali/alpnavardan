@@ -136,6 +136,10 @@ export async function POST(req: NextRequest) {
         startElevation: stats.startElevation,
         endElevation: stats.endElevation,
         durationMin: stats.durationMin,
+        distanceToSummitKm: stats.distanceToSummitKm,
+        returnDistanceKm: stats.returnDistanceKm,
+        summitElevation: stats.summitElevation,
+        elevationFromStart: stats.elevationFromStart,
         pointsCount: stats.pointsCount,
         pointsJson: JSON.stringify(simplified),
         waypointsJson: JSON.stringify(parsed.waypoints ?? []),
@@ -185,6 +189,23 @@ export async function PUT(req: NextRequest) {
   if ("opacity" in body) data.opacity = clamp(Number(body.opacity) || 0.9, 0.3, 1);
   if ("published" in body) data.published = Boolean(body.published);
   if ("featured" in body) data.featured = Boolean(body.featured);
+  // آمار قابل ویرایش — پیش‌فرض‌ها از computeStats؛ مدیر می‌تواند دستی تصحیح کند
+  if ("distanceToSummitKm" in body) {
+    const v = Number(body.distanceToSummitKm);
+    data.distanceToSummitKm = Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0;
+  }
+  if ("returnDistanceKm" in body) {
+    const v = Number(body.returnDistanceKm);
+    data.returnDistanceKm = Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0;
+  }
+  if ("summitElevation" in body) {
+    const v = Number(body.summitElevation);
+    data.summitElevation = Number.isFinite(v) ? Math.round(v) : 0;
+  }
+  if ("elevationFromStart" in body) {
+    const v = Number(body.elevationFromStart);
+    data.elevationFromStart = Number.isFinite(v) ? Math.round(v) : 0;
+  }
   // Client sends the full waypoint array — server stringifies.
   if ("waypoints" in body) {
     const wps = Array.isArray(body.waypoints) ? body.waypoints : [];
@@ -198,6 +219,9 @@ export async function PUT(req: NextRequest) {
         };
         if (wp.type) out.type = String(wp.type);
         if (wp.ele !== undefined && wp.ele !== null && Number.isFinite(Number(wp.ele))) out.ele = Number(wp.ele);
+        // متن اختیاری بالای نشانگر روی نقشه
+        const label = String(wp.label ?? "").trim();
+        if (label) out.label = label.slice(0, 80);
         return out;
       })
     );

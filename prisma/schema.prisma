@@ -244,6 +244,14 @@ model Track {
   startElevation Int      @default(0)
   endElevation   Int      @default(0)
   durationMin    Int      @default(0)
+  /** مسافت از مبدأ تا نقطهٔ اوج (km) — خودکار از نقشه، قابل ویرایش در پنل */
+  distanceToSummitKm Float @default(0)
+  /** مسافت مسیر برگشت (km) — خودکار، قابل ویرایش */
+  returnDistanceKm   Float @default(0)
+  /** ارتفاع قله/اوج مسیر (متر) — خودکار، قابل ویرایش */
+  summitElevation    Int   @default(0)
+  /** اختلاف ارتفاع قله تا نقطهٔ شروع (متر) — خودکار، قابل ویرایش */
+  elevationFromStart Int   @default(0)
   pointsCount    Int      @default(0)
   pointsJson     String
   waypointsJson  String   @default("[]")

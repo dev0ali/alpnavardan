@@ -292,6 +292,14 @@ export interface TrackStats {
   endElevation: number;
   durationMin: number;
   pointsCount: number;
+  /** مسافت مبدأ تا نقطهٔ اوج (km) */
+  distanceToSummitKm: number;
+  /** مسافت برگشت (km) — مسافت باقیمانده بعد از اوج */
+  returnDistanceKm: number;
+  /** ارتفاع قله/اوج (متر) */
+  summitElevation: number;
+  /** اختلاف ارتفاع قله تا شروع (متر) */
+  elevationFromStart: number;
 }
 
 const R_EARTH = 6371000;
@@ -352,6 +360,18 @@ export function computeStats(points: TrackPoint[]): TrackStats {
     durationMin = Math.max(0, Math.round((last - first) / 60000));
   }
 
+  // نقطهٔ اوج (بالاترین ارتفاع) و مسافت تا آن — برای «مسافت تا قله» و «مسافت برگشت»
+  let summitIdx = -1;
+  for (let i = 0; i < points.length; i++) {
+    const e = points[i].ele;
+    if (typeof e === "number" && (summitIdx < 0 || e > (points[summitIdx].ele as number))) summitIdx = i;
+  }
+  const toSummitM = summitIdx >= 0 ? (cum[summitIdx] ?? 0) : totalM;
+  const distanceToSummitKm = Math.round((toSummitM / 1000) * 100) / 100;
+  const returnDistanceKm = Math.round(((totalM - toSummitM) / 1000) * 100) / 100;
+  const summitElevation = summitIdx >= 0 ? Math.round(points[summitIdx].ele as number) : maxElevation;
+  const elevationFromStart = Math.max(0, summitElevation - startElevation);
+
   return {
     distanceKm: Math.round((totalM / 1000) * 100) / 100,
     minElevation,
@@ -362,6 +382,10 @@ export function computeStats(points: TrackPoint[]): TrackStats {
     endElevation,
     durationMin,
     pointsCount: points.length,
+    distanceToSummitKm,
+    returnDistanceKm,
+    summitElevation,
+    elevationFromStart,
   };
 }
 
