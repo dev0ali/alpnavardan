@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Mountain,
   Newspaper,
-  Rss,
   Ticket,
   Users,
 } from "lucide-react";
@@ -52,7 +51,6 @@ interface StatsData {
     members: number;
     messages: number;
     comments: number;
-    newsletter: number;
   };
   latestBookings: AdminBooking[];
   latestMessages: AdminMessage[];
@@ -63,14 +61,13 @@ const STAT_META: { key: keyof StatsData["counts"]; label: string; icon: Componen
   { key: "bookings", label: "رزروها", icon: Ticket, go: "bookings" },
   { key: "articles", label: "مقالات و صفحات", icon: Newspaper, go: "articles" },
   { key: "reports", label: "گزارش سفرها", icon: BookOpen, go: "reports" },
-  { key: "gallery", label: "تصاویر گالری", icon: Images, go: "gallery" },
+  { key: "gallery", label: "تصاویر رسانه‌ها", icon: Images, go: "media" },
   { key: "team", label: "اعضای گروه", icon: Users, go: "team" },
   { key: "messages", label: "پیام‌ها", icon: Inbox, go: "messages" },
   { key: "comments", label: "دیدگاه‌ها", icon: MessageSquare, go: "comments" },
-  { key: "newsletter", label: "مشترکان خبرنامه", icon: Rss, go: "newsletter" },
 ];
 
-const QUICK_LINKS = ["programs", "articles", "reports", "gallery", "bookings"] as const;
+const QUICK_LINKS = ["programs", "articles", "reports", "media", "bookings"] as const;
 
 function faIso(iso: string): string {
   return faDateParts(String(iso).slice(0, 10))?.yearLabel ?? toFa(String(iso).slice(0, 10));

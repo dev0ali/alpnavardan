@@ -22,7 +22,6 @@ export async function GET(req: NextRequest) {
     members,
     messages,
     comments,
-    newsletter,
   ] = await Promise.all([
     db.program.count(),
     db.article.count(),
@@ -33,7 +32,6 @@ export async function GET(req: NextRequest) {
     db.member.count(),
     db.contactMessage.count(),
     db.comment.count(),
-    db.newsletterSubscriber.count(),
   ]);
 
   const [latestBookings, latestMessages] = await Promise.all([
@@ -43,7 +41,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    counts: { programs, articles, reports, gallery, team, bookings, members, messages, comments, newsletter },
+    counts: { programs, articles, reports, gallery, team, bookings, members, messages, comments },
     latestBookings,
     latestMessages,
   });

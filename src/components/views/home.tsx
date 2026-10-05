@@ -7,7 +7,6 @@ import { AppLink as Link } from "@/components/site/app-link";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { SectionHeader, Stars, InitialsAvatar, GridSkeleton, CountUp } from "@/components/site/ui-bits";
 import { ProgramCard, PeakCard, ReportCard, ArticleCard } from "@/components/site/cards";
-import { NewsletterBand } from "@/components/site/footer";
 import { HomeWeatherBand } from "@/components/site/home-weather";
 import { HERO_IMG } from "@/lib/images";
 import { DEFAULT_HOME_HERO, type HomeConfig, type HomeSectionKey } from "@/lib/home-config";
@@ -22,6 +21,9 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 const PEAK_TABS = ["همه", "آسان", "متوسط", "دشوار", "فنی"] as const;
+
+/** پوشهٔ اختصاصی گالری صفحه اصلی — مدیریت تصاویر از پنل ← بخش «صفحه اصلی» */
+export const HOME_GALLERY_FOLDER = "گالری";
 
 const TEAM = [
   { name: "مهرداد کاظمی", role: "سرپرست فنی" },
@@ -47,9 +49,10 @@ export function HomeView() {
     queryKey: ["articles", "home"],
     queryFn: () => fetchJson<{ items: Article[] }>("/api/articles?limit=3"),
   });
+  // گالری صفحه اصلی — تصاویر پوشهٔ «گالری» از کتابخانه رسانه (مدیریت از پنل)
   const { data: galleryData } = useQuery({
     queryKey: ["gallery", "home"],
-    queryFn: () => fetchJson<{ items: GalleryPhoto[] }>("/api/gallery"),
+    queryFn: () => fetchJson<{ items: GalleryPhoto[] }>(`/api/gallery?folder=${encodeURIComponent(HOME_GALLERY_FOLDER)}`),
   });
   const { data: testimonialsData } = useQuery({
     queryKey: ["testimonials"],
@@ -160,15 +163,14 @@ export function HomeView() {
       </section>
     ),
 
-    /* ── تصاویر طبیعت‌گردی — 6-tile grid, NO dead cell (audit #2) ── */
+    /* ── گالری تصاویر — 6-tile grid, NO dead cell (audit #2) ── */
     gallery: () => (
       <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="تصاویر طبیعت‌گردی" linkHref="/gallery" linkLabel="مشاهده گالری کامل" />
+        <SectionHeader title="گالری تصاویر" />
         <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[150px] md:auto-rows-[190px] gap-4">
           {galleryTiles.map((g, i) => (
-            <Link
+            <div
               key={g.id}
-              href="/gallery"
               className={cn(
                 "group relative rounded-xl overflow-hidden",
                 i === 0 && "row-span-2",
@@ -187,7 +189,7 @@ export function HomeView() {
               <span className="absolute bottom-2.5 right-3 left-3 text-white text-[13px] font-medium opacity-0 group-hover:opacity-100 transition-opacity line-clamp-1">
                 {g.title}
               </span>
-            </Link>
+            </div>
           ))}
         </div>
       </section>
@@ -236,38 +238,33 @@ export function HomeView() {
               </CarouselItem>
             ))}
           </CarouselContent>
-          <CarouselPrevious className="right-[-4px] lg:right-[-56px] border-line" />
-          <CarouselNext className="left-[-4px] lg:left-[-56px] border-line" />
+          <CarouselPrevious className="right-[-4px] lg:right-[-56px] left-auto border-line" />
+          <CarouselNext className="left-[-4px] lg:left-[-56px] right-auto border-line" />
         </Carousel>
       </section>
     ),
 
-    /* ── WHY US strip + NEWSLETTER — bottom decor, travels with the newsletter section ── */
+    /* ── WHY US strip — پایین صفحهٔ اصلی ── */
     newsletter: () => (
-      <>
-        <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              { Icon: ShieldCheck, title: "ایمنی بی‌قید و شرط", text: "برنامه‌ها با بیمه ورزشی، تجهیزات استاندارد و نسبت سرپرست به نفرات ۱ به ۶ برگزار می‌شود." },
-              { Icon: Compass, title: "مسیرهای شناخته‌شده", text: "همه مسیرها پیش از اجرا توسط تیم فنی بازدید و ارزیابی شده‌اند." },
-              { Icon: HeartHandshake, title: "همراهی تا پای قله", text: "از نخستین تماس تا پایان سفر، کارشناسان ما پاسخ‌گوی شما هستند." },
-            ].map(({ Icon, title, text }) => (
-              <div key={title} className="bg-forest-tint rounded-2xl p-6 flex gap-4">
-                <span className="size-12 rounded-xl bg-forest text-white grid place-items-center shrink-0">
-                  <Icon className="size-6" />
-                </span>
-                <div>
-                  <h3 className="font-bold text-forest-ink">{title}</h3>
-                  <p className="text-sm text-smoke leading-7 mt-1.5">{text}</p>
-                </div>
+      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {[
+            { Icon: ShieldCheck, title: "ایمنی بی‌قید و شرط", text: "برنامه‌ها با بیمه ورزشی، تجهیزات استاندارد و نسبت سرپرست به نفرات ۱ به ۶ برگزار می‌شود." },
+            { Icon: Compass, title: "مسیرهای شناخته‌شده", text: "همه مسیرها پیش از اجرا توسط تیم فنی بازدید و ارزیابی شده‌اند." },
+            { Icon: HeartHandshake, title: "همراهی تا پای قله", text: "از نخستین تماس تا پایان سفر، کارشناسان ما پاسخ‌گوی شما هستند." },
+          ].map(({ Icon, title, text }) => (
+            <div key={title} className="bg-forest-tint rounded-2xl p-6 flex gap-4">
+              <span className="size-12 rounded-xl bg-forest text-white grid place-items-center shrink-0">
+                <Icon className="size-6" />
+              </span>
+              <div>
+                <h3 className="font-bold text-forest-ink">{title}</h3>
+                <p className="text-sm text-smoke leading-7 mt-1.5">{text}</p>
               </div>
-            ))}
-          </div>
-        </section>
-        <div className="pt-16 md:pt-20">
-          <NewsletterBand />
+            </div>
+          ))}
         </div>
-      </>
+      </section>
     ),
   };
 

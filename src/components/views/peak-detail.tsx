@@ -435,10 +435,6 @@ export function PeakDetailView({ slug }: { slug: string }) {
                     <Images className="size-5 text-sun" />
                     تصاویر این قله
                   </h2>
-                  <Link href="/gallery" className="text-sm font-medium text-forest-ink hover:text-forest-ink-strong transition-colors inline-flex items-center gap-1">
-                    مشاهده در گالری
-                    <ArrowLeft className="size-4" />
-                  </Link>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {photos.map((g, i) => (

@@ -17,7 +17,6 @@ import { PeakDetailView } from "@/components/views/peak-detail";
 import { ReportsListView } from "@/components/views/reports";
 import { ReportDetailView } from "@/components/views/report-detail";
 import { ArticlesListView, ArticleDetailView } from "@/components/views/articles";
-import { GalleryView } from "@/components/views/gallery";
 import { MembershipView } from "@/components/views/membership";
 import { ProfileView } from "@/components/views/profile";
 import { FavoritesView } from "@/components/views/favorites";
@@ -98,9 +97,6 @@ export default function Page() {
       break;
     case "articles":
       view = second ? <ArticleDetailView slug={second} /> : <ArticlesListView />;
-      break;
-    case "gallery":
-      view = <GalleryView />;
       break;
     case "membership":
       view = <MembershipView />;

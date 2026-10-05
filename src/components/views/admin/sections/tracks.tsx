@@ -637,7 +637,6 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
    * کلیک خارج از خط هم پذیرفته می‌شود (کاربر خواسته باشد نقطه را حدوداً بگذارد)؛
    * نشانگر به نزدیک‌ترین رأس می‌چسبد تا فاصله‌سنجی درست بماند. */
   const handleMapClick = (info: TrackMapClickInfo) => {
-    if (waypoints == null) return;
     const src = (item.points ?? [])[info.index];
     const next: TrackWaypoint = {
       lat: info.lat,
@@ -797,12 +796,9 @@ export function TracksSection() {
           {items.map((t) => (
             <div key={t.id} className="flex flex-col rounded-2xl border border-line bg-sand/60 p-4">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="mt-0.5 size-3.5 shrink-0 rounded-full border-2 border-white shadow" style={{ backgroundColor: t.color }} />
-                  <div>
-                    <p className="font-bold leading-6 text-forest-ink">{t.name}</p>
-                    <p className="text-[11px] text-smoke" dir="ltr">{t.fileType.toUpperCase()} — {t.originalName}</p>
-                  </div>
+                <div>
+                  <p className="font-bold leading-6 text-forest-ink">{t.name}</p>
+                  <p className="text-[11px] text-smoke" dir="ltr">{t.fileType.toUpperCase()} — {t.originalName}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${t.published ? "bg-ok-tint text-ok" : "bg-ink/8 text-smoke"}`}>
                   {t.published ? "منتشر شده" : "پیش‌نویس"}

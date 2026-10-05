@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
-import { Camera, BookOpen, FileText, Mountain, TrendingUp, CornerUpLeft } from "lucide-react";
+import { BookOpen, FileText, Mountain, TrendingUp, CornerUpLeft } from "lucide-react";
 import { faPrice, toFa } from "@/lib/fa";
 import { navigate } from "@/hooks/use-hash-route";
 import { useSettings } from "@/lib/use-settings";
@@ -14,15 +14,13 @@ interface SearchPayload {
   peaks: { name: string; height: number; province: string; range: string; image: string; difficulty: string }[];
   articles: { slug: string; title: string; cover: string; category: string; readTime: number }[];
   reports: { slug: string; title: string; cover: string; author: string; dateLabel: string }[];
-  photos: { id: string; url: string; title: string; location: string; photographer: string }[];
 }
 
-const EMPTY: SearchPayload = { programs: [], peaks: [], articles: [], reports: [], photos: [] };
+const EMPTY: SearchPayload = { programs: [], peaks: [], articles: [], reports: [] };
 
 const QUICK_LINKS = [
   { label: "برنامه‌های صعود", hash: "/programs", icon: Mountain },
   { label: "قله‌های ایران", hash: "/peaks", icon: TrendingUp },
-  { label: "گالری تصاویر", hash: "/gallery", icon: Camera },
   { label: "مقالات آموزشی", hash: "/articles", icon: BookOpen },
 ];
 
@@ -77,15 +75,14 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     data.programs.length +
     data.peaks.length +
     data.articles.length +
-    data.reports.length +
-    (data.photos?.length ?? 0);
+    data.reports.length;
 
   return (
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
       title={`جستجو در ${settings.clubName}`}
-      description="جستجو در برنامه‌ها، قله‌ها، مقالات، گزارش‌ها و تصاویر گالری"
+      description="جستجو در برنامه‌ها، قله‌ها، مقالات و گزارش‌ها"
       className="sm:max-w-[560px] top-[12%] translate-y-0"
     >
       <CommandInput
@@ -171,25 +168,6 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         </span>
                       </span>
                       <BookOpen className="size-4 text-smoke/60" />
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </>
-            )}
-            {(data.photos?.length ?? 0) > 0 && (
-              <>
-                <CommandSeparator />
-                <CommandGroup heading="تصاویر گالری">
-                  {(data.photos ?? []).map((p) => (
-                    <CommandItem key={p.id} value={p.title} onSelect={() => go("/gallery")} className="gap-3 py-2.5">
-                      <Thumb src={p.url} alt="" />
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-[14px] font-bold text-ink truncate">{p.title}</span>
-                        <span className="block text-xs text-smoke mt-0.5">
-                          {p.location} · عکاس: {p.photographer}
-                        </span>
-                      </span>
-                      <Camera className="size-4 text-smoke/60" />
                     </CommandItem>
                   ))}
                 </CommandGroup>

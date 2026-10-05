@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
       : undefined;
 
   const [photos, grouped] = await Promise.all([
-    db.galleryImage.findMany({ where, ...(take ? { take } : {}) }),
+    db.galleryImage.findMany({ where, orderBy: { id: "desc" }, ...(take ? { take } : {}) }),
     db.galleryImage.groupBy({ by: ["category"], _count: { _all: true } }),
   ]);
 

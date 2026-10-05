@@ -55,10 +55,11 @@ export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
   peaks: "قله‌های قابل صعود",
   reports: "آخرین گزارش‌های صعود",
   articles: "مقالات آموزشی",
-  gallery: "تصاویر طبیعت‌گردی",
+  gallery: "گالری تصاویر",
   team: "تیم حرفه‌ای ما",
   testimonials: "صدای همراهان ما",
-  newsletter: "خبرنامه",
+  /** کلید برای سازگاری با پیکربندی ذخیره‌شده — محتوا «چرا ما» است (خبرنامه حذف شد) */
+  newsletter: "چرا ما",
 };
 
 /** Hero copy migrated verbatim from views/home.tsx — the out-of-box look. */

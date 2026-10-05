@@ -3,20 +3,17 @@
 import { Fragment, useState, useSyncExternalStore, type ComponentType } from "react";
 import {
   BookOpen,
-  ExternalLink,
   FolderOpen,
   History,
   Home,
   Inbox,
   LayoutDashboard,
   Loader2,
-  LogOut,
   MessageSquare,
   Mountain,
   MountainSnow,
   Newspaper,
   Route as RouteIcon,
-  Rss,
   Settings as SettingsIcon,
   ShieldCheck,
   Star,
@@ -25,11 +22,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { useAuth, logoutEverywhere } from "@/lib/admin-auth-client";
-import { useUi } from "@/lib/store";
-import { navigate } from "@/hooks/use-hash-route";
+import { useAuth } from "@/lib/admin-auth-client";
 import { ROLE_FA, isPanelRole } from "@/lib/roles";
 import { InitialsAvatar } from "@/components/site/ui-bits";
 import { NotFoundView } from "@/components/views/view-helpers";
@@ -42,7 +35,6 @@ import { BookingsSection } from "@/components/views/admin/sections/bookings";
 import { MessagesSection } from "@/components/views/admin/sections/messages";
 import { CommentsSection } from "@/components/views/admin/sections/comments";
 import { TestimonialsSection } from "@/components/views/admin/sections/testimonials";
-import { NewsletterSection } from "@/components/views/admin/sections/newsletter";
 import { SettingsSection } from "@/components/views/admin/sections/settings";
 import { PeaksSection } from "@/components/views/admin/sections/peaks";
 import { HomeSection } from "@/components/views/admin/sections/home";
@@ -69,7 +61,6 @@ export type AdminSectionKey =
   | "comments"
   | "testimonials"
   | "messages"
-  | "newsletter"
   | "settings"
   | "audit";
 
@@ -88,7 +79,6 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon;
   { key: "comments", label: "دیدگاه‌ها", sub: "بازبینی دیدگاه‌های سایت", icon: MessageSquare, group: "مدیریت اعضا" },
   { key: "testimonials", label: "نظرسنجی‌ها", sub: "نظرات کوهنوردان", icon: Star, group: "مدیریت اعضا" },
   { key: "messages", label: "پیام‌ها", sub: "صندوق تماس با ما", icon: Inbox, group: "مدیریت اعضا" },
-  { key: "newsletter", label: "خبرنامه", sub: "مشترکان خبرنامه", icon: Rss, group: "مدیریت اعضا" },
   { key: "settings", label: "تنظیمات سایت", sub: "هویت برند، تماس، فوتر و SEO", icon: SettingsIcon, group: "مدیریت اعضا" },
   { key: "audit", label: "گزارش فعالیت‌ها", sub: "تاریخچه عملیات مدیران", icon: History, group: "مدیریت اعضا" },
 ];
@@ -164,12 +154,6 @@ export default function AdminView() {
   const nav = navForRole(user.role);
   const current = nav.find((n) => n.key === section) ?? nav[0];
   const activeKey = current.key;
-  const logout = async () => {
-    await logoutEverywhere();
-    useUi.getState().setUser(null);
-    toast.success("از پنل مدیریت خارج شدید.");
-    navigate("/");
-  };
 
   const sections: Record<AdminSectionKey, ComponentType<{ go?: (s: AdminSectionKey) => void }>> = {
     // DashboardSection «go» را به‌صورت string می‌گیرد — سازگار با AdminSectionKey
@@ -187,7 +171,6 @@ export default function AdminView() {
     comments: CommentsSection,
     testimonials: TestimonialsSection,
     messages: MessagesSection,
-    newsletter: NewsletterSection,
     settings: SettingsSection,
     audit: AuditSection,
   };
@@ -260,23 +243,6 @@ export default function AdminView() {
             <div>
               <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{current.label}</h1>
               <p className="mt-0.5 text-[11px] text-smoke sm:text-xs">{current.sub}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="gap-1.5" asChild>
-                <a href="/" target="_blank" rel="noreferrer">
-                  <ExternalLink className="size-4" />
-                  مشاهده سایت
-                </a>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void logout()}
-                className="gap-1.5 border-bad-tint text-bad hover:bg-bad-tint hover:text-bad"
-              >
-                <LogOut className="size-4" />
-                خروج
-              </Button>
             </div>
           </div>
 

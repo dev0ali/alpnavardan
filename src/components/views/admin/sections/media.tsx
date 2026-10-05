@@ -63,7 +63,7 @@ const PAGE_SIZE = 24;
 const DEFAULT_FOLDER = "عمومی";
 const DEFAULT_CATEGORY = "سایر";
 
-interface MediaItem {
+export interface MediaItem {
   id: string;
   url: string;
   title: string;
@@ -87,13 +87,13 @@ interface MediaListResp {
   pageSize: number;
 }
 
-interface FolderInfo {
+export interface FolderInfo {
   name: string;
   count: number;
   thumbs: string[];
 }
 
-interface CategoryInfo {
+export interface CategoryInfo {
   name: string;
   count: number;
 }
@@ -209,7 +209,7 @@ interface EditForm {
   tall: boolean;
 }
 
-function MediaEditDialog({
+export function MediaEditDialog({
   item,
   folders,
   categories,

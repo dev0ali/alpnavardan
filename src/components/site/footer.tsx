@@ -1,91 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { AppLink as Link } from "@/components/site/app-link";
-import { toast } from "sonner";
 import { Instagram, Send, MessageCircle, Globe, Mail, Phone, MapPin, Clock3, ChevronLeft, Mountain } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { isValidEmail } from "@/lib/fa";
 import { faToday, toFa } from "@/lib/fa";
 import { renderTemplate, type SiteSettings } from "@/lib/site-settings";
 import { useSettings } from "@/lib/use-settings";
 import { BrandLogo } from "./header";
 
-/* ── Newsletter band (bg primary, radius 16, inset margins) ── */
-export function NewsletterBand() {
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const subscribe = async () => {
-    if (!isValidEmail(email)) {
-      toast.error("ایمیل معتبر وارد کنید.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await fetch("/api/newsletter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        toast.success(data.message);
-        setEmail("");
-      } else {
-        toast.error(data.error ?? "خطایی رخ داد.");
-      }
-    } catch {
-      toast.error("ارتباط با سرور برقرار نشد.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <section aria-label="خبرنامه" className="mx-auto max-w-[1200px] px-4 md:px-6">
-      <div className="bg-forest rounded-2xl px-6 py-10 md:px-12 md:py-12 relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="absolute -left-16 -bottom-20 size-64 rounded-full bg-sun/10 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -right-10 -top-16 size-48 rounded-full bg-white/5 blur-xl"
-        />
-        <div className="relative grid md:grid-cols-2 gap-6 items-center">
-          <div>
-            <h2 className="text-white text-2xl md:text-[28px] leading-snug">از خبرها و برنامه‌های ما جا نمانید</h2>
-            <p className="text-white/75 text-[15px] mt-2 leading-7">
-              با عضویت، <Link href="/terms" className="underline underline-offset-4 hover:text-sun transition-colors">شرایط استفاده</Link> و{" "}
-              <Link href="/privacy" className="underline underline-offset-4 hover:text-sun transition-colors">حریم خصوصی</Link> را می‌پذیرید.
-            </p>
-          </div>
-          <form
-            className="flex flex-col sm:flex-row gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              subscribe();
-            }}
-          >
-            <Input
-              type="email"
-              placeholder="ایمیل شما"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="h-12 bg-white/95 border-transparent text-right text-[#1a1a1a] placeholder:text-[#8a8a82]"
-              aria-label="ایمیل شما"
-            />
-            <Button type="submit" variant="amber" size="defaultMd" disabled={loading} className="shrink-0">
-              {loading ? "در حال ثبت…" : "عضویت در خبرنامه"}
-            </Button>
-          </form>
-        </div>
-      </div>
-    </section>
-  );
-}
+/* ── Footer body ── */
 
 /** Social links built from تنظیمات سایت — empty entries are dropped. */
 function socialLinks(s: SiteSettings): { Icon: typeof Instagram; label: string; href: string }[] {
@@ -157,7 +79,6 @@ export function SiteFooter() {
                 ["تقویم برنامه سفر", "/calendar"],
                 ["قله‌ها", "/peaks"],
                 ["مقالات", "/articles"],
-                ["گالری", "/gallery"],
                 ["درباره ما", "/about"],
               ].map(([label, href]) => (
                 <li key={href}>
