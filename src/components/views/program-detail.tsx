@@ -22,6 +22,7 @@ import { Breadcrumb, DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSk
 import { AppLink as Link } from "@/components/site/app-link";
 import { ProgramCard, ProgramMiniCard } from "@/components/site/cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
+import { RichHtml } from "@/components/site/rich-html";
 import { Countdown } from "@/components/site/countdown";
 import { faNumber, faPrice, toFa, isValidPhone, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
 import { canRegister, isProgramEnded } from "@/lib/status";
@@ -473,17 +474,12 @@ function ProgramRating({ slug, avg: avgProp, count: countProp }: { slug: string;
 }
 
 function Main({ program: p }: { program: Program }) {
-  const paragraphs = p.description.split("\n\n");
   return (
     <main className="space-y-10 min-w-0">
-      {/* درباره سفر */}
+      {/* درباره سفر — محتوای ویرایشگر متن (HTML یا متن سادهٔ قدیمی) */}
       <section aria-labelledby="about-trip">
         <h2 id="about-trip" className="text-2xl text-forest-ink mb-4">درباره سفر</h2>
-        <div className="space-y-4 text-[15.5px] leading-8 text-ink/90">
-          {paragraphs.map((t, i) => (
-            <p key={i}>{t}</p>
-          ))}
-        </div>
+        <RichHtml html={p.description} plainClassName="space-y-4 text-[15.5px] leading-8 text-ink/90" />
       </section>
 
       {/* وضعیت هوا و هشدار ایمنی — live Open-Meteo advisory */}

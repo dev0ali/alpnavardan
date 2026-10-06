@@ -13,6 +13,10 @@ const ALLOWED_TAGS = new Set([
 
 const ALLOWED_ATTRS = new Set([
   "dir", "style", "href", "target", "rel", "src", "alt", "title", "colspan", "rowspan", "width", "height",
+  // نشانه‌گذاری عناصر ساختاری ویرایشگر: گام‌ها (data-el="steps") و ترک مسیر (data-el="track")
+  "data-el", "data-track",
+  // نگه‌دارنده‌های غیرقابل‌ویرایش (دایرهٔ شمارهٔ گام، جای‌نگهدار ترک) — در نمایش بی‌اثر است
+  "contenteditable",
 ]);
 
 const URL_ATTRS = new Set(["href", "src"]);

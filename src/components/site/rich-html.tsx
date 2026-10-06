@@ -3,10 +3,13 @@
 import { useMemo } from "react";
 import { toFa } from "@/lib/fa";
 import { sanitizeRichHtml, looksLikeHtml } from "@/lib/sanitize";
+import { TrackEmbed } from "@/components/site/track-embed";
 
 /**
  * RichHtml — رندر امن محتوای ویرایشگر متن (B10 / 5-d).
  * - HTML را با allowlist پاک‌سازی و سپس تزریق می‌کند؛
+ * - بلوک‌های «ترک مسیر» (div[data-el="track"]) از HTML جدا و به‌صورت
+ *   کامپوننت TrackEmbed (نقشهٔ واقعی + پروفایل ارتفاع) رندر می‌شوند؛
  * - اگر محتوا متن سادهٔ قدیمی باشد (پاراگراف با خط خالی + نشانه‌های «##»، «>»،
  *   «1.» و «[TIP]/[WARN]/[CHECK]») همان نمایش قبلی صفحات را دارد تا داده‌های
  *   پیش از ویرایشگر بدون تغییر بمانند.
@@ -18,20 +21,51 @@ export function RichHtml({
 }: {
   html: string;
   className?: string;
-  /** کلاس حالت متن ساده (سازگار با نمایش پاراگرافی قبلی) */
+  /** کلاس حالت متن ساده (سازگار با نمایش پارگرافی قبلی) */
   plainClassName?: string;
 }) {
   const clean = useMemo(() => sanitizeRichHtml(html ?? ""), [html]);
   const isHtml = looksLikeHtml(html ?? "");
+  const parts = useMemo(() => (isHtml ? splitTrackBlocks(clean) : []), [isHtml, clean]);
 
   if (isHtml) {
-    return <div className={`rich-editor-content max-w-none ${className}`} dangerouslySetInnerHTML={{ __html: clean }} />;
+    return (
+      <div className={`rich-editor-content max-w-none ${className}`}>
+        {parts.map((p, i) =>
+          p.type === "track" ? (
+            <TrackEmbed key={`t-${i}-${p.slug}`} slug={p.slug} />
+          ) : (
+            <div key={`h-${i}`} style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: p.html }} />
+          )
+        )}
+      </div>
+    );
   }
 
   // متن سادهٔ قدیمی — پاراگراف‌بندی با خط خالی + نشانه‌های سبک قبلی صفحات
   const blocks = parseLegacyBlocks(html ?? "");
   if (blocks.length === 0) return null;
   return <div className={plainClassName}>{blocks.map(renderLegacyBlock)}</div>;
+}
+
+/* ── بلوک‌های ترک مسیر — جداکردن div[data-el="track"] از بقیهٔ HTML ── */
+
+type ContentPart = { type: "html"; html: string } | { type: "track"; slug: string };
+
+const TRACK_BLOCK_RE = /<div[^>]*data-el="track"[^>]*>[\s\S]*?<\/div>/gi;
+
+function splitTrackBlocks(html: string): ContentPart[] {
+  const parts: ContentPart[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  TRACK_BLOCK_RE.lastIndex = 0;
+  while ((m = TRACK_BLOCK_RE.exec(html))) {
+    if (m.index > last) parts.push({ type: "html", html: html.slice(last, m.index) });
+    parts.push({ type: "track", slug: m[0].match(/data-track="([^"]*)"/)?.[1] ?? "" });
+    last = m.index + m[0].length;
+  }
+  if (last < html.length) parts.push({ type: "html", html: html.slice(last) });
+  return parts.length > 0 ? parts : [{ type: "html", html }];
 }
 
 /* ── Legacy plain-text blocks (نشانه‌های پیش از ادیتور) ── */

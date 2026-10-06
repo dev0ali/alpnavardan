@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Bold,
   Italic,
@@ -23,7 +24,6 @@ import {
   SeparatorVertical,
   Undo2,
   Redo2,
-  Loader2,
   AlignStartVertical,
   Sparkles,
   ChevronDown,
@@ -34,6 +34,13 @@ import {
   Lightbulb,
   CircleAlert,
   Footprints,
+  StickyNote,
+  MessageSquareQuote,
+  Route,
+  MapPin,
+  Plus,
+  Minus as MinusIcon,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -47,18 +54,20 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MediaPicker } from "@/components/admin/media-picker";
+import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 
 /**
- * RichTextEditor — ویرایشگر متن با نوار ابزار کامل (B7 + round 7):
- * بولد/ایتالیک/آندرلاین/خط‌خورده، حذف قالب‌بندی، تیتر، نقل‌قول، لیست، جدول،
- * لینک، تصویر (آپلود به کتابخانه رسانه)، خط جداکننده، ترازبندی (راست/وسط/چپ/دوطرفه)،
- * راست‌به‌چپ/چپ‌به‌راست، رنگ متن، قلم، «المان‌ها» (جعبهٔ هشدار/بررسی/نکته/مهم،
- * گام‌ها، فهرست‌ها) و برگشت/جلو.
+ * RichTextEditor — ویرایشگر متن با نوار ابزار کامل (B7 + round 7 + round 8):
+ * - دو حالت ویرایش: «نمایشی» (WYSIWYG) و «HTML» (ویرایش مستقیم کد)
+ * - تصویر از کتابخانه رسانه (MediaPicker) — بدون آپلود مستقیم
+ * - «باکس متن»: هشدار / مهم / نکته / نقل‌قول / چک‌لیست
+ * - «المان‌ها»: گام‌ها (Enter گام بعدی را خودکار می‌سازد) / ترک مسیر / جدول به
+ *   سبک جدول اقامت و وعده‌های برنامه‌ها (سطر/ستون از ۱ تا حداکثر ۵)
  * خروجی HTML است؛ در سمت نمایش با RichHtml پاک‌سازی و رندر می‌شود.
  * نکتهٔ پاک‌سازی: به‌جای ویژگی class/data از استایل inline استفاده می‌کنیم
- * (sanitizer فقط dir/style/href/src/… را نگه می‌دارد) و با styleWithCSS خروجی
- * foreColor/fontName/justify به <span style="…"> تبدیل می‌شود تا از allowlist عبور کند.
+ * (sanitizer فقط dir/style/href/src/data-el/data-track/… را نگه می‌دارد).
  */
 
 interface ToolbarSpec {
@@ -68,38 +77,69 @@ interface ToolbarSpec {
   activeCmd?: string;
 }
 
-interface InsertSpec {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  color?: string;
-  run: (ctx: EditorCtx) => void;
-}
-
 interface EditorCtx {
   exec: (cmd: string, value?: string) => void;
   insertHtml: (html: string) => void;
 }
 
-const TABLE_HTML =
-  '<table dir="rtl" style="border-collapse:collapse;min-width:60%"><tbody>' +
-  Array.from({ length: 3 })
-    .map(
-      (_, r) =>
-        "<tr>" +
-        Array.from({ length: 3 })
-          .map(() => `<td style="border:1px solid #c9c2b4;padding:6px 10px;">${r === 0 ? "عنوان" : "—"}</td>`)
-          .join("") +
-        "</tr>"
-    )
-    .join("") +
-  "</tbody></table><p><br/></p>";
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/* ── گام‌ها — دایرهٔ پرِ سرمه‌ای (همان سبک فهرست گام‌های مقالات) ── */
+
+const STEP_LI_STYLE = "display:flex;align-items:flex-start;gap:12px;";
+const STEP_CIRCLE_STYLE =
+  'contenteditable="false" style="flex-shrink:0;width:28px;height:28px;border-radius:50%;' +
+  'background:var(--color-forest);color:#ffffff;display:inline-flex;align-items:center;' +
+  'justify-content:center;font-size:13px;font-weight:700;"';
+const STEP_TEXT_STYLE = 'style="flex:1;min-width:0;padding-top:2px;"';
+
+const stepLi = (n: number, text: string) =>
+  `<li style="${STEP_LI_STYLE}"><span ${STEP_CIRCLE_STYLE}>${toFa(n)}</span><span ${STEP_TEXT_STYLE}>${esc(text)}</span></li>`;
+
+const STEPS_HTML =
+  `<ol data-el="steps" dir="rtl" style="list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:10px;">` +
+  stepLi(1, "گام اول — مقدمات و آمادگی…") +
+  stepLi(2, "گام دوم — مسیر و حرکت…") +
+  stepLi(3, "گام سوم — بازگشت و جمع‌بندی…") +
+  `</ol><p><br/></p>`;
+
+/** بازشماری دایره‌های گام بعد از هر جابه‌جایی/حذف/درج */
+function renumberSteps(ol: HTMLOListElement) {
+  Array.from(ol.children)
+    .filter((n): n is HTMLLIElement => n.tagName === "LI")
+    .forEach((li, i) => {
+      const circle = li.querySelector('span[contenteditable="false"]');
+      if (circle) circle.textContent = toFa(i + 1);
+    });
+}
+
+/* ── جدول به سبک «اقامت و وعده‌ها» در برنامه‌ها — سطر/ستون از ۱ تا ۵ ── */
+
+const TABLE_MAX = 5;
+const TH_STYLE =
+  "padding:12px 16px;font-weight:700;color:var(--color-forest-ink);border:none;text-align:right;";
+const TD_STYLE = "padding:12px 16px;border:none;text-align:right;";
+
+function tableHtml(): string {
+  return (
+    `<div dir="rtl" style="border:1px solid var(--color-line);border-radius:16px;background:var(--color-card,#ffffff);overflow:hidden;overflow-x:auto;margin:12px 0;">` +
+    `<table dir="rtl" style="width:100%;min-width:520px;border-collapse:collapse;font-size:14px;">` +
+    `<thead><tr style="background:color-mix(in srgb, var(--color-forest) 10%, transparent);">` +
+    `<th style="${TH_STYLE}">عنوان ستون</th>` +
+    `</tr></thead>` +
+    `<tbody><tr style="border-top:1px solid var(--color-line);">` +
+    `<td style="${TD_STYLE}">مقدار</td>` +
+    `</tr></tbody></table></div><p><br/></p>`
+  );
+}
 
 /* ── درج ویژه: جعبه‌های رنگی (استایل inline تا از sanitizer عبور کند) ── */
 
-type CalloutKind = "warn" | "check" | "tip" | "important";
+type CalloutKind = "warn" | "check" | "tip" | "important" | "quote";
 
 const CALLOUT_DEFS: Record<
-  CalloutKind,
+  Exclude<CalloutKind, "quote">,
   { label: string; emoji: string; accent: string; bg: string; titleColor: string; border: string; sample: string }
 > = {
   warn: {
@@ -141,38 +181,38 @@ const CALLOUT_DEFS: Record<
 };
 
 function calloutHtml(kind: CalloutKind): string {
+  if (kind === "quote") {
+    // باکس نقل‌قول — گیومهٔ فارسی دور متن
+    return (
+      `<div dir="rtl" style="border:1px solid color-mix(in srgb, var(--color-sun) 40%, transparent);` +
+      `border-right:4px solid var(--color-sun);background:color-mix(in srgb, var(--color-sun) 8%, transparent);` +
+      `border-radius:12px;padding:12px 16px;margin:12px 0;">` +
+      `<span style="font-size:1.7em;line-height:1;color:var(--color-sun);font-weight:700;">«</span>` +
+      `<span style="font-style:italic;">متن نقل‌قول را اینجا بنویسید…</span>` +
+      `<span style="font-size:1.7em;line-height:1;color:var(--color-sun);font-weight:700;">»</span>` +
+      `</div><p><br/></p>`
+    );
+  }
   const c = CALLOUT_DEFS[kind];
   const box =
     `<div dir="rtl" style="border:1px solid ${c.border};border-right:4px solid ${c.accent};` +
     `background:${c.bg};border-radius:12px;padding:10px 14px;margin:12px 0;">` +
     `<b style="color:${c.titleColor};">${c.emoji} ${c.label} — </b>`;
   if (kind === "check") {
+    // چک‌لیست — چهار آیتم، همگی تیک‌خورده
     return (
       box +
       '<ul style="margin:4px 0 0;padding-inline-start:0;list-style:none;">' +
       "<li>✅ آیتم اول چک‌لیست</li>" +
-      "<li>⬜ آیتم دوم چک‌لیست</li>" +
-      "<li>⬜ آیتم سوم چک‌لیست</li>" +
+      "<li>✅ آیتم دوم چک‌لیست</li>" +
+      "<li>✅ آیتم سوم چک‌لیست</li>" +
+      "<li>✅ آیتم چهارم چک‌لیست</li>" +
       "</ul></div><p><br/></p>"
     );
   }
-  return box + c.sample + "</div><p><br/></p>";
+  // متن بدنه همیشه عادی (نه ضخیم)
+  return box + `<span style="font-weight:normal;">${c.sample}</span>` + "</div><p><br/></p>";
 }
-
-const STEPS_HTML =
-  '<ol dir="rtl"><li>گام اول — مقدمات و آمادگی…</li><li>گام دوم — مسیر و حرکت…</li><li>گام سوم — بازگشت و جمع‌بندی…</li></ol><p><br/></p>';
-
-const INSERTS: InsertSpec[] = [
-  { icon: TriangleAlert, label: "هشدار", color: "#d97706", run: ({ insertHtml: i }) => i(calloutHtml("warn")) },
-  { icon: ListChecks, label: "بررسی/چک‌لیست", color: "#16a34a", run: ({ insertHtml: i }) => i(calloutHtml("check")) },
-  { icon: Lightbulb, label: "نکته", color: "#0f766e", run: ({ insertHtml: i }) => i(calloutHtml("tip")) },
-  { icon: CircleAlert, label: "مهم", color: "#dc2626", run: ({ insertHtml: i }) => i(calloutHtml("important")) },
-  { icon: Footprints, label: "گام‌ها", run: ({ insertHtml: i }) => i(STEPS_HTML) },
-  { icon: List, label: "فهرست نقطه‌ای", run: ({ exec: e }) => e("insertUnorderedList") },
-  { icon: ListOrdered, label: "فهرست شماره‌ای", run: ({ exec: e }) => e("insertOrderedList") },
-  { icon: Table, label: "جدول", run: ({ insertHtml: i }) => i(TABLE_HTML) },
-  { icon: Minus, label: "خط جداکننده", run: ({ exec: e }) => e("insertHorizontalRule") },
-];
 
 /* ── رنگ متن (پالت سایت: سرمه‌ای/جنگلی/کهربایی — بدون آبی و بنفش) ── */
 
@@ -202,6 +242,20 @@ const FONT_FAMILIES: { label: string; value: string }[] = [
 const TOOL_BTN =
   "size-8 grid place-items-center rounded-md text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink";
 
+/** نزدیک‌ترین عنصر جدول/خانه/گام به نقطهٔ انتخاب */
+function closestFromSelection(
+  sel: Selection | null,
+  selector: string,
+  root: HTMLElement | null
+): HTMLElement | null {
+  if (!sel || sel.rangeCount === 0) return null;
+  let node: Node | null = sel.getRangeAt(0).startContainer;
+  if (!node) return null;
+  const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+  const found = el?.closest(selector) as HTMLElement | null;
+  return found && root?.contains(found) ? found : null;
+}
+
 export function RichTextEditor({
   value,
   onChange,
@@ -214,12 +268,18 @@ export function RichTextEditor({
   placeholder?: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [busyImg, setBusyImg] = useState(false);
+  /** HTML منتظر تزریق پس از بازگشت از حالت کد (ref هنوز remount نشده) */
+  const pendingHtml = useRef<string | null>(null);
+  const [mode, setMode] = useState<"visual" | "html">("visual");
+  const [src, setSrc] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [tracksOpen, setTracksOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [clrOpen, setClrOpen] = useState(false);
   const [lastColor, setLastColor] = useState("#1a1a1a");
   const [fontPick, setFontPick] = useState(""); // «""» یعنی هیچ — همیشه «قلم» نشان داده می‌شود
+  const [tbl, setTbl] = useState<HTMLTableElement | null>(null);
 
   /* مقدار خارجی فقط وقتی داخل ادیتور تفاوت دارد تزریق می‌شود (حفظ کرسر).
      فقط هنگام mount اجرا می‌شود — تغییرهای بیرونی با key ریمونت می‌شوند.
@@ -230,11 +290,36 @@ export function RichTextEditor({
     if (el && value !== el.innerHTML) el.innerHTML = value || "";
     document.execCommand("defaultParagraphSeparator", false, "p");
     document.execCommand("styleWithCSS", false, "true");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const emit = useCallback(() => {
     if (ref.current) onChange(ref.current.innerHTML);
   }, [onChange]);
+
+  /* فهرست ترک‌های منتشرشده — برای «افزودن ترک مسیر» */
+  const { data: tracksData, isPending: tracksLoading } = useQuery({
+    queryKey: ["tracks-meta"],
+    queryFn: () =>
+      fetch("/api/tracks?meta=1").then((r) => r.json() as Promise<{ items?: { id: string; name: string; distanceKm: number }[] }>),
+    enabled: tracksOpen,
+    staleTime: 30_000,
+  });
+
+  /* تشخیص جدول زیر کرسر — نمایش نوار «سطر/ستون» */
+  useEffect(() => {
+    if (mode !== "visual") {
+      setTbl(null);
+      return;
+    }
+    const onSel = () => {
+      const found = closestFromSelection(window.getSelection(), "table", ref.current);
+      setTbl((prev) => (prev === found ? prev : (found as HTMLTableElement | null)));
+    };
+    document.addEventListener("selectionchange", onSel);
+    onSel();
+    return () => document.removeEventListener("selectionchange", onSel);
+  }, [mode]);
 
   /**
    * اطمینان از وجود کرسر داخل ادیتور — اگر انتخابی نبود (مثلاً کاربر مستقیم از
@@ -307,27 +392,133 @@ export function RichTextEditor({
     [emit, ensureCaret]
   );
 
-  /** آپلود تصویر به کتابخانه رسانه + درج در متن */
-  const uploadImage = async (file: File) => {
-    setBusyImg(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/admin/media", { method: "POST", body: fd });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; url?: string; error?: string } | null;
-      if (res.ok && data?.url) {
-        insertHtml(
-          `<img src="${data.url}" alt="تصویر درون‌متنی" style="max-width:100%;height:auto;border-radius:12px;" />`
-        );
-        toast.success("تصویر در متن درج شد.");
-      } else {
-        toast.error(data?.error ?? "آپلود تصویر انجام نشد.");
-      }
-    } catch {
-      toast.error("ارتباط با سرور برقرار نشد.");
-    } finally {
-      setBusyImg(false);
+  /* ── گام‌ها: Enter → گام بعدی با دایرهٔ شمارهٔ بعدی ── */
+
+  const renumberAndEmit = (ol: HTMLOListElement) => {
+    renumberSteps(ol);
+    emit();
+  };
+
+  const splitStep = (li: HTMLLIElement, ol: HTMLOListElement) => {
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+    const textSpan = Array.from(li.querySelectorAll("span")).find(
+      (s) => s.getAttribute("contenteditable") !== "false"
+    );
+    if (!textSpan) return;
+
+    let before = textSpan.textContent ?? "";
+    let after = "";
+    if (range && textSpan.contains(range.startContainer)) {
+      const pre = document.createRange();
+      pre.selectNodeContents(textSpan);
+      pre.setEnd(range.startContainer, range.startOffset);
+      before = pre.toString();
+      after = (textSpan.textContent ?? "").slice(before.length);
     }
+    textSpan.textContent = before;
+
+    const idx = Array.from(ol.children).indexOf(li);
+    const newLi = document.createElement("li");
+    newLi.setAttribute("style", STEP_LI_STYLE);
+    newLi.innerHTML = stepLi(idx + 2, after).replace(/^<li[^>]*>|<\/li>$/g, "");
+    li.nextSibling ? ol.insertBefore(newLi, li.nextSibling) : ol.appendChild(newLi);
+
+    // شماره‌ها را از اول مرتب کن (درج در میانه هم درست بماند)
+    const items = Array.from(ol.children).filter((n): n is HTMLLIElement => n.tagName === "LI");
+    items.forEach((item, i) => {
+      const circle = item.querySelector('span[contenteditable="false"]');
+      if (circle) circle.textContent = toFa(i + 1);
+    });
+
+    // کرسر به ابتدای متن گام جدید
+    const ns = Array.from(newLi.querySelectorAll("span")).find(
+      (s) => s.getAttribute("contenteditable") !== "false"
+    );
+    if (ns && sel) {
+      const r = document.createRange();
+      r.selectNodeContents(ns);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+    emit();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      const li = closestFromSelection(window.getSelection(), "li", ref.current) as HTMLLIElement | null;
+      const ol = li?.closest('ol[data-el="steps"]') as HTMLOListElement | null;
+      if (li && ol) {
+        e.preventDefault();
+        splitStep(li, ol);
+      }
+    }
+  };
+
+  const onInput = () => {
+    emit();
+    // اگر کرسر داخل گام‌هاست، شماره‌ها را سرِجایش بیاور (پس از حذف/جابه‌جایی)
+    const ol = closestFromSelection(
+      window.getSelection(),
+      'ol[data-el="steps"]',
+      ref.current
+    ) as HTMLOListElement | null;
+    if (ol) renumberAndEmit(ol);
+  };
+
+  /* ── جدول: افزودن/کم‌کردن سطر و ستون (حداکثر ۵×۵) ── */
+
+  const zebra = (tbody: HTMLTableSectionElement) => {
+    Array.from(tbody.rows).forEach((tr, i) => {
+      tr.style.background =
+        i % 2 === 1 ? "color-mix(in srgb, var(--color-cream) 60%, transparent)" : "";
+    });
+  };
+
+  const tableOp = (op: "addRow" | "removeRow" | "addCol" | "removeCol") => {
+    if (!tbl) return;
+    const thead = tbl.tHead;
+    const tbody = tbl.tBodies[0];
+    if (!thead || !tbody) return;
+    const cols = thead.rows[0]?.cells.length ?? 0;
+    const rows = tbody.rows.length;
+    const cell = closestFromSelection(window.getSelection(), "th,td", tbl) as HTMLTableCellElement | null;
+    const cellIdx = cell ? (cell.cellIndex ?? 0) : Math.max(0, cols - 1);
+    const rowIdx = cell && cell.parentElement && cell.parentElement.parentElement === tbody
+      ? Array.from(tbody.rows).indexOf(cell.parentElement as HTMLTableRowElement)
+      : rows - 1;
+
+    if (op === "addRow" && rows < TABLE_MAX) {
+      const tr = tbody.insertRow(rowIdx + 1);
+      for (let c = 0; c < cols; c++) {
+        const td = tr.insertCell();
+        td.setAttribute("style", TD_STYLE);
+        td.textContent = "—";
+      }
+    } else if (op === "removeRow" && rows > 1) {
+      tbody.deleteRow(Math.max(0, rowIdx));
+    } else if (op === "addCol" && cols < TABLE_MAX) {
+      Array.from(thead.rows).forEach((tr) => {
+        const th = document.createElement("th");
+        th.setAttribute("style", TH_STYLE);
+        th.textContent = "عنوان";
+        tr.appendChild(th);
+      });
+      Array.from(tbody.rows).forEach((tr) => {
+        const td = tr.insertCell();
+        td.setAttribute("style", TD_STYLE);
+        td.textContent = "—";
+      });
+    } else if (op === "removeCol" && cols > 1) {
+      Array.from(thead.rows).forEach((tr) => tr.deleteCell(Math.min(cellIdx, cols - 1)));
+      Array.from(tbody.rows).forEach((tr) => tr.deleteCell(Math.min(cellIdx, tr.cells.length - 1)));
+    } else {
+      return;
+    }
+    zebra(tbody);
+    tbl.focus?.();
+    emit();
   };
 
   const applyLink = () => {
@@ -337,6 +528,18 @@ export function RichTextEditor({
     exec("createLink", safe);
     setLinkUrl("");
     setLinkOpen(false);
+  };
+
+  const insertTrack = (id: string, name: string) => {
+    insertHtml(
+      `<div data-el="track" data-track="${esc(id)}" contenteditable="false" dir="rtl" ` +
+        `style="display:flex;align-items:center;gap:8px;border:1.5px dashed var(--color-lake);` +
+        `background:color-mix(in srgb, var(--color-lake) 8%, transparent);border-radius:12px;` +
+        `padding:10px 14px;margin:12px 0;color:var(--color-forest-ink);font-weight:700;">` +
+        `🗺️ ترک مسیر: ${esc(name)}</div><p><br/></p>`
+    );
+    setTracksOpen(false);
+    toast.success(`ترک «${name}» به متن اضافه شد.`);
   };
 
   const TOOLS: ToolbarSpec[] = [
@@ -350,7 +553,7 @@ export function RichTextEditor({
     { icon: Quote, title: "نقل‌قول", run: ({ exec: e }) => e("formatBlock", "<blockquote>") },
     { icon: List, title: "لیست نقطه‌ای", run: ({ exec: e }) => e("insertUnorderedList") },
     { icon: ListOrdered, title: "لیست شماره‌ای", run: ({ exec: e }) => e("insertOrderedList") },
-    { icon: Table, title: "جدول", run: ({ insertHtml: i }) => i(TABLE_HTML) },
+    { icon: Table, title: "جدول", run: ({ insertHtml: i }) => i(tableHtml()) },
     { icon: Link2, title: "لینک", run: () => setLinkOpen(true) },
     { icon: Minus, title: "خط جداکننده", run: ({ exec: e }) => e("insertHorizontalRule") },
     { icon: AlignRight, title: "تراز راست", run: ({ exec: e }) => e("justifyRight") },
@@ -363,16 +566,76 @@ export function RichTextEditor({
 
   const isActive = (cmd?: string) => (cmd ? document.queryCommandState(cmd) : false);
 
+  /* حالت HTML — ورود/خروج با حفظ محتوا */
+  const enterHtmlMode = () => {
+    setSrc(ref.current?.innerHTML ?? value ?? "");
+    setMode("html");
+  };
+  const exitHtmlMode = () => {
+    pendingHtml.current = src;
+    setMode("visual");
+    onChange(src);
+  };
+  /* بعد از remount شدن سطح نمایشی، محتوای ذخیره‌شده از حالت کد را تزریق کن */
+  useEffect(() => {
+    if (mode !== "visual" || pendingHtml.current === null) return;
+    const el = ref.current;
+    if (el && pendingHtml.current !== el.innerHTML) el.innerHTML = pendingHtml.current;
+    pendingHtml.current = null;
+  }, [mode]);
+
+  const BOX_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: string; color?: string; html: () => string }[] = [
+    { icon: TriangleAlert, label: "باکس هشدار", color: "#d97706", html: () => calloutHtml("warn") },
+    { icon: CircleAlert, label: "باکس مهم", color: "#dc2626", html: () => calloutHtml("important") },
+    { icon: Lightbulb, label: "باکس نکته", color: "#0f766e", html: () => calloutHtml("tip") },
+    { icon: MessageSquareQuote, label: "باکس نقل‌قول", color: "#d97706", html: () => calloutHtml("quote") },
+    { icon: ListChecks, label: "باکس چک‌لیست", color: "#16a34a", html: () => calloutHtml("check") },
+  ];
+
+  const ELEMENT_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: string; run: () => void }[] = [
+    { icon: Footprints, label: "گام‌ها", run: () => insertHtml(STEPS_HTML) },
+    { icon: Route, label: "افزودن ترک مسیر", run: () => setTracksOpen(true) },
+    { icon: Table, label: "افزودن جدول", run: () => insertHtml(tableHtml()) },
+  ];
+
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-card shadow-card" dir="rtl">
       {/* نوار ابزار */}
       <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-sand/70 px-2 py-1.5">
-        {/* المان‌ها — جعبه‌ها، گام‌ها و فهرست‌ها */}
+        {/* باکس متن — جعبه‌های رنگی */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              title="المان‌ها (جعبه‌ها، گام‌ها، فهرست‌ها…)"
+              title="باکس متن (هشدار، مهم، نکته، نقل‌قول، چک‌لیست)"
+              aria-label="باکس متن"
+              onMouseDown={(e) => e.preventDefault()}
+              className="flex h-8 items-center gap-1 rounded-md px-2 text-xs font-bold text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink"
+            >
+              <StickyNote className="size-4" />
+              باکس متن
+              <ChevronDown className="size-3 opacity-70" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-52">
+            <DropdownMenuLabel className="text-[11px] text-smoke">جعبه‌های متن</DropdownMenuLabel>
+            {BOX_INSERTS.map(({ icon: Icon, label, color, html }) => (
+              <DropdownMenuItem key={label} onSelect={() => insertHtml(html())}>
+                <span className="grid size-4 place-items-center" style={color ? { color } : undefined}>
+                  <Icon className="size-4" />
+                </span>
+                {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* المان‌ها — گام‌ها، ترک مسیر، جدول */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              title="المان‌ها (گام‌ها، ترک مسیر، جدول)"
               aria-label="المان‌ها"
               onMouseDown={(e) => e.preventDefault()}
               className="flex h-8 items-center gap-1 rounded-md px-2 text-xs font-bold text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink"
@@ -382,11 +645,11 @@ export function RichTextEditor({
               <ChevronDown className="size-3 opacity-70" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-52">
+          <DropdownMenuContent align="start" className="w-56">
             <DropdownMenuLabel className="text-[11px] text-smoke">درج عناصر</DropdownMenuLabel>
-            {INSERTS.map(({ icon: Icon, label, color, run }) => (
-              <DropdownMenuItem key={label} onSelect={() => run({ exec, insertHtml })}>
-                <span className="grid size-4 place-items-center" style={color ? { color } : undefined}>
+            {ELEMENT_INSERTS.map(({ icon: Icon, label, run }) => (
+              <DropdownMenuItem key={label} onSelect={run}>
+                <span className="grid size-4 place-items-center">
                   <Icon className="size-4" />
                 </span>
                 {label}
@@ -484,24 +747,17 @@ export function RichTextEditor({
           </SelectContent>
         </Select>
 
-        {/* تصویر با آپلود */}
-        <label
-          title="درج تصویر (آپلود به کتابخانه رسانه)"
-          aria-label="درج تصویر"
-          className="size-8 grid place-items-center rounded-md text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink cursor-pointer"
+        {/* تصویر — انتخاب از کتابخانه رسانه */}
+        <button
+          type="button"
+          title="درج تصویر از رسانه‌ها"
+          aria-label="درج تصویر از رسانه‌ها"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setPickerOpen(true)}
+          className={TOOL_BTN}
         >
-          {busyImg ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void uploadImage(f);
-              e.target.value = "";
-            }}
-          />
-        </label>
+          <ImagePlus className="size-4" />
+        </button>
 
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
         <button
@@ -524,7 +780,66 @@ export function RichTextEditor({
         >
           <Redo2 className="size-4" />
         </button>
+
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+
+        {/* حالت ویرایش — نمایشی / کد HTML */}
+        <div
+          role="tablist"
+          aria-label="حالت ویرایش"
+          className="ml-auto flex overflow-hidden rounded-md border border-line bg-card"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "visual"}
+            title="حالت نمایشی"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => mode === "html" && exitHtmlMode()}
+            className={cn(
+              "px-2.5 py-1 text-[11px] font-bold transition-colors",
+              mode === "visual" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
+            )}
+          >
+            نمایشی
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "html"}
+            title="ویرایش کد HTML"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => mode === "visual" && enterHtmlMode()}
+            className={cn(
+              "px-2.5 py-1 text-[11px] font-bold transition-colors",
+              mode === "html" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
+            )}
+          >
+            HTML
+          </button>
+        </div>
       </div>
+
+      {/* نوار عملیات جدول — وقتی کرسر داخل جدول است */}
+      {mode === "visual" && tbl ? (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-lake-tint/60 px-3 py-1.5">
+          <span className="text-[11px] font-bold text-forest-ink">جدول:</span>
+          <button type="button" onClick={() => tableOp("addRow")} className="flex items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] font-bold text-forest-ink hover:border-forest">
+            <Plus className="size-3" /> سطر
+          </button>
+          <button type="button" onClick={() => tableOp("removeRow")} className="flex items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] font-bold text-bad hover:border-bad">
+            <MinusIcon className="size-3" /> سطر
+          </button>
+          <span className="h-4 w-px bg-line" aria-hidden="true" />
+          <button type="button" onClick={() => tableOp("addCol")} className="flex items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] font-bold text-forest-ink hover:border-forest">
+            <Plus className="size-3" /> ستون
+          </button>
+          <button type="button" onClick={() => tableOp("removeCol")} className="flex items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] font-bold text-bad hover:border-bad">
+            <MinusIcon className="size-3" /> ستون
+          </button>
+          <span className="text-[10px] text-smoke">حداکثر {toFa(TABLE_MAX)} سطر و {toFa(TABLE_MAX)} ستون</span>
+        </div>
+      ) : null}
 
       {/* لینک popover */}
       <div className="px-2">
@@ -549,32 +864,97 @@ export function RichTextEditor({
             </div>
           </PopoverContent>
         </Popover>
+
+        {/* ترک مسیر popover — انتخاب از فهرست ترک‌های منتشرشده */}
+        <Popover open={tracksOpen} onOpenChange={setTracksOpen}>
+          <PopoverTrigger asChild>
+            <span className="absolute size-0" aria-hidden="true" />
+          </PopoverTrigger>
+          <PopoverContent className="w-72 p-2" align="start">
+            <p className="mb-2 px-1 text-xs font-bold text-forest-ink">ترک مسیر موردنظر را انتخاب کنید</p>
+            <div className="scrollbar-slim max-h-64 space-y-1 overflow-y-auto">
+              {tracksLoading ? (
+                <p className="flex items-center gap-2 px-2 py-4 text-xs text-smoke">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  در حال خواندن ترک‌ها…
+                </p>
+              ) : (tracksData?.items ?? []).length === 0 ? (
+                <p className="px-2 py-4 text-center text-xs text-smoke">
+                  ترکی منتشر نشده است — ابتدا از بخش «مسیرها و Trackها» ترک اضافه کنید.
+                </p>
+              ) : (
+                (tracksData?.items ?? []).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => insertTrack(t.id, t.name)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-right transition-colors hover:bg-forest-tint"
+                  >
+                    <MapPin className="size-4 shrink-0 text-forest" />
+                    <span className="min-w-0 flex-1 truncate text-xs font-bold text-forest-ink">{t.name}</span>
+                    <span className="shrink-0 text-[10px] text-smoke">{toFa(t.distanceKm.toFixed(1))} کیلومتر</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
 
-      {/* سطح ویرایش */}
-      <div
-        ref={ref}
-        contentEditable
-        suppressContentEditableWarning
-        role="textbox"
-        aria-multiline="true"
-        aria-label="ویرایشگر متن"
-        dir="rtl"
-        spellCheck={false}
-        onInput={emit}
-        onBlur={emit}
-        onPaste={(e) => {
-          // چسباندن به‌صورت متن ساده برای جلوگیری از HTML آلوده
-          e.preventDefault();
-          const text = e.clipboardData.getData("text/plain");
-          document.execCommand("insertText", false, text);
+      {/* سطح ویرایش — نمایشی */}
+      {mode === "visual" ? (
+        <div
+          ref={ref}
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-multiline="true"
+          aria-label="ویرایشگر متن"
+          dir="rtl"
+          spellCheck={false}
+          onInput={onInput}
+          onBlur={emit}
+          onKeyDown={onKeyDown}
+          onPaste={(e) => {
+            // چسباندن به‌صورت متن ساده برای جلوگیری از HTML آلوده
+            e.preventDefault();
+            const text = e.clipboardData.getData("text/plain");
+            document.execCommand("insertText", false, text);
+          }}
+          className={cn(
+            "rich-editor-content max-w-none overflow-auto px-4 py-3 text-[14px] leading-8 text-ink outline-none",
+            "focus:outline-none"
+          )}
+          style={{ minHeight }}
+          data-placeholder={placeholder}
+        />
+      ) : (
+        /* سطح ویرایش — کد HTML */
+        <textarea
+          dir="ltr"
+          value={src}
+          spellCheck={false}
+          aria-label="کد HTML محتوا"
+          onChange={(e) => {
+            setSrc(e.target.value);
+            onChange(e.target.value);
+          }}
+          className="w-full resize-y px-4 py-3 font-mono text-[12.5px] leading-6 text-ink outline-none"
+          style={{ minHeight, backgroundColor: "var(--color-cream)" }}
+        />
+      )}
+
+      {/* انتخاب تصویر از کتابخانه رسانه */}
+      <MediaPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onPick={(url) => {
+          if (typeof url === "string") {
+            insertHtml(`<img src="${esc(url)}" alt="تصویر درون‌متنی" style="max-width:100%;height:auto;border-radius:12px;" />`);
+            toast.success("تصویر در متن درج شد.");
+          }
         }}
-        className={cn(
-          "rich-editor-content max-w-none overflow-auto px-4 py-3 text-[14px] leading-8 text-ink outline-none",
-          "focus:outline-none"
-        )}
-        style={{ minHeight }}
-        data-placeholder={placeholder}
+        title="درج تصویر از رسانه‌ها"
       />
     </div>
   );
