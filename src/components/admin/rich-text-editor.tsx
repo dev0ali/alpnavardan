@@ -37,6 +37,9 @@ import {
   MapPin,
   Plus,
   Scale,
+  Omega,
+  Smile,
+  Images,
   Minus as MinusIcon,
   Loader2,
   X,
@@ -78,6 +81,7 @@ interface EditorCtx {
   quote: () => void;
   openLink: () => void;
   openTracks: () => void;
+  openGallery: () => void;
 }
 
 const esc = (s: string) =>
@@ -188,6 +192,24 @@ const PROSCONS_HTML =
   pcBox("cons", "معایب", ["تهیهٔ تجهیزات شخصی", "ناهار روز آخر", "هزینه‌های شخصی سفر"]) +
   `</div><p><br/></p>`;
 
+/* ── گالری عکس — پیش‌نمایش ایستا در ادیتور؛ در نمایش عمومی کامپوننت
+   GalleryEmbed (کاروسل با بندانگشتی) رندر می‌شود ── */
+
+function galleryHtml(urls: string[]): string {
+  // پیش‌نمایش کاشی‌شده در ادیتور — در نمایش عمومی GalleryEmbed (کاشی + لایت‌باکس) رندر می‌شود
+  const tiles = urls
+    .map(
+      (u, i) =>
+        `<img src="${esc(u)}" alt="تصویر گالری" data-gallery-img="${i}" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:12px;" />`
+    )
+    .join("");
+  return (
+    `<div dir="rtl" data-el="gallery" contenteditable="false" style="margin:12px 0;">` +
+    `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;">${tiles}</div>` +
+    `</div><p><br/></p>`
+  );
+}
+
 /* ── درج ویژه: جعبه‌های رنگی (استایل inline تا از sanitizer عبور کند) ── */
 
 type CalloutKind = "warn" | "check" | "tip" | "important" | "quote";
@@ -238,8 +260,8 @@ const QUOTE_BOX_STYLE =
   "border:1px solid color-mix(in srgb, var(--color-sun) 40%, transparent);" +
   "border-right:4px solid var(--color-sun);background:color-mix(in srgb, var(--color-sun) 8%, transparent);" +
   "border-radius:12px;padding:12px 16px;margin:12px 0;";
-/** علامت نقل‌قول — هم‌خط با متن، بدون پرش به بالا/پایین */
-const QUOTE_MARK_STYLE = "color:var(--color-sun);font-weight:700;font-size:1.15em;";
+/** علامت نقل‌قول — هم‌خط با متن، درشت (۲۴ پیکسل) */
+const QUOTE_MARK_STYLE = "color:var(--color-sun);font-weight:700;font-size:24px;";
 
 function calloutHtml(kind: CalloutKind): string {
   if (kind === "quote") {
@@ -289,6 +311,76 @@ const TEXT_COLORS: string[] = [
 ];
 
 const CUSTOM_COLORS_KEY = "rich-editor-custom-colors";
+
+/* ── سیمبل‌ها — مجموعهٔ کاربردی برای متن کوهنوردی ── */
+
+const SYMBOL_GROUPS: { label: string; chars: string[] }[] = [
+  {
+    label: "پیکان‌ها",
+    chars: ["←", "→", "↑", "↓", "↔", "⇐", "⇒", "➤", "▶", "◀", "▲", "▼", "⇱", "⇲"],
+  },
+  {
+    label: "ریاضی و اندازه",
+    chars: ["±", "×", "÷", "≈", "≠", "≤", "≥", "∞", "√", "∑", "π", "°", "‰", "％"],
+  },
+  {
+    label: "علامت‌ها",
+    chars: ["✓", "✔", "✗", "✘", "•", "◦", "★", "☆", "♦", "♣", "♠", "♥", "⚑", "☑", "☒", "⚠", "⛔", "❗", "❓", "❖"],
+  },
+  {
+    label: "نقل‌قول و خط",
+    chars: ["«", "»", "‹", "›", "“", "”", "–", "—", "…", "‖", "§", "†"],
+  },
+  {
+    label: "متفرقه",
+    chars: ["☀", "☂", "☃", "☎", "✉", "✎", "♻", "⚙", "⌘", "♪", "♫", "⚖", "⚙", "⚑"],
+  },
+];
+
+/* ── ایموجی‌ها — دسته‌بندی استاندارد یونیکد ── */
+
+const EMOJI_GROUPS: { label: string; icon: string; chars: string[] }[] = [
+  {
+    label: "چهره‌ها",
+    icon: "😀",
+    chars: "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 🤗 🤭 🤔 🤨 😐 😑 😒 🙄 😬 😴 😷 🤒 🤕 🤢 🥵 🥶 😵 🤯 🥳 😎 🤓 😕 😟 🙁 😮 😲 😳 😢 😭 😱 😖 😣 😞 😩 😫 😤 😡 🤬 😈 💀 🤡 👻 👽 🤖".split(" "),
+  },
+  {
+    label: "دست‌ها",
+    icon: "👍",
+    chars: "👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤝 🙏 💪 ✍️ 🤲 👐 🫱 🫲".split(" "),
+  },
+  {
+    label: "قلب‌ها",
+    icon: "❤️",
+    chars: "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 ✨ ⭐ 🌟 💥 💫".split(" "),
+  },
+  {
+    label: "طبیعت و هوا",
+    icon: "🏔️",
+    chars: "☀️ ⛅ ☁️ 🌧️ ⛈️ ❄️ ☃️ 🌈 🌪️ 🌊 💧 🔥 🌙 🌸 🌹 🌻 🌲 🌳 🌵 🍀 🍁 🏔️ ⛰️ 🗻 🐑 🐐 🦅 🐕 🐈 🐻 🦌".split(" "),
+  },
+  {
+    label: "ورزش و کوه",
+    icon: "⛺",
+    chars: "⛺ 🥾 🧭 🎒 🗺️ 🧗 🚵 🚶 ⛷️ 🏂 🥇 🏆 🏅 ⚽ 🏐 🏀 🎯 🚩 ⛑️ 🪢 🧤 🔦 🩹".split(" "),
+  },
+  {
+    label: "غذا",
+    icon: "🍽️",
+    chars: "🍎 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥝 🍅 🥑 🥖 🧀 🍗 🍖 🍕 🍔 🌮 🍳 🥗 🍿 ☕ 🍵 🥤 🍫 🍬 🍪".split(" "),
+  },
+  {
+    label: "سفر",
+    icon: "✈️",
+    chars: "🚗 🚙 🚌 🚐 🚚 🚲 🛵 🏍️ ✈️ 🚁 ⛵ 🚢 🚉 🛤️ 🏕️ 🏨 🧳 🚏 🛣️ ⛽".split(" "),
+  },
+  {
+    label: "اشیاء و نمادها",
+    icon: "📷",
+    chars: "📷 📸 📱 💻 🔋 🩹 💊 🧴 🧯 📌 📎 🔑 ⚰️ 🎪 🎤 🎧 🚨 ⚠️ ♻️ ✅ ❌ ❗ ❓ 💡 📝 📅 ⏰ ⛳ 🎁 🎉 🎊".split(" "),
+  },
+];
 
 /* ── قلم و سایز متن ── */
 
@@ -344,6 +436,7 @@ const BOX_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: s
 ];
 
 const ELEMENT_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: string; run: (ctx: EditorCtx) => void }[] = [
+  { icon: Images, label: "گالری عکس", run: ({ openGallery: g }) => g() },
   { icon: Footprints, label: "گام‌ها", run: ({ insertHtml: i }) => i(STEPS_HTML) },
   {
     icon: Route,
@@ -406,6 +499,17 @@ export function RichTextEditor({
   });
   /** جستجوی ترک مسیر در پاپ‌اور «افزودن ترک مسیر» */
   const [trackQuery, setTrackQuery] = useState("");
+  /** دستهٔ فعال در پاپ‌اور ایموجی‌ها */
+  const [emojiCat, setEmojiCat] = useState(0);
+  /** پاپ‌اور چندتک‌انتخابی گالری عکس */
+  const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
+  /** تصویر انتخاب‌شده در ادیتور — نوار ابزار تصویر + دستگیره‌های تغییر سایز */
+  const [imgSel, setImgSel] = useState<HTMLElement | null>(null);
+  const [imgW, setImgW] = useState(0);
+  const [imgH, setImgH] = useState(0);
+  /** موقعیت قابِ دستگیره‌ها نسبت به سطح ادیتور */
+  const [imgOverlay, setImgOverlay] = useState({ left: 0, top: 0, w: 0, h: 0 });
+  const editorWrapRef = useRef<HTMLDivElement | null>(null);
 
   /* ── تاریخچهٔ Undo/Redo داخلی ──
      execCommand("undo") تغییرهای مستقیم DOM (درج جدول/باکس/گام با Range) را
@@ -837,6 +941,120 @@ export function RichTextEditor({
     return () => el.removeEventListener("beforeinput", onBeforeInput);
   }, [mode, undo, redo]);
 
+  /* ── انتخاب تصویر — نوار ابزار تصویر + دستگیره‌های گوشه ── */
+
+  const imgSelRef = useRef<HTMLElement | null>(null);
+
+  const selectImage = useCallback((img: HTMLElement | null) => {
+    imgSelRef.current = img;
+    setImgSel(img);
+    if (img) {
+      const r = img.getBoundingClientRect();
+      setImgW(Math.round(r.width));
+      setImgH(Math.round(r.height));
+    }
+  }, []);
+
+  const syncImgOverlay = useCallback(() => {
+    const img = imgSelRef.current;
+    const wrap = editorWrapRef.current;
+    if (!img || !wrap || !img.isConnected) return;
+    const ir = img.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    setImgOverlay({
+      left: Math.round(ir.left - wr.left),
+      top: Math.round(ir.top - wr.top),
+      w: Math.round(ir.width),
+      h: Math.round(ir.height),
+    });
+  }, []);
+
+  useEffect(() => {
+    // از ref می‌خوانیم — دست‌کاری مستقیم مقدار state در اثر مجاز نیست
+    const img = imgSelRef.current;
+    if (!img) return;
+    img.style.outline = "2px solid var(--color-lake)";
+    img.style.outlineOffset = "2px";
+    const sync = () => syncImgOverlay();
+    const ed = ref.current;
+    ed?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    sync();
+    return () => {
+      img.style.outline = "";
+      img.style.outlineOffset = "";
+      ed?.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, [imgSel, syncImgOverlay]);
+
+  /** تغییر سایز با کشیدن گوشه‌ها — تصویر: نسبت حفظ می‌شود؛ گالری: فقط عرض */
+  const startSelDrag = (corner: "nw" | "ne" | "sw" | "se") => (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = imgSelRef.current;
+    if (!el) return;
+    const isImg = el instanceof HTMLImageElement;
+    const startX = e.clientX;
+    const startW = el.getBoundingClientRect().width;
+    const ratio = isImg ? el.getBoundingClientRect().height / Math.max(startW, 1) : 1;
+    const move = (ev: MouseEvent) => {
+      const dx = ev.clientX - startX;
+      const w = Math.max(isImg ? 48 : 220, Math.round(corner === "ne" || corner === "se" ? startW + dx : startW - dx));
+      if (isImg) {
+        el.style.width = `${w}px`;
+        el.style.height = "auto";
+        setImgH(Math.round(w * ratio));
+      } else {
+        el.style.width = `${w}px`;
+        el.style.marginInline = "auto";
+      }
+      setImgW(w);
+      syncImgOverlay();
+    };
+    const up = () => {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      if (isImg) {
+        const rect = el.getBoundingClientRect();
+        setImgH(Math.round(rect.height));
+      }
+      syncImgOverlay();
+      emit();
+      pushNow();
+    };
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  };
+
+  /** تغییر سایز عنصر انتخاب‌شده — تصویر: عرض/ارتفاع پیکسلی؛ گالری: فقط عرض
+     (ارتفاع از محتوا) و وسط‌چین */
+  const applySelSize = (w: number, h: number) => {
+    const el = imgSelRef.current;
+    if (!el || !Number.isFinite(w) || w <= 0) return;
+    if (el instanceof HTMLImageElement) {
+      if (!Number.isFinite(h) || h <= 0) return;
+      el.style.width = `${Math.round(w)}px`;
+      el.style.height = `${Math.round(h)}px`;
+      setImgH(Math.round(h));
+    } else {
+      el.style.width = `${Math.round(w)}px`;
+      el.style.marginInline = "auto";
+    }
+    setImgW(Math.round(w));
+    syncImgOverlay();
+  };
+
+  const deleteSelectedImg = () => {
+    const el = imgSelRef.current;
+    if (!el) return;
+    el.remove();
+    selectImage(null);
+    emit();
+    pushNow();
+    toast.success(el instanceof HTMLImageElement ? "تصویر حذف شد." : "گالری حذف شد.");
+  };
+
   /* ── مزایا/معایب: اینتر داخل آیتم → آیتم تازه با همان نشانگر ── */
   const splitProsLi = (li: HTMLLIElement) => {
     const sel = window.getSelection();
@@ -874,9 +1092,23 @@ export function RichTextEditor({
     pushNow();
   };
 
-  /* ── حذف یک باکس مزایا/معایب با کلیک روی ✕ سربرگ آن ── */
+  /* ── کلیک روی سطح ادیتور — انتخاب تصویر یا کل گالری، حذف باکس مزایا/معایب ── */
   const onEditorClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
+    // گالری عکس — کل بلوک یکجا انتخاب می‌شود (عکس‌های داخلش جداگانه انتخاب
+    // نمی‌شوند و حذف/تغییرسایز روی کل گالری اعمال می‌شود)
+    const gallery = target.closest?.('[data-el="gallery"]') as HTMLElement | null;
+    if (gallery && ref.current?.contains(gallery)) {
+      if (imgSelRef.current !== gallery) selectImage(gallery);
+      return;
+    }
+    // انتخاب تصویر (خارج از گالری) — نوار ابزار تصویر + دستگیره‌ها
+    if (target instanceof HTMLImageElement && ref.current?.contains(target)) {
+      if (imgSelRef.current !== target) selectImage(target);
+      return;
+    }
+    if (imgSelRef.current) selectImage(null);
+    // حذف یک باکس مزایا/معایب با کلیک روی ✕ سربرگ آن
     const del = target.closest?.('[data-el="del"]');
     if (!del) return;
     const box = del.closest('[data-el="box"]');
@@ -888,6 +1120,20 @@ export function RichTextEditor({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // حذف گالری انتخاب‌شده با Delete/Backspace (کل گالری یکجا)
+    if (
+      (e.key === "Delete" || e.key === "Backspace") &&
+      imgSelRef.current &&
+      !(imgSelRef.current instanceof HTMLImageElement)
+    ) {
+      e.preventDefault();
+      imgSelRef.current.remove();
+      selectImage(null);
+      emit();
+      pushNow();
+      toast.success("گالری حذف شد.");
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       // داخل باکس‌های رنگی/نقل‌قول: اینتر = خطِ تازه در همان باکس (نه باکس جدید)
       const box = closestFromSelection(
@@ -1224,6 +1470,7 @@ export function RichTextEditor({
         setTrackQuery("");
         setTracksOpen(true);
       }, 80),
+    openGallery: () => setGalleryPickerOpen(true),
   };
 
   /* با باز شدن فهرست ترک‌ها، فوکوس مستقیم به کادر جستجو */
@@ -1273,6 +1520,44 @@ export function RichTextEditor({
     <div className="overflow-hidden rounded-xl border border-line bg-card shadow-card" dir="rtl">
       {/* نوار ابزار */}
       <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-sand/70 px-2 py-1.5">
+        {/* حالت ویرایش — نمایشی / کد HTML (گوشه راست) */}
+        <div
+          role="tablist"
+          aria-label="حالت ویرایش"
+          className="flex overflow-hidden rounded-md border border-line bg-card"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "visual"}
+            title="حالت نمایشی"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => mode === "html" && exitHtmlMode()}
+            className={cn(
+              "px-2.5 py-1 text-[11px] font-bold transition-colors",
+              mode === "visual" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
+            )}
+          >
+            نمایشی
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "html"}
+            title="ویرایش کد HTML"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => mode === "visual" && enterHtmlMode()}
+            className={cn(
+              "px-2.5 py-1 text-[11px] font-bold transition-colors",
+              mode === "html" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
+            )}
+          >
+            HTML
+          </button>
+        </div>
+
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+
         {/* باکس متن — جعبه‌های رنگی */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -1487,27 +1772,75 @@ export function RichTextEditor({
           </PopoverContent>
         </Popover>
 
-        {/* Undo / Redo — کنار سایز و قلم (نمای چپ‌به‌راست: Undo سپس Redo) */}
-        <button
-          type="button"
-          title="جلو (Redo)"
-          aria-label="جلو"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => redo()}
-          className={cn(TOOL_BTN, "size-7")}
-        >
-          <Redo2 className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          title="برگشت (Undo)"
-          aria-label="برگشت"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => undo()}
-          className={cn(TOOL_BTN, "size-7")}
-        >
-          <Undo2 className="size-3.5" />
-        </button>
+        {/* سیمبل‌ها */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" title="سیمبل‌ها" aria-label="سیمبل‌ها" onMouseDown={(e) => e.preventDefault()} className={TOOL_BTN}>
+              <Omega className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-[70vh] w-72 overflow-y-auto p-2">
+            {SYMBOL_GROUPS.map((g) => (
+              <div key={g.label} className="mb-2 last:mb-0">
+                <p className="mb-1 text-[10px] font-bold text-smoke">{g.label}</p>
+                <div className="grid grid-cols-7 gap-1">
+                  {g.chars.map((ch, i) => (
+                    <button
+                      key={`${ch}-${i}`}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => exec("insertText", ch)}
+                      className="grid h-8 place-items-center rounded-md border border-line bg-card text-sm text-ink transition-colors hover:border-forest hover:bg-forest-tint"
+                    >
+                      {ch}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* ایموجی‌ها */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" title="ایموجی‌ها" aria-label="ایموجی‌ها" onMouseDown={(e) => e.preventDefault()} className={TOOL_BTN}>
+              <Smile className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-80 p-2">
+            <div role="tablist" aria-label="دسته‌های ایموجی" className="mb-2 flex flex-wrap gap-1">
+              {EMOJI_GROUPS.map((g, i) => (
+                <button
+                  key={g.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={emojiCat === i}
+                  onClick={() => setEmojiCat(i)}
+                  className={cn(
+                    "rounded-full border px-2 py-1 text-[10px] font-bold transition-colors",
+                    emojiCat === i ? "border-forest bg-forest text-white" : "border-line bg-sand text-smoke hover:text-forest-ink"
+                  )}
+                >
+                  {g.icon} {g.label}
+                </button>
+              ))}
+            </div>
+            <div className="scrollbar-slim grid max-h-56 grid-cols-8 gap-0.5 overflow-y-auto">
+              {(EMOJI_GROUPS[emojiCat]?.chars ?? []).map((ch, i) => (
+                <button
+                  key={`${ch}-${i}`}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => exec("insertText", ch)}
+                  className="grid h-9 place-items-center rounded-md text-lg transition-colors hover:bg-forest-tint"
+                >
+                  {ch}
+                </button>
+              ))}
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* سایز متن */}
         <Select
@@ -1573,41 +1906,27 @@ export function RichTextEditor({
 
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
 
-        {/* حالت ویرایش — نمایشی / کد HTML */}
-        <div
-          role="tablist"
-          aria-label="حالت ویرایش"
-          className="ml-auto flex overflow-hidden rounded-md border border-line bg-card"
+        {/* Undo / Redo — چپ‌ترین گوشه نوار ابزار (نمای چپ‌به‌راست: Undo سپس Redo) */}
+        <button
+          type="button"
+          title="جلو (Redo)"
+          aria-label="جلو"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => redo()}
+          className={TOOL_BTN}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "visual"}
-            title="حالت نمایشی"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => mode === "html" && exitHtmlMode()}
-            className={cn(
-              "px-2.5 py-1 text-[11px] font-bold transition-colors",
-              mode === "visual" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
-            )}
-          >
-            نمایشی
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "html"}
-            title="ویرایش کد HTML"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => mode === "visual" && enterHtmlMode()}
-            className={cn(
-              "px-2.5 py-1 text-[11px] font-bold transition-colors",
-              mode === "html" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
-            )}
-          >
-            HTML
-          </button>
-        </div>
+          <Redo2 className="size-4" />
+        </button>
+        <button
+          type="button"
+          title="برگشت (Undo)"
+          aria-label="برگشت"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => undo()}
+          className={TOOL_BTN}
+        >
+          <Undo2 className="size-4" />
+        </button>
       </div>
 
       {/* نوار عملیات جدول — وقتی کرسر داخل جدول است */}
@@ -1628,6 +1947,54 @@ export function RichTextEditor({
             <MinusIcon className="size-3" /> ستون
           </button>
           <span className="text-[10px] text-smoke">حداکثر {toFa(TABLE_MAX)} سطر و {toFa(TABLE_MAX)} ستون</span>
+        </div>
+      ) : null}
+
+      {/* نوار عملیات تصویر/گالری — وقتی عنصری انتخاب شده باشد */}
+      {mode === "visual" && imgSel ? (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-lake-tint/60 px-3 py-1.5">
+          <span className="text-[11px] font-bold text-forest-ink">
+            {imgSel instanceof HTMLImageElement ? "تصویر:" : "گالری عکس:"}
+          </span>
+          <label className="flex items-center gap-1.5 text-[11px] font-bold text-forest-ink">
+            عرض
+            <input
+              type="number"
+              min={imgSel instanceof HTMLImageElement ? 24 : 220}
+              value={imgW}
+              onChange={(e) => applySelSize(Number(e.target.value), imgH)}
+              className="h-8 w-20 rounded-md border border-line bg-card px-2 text-xs text-ink"
+              dir="ltr"
+              aria-label="عرض (پیکسل)"
+            />
+            پیکسل
+          </label>
+          {imgSel instanceof HTMLImageElement ? (
+            <label className="flex items-center gap-1.5 text-[11px] font-bold text-forest-ink">
+              ارتفاع
+              <input
+                type="number"
+                min={24}
+                value={imgH}
+                onChange={(e) => applySelSize(imgW, Number(e.target.value))}
+                className="h-8 w-20 rounded-md border border-line bg-card px-2 text-xs text-ink"
+                dir="ltr"
+                aria-label="ارتفاع تصویر (پیکسل)"
+              />
+              پیکسل
+            </label>
+          ) : null}
+          <span className="h-4 w-px bg-line" aria-hidden="true" />
+          <span className="text-[10px] text-smoke">
+            برای تغییر سریع، گوشه‌های {imgSel instanceof HTMLImageElement ? "تصویر" : "گالری"} را بکشید
+          </span>
+          <button
+            type="button"
+            onClick={deleteSelectedImg}
+            className="mr-auto flex items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] font-bold text-bad hover:border-bad"
+          >
+            <X className="size-3" /> حذف {imgSel instanceof HTMLImageElement ? "تصویر" : "گالری"}
+          </button>
         </div>
       ) : null}
 
@@ -1724,32 +2091,73 @@ export function RichTextEditor({
 
       {/* سطح ویرایش — نمایشی */}
       {mode === "visual" ? (
-        <div
-          ref={ref}
-          contentEditable
-          suppressContentEditableWarning
-          role="textbox"
-          aria-multiline="true"
-          aria-label="ویرایشگر متن"
-          dir="rtl"
-          spellCheck={false}
-          onInput={onInput}
-          onBlur={emit}
-          onKeyDown={onKeyDown}
-          onClick={onEditorClick}
-          onPaste={(e) => {
-            // چسباندن به‌صورت متن ساده برای جلوگیری از HTML آلوده
-            e.preventDefault();
-            const text = e.clipboardData.getData("text/plain");
-            document.execCommand("insertText", false, text);
-          }}
-          className={cn(
-            "rich-editor-content max-w-none overflow-auto px-4 py-3 text-[14px] leading-8 text-ink outline-none",
-            "focus:outline-none"
-          )}
-          style={{ minHeight }}
-          data-placeholder={placeholder}
-        />
+        <div ref={editorWrapRef} className="relative" style={{ minHeight }}>
+          <div
+            ref={ref}
+            contentEditable
+            suppressContentEditableWarning
+            role="textbox"
+            aria-multiline="true"
+            aria-label="ویرایشگر متن"
+            dir="rtl"
+            spellCheck={false}
+            onInput={onInput}
+            onBlur={emit}
+            onKeyDown={onKeyDown}
+            onClick={onEditorClick}
+            onPaste={(e) => {
+              // چسباندن به‌صورت متن ساده برای جلوگیری از HTML آلوده
+              e.preventDefault();
+              const text = e.clipboardData.getData("text/plain");
+              document.execCommand("insertText", false, text);
+            }}
+            className={cn(
+              "rich-editor-content max-w-none overflow-auto px-4 py-3 text-[14px] leading-8 text-ink outline-none",
+              "focus:outline-none"
+            )}
+            style={{ minHeight }}
+            data-placeholder={placeholder}
+          />
+          {/* دستگیره‌های تغییر سایز — ✕ حذف فقط برای تصویر تکی (گالری با
+             Delete/Backspace یا دکمهٔ نوار حذف می‌شود) */}
+          {imgSel ? (
+            <div
+              data-img-overlay="1"
+              className="pointer-events-none absolute z-20"
+              style={{
+                left: imgOverlay.left,
+                top: imgOverlay.top,
+                width: imgOverlay.w,
+                height: imgOverlay.h,
+                outline: "2px solid var(--color-lake)",
+              }}
+            >
+              {(["nw", "ne", "sw", "se"] as const).map((c) => (
+                <span
+                  key={c}
+                  onMouseDown={startSelDrag(c)}
+                  className="pointer-events-auto absolute size-3 rounded-sm border border-white bg-lake shadow"
+                  style={{
+                    cursor: `${c}-resize`,
+                    ...(c.includes("n") ? { top: -6 } : { bottom: -6 }),
+                    ...(c.includes("w") ? { left: -6 } : { right: -6 }),
+                  }}
+                />
+              ))}
+              {imgSel instanceof HTMLImageElement ? (
+                <button
+                  type="button"
+                  onClick={deleteSelectedImg}
+                  title="حذف تصویر"
+                  aria-label="حذف تصویر"
+                  className="pointer-events-auto absolute -left-3 -top-3 grid size-6 place-items-center rounded-full border border-line bg-card text-bad shadow transition-colors hover:bg-bad-tint"
+                >
+                  <X className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       ) : (
         /* سطح ویرایش — کد HTML */
         <textarea
@@ -1777,6 +2185,20 @@ export function RichTextEditor({
           }
         }}
         title="درج تصویر از رسانه‌ها"
+      />
+
+      {/* انتخاب چند تصویر برای گالری عکس */}
+      <MediaPicker
+        open={galleryPickerOpen}
+        onOpenChange={setGalleryPickerOpen}
+        multi
+        title="انتخاب تصاویر گالری"
+        onPick={(urls) => {
+          if (Array.isArray(urls) && urls.length > 0) {
+            insertHtml(galleryHtml(urls));
+            toast.success("گالری عکس در متن درج شد.");
+          }
+        }}
       />
     </div>
   );

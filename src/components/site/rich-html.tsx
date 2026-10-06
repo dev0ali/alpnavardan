@@ -5,6 +5,7 @@ import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import { sanitizeRichHtml, looksLikeHtml } from "@/lib/sanitize";
 import { TrackEmbed } from "@/components/site/track-embed";
+import { GalleryEmbed } from "@/components/site/gallery-embed";
 
 /**
  * RichHtml — رندر امن محتوای ویرایشگر متن (B10 / 5-d).
@@ -33,7 +34,7 @@ export function RichHtml({
     [html]
   );
   const isHtml = looksLikeHtml(html ?? "");
-  const parts = useMemo(() => (isHtml ? splitTrackBlocks(clean) : []), [isHtml, clean]);
+  const parts = useMemo(() => (isHtml ? splitSpecialBlocks(clean) : []), [isHtml, clean]);
 
   if (isHtml) {
     return (
@@ -45,6 +46,8 @@ export function RichHtml({
         {parts.map((p, i) =>
           p.type === "track" ? (
             <TrackEmbed key={`t-${i}-${p.slug}`} slug={p.slug} />
+          ) : p.type === "gallery" ? (
+            <GalleryEmbed key={`g-${i}`} urls={p.urls} />
           ) : (
             <div key={`h-${i}`} style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: p.html }} />
           )
@@ -59,21 +62,46 @@ export function RichHtml({
   return <div className={plainClassName}>{blocks.map(renderLegacyBlock)}</div>;
 }
 
-/* ── بلوک‌های ترک مسیر — جداکردن div[data-el="track"] از بقیهٔ HTML ── */
+/* ── بلوک‌های ویژه ویرایشگر — ترک مسیر و گالری عکس از HTML جدا و به‌صورت
+   کامپوننت رندر می‌شوند (گالری به‌دلیل divهای تودرتو با شمارش عمق پیدا می‌شود) ── */
 
-type ContentPart = { type: "html"; html: string } | { type: "track"; slug: string };
+type ContentPart =
+  | { type: "html"; html: string }
+  | { type: "track"; slug: string }
+  | { type: "gallery"; urls: string[] };
 
-const TRACK_BLOCK_RE = /<div[^>]*data-el="track"[^>]*>[\s\S]*?<\/div>/gi;
+const SPECIAL_BLOCK_RE = /<div[^>]*data-el="(track|gallery)"[^>]*>/gi;
 
-function splitTrackBlocks(html: string): ContentPart[] {
+function splitSpecialBlocks(html: string): ContentPart[] {
   const parts: ContentPart[] = [];
   let last = 0;
   let m: RegExpExecArray | null;
-  TRACK_BLOCK_RE.lastIndex = 0;
-  while ((m = TRACK_BLOCK_RE.exec(html))) {
+  SPECIAL_BLOCK_RE.lastIndex = 0;
+  while ((m = SPECIAL_BLOCK_RE.exec(html))) {
     if (m.index > last) parts.push({ type: "html", html: html.slice(last, m.index) });
-    parts.push({ type: "track", slug: m[0].match(/data-track="([^"]*)"/)?.[1] ?? "" });
-    last = m.index + m[0].length;
+    const kind = m[1];
+    // تگ بستهٔ متناظر با شمارش عمق div (گالری div داخلی دارد)
+    let depth = 1;
+    let cursor = m.index + m[0].length;
+    const tagRe = /<\/?div\b[^>]*>/gi;
+    tagRe.lastIndex = cursor;
+    let t: RegExpExecArray | null;
+    while (depth > 0 && (t = tagRe.exec(html))) {
+      depth += t[0].startsWith("</") ? -1 : 1;
+      cursor = t.index + t[0].length;
+    }
+    const block = html.slice(m.index, cursor);
+    if (kind === "track") {
+      parts.push({ type: "track", slug: block.match(/data-track="([^"]*)"/)?.[1] ?? "" });
+    } else {
+      // ترتیب تصاویر: imgهای اصلی (data-gallery-img) سپس بندانگشتی‌ها — حذف تکراری
+      const mainUrls = Array.from(block.matchAll(/<img[^>]*data-gallery-img="(\d+)"[^>]*src="([^"]*)"/gi))
+        .sort((a, b) => Number(a[1]) - Number(b[1]))
+        .map((x) => x[2]);
+      const urls = mainUrls.length > 0 ? mainUrls : [...new Set(Array.from(block.matchAll(/<img[^>]*src="([^"]*)"/gi)).map((x) => x[1]))];
+      parts.push({ type: "gallery", urls });
+    }
+    last = cursor;
   }
   if (last < html.length) parts.push({ type: "html", html: html.slice(last) });
   return parts.length > 0 ? parts : [{ type: "html", html }];
