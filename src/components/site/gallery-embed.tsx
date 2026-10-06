@@ -37,21 +37,21 @@ export function GalleryEmbed({ urls }: { urls: string[] }) {
 
   return (
     <figure className="my-6">
-      {/* کاشی‌های گالری */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {/* کاشی‌های گالری — masonry با نسبت واقعی هر عکس (بدون برش و حاشیهٔ خالی) */}
+      <div className="columns-2 gap-2 sm:columns-3">
         {urls.map((u, i) => (
           <button
             key={`${u}-${i}`}
             type="button"
             onClick={() => setOpen(i)}
             aria-label={`نمایش تصویر ${toFa(i + 1)}`}
-            className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-line bg-sand"
+            className="group relative mb-2 block w-full break-inside-avoid overflow-hidden rounded-xl border border-line bg-sand"
           >
             <img
               src={u}
               alt={`تصویر ${toFa(i + 1)} گالری`}
               loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="block h-auto w-full transition-transform duration-300 group-hover:scale-[1.03]"
             />
             <span className="absolute inset-0 bg-forest-ink/0 transition-colors duration-200 group-hover:bg-forest-ink/10" />
           </button>
@@ -113,24 +113,24 @@ export function GalleryEmbed({ urls }: { urls: string[] }) {
                 ) : null}
               </div>
 
-              {n > 1 ? (
-                <div className="flex justify-center gap-2 overflow-x-auto p-3 pt-1" onClick={(e) => e.stopPropagation()}>
-                  {urls.map((u, i) => (
-                    <button
-                      key={`${u}-t-${i}`}
-                      type="button"
-                      onClick={() => setOpen(i)}
-                      aria-label={`نمایش تصویر ${toFa(i + 1)}`}
-                      className={cn(
-                        "shrink-0 overflow-hidden rounded-lg border-2 transition-all",
-                        i === open ? "border-sun" : "border-transparent opacity-60 hover:opacity-100"
-                      )}
-                    >
-                      <img src={u} alt="" className="h-14 w-20 object-cover" loading="lazy" />
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+          {n > 1 ? (
+            <div className="flex justify-center gap-2 overflow-x-auto p-3 pt-1" onClick={(e) => e.stopPropagation()}>
+              {urls.map((u, i) => (
+                <button
+                  key={`${u}-t-${i}`}
+                  type="button"
+                  onClick={() => setOpen(i)}
+                  aria-label={`نمایش تصویر ${toFa(i + 1)}`}
+                  className={cn(
+                    "shrink-0 overflow-hidden rounded-lg border-2 transition-all",
+                    i === open ? "border-sun" : "border-transparent opacity-60 hover:opacity-100"
+                  )}
+                >
+                  <img src={u} alt="" className="h-14 w-auto max-w-40 object-contain" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          ) : null}
             </div>,
             document.body
           )

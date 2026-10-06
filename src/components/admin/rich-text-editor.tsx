@@ -10,6 +10,7 @@ import {
   Eraser,
   Heading2,
   Heading3,
+  Highlighter,
   Quote,
   List,
   ListOrdered,
@@ -196,16 +197,17 @@ const PROSCONS_HTML =
    GalleryEmbed (کاروسل با بندانگشتی) رندر می‌شود ── */
 
 function galleryHtml(urls: string[]): string {
-  // پیش‌نمایش کاشی‌شده در ادیتور — در نمایش عمومی GalleryEmbed (کاشی + لایت‌باکس) رندر می‌شود
+  // پیش‌نمایش کاشی‌شده (masonry با نسبت واقعی هر عکس) در ادیتور —
+  // در نمایش عمومی GalleryEmbed (کاشی + لایت‌باکس) رندر می‌شود
   const tiles = urls
     .map(
       (u, i) =>
-        `<img src="${esc(u)}" alt="تصویر گالری" data-gallery-img="${i}" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:12px;" />`
+        `<img src="${esc(u)}" alt="تصویر گالری" data-gallery-img="${i}" style="display:block;width:100%;height:auto;margin:0 0 10px;break-inside:avoid;border-radius:12px;border:1px solid var(--color-line,#e6e9ef);" />`
     )
     .join("");
   return (
     `<div dir="rtl" data-el="gallery" contenteditable="false" style="margin:12px 0;">` +
-    `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;">${tiles}</div>` +
+    `<div style="column-width:12rem;column-gap:10px;">${tiles}</div>` +
     `</div><p><br/></p>`
   );
 }
@@ -311,6 +313,146 @@ const TEXT_COLORS: string[] = [
 ];
 
 const CUSTOM_COLORS_KEY = "rich-editor-custom-colors";
+
+/** پنجرهٔ رنگ انتخابی سیستم باز است — بسته‌شدن پاپ‌اور تا اتمام آن مسدود شود */
+const nativeColorBusy = { current: false };
+
+/**
+ * PaletteBody — بدنهٔ پالت رنگ، مشترک بین «رنگ متن» و «هایلایت»:
+ * شبکهٔ ۴۰ رنگ + رنگ‌های ذخیره‌شدهٔ مشترک (localStorage) + رنگ دلخواه با HEX.
+ */
+function PaletteBody({
+  title,
+  currentHex,
+  customColors,
+  onApply,
+  onSaveCustom,
+  onClearCustom,
+}: {
+  title: string;
+  currentHex: string;
+  customColors: string[];
+  onApply: (hex: string) => void;
+  onSaveCustom: (hex: string) => void;
+  onClearCustom: () => void;
+}) {
+  const [hexInput, setHexInput] = useState(currentHex);
+  // هم‌گام‌سازی ورودی HEX با رنگ فعلی — الگوی رسمی «تنظیم state هنگام رندر»
+  const [syncedFrom, setSyncedFrom] = useState(currentHex);
+  if (syncedFrom !== currentHex) {
+    setSyncedFrom(currentHex);
+    setHexInput(currentHex);
+  }
+
+  return (
+    <>
+      <p className="mb-2 text-xs font-bold text-forest-ink">{title}</p>
+      <div className="grid grid-cols-8 gap-1">
+        {TEXT_COLORS.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            title={hex}
+            aria-label={`رنگ ${hex}`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onApply(hex)}
+            className="size-6 rounded border border-line transition-transform hover:scale-110"
+            style={{ background: hex }}
+          />
+        ))}
+      </div>
+
+      {customColors.length > 0 ? (
+        <div className="mt-2 border-t border-line pt-2">
+          <div className="mb-1 flex items-center justify-between">
+            <p className="text-[11px] font-bold text-forest-ink">رنگ‌های ذخیره‌شده (مشترک)</p>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onClearCustom}
+              className="flex items-center gap-0.5 text-[10px] text-smoke transition-colors hover:text-bad"
+            >
+              <X className="size-3" />
+              پاک‌کردن
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {customColors.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                title={hex}
+                aria-label={`رنگ ذخیره‌شده ${hex}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onApply(hex)}
+                className="size-6 rounded border border-line transition-transform hover:scale-110"
+                style={{ background: hex }}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-2.5 border-t border-line pt-2.5">
+        <p className="mb-1.5 text-[11px] font-bold text-forest-ink">رنگ دلخواه</p>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="color"
+            value={currentHex}
+            onClick={() => {
+              nativeColorBusy.current = true;
+            }}
+            onBlur={() => {
+              window.setTimeout(() => {
+                nativeColorBusy.current = false;
+              }, 600);
+            }}
+            onChange={(e) => {
+              nativeColorBusy.current = true;
+              onApply(e.target.value);
+              window.setTimeout(() => {
+                nativeColorBusy.current = false;
+              }, 600);
+            }}
+            className="h-8 w-9 shrink-0 cursor-pointer rounded border border-line bg-transparent p-0.5"
+            title="انتخاب گرافیکی رنگ"
+            aria-label="انتخاب گرافیکی رنگ"
+          />
+          <Input
+            dir="ltr"
+            value={hexInput}
+            onChange={(e) => setHexInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                const v = hexInput.trim();
+                if (/^#[0-9a-fA-F]{3,8}$/.test(v)) onApply(v);
+                else toast.error("کد رنگ معتبر نیست — مثل ‎#1e3a63");
+              }
+            }}
+            onBlur={() => {
+              const v = hexInput.trim();
+              if (/^#[0-9a-fA-F]{3,8}$/.test(v) && v.toLowerCase() !== currentHex.toLowerCase()) onApply(v);
+            }}
+            className="h-8 flex-1 text-left font-mono text-xs"
+            placeholder="#1e3a63"
+            aria-label="کد رنگ HEX"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 shrink-0 border-line px-2 text-[11px] font-bold text-forest-ink"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onSaveCustom(currentHex)}
+          >
+            ذخیره در پالت
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
 
 /* ── سیمبل‌ها — مجموعهٔ کاربردی برای متن کوهنوردی ── */
 
@@ -485,7 +627,9 @@ export function RichTextEditor({
   const [linkUrl, setLinkUrl] = useState("");
   const [clrOpen, setClrOpen] = useState(false);
   const [lastColor, setLastColor] = useState("#1a1a1a");
-  const [hexInput, setHexInput] = useState("#1a1a1a");
+  /** هایلایت متن — پالت مشترک با رنگ متن */
+  const [hlOpen, setHlOpen] = useState(false);
+  const [lastHlColor, setLastHlColor] = useState("#fef08a");
   const [fontPick, setFontPick] = useState(""); // «""» یعنی هیچ — همیشه «قلم» نشان داده می‌شود
   const [sizePick, setSizePick] = useState("");
   const [tbl, setTbl] = useState<HTMLTableElement | null>(null);
@@ -519,8 +663,6 @@ export function RichTextEditor({
   const lastPush = useRef(0);
   /** انتخاب (Range) ذخیره‌شده هنگام باز شدن پاپ‌اورها — برای لینک/رنگ/سایز */
   const savedRange = useRef<Range | null>(null);
-  /** وقتی پنجرهٔ رنگ انتخابی سیستم باز است، بسته‌شدن پاپ‌اور را می‌بندیم */
-  const nativeColorBusy = useRef(false);
 
   const pushNow = useCallback(() => {
     const el = ref.current;
@@ -1412,19 +1554,26 @@ export function RichTextEditor({
     pushNow();
   };
 
-  /* ── رنگ متن ── */
+  /* ── رنگ متن و هایلایت — پالت مشترک ── */
 
   const applyColor = (hex: string) => {
     if (!restoreSaved()) ensureCaret();
     document.execCommand("foreColor", false, hex);
     setLastColor(hex);
-    setHexInput(hex);
     emit();
     pushNow();
   };
 
-  const saveCustomColor = () => {
-    const c = lastColor.toUpperCase();
+  const applyHlColor = (hex: string) => {
+    if (!restoreSaved()) ensureCaret();
+    document.execCommand("hiliteColor", false, hex);
+    setLastHlColor(hex);
+    emit();
+    pushNow();
+  };
+
+  const saveCustomColor = (hex: string) => {
+    const c = hex.toUpperCase();
     setCustomColors((prev) => {
       if (prev.includes(c)) return prev;
       const next = [...prev, c].slice(-14);
@@ -1659,116 +1808,60 @@ export function RichTextEditor({
               if (nativeColorBusy.current) e.preventDefault();
             }}
           >
-            <p className="mb-2 text-xs font-bold text-forest-ink">رنگ متن</p>
-            <div className="grid grid-cols-8 gap-1">
-              {TEXT_COLORS.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  title={hex}
-                  aria-label={`رنگ ${hex}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    applyColor(hex);
-                    setClrOpen(false);
-                  }}
-                  className="size-6 rounded border border-line transition-transform hover:scale-110"
-                  style={{ background: hex }}
-                />
-              ))}
-            </div>
+            <PaletteBody
+              title="رنگ متن"
+              currentHex={lastColor}
+              customColors={customColors}
+              onApply={(hex) => {
+                applyColor(hex);
+                setClrOpen(false);
+              }}
+              onSaveCustom={() => saveCustomColor(lastColor)}
+              onClearCustom={clearCustomColors}
+            />
+          </PopoverContent>
+        </Popover>
 
-            {customColors.length > 0 ? (
-              <div className="mt-2 border-t border-line pt-2">
-                <div className="mb-1 flex items-center justify-between">
-                  <p className="text-[11px] font-bold text-forest-ink">رنگ‌های ذخیره‌شده</p>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={clearCustomColors}
-                    className="flex items-center gap-0.5 text-[10px] text-smoke transition-colors hover:text-bad"
-                  >
-                    <X className="size-3" />
-                    پاک‌کردن
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {customColors.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      title={hex}
-                      aria-label={`رنگ ذخیره‌شده ${hex}`}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        applyColor(hex);
-                        setClrOpen(false);
-                      }}
-                      className="size-6 rounded border border-line transition-transform hover:scale-110"
-                      style={{ background: hex }}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="mt-2.5 border-t border-line pt-2.5">
-              <p className="mb-1.5 text-[11px] font-bold text-forest-ink">رنگ دلخواه</p>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="color"
-                  value={lastColor}
-                  onClick={() => {
-                    nativeColorBusy.current = true;
-                  }}
-                  onBlur={() => {
-                    window.setTimeout(() => {
-                      nativeColorBusy.current = false;
-                    }, 600);
-                  }}
-                  onChange={(e) => {
-                    nativeColorBusy.current = true;
-                    applyColor(e.target.value);
-                    window.setTimeout(() => {
-                      nativeColorBusy.current = false;
-                    }, 600);
-                  }}
-                  className="h-8 w-9 shrink-0 cursor-pointer rounded border border-line bg-transparent p-0.5"
-                  title="انتخاب گرافیکی رنگ"
-                  aria-label="انتخاب گرافیکی رنگ"
-                />
-                <Input
-                  dir="ltr"
-                  value={hexInput}
-                  onChange={(e) => setHexInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      const v = hexInput.trim();
-                      if (/^#[0-9a-fA-F]{3,8}$/.test(v)) applyColor(v);
-                      else toast.error("کد رنگ معتبر نیست — مثل ‎#1e3a63");
-                    }
-                  }}
-                  onBlur={() => {
-                    const v = hexInput.trim();
-                    if (/^#[0-9a-fA-F]{3,8}$/.test(v) && v.toLowerCase() !== lastColor.toLowerCase()) applyColor(v);
-                  }}
-                  className="h-8 flex-1 text-left font-mono text-xs"
-                  placeholder="#1e3a63"
-                  aria-label="کد رنگ HEX"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-8 shrink-0 border-line px-2 text-[11px] font-bold text-forest-ink"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={saveCustomColor}
-                >
-                  ذخیره در پالت
-                </Button>
-              </div>
-            </div>
+        {/* هایلایت متن — همان پالت مشترک با رنگ متن */}
+        <Popover
+          open={hlOpen}
+          onOpenChange={(o) => {
+            if (o) captureSelection();
+            setHlOpen(o);
+          }}
+        >
+          <PopoverTrigger asChild>
+            <button type="button" title="هایلایت متن" aria-label="هایلایت متن" onMouseDown={(e) => e.preventDefault()} className={TOOL_BTN}>
+              <span className="grid place-items-center" aria-hidden="true">
+                <Highlighter className="size-4" />
+                <span className="-mt-0.5 h-0.5 w-3.5 rounded-full" style={{ background: lastHlColor }} />
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            className="w-64 p-3"
+            align="start"
+            onInteractOutside={(e) => {
+              if (nativeColorBusy.current) e.preventDefault();
+            }}
+            onPointerDownOutside={(e) => {
+              if (nativeColorBusy.current) e.preventDefault();
+            }}
+            onFocusOutside={(e) => {
+              if (nativeColorBusy.current) e.preventDefault();
+            }}
+          >
+            <PaletteBody
+              title="هایلایت متن"
+              currentHex={lastHlColor}
+              customColors={customColors}
+              onApply={(hex) => {
+                applyHlColor(hex);
+                setHlOpen(false);
+              }}
+              onSaveCustom={() => saveCustomColor(lastHlColor)}
+              onClearCustom={clearCustomColors}
+            />
           </PopoverContent>
         </Popover>
 
@@ -1902,6 +1995,18 @@ export function RichTextEditor({
           className={TOOL_BTN}
         >
           <ImagePlus className="size-4" />
+        </button>
+
+        {/* گالری عکس — دکمهٔ مستقل (چندتک‌انتخابی از رسانه‌ها) */}
+        <button
+          type="button"
+          title="گالری عکس"
+          aria-label="گالری عکس"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setGalleryPickerOpen(true)}
+          className={TOOL_BTN}
+        >
+          <Images className="size-4" />
         </button>
 
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
