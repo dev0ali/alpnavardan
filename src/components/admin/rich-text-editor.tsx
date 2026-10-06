@@ -21,13 +21,10 @@ import {
   AlignCenter,
   AlignLeft,
   AlignJustify,
-  SeparatorVertical,
   Undo2,
   Redo2,
-  AlignStartVertical,
   Sparkles,
   ChevronDown,
-  Type,
   Baseline,
   TriangleAlert,
   ListChecks,
@@ -39,8 +36,10 @@ import {
   Route,
   MapPin,
   Plus,
+  Scale,
   Minus as MinusIcon,
   Loader2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -56,13 +55,16 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { toFa } from "@/lib/fa";
+import { sanitizeRichHtml } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 
 /**
- * RichTextEditor — ویرایشگر متن با نوار ابزار کامل (B7 + round 7 + round 8):
- * - دو حالت ویرایش: «نمایشی» (WYSIWYG) و «HTML» (ویرایش مستقیم کد)
+ * RichTextEditor — ویرایشگر متن با نوار ابزار کامل:
+ * - Undo/Redo با تاریخچهٔ داخلی (درج جدول/باکس/گام هم قابل برگشت است)
+ * - قلم و سایز متن، پالت رنگ گسترده + رنگ دلخواه با کد HEX و ذخیره در پالت
  * - تصویر از کتابخانه رسانه (MediaPicker) — بدون آپلود مستقیم
- * - «باکس متن»: هشدار / مهم / نکته / نقل‌قول / چک‌لیست
+ * - «باکس متن»: هشدار / مهم / نکته / نقل‌قول / چک‌لیست — دکمهٔ نقل‌قول متنِ
+ *   انتخاب‌شده را در همان باکس می‌پیچد
  * - «المان‌ها»: گام‌ها (Enter گام بعدی را خودکار می‌سازد) / ترک مسیر / جدول به
  *   سبک جدول اقامت و وعده‌های برنامه‌ها (سطر/ستون از ۱ تا حداکثر ۵)
  * خروجی HTML است؛ در سمت نمایش با RichHtml پاک‌سازی و رندر می‌شود.
@@ -70,16 +72,12 @@ import { cn } from "@/lib/utils";
  * (sanitizer فقط dir/style/href/src/data-el/data-track/… را نگه می‌دارد).
  */
 
-interface ToolbarSpec {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  run: (ctx: EditorCtx) => void;
-  activeCmd?: string;
-}
-
 interface EditorCtx {
   exec: (cmd: string, value?: string) => void;
   insertHtml: (html: string) => void;
+  quote: () => void;
+  openLink: () => void;
+  openTracks: () => void;
 }
 
 const esc = (s: string) =>
@@ -114,25 +112,81 @@ function renumberSteps(ol: HTMLOListElement) {
     });
 }
 
-/* ── جدول به سبک «اقامت و وعده‌ها» در برنامه‌ها — سطر/ستون از ۱ تا ۵ ── */
+/* ── جدول به سبک «اقامت و وعده‌ها» در برنامه‌ها — سطر/ستون از ۱ تا ۵ ──
+   همان ظاهر صفحهٔ برنامه: نوار سربرگ یکدست، خط باریک افقی بین سطرها، رنگ‌های
+   توپر (بدون color-mix شفاف) تا در هر پس‌زمینه‌ای یکدست دیده شود. */
 
 const TABLE_MAX = 5;
-const TH_STYLE =
-  "padding:12px 16px;font-weight:700;color:var(--color-forest-ink);border:none;text-align:right;";
-const TD_STYLE = "padding:12px 16px;border:none;text-align:right;";
+/* استایل‌های سلول‌ها inline است تا قواعد سراسری .rich-editor-content
+   (border سلولی و margin جدول) آن‌ها را بازنویسی نکنند */
+const TH_STYLE = "padding:12px 16px;font-weight:700;text-align:right;border:none;background:transparent;";
+const TD_STYLE = "padding:12px 16px;text-align:right;border:none;";
 
 function tableHtml(): string {
   return (
-    `<div dir="rtl" style="border:1px solid var(--color-line);border-radius:16px;background:var(--color-card,#ffffff);overflow:hidden;overflow-x:auto;margin:12px 0;">` +
-    `<table dir="rtl" style="width:100%;min-width:520px;border-collapse:collapse;font-size:14px;">` +
-    `<thead><tr style="background:color-mix(in srgb, var(--color-forest) 10%, transparent);">` +
+    `<div dir="rtl" style="border:1px solid var(--color-line,#e6e9ef);border-radius:16px;background:var(--color-card,#ffffff);overflow:hidden;overflow-x:auto;margin:12px 0;">` +
+    `<table dir="rtl" style="width:100%;min-width:520px;border-collapse:collapse;margin:0;font-size:14px;">` +
+    `<thead><tr style="background:var(--color-forest-tint,#e9eef6);color:var(--color-forest-ink,#1e3a63);">` +
     `<th style="${TH_STYLE}">عنوان ستون</th>` +
     `</tr></thead>` +
-    `<tbody><tr style="border-top:1px solid var(--color-line);">` +
+    `<tbody><tr style="border-top:1px solid var(--color-line,#e6e9ef);">` +
     `<td style="${TD_STYLE}">مقدار</td>` +
     `</tr></tbody></table></div><p><br/></p>`
   );
 }
+
+/* ── لیست مزایا/معایب — دو باکس کنار هم (سبک بخش هزینه‌های برنامه‌ها) ──
+   هر باکس contenteditable مستقل دارد؛ اینتر = آیتم تازه، ✕ روی سربرگ = حذف
+   همان باکس (در نمایش عمومی با CSS پنهان می‌شود). */
+
+const PC_TITLE_ICON_STYLE =
+  'contenteditable="false" style="flex-shrink:0;width:20px;height:20px;border:1.5px solid currentColor;' +
+  'border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;"';
+const PC_DEL_STYLE =
+  'data-el="del" contenteditable="false" title="حذف این باکس" style="margin-inline-start:auto;cursor:pointer;' +
+  'font-weight:700;font-size:15px;line-height:1;color:var(--color-bad);opacity:.55;"';
+const PC_LIST_STYLE = 'style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;"';
+
+const pcLi = (marker: string, color: string, text: string) =>
+  `<li style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:2;color:var(--color-ink);">` +
+  `<span contenteditable="false" style="flex-shrink:0;color:${color};font-weight:700;width:1.25em;text-align:center;">${marker}</span>` +
+  `<span style="flex:1;min-width:0;">${esc(text)}</span></li>`;
+
+const pcBox = (
+  kind: "pros" | "cons",
+  title: string,
+  items: string[]
+) => {
+  const ok = kind === "pros";
+  const color = ok ? "var(--color-ok)" : "var(--color-bad)";
+  const bg = ok ? "var(--color-ok-tint)" : "var(--color-bad-tint)";
+  const marker = ok ? "✓" : "−";
+  return (
+    `<div data-el="box" contenteditable="true" dir="rtl" style="flex:1 1 230px;min-width:210px;` +
+    `border:1px solid color-mix(in srgb, ${color} 30%, transparent);background:${bg};` +
+    `border-radius:12px;padding:14px 16px;font-family:inherit;">` +
+    `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:800;color:${color};font-size:15px;">` +
+    `<span ${PC_TITLE_ICON_STYLE}>${ok ? "✓" : "✕"}</span>` +
+    `<span>${title}</span>` +
+    `<span ${PC_DEL_STYLE}>✕</span>` +
+    `</div>` +
+    `<ul ${PC_LIST_STYLE}>${items.map((t) => pcLi(marker, color, t)).join("")}</ul>` +
+    `</div>`
+  );
+};
+
+const PROSCONS_HTML =
+  `<div dir="rtl" data-el="proscons" contenteditable="false" style="display:flex;flex-wrap:wrap;` +
+  `gap:14px;align-items:stretch;margin:12px 0;">` +
+  pcBox("pros", "مزایا", [
+    "حمل‌ونقل تهران تا محل صعود",
+    "اقامت در پارگاه‌ها",
+    "وعده‌های غذایی طبق جدول",
+    "بیمه ورزشی",
+    "تجهیزات جمعی (طناب، دولاک)",
+  ]) +
+  pcBox("cons", "معایب", ["تهیهٔ تجهیزات شخصی", "ناهار روز آخر", "هزینه‌های شخصی سفر"]) +
+  `</div><p><br/></p>`;
 
 /* ── درج ویژه: جعبه‌های رنگی (استایل inline تا از sanitizer عبور کند) ── */
 
@@ -180,22 +234,27 @@ const CALLOUT_DEFS: Record<
   },
 };
 
+const QUOTE_BOX_STYLE =
+  "border:1px solid color-mix(in srgb, var(--color-sun) 40%, transparent);" +
+  "border-right:4px solid var(--color-sun);background:color-mix(in srgb, var(--color-sun) 8%, transparent);" +
+  "border-radius:12px;padding:12px 16px;margin:12px 0;";
+/** علامت نقل‌قول — هم‌خط با متن، بدون پرش به بالا/پایین */
+const QUOTE_MARK_STYLE = "color:var(--color-sun);font-weight:700;font-size:1.15em;";
+
 function calloutHtml(kind: CalloutKind): string {
   if (kind === "quote") {
-    // باکس نقل‌قول — گیومهٔ فارسی دور متن
+    // باکس نقل‌قول — نقطه نقل‌قول (” “) ابتدا و انتهای جمله، در همان خطِ متن
     return (
-      `<div dir="rtl" style="border:1px solid color-mix(in srgb, var(--color-sun) 40%, transparent);` +
-      `border-right:4px solid var(--color-sun);background:color-mix(in srgb, var(--color-sun) 8%, transparent);` +
-      `border-radius:12px;padding:12px 16px;margin:12px 0;">` +
-      `<span style="font-size:1.7em;line-height:1;color:var(--color-sun);font-weight:700;">«</span>` +
+      `<div dir="rtl" data-el="callout" style="${QUOTE_BOX_STYLE}">` +
+      `<span style="${QUOTE_MARK_STYLE}">”</span>` +
       `<span style="font-style:italic;">متن نقل‌قول را اینجا بنویسید…</span>` +
-      `<span style="font-size:1.7em;line-height:1;color:var(--color-sun);font-weight:700;">»</span>` +
+      `<span style="${QUOTE_MARK_STYLE}">“</span>` +
       `</div><p><br/></p>`
     );
   }
   const c = CALLOUT_DEFS[kind];
   const box =
-    `<div dir="rtl" style="border:1px solid ${c.border};border-right:4px solid ${c.accent};` +
+    `<div dir="rtl" data-el="callout" style="border:1px solid ${c.border};border-right:4px solid ${c.accent};` +
     `background:${c.bg};border-radius:12px;padding:10px 14px;margin:12px 0;">` +
     `<b style="color:${c.titleColor};">${c.emoji} ${c.label} — </b>`;
   if (kind === "check") {
@@ -214,22 +273,24 @@ function calloutHtml(kind: CalloutKind): string {
   return box + `<span style="font-weight:normal;">${c.sample}</span>` + "</div><p><br/></p>";
 }
 
-/* ── رنگ متن (پالت سایت: سرمه‌ای/جنگلی/کهربایی — بدون آبی و بنفش) ── */
+/* ── رنگ متن — پالت گسترده (۸×۵) ── */
 
-const TEXT_COLORS: { label: string; hex: string }[] = [
-  { label: "پیش‌فرض (مشکی)", hex: "#1a1a1a" },
-  { label: "سرمه‌ای", hex: "#1e3a63" },
-  { label: "سبز جنگلی", hex: "#2D5016" },
-  { label: "سبز", hex: "#16a34a" },
-  { label: "فیروزه‌ای", hex: "#0f766e" },
-  { label: "قرمز", hex: "#dc2626" },
-  { label: "نارنجی", hex: "#ea580c" },
-  { label: "کهربایی", hex: "#d97706" },
-  { label: "خاکستری", hex: "#6b7280" },
-  { label: "سفید", hex: "#ffffff" },
+const TEXT_COLORS: string[] = [
+  // خاکستری‌ها
+  "#000000", "#1a1a1a", "#404040", "#6b7280", "#9ca3af", "#c0c6cf", "#e5e7eb", "#ffffff",
+  // قرمز و نارنجی
+  "#7f1d1d", "#b91c1c", "#dc2626", "#f87171", "#9a3412", "#ea580c", "#fb923c", "#fdba74",
+  // زرد و کهربایی
+  "#713f12", "#a16207", "#d97706", "#e8a838", "#facc15", "#fde68a", "#65a30d", "#84cc16",
+  // سبزها
+  "#14532d", "#166534", "#16a34a", "#4ade80", "#2d5016", "#0f766e", "#14b8a6", "#5eead4",
+  // سرمه‌ای و آبی
+  "#172554", "#1e3a63", "#1d4ed8", "#4a90d9", "#93c5fd", "#0e7490", "#155e75", "#67e8f9",
 ];
 
-/* ── قلم متن ── */
+const CUSTOM_COLORS_KEY = "rich-editor-custom-colors";
+
+/* ── قلم و سایز متن ── */
 
 const FONT_FAMILIES: { label: string; value: string }[] = [
   { label: "وزیرمتن", value: "Vazirmatn" },
@@ -239,8 +300,61 @@ const FONT_FAMILIES: { label: string; value: string }[] = [
   { label: "هم‌عرض", value: "monospace" },
 ];
 
+const FONT_SIZES = [12, 14, 16, 18, 20, 24, 30, 36];
+
 const TOOL_BTN =
   "size-8 grid place-items-center rounded-md text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink";
+
+/* ── ساختار ثابت نوار ابزار — در سطح ماژول (بدون وابستگی به رندر) ── */
+
+interface ToolbarSpec {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  run: (ctx: EditorCtx) => void;
+  activeCmd?: string;
+}
+
+const TOOLS: ToolbarSpec[] = [
+  { icon: Bold, title: "بولد", run: ({ exec: e }) => e("bold"), activeCmd: "bold" },
+  { icon: Italic, title: "ایتالیک", run: ({ exec: e }) => e("italic"), activeCmd: "italic" },
+  { icon: Underline, title: "آندرلاین", run: ({ exec: e }) => e("underline"), activeCmd: "underline" },
+  { icon: Strikethrough, title: "خط‌خورده", run: ({ exec: e }) => e("strikeThrough"), activeCmd: "strikeThrough" },
+  { icon: Eraser, title: "حذف قالب‌بندی", run: ({ exec: e }) => e("removeFormat") },
+  { icon: Heading2, title: "تیتر بزرگ", run: ({ exec: e }) => e("formatBlock", "<h2>") },
+  { icon: Heading3, title: "تیتر کوچک", run: ({ exec: e }) => e("formatBlock", "<h3>") },
+  // نقل‌قول: متنِ انتخاب‌شده در باکس نقل‌قول می‌پیچد؛ بدون انتخاب، باکس پیش‌فرض درج می‌شود
+  { icon: Quote, title: "نقل‌قول", run: ({ quote: q }) => q() },
+  { icon: List, title: "لیست نقطه‌ای", run: ({ exec: e }) => e("insertUnorderedList") },
+  { icon: ListOrdered, title: "لیست شماره‌ای", run: ({ exec: e }) => e("insertOrderedList") },
+  { icon: Table, title: "جدول", run: ({ insertHtml: i }) => i(tableHtml()) },
+  { icon: Link2, title: "لینک", run: ({ openLink: o }) => o() },
+  { icon: Minus, title: "خط جداکننده", run: ({ exec: e }) => e("insertHorizontalRule") },
+  { icon: AlignRight, title: "تراز راست", run: ({ exec: e }) => e("justifyRight") },
+  { icon: AlignCenter, title: "تراز وسط", run: ({ exec: e }) => e("justifyCenter") },
+  { icon: AlignLeft, title: "تراز چپ", run: ({ exec: e }) => e("justifyLeft") },
+  { icon: AlignJustify, title: "تراز دوطرفه", run: ({ exec: e }) => e("justifyFull") },
+];
+
+const BOX_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: string; color?: string; html: () => string }[] = [
+  { icon: TriangleAlert, label: "باکس هشدار", color: "#d97706", html: () => calloutHtml("warn") },
+  { icon: CircleAlert, label: "باکس مهم", color: "#dc2626", html: () => calloutHtml("important") },
+  { icon: Lightbulb, label: "باکس نکته", color: "#0f766e", html: () => calloutHtml("tip") },
+  { icon: MessageSquareQuote, label: "باکس نقل‌قول", color: "#d97706", html: () => calloutHtml("quote") },
+  { icon: ListChecks, label: "باکس چک‌لیست", color: "#16a34a", html: () => calloutHtml("check") },
+];
+
+const ELEMENT_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: string; run: (ctx: EditorCtx) => void }[] = [
+  { icon: Footprints, label: "گام‌ها", run: ({ insertHtml: i }) => i(STEPS_HTML) },
+  {
+    icon: Route,
+    label: "افزودن ترک مسیر",
+    // منو ابتدا بسته می‌شود؛ پاپ‌اور ترک‌ها با تأخیر کوتاه باز می‌شود تا
+    // بسته‌شدن منو، آن را درجا نبندد
+    run: ({ openTracks: o }) => o(),
+  },
+  { icon: Table, label: "افزودن جدول", run: ({ insertHtml: i }) => i(tableHtml()) },
+  { icon: Scale, label: "لیست مزایا/معایب", run: ({ insertHtml: i }) => i(PROSCONS_HTML) },
+];
 
 /** نزدیک‌ترین عنصر جدول/خانه/گام به نقطهٔ انتخاب */
 function closestFromSelection(
@@ -278,16 +392,84 @@ export function RichTextEditor({
   const [linkUrl, setLinkUrl] = useState("");
   const [clrOpen, setClrOpen] = useState(false);
   const [lastColor, setLastColor] = useState("#1a1a1a");
+  const [hexInput, setHexInput] = useState("#1a1a1a");
   const [fontPick, setFontPick] = useState(""); // «""» یعنی هیچ — همیشه «قلم» نشان داده می‌شود
+  const [sizePick, setSizePick] = useState("");
   const [tbl, setTbl] = useState<HTMLTableElement | null>(null);
+  const [customColors, setCustomColors] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_COLORS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  /** جستجوی ترک مسیر در پاپ‌اور «افزودن ترک مسیر» */
+  const [trackQuery, setTrackQuery] = useState("");
+
+  /* ── تاریخچهٔ Undo/Redo داخلی ──
+     execCommand("undo") تغییرهای مستقیم DOM (درج جدول/باکس/گام با Range) را
+     نمی‌شناسد و پشته را خراب می‌کند؛ پس وضعیت innerHTML را خودمان نگه می‌داریم. */
+  const histRef = useRef<{ stack: string[]; idx: number }>({ stack: [], idx: -1 });
+  const histTimer = useRef<number | null>(null);
+  const lastPush = useRef(0);
+  /** انتخاب (Range) ذخیره‌شده هنگام باز شدن پاپ‌اورها — برای لینک/رنگ/سایز */
+  const savedRange = useRef<Range | null>(null);
+  /** وقتی پنجرهٔ رنگ انتخابی سیستم باز است، بسته‌شدن پاپ‌اور را می‌بندیم */
+  const nativeColorBusy = useRef(false);
+
+  const pushNow = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const html = el.innerHTML;
+    const h = histRef.current;
+    if (h.stack[h.idx] === html) return;
+    if (histTimer.current !== null) {
+      window.clearTimeout(histTimer.current);
+      histTimer.current = null;
+    }
+    h.stack = h.stack.slice(0, h.idx + 1);
+    h.stack.push(html);
+    if (h.stack.length > 120) h.stack.shift();
+    h.idx = h.stack.length - 1;
+    lastPush.current = Date.now();
+  }, []);
+
+  /** حین تایپ با فاصلهٔ زمانی ثبت می‌کنیم تا هر «موج» تایپ یک گام Undo باشد */
+  const scheduleHistory = useCallback(() => {
+    const now = Date.now();
+    if (now - lastPush.current >= 500) {
+      pushNow();
+      return;
+    }
+    if (histTimer.current === null) {
+      histTimer.current = window.setTimeout(() => {
+        histTimer.current = null;
+        pushNow();
+      }, 500);
+    }
+  }, [pushNow]);
+
+  const resetHistory = useCallback((html: string) => {
+    if (histTimer.current !== null) {
+      window.clearTimeout(histTimer.current);
+      histTimer.current = null;
+    }
+    histRef.current = { stack: [html], idx: 0 };
+    lastPush.current = Date.now();
+  }, []);
 
   /* مقدار خارجی فقط وقتی داخل ادیتور تفاوت دارد تزریق می‌شود (حفظ کرسر).
      فقط هنگام mount اجرا می‌شود — تغییرهای بیرونی با key ریمونت می‌شوند.
      + Enter پاراگراف <p> بسازد (نه div) و خروجی به‌صورت استایل inline باشد
-     تا bold/color/font/align از پاک‌سازی sanitizer عبور کنند. */
+     تا bold/color/font/align از پاک‌سازی sanitizer عبور کنند.
+     محتوا هنگام ورود پاک‌سازی/نرمال می‌شود (جدول‌های قدیمی هم ظاهر درست
+     بگیرند) و در ذخیرهٔ بعدی نسخهٔ نرمال جایگزین می‌شود. */
   useEffect(() => {
     const el = ref.current;
-    if (el && value !== el.innerHTML) el.innerHTML = value || "";
+    const initial = sanitizeRichHtml(value || "");
+    if (el && initial !== el.innerHTML) el.innerHTML = initial;
+    resetHistory(el?.innerHTML ?? initial);
     document.execCommand("defaultParagraphSeparator", false, "p");
     document.execCommand("styleWithCSS", false, "true");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -306,14 +488,19 @@ export function RichTextEditor({
     staleTime: 30_000,
   });
 
-  /* تشخیص جدول زیر کرسر — نمایش نوار «سطر/ستون» */
+  /* تشخیص جدول زیر کرسر — نمایش نوار «سطر/ستون»
+     + ذخیرهٔ پیوستهٔ انتخاب داخل ادیتور (selectionchange) تا لینک/رنگ/سایز
+       همیشه روی آخرین انتخاب کاربر اعمال شوند — حتی پس از فوکوس رفتن به
+       فیلدهای پاپ‌اور. */
   useEffect(() => {
-    if (mode !== "visual") {
-      setTbl(null);
-      return;
-    }
+    if (mode !== "visual") return;
     const onSel = () => {
-      const found = closestFromSelection(window.getSelection(), "table", ref.current);
+      const el = ref.current;
+      const sel = window.getSelection();
+      if (el && sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).startContainer)) {
+        savedRange.current = sel.getRangeAt(0).cloneRange();
+      }
+      const found = closestFromSelection(sel, "table", el);
       setTbl((prev) => (prev === found ? prev : (found as HTMLTableElement | null)));
     };
     document.addEventListener("selectionchange", onSel);
@@ -328,28 +515,61 @@ export function RichTextEditor({
    */
   const ensureCaret = useCallback(() => {
     const el = ref.current;
-    if (!el) return;
-    el.focus();
+    if (!el) return false;
+    // انتخاب را «قبل از» focus بررسی کن — focus() در کروم کرسر را به ابتدای
+    // ادیتور می‌برد و اگر بعد از آن بررسی شود، همیشه «کرسر داخل» گزارش می‌شود
     const sel = window.getSelection();
-    if (!sel) return;
     const hasSelInside =
-      sel.rangeCount > 0 && sel.anchorNode !== null && el.contains(sel.anchorNode);
-    if (!hasSelInside) {
+      !!sel && sel.rangeCount > 0 && sel.anchorNode !== null && el.contains(sel.anchorNode);
+    el.focus();
+    if (!hasSelInside && sel) {
       const range = document.createRange();
       range.selectNodeContents(el);
       range.collapse(false); // انتهای متن
       sel.removeAllRanges();
       sel.addRange(range);
     }
+    return true;
+  }, []);
+
+  /** ذخیرهٔ انتخاب جاری (فقط وقتی داخل ادیتور است) — هنگام باز شدن پاپ‌اورها */
+  const captureSelection = useCallback(() => {
+    const el = ref.current;
+    const sel = window.getSelection();
+    if (el && sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).startContainer)) {
+      savedRange.current = sel.getRangeAt(0).cloneRange();
+    } else {
+      savedRange.current = null;
+    }
+  }, []);
+
+  /** بازیابی انتخاب ذخیره‌شده — ترو وقتی انتخاب داخل ادیتور برقرار شد */
+  const restoreSaved = useCallback(() => {
+    const el = ref.current;
+    const sel = window.getSelection();
+    if (!el || !sel) return false;
+    if (sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).startContainer)) return true;
+    if (savedRange.current) {
+      el.focus();
+      try {
+        sel.removeAllRanges();
+        sel.addRange(savedRange.current);
+        return el.contains(sel.getRangeAt(0).startContainer);
+      } catch {
+        return false;
+      }
+    }
+    return false;
   }, []);
 
   const exec = useCallback(
     (cmd: string, v?: string) => {
-      ensureCaret();
+      if (!restoreSaved()) ensureCaret();
       document.execCommand(cmd, false, v);
       emit();
+      pushNow();
     },
-    [emit, ensureCaret]
+    [emit, ensureCaret, restoreSaved, pushNow]
   );
 
   /**
@@ -358,38 +578,128 @@ export function RichTextEditor({
    * insertHTML حذف می‌کند؛ با Range.insertNode ساختار و استایل جعبه‌ها
    * همیشه سر جای خودش می‌ماند. بعد از محتوا یک پاراگراف خالی برای ادامهٔ
    * تایپ اضافه می‌شود و کرسر آنجا قرار می‌گیرد.
+   *
+   * بلوک‌های زیر کرسر شکسته می‌شوند تا محتوای بلوکی (جدول/باکس/گام) هرگز
+   * داخل <p> یا <li> تزریق نشود — ساختار نامعتبر، خطای Next را می‌سازد.
    */
-  const insertHtml = useCallback(
-    (html: string) => {
+  const insertFragment = useCallback(
+    (frag: DocumentFragment) => {
       const el = ref.current;
       if (!el) return;
-      ensureCaret();
-      const tpl = document.createRange().createContextualFragment(html);
+      if (!restoreSaved()) ensureCaret();
       const sel = window.getSelection();
-      const range =
+      let range =
         sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).startContainer)
           ? sel.getRangeAt(0)
           : null;
 
-      const tail = document.createElement("p");
-      tail.innerHTML = "<br>";
+      const children = Array.from(frag.childNodes);
+      const isBlockFrag = children.some(
+        (n) =>
+          n.nodeType === Node.ELEMENT_NODE &&
+          /^(DIV|P|OL|UL|TABLE|BLOCKQUOTE|H[1-6])$/.test((n as Element).tagName)
+      );
 
-      if (range && sel) {
+      const tailP = document.createElement("p");
+      tailP.innerHTML = "<br>";
+
+      /* درج درون‌خطی (مثل تصویر) — بدون شکستن پاراگراف */
+      if (range && !isBlockFrag) {
         range.deleteContents();
-        const nodes = Array.from(tpl.childNodes);
-        range.insertNode(tail);
-        for (let i = nodes.length - 1; i >= 0; i--) range.insertNode(nodes[i]);
-        range.setStartAfter(tail);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
+        for (let i = children.length - 1; i >= 0; i--) range.insertNode(children[i]);
+        range.collapse(false);
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+        emit();
+        pushNow();
+        return;
+      }
+
+      /* شکستن بلوک زیر کرسر (p/h/li/blockquote) */
+      let pos: { parent: Node; before: Node | null } | null = null;
+      let tailNodes: Node[] = [];
+      let orphanList: HTMLElement | null = null;
+
+      if (range) {
+        const sc = range.startContainer;
+        const startEl =
+          sc.nodeType === Node.ELEMENT_NODE ? (sc as Element) : sc.parentElement;
+        const block = (startEl?.closest("p,h1,h2,h3,h4,h5,h6,li,blockquote") as HTMLElement | null) ?? null;
+        if (block && el.contains(block) && block !== el) {
+          // متنِ بعد از کرسر در همین بلوک — پس از درج به پاراگراف جدید می‌رود
+          const tail = document.createRange();
+          tail.setStart(sc, range.startOffset);
+          tail.setEnd(block, block.childNodes.length);
+          if (tail.toString().length > 0) {
+            tailNodes = Array.from(tail.extractContents().childNodes);
+          }
+          if (block.tagName === "LI") {
+            const list = block.parentElement as HTMLElement;
+            const sibs = Array.from(list.children)
+              .slice(Array.from(list.children).indexOf(block) + 1)
+              .filter((n) => n.tagName === "LI");
+            if (sibs.length > 0) {
+              orphanList = document.createElement(list.tagName);
+              sibs.forEach((s) => orphanList!.appendChild(s));
+            }
+            const parent = list.parentElement!;
+            const before = list.nextSibling;
+            // آیتم خالی لیست جای خود را می‌دهد؛ اگر لیست خالی شد کل لیست حذف می‌شود
+            if ((block.textContent ?? "").trim() === "") block.remove();
+            if (list.children.length === 0) list.remove();
+            pos = { parent, before };
+          } else {
+            const parent = block.parentElement!;
+            const before = block.nextSibling;
+            if ((block.textContent ?? "").trim() === "") block.remove();
+            pos = { parent, before };
+          }
+          range = null;
+        }
+      }
+
+      const tailInline: Node[] = [];
+      const tailBlocks: Node[] = [];
+      tailNodes.forEach((n) => {
+        const isBlockNode =
+          n.nodeType === Node.ELEMENT_NODE &&
+          /^(P|DIV|UL|OL|TABLE|BLOCKQUOTE|H[1-6]|LI)$/.test((n as Element).tagName);
+        (isBlockNode ? tailBlocks : tailInline).push(n);
+      });
+      tailInline.forEach((n) => tailP.appendChild(n));
+
+      const seq: Node[] = [...children, tailP, ...tailBlocks];
+      if (orphanList) seq.push(orphanList);
+
+      if (pos) {
+        seq.forEach((n) => pos!.parent.insertBefore(n, pos!.before));
+      } else if (range && sel) {
+        range.deleteContents();
+        range.insertNode(tailP);
+        for (let i = children.length - 1; i >= 0; i--) range.insertNode(children[i]);
       } else {
-        el.appendChild(tpl);
-        el.appendChild(tail);
+        el.append(...seq);
+      }
+
+      // کرسر داخل پاراگراف پایانی (ادامهٔ تایپ پس از بلوک درج‌شده)
+      if (sel) {
+        const r2 = document.createRange();
+        r2.setStart(tailP, 0);
+        r2.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r2);
       }
       emit();
+      pushNow();
     },
-    [emit, ensureCaret]
+    [emit, ensureCaret, restoreSaved, pushNow]
+  );
+
+  const insertHtml = useCallback(
+    (html: string) => {
+      insertFragment(document.createRange().createContextualFragment(html));
+    },
+    [insertFragment]
   );
 
   /* ── گام‌ها: Enter → گام بعدی با دایرهٔ شمارهٔ بعدی ── */
@@ -443,21 +753,259 @@ export function RichTextEditor({
       sel.addRange(r);
     }
     emit();
+    pushNow();
+  };
+
+  const caretToEnd = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const s = window.getSelection();
+    s?.removeAllRanges();
+    s?.addRange(r);
+  }, []);
+
+  const undo = useCallback(() => {
+    const el = ref.current;
+    const h = histRef.current;
+    if (!el) return;
+    if (h.stack[h.idx] !== el.innerHTML) pushNow(); // وضعیت فعلی پیش از برگشت ثبت شود
+    if (h.idx <= 0) return;
+    h.idx -= 1;
+    el.innerHTML = h.stack[h.idx];
+    caretToEnd();
+    emit();
+  }, [caretToEnd, emit, pushNow]);
+
+  const redo = useCallback(() => {
+    const el = ref.current;
+    const h = histRef.current;
+    if (!el) return;
+    if (h.idx >= h.stack.length - 1) return;
+    h.idx += 1;
+    el.innerHTML = h.stack[h.idx];
+    caretToEnd();
+    emit();
+  }, [caretToEnd, emit]);
+
+  /* Ctrl+Z / Ctrl+Y در سطح سند — بعد از بسته‌شدن منوها فوکوس ممکن است روی
+     دکمه‌ها یا بدنهٔ صفحه مانده باشد؛ Undo/Redo باید همه‌جا جواب بدهد.
+     تشخیص کلید با e.code (مستقل از چیدمان صفحه‌کلید — روی کیبورد فارسی
+     e.key ممکن است «ظ» باشد). در فیلدهای INPUT/TEXTAREA مرورگر خودش
+     مدیریت می‌کند. */
+  useEffect(() => {
+    if (mode !== "visual") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const isZ = e.key.toLowerCase() === "z" || e.code === "KeyZ";
+      const isY = e.key.toLowerCase() === "y" || e.code === "KeyY";
+      if (!isZ && !isY) return;
+      const isUndo = isZ && !e.shiftKey;
+      const isRedo = isY || (isZ && e.shiftKey);
+      if (!isUndo && !isRedo) return;
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) return;
+      e.preventDefault();
+      if (isUndo) undo();
+      else redo();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mode, undo, redo]);
+
+  /* undo/redo بومی مرورگر (قبل/بعد از هر مسیری که Ctrl+Z را مصرف کند) باید به
+     تاریخچهٔ خودمان برسد — شنوندهٔ native beforeinput روی سطح ادیتور.
+     (onBeforeInputِ React برای این رویداد polyfill قدیمی دارد و inputType
+     درست نمی‌دهد) */
+  useEffect(() => {
+    if (mode !== "visual") return;
+    const el = ref.current;
+    if (!el) return;
+    const onBeforeInput = (e: InputEvent) => {
+      if (e.inputType === "historyUndo") {
+        e.preventDefault();
+        undo();
+      } else if (e.inputType === "historyRedo") {
+        e.preventDefault();
+        redo();
+      }
+    };
+    el.addEventListener("beforeinput", onBeforeInput);
+    return () => el.removeEventListener("beforeinput", onBeforeInput);
+  }, [mode, undo, redo]);
+
+  /* ── مزایا/معایب: اینتر داخل آیتم → آیتم تازه با همان نشانگر ── */
+  const splitProsLi = (li: HTMLLIElement) => {
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+    const textSpan = Array.from(li.querySelectorAll("span")).find(
+      (s) => s.getAttribute("contenteditable") !== "false"
+    );
+    if (!textSpan) return;
+    let before = textSpan.textContent ?? "";
+    let after = "";
+    if (range && textSpan.contains(range.startContainer)) {
+      const pre = document.createRange();
+      pre.selectNodeContents(textSpan);
+      pre.setEnd(range.startContainer, range.startOffset);
+      before = pre.toString();
+      after = (textSpan.textContent ?? "").slice(before.length);
+    }
+    textSpan.textContent = before;
+    const newLi = li.cloneNode(true) as HTMLLIElement;
+    const cloneText = Array.from(newLi.querySelectorAll("span")).find(
+      (s) => s.getAttribute("contenteditable") !== "false"
+    );
+    if (cloneText) cloneText.textContent = after;
+    li.nextSibling
+      ? li.parentElement!.insertBefore(newLi, li.nextSibling)
+      : li.parentElement!.appendChild(newLi);
+    if (sel && cloneText) {
+      const r = document.createRange();
+      r.selectNodeContents(cloneText);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+    emit();
+    pushNow();
+  };
+
+  /* ── حذف یک باکس مزایا/معایب با کلیک روی ✕ سربرگ آن ── */
+  const onEditorClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    const del = target.closest?.('[data-el="del"]');
+    if (!del) return;
+    const box = del.closest('[data-el="box"]');
+    const container = box?.closest('[data-el="proscons"]');
+    box?.remove();
+    if (container && container.children.length === 0) container.remove();
+    emit();
+    pushNow();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
+      // داخل باکس‌های رنگی/نقل‌قول: اینتر = خطِ تازه در همان باکس (نه باکس جدید)
+      const box = closestFromSelection(
+        window.getSelection(),
+        'div[data-el="callout"], div[style*="border-right:4px solid"]',
+        ref.current
+      );
+      if (box) {
+        e.preventDefault();
+        document.execCommand("insertLineBreak");
+        emit();
+        pushNow();
+        return;
+      }
+      // داخل مزایا/معایب: اینتر روی آیتم = آیتم تازه با همان نشانگر
+      const pcLi = closestFromSelection(
+        window.getSelection(),
+        'div[data-el="proscons"] li',
+        ref.current
+      ) as HTMLLIElement | null;
+      if (pcLi) {
+        e.preventDefault();
+        splitProsLi(pcLi);
+        return;
+      }
       const li = closestFromSelection(window.getSelection(), "li", ref.current) as HTMLLIElement | null;
       const ol = li?.closest('ol[data-el="steps"]') as HTMLOListElement | null;
       if (li && ol) {
         e.preventDefault();
         splitStep(li, ol);
+        return;
+      }
+      // داخل باکس مزایا/معایب ولی روی عنوان: فقط خطِ تازه (نه خروج از باکس)
+      const pcBox = closestFromSelection(
+        window.getSelection(),
+        'div[data-el="box"]',
+        ref.current
+      );
+      if (pcBox) {
+        e.preventDefault();
+        document.execCommand("insertLineBreak");
+        emit();
+        pushNow();
+        return;
+      }
+    }
+    // Backspace روی سطر خالی لیست — نشانگر شماره/نقطه هم پاک شود
+    if (e.key === "Backspace") {
+      const li = closestFromSelection(window.getSelection(), "li", ref.current) as HTMLLIElement | null;
+      const list = li?.parentElement as HTMLElement | null;
+      // داخل مزایا/معایب: ساختار باکس حفظ می‌شود — تک‌آیتمِ آخر فقط خالی می‌شود
+      if (
+        li &&
+        list &&
+        (list.tagName === "UL" || list.tagName === "OL") &&
+        li.closest('div[data-el="proscons"]') &&
+        (li.textContent ?? "").trim() === ""
+      ) {
+        e.preventDefault();
+        if (list.children.length <= 1) {
+          const ts = Array.from(li.querySelectorAll("span")).find(
+            (s) => s.getAttribute("contenteditable") !== "false"
+          );
+          if (ts) ts.textContent = "";
+        } else {
+          li.remove();
+        }
+        emit();
+        pushNow();
+        return;
+      }
+      if (
+        li &&
+        list &&
+        (list.tagName === "UL" || list.tagName === "OL") &&
+        !li.closest('ol[data-el="steps"]') &&
+        (li.textContent ?? "").trim() === ""
+      ) {
+        e.preventDefault();
+        if (list.children.length <= 1) {
+          const p = document.createElement("p");
+          p.innerHTML = "<br>";
+          list.replaceWith(p);
+          const sel = window.getSelection();
+          if (sel) {
+            const r = document.createRange();
+            r.setStart(p, 0);
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
+          }
+        } else {
+          const prev = li.previousElementSibling as HTMLElement | null;
+          const next = li.nextElementSibling as HTMLElement | null;
+          li.remove();
+          const target = prev ?? next;
+          if (target) {
+            const sel = window.getSelection();
+            if (sel) {
+              const r = document.createRange();
+              r.selectNodeContents(target);
+              r.collapse(false);
+              sel.removeAllRanges();
+              sel.addRange(r);
+            }
+          } else {
+            caretToEnd();
+          }
+        }
+        emit();
+        pushNow();
       }
     }
   };
 
   const onInput = () => {
     emit();
+    scheduleHistory();
     // اگر کرسر داخل گام‌هاست، شماره‌ها را سرِجایش بیاور (پس از حذف/جابه‌جایی)
     const ol = closestFromSelection(
       window.getSelection(),
@@ -471,8 +1019,7 @@ export function RichTextEditor({
 
   const zebra = (tbody: HTMLTableSectionElement) => {
     Array.from(tbody.rows).forEach((tr, i) => {
-      tr.style.background =
-        i % 2 === 1 ? "color-mix(in srgb, var(--color-cream) 60%, transparent)" : "";
+      tr.style.background = i % 2 === 1 ? "var(--color-cream, #fafbfc)" : "";
     });
   };
 
@@ -519,15 +1066,139 @@ export function RichTextEditor({
     zebra(tbody);
     tbl.focus?.();
     emit();
+    pushNow();
   };
+
+  /* ── لینک — انتخاب ذخیره‌شده بازیابی می‌شود تا هایپرلینک دقیقاً روی همان
+     متن انتخابی اعمال شود (فوکوس رفتن به فیلد نشانی، انتخاب را از بین می‌برد) ── */
 
   const applyLink = () => {
     const url = linkUrl.trim();
     if (!url) return;
     const safe = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-    exec("createLink", safe);
+    if (!restoreSaved()) ensureCaret();
+    document.execCommand("createLink", false, safe);
+    savedRange.current = null;
     setLinkUrl("");
     setLinkOpen(false);
+    emit();
+    pushNow();
+  };
+
+  /* ── نقل‌قول — متن انتخاب‌شده داخل باکس نقل‌قول می‌پیچد؛ بدون انتخاب، باکس
+     پیش‌فرض (همان «باکس نقل‌قول» منوی باکس متن) درج می‌شود. آیتم‌های لیست
+     انتخاب‌شده در فهرست خودشان می‌مانند تا شماره‌ها از بین نروند. ── */
+
+  const quoteSelection = () => {
+    const el = ref.current;
+    if (!el) return;
+    const sel = window.getSelection();
+    const range =
+      sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer)
+        ? sel.getRangeAt(0)
+        : null;
+    if (!range || range.collapsed) {
+      insertHtml(calloutHtml("quote"));
+      return;
+    }
+    // اگر انتخاب داخل فهرست شماره‌دار/نقطه‌ای است، نوعش را نگه دار
+    const srcList = closestFromSelection(sel, "ol,ul", el);
+    const frag = range.extractContents();
+    const bareLis = Array.from(frag.children).filter(
+      (n) => n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === "LI"
+    );
+    if (bareLis.length > 0) {
+      // li بیرون از فهرست، شماره را از دست می‌دهد و به لبهٔ باکس می‌چسبد
+      const list = document.createElement(srcList?.tagName === "OL" ? "ol" : "ul");
+      list.setAttribute("style", "margin:4px 0;padding-inline-start:22px;");
+      bareLis.forEach((li) => list.appendChild(li));
+      frag.appendChild(list);
+    }
+    const wrap = document.createElement("div");
+    wrap.setAttribute("dir", "rtl");
+    wrap.setAttribute("data-el", "callout");
+    wrap.setAttribute("style", QUOTE_BOX_STYLE);
+    const open = document.createElement("span");
+    open.setAttribute("style", QUOTE_MARK_STYLE);
+    open.textContent = "”";
+    const close = document.createElement("span");
+    close.setAttribute("style", QUOTE_MARK_STYLE);
+    close.textContent = "“";
+    const hasBlock = !!frag.querySelector("p, div, h2, h3, h4, ul, ol, table, blockquote");
+    if (hasBlock) {
+      wrap.appendChild(open);
+      wrap.appendChild(frag);
+      wrap.appendChild(close);
+    } else {
+      const inner = document.createElement("span");
+      inner.setAttribute("style", "font-style:italic;");
+      inner.appendChild(frag);
+      wrap.append(open, inner, close);
+    }
+    const box = document.createDocumentFragment();
+    box.appendChild(wrap);
+    insertFragment(box);
+  };
+
+  /* ── سایز متن — اندازهٔ پیکسلی با ترفند fontSize=7 و بازنویسی استایل ── */
+
+  const applyFontSize = (px: number) => {
+    const el = ref.current;
+    if (!el) return;
+    if (!restoreSaved()) ensureCaret();
+    document.execCommand("fontSize", false, "7");
+    el.querySelectorAll("span, font").forEach((n) => {
+      const node = n as HTMLElement;
+      const isXxx = node.tagName === "SPAN" && node.style.fontSize === "xxx-large";
+      const isFont7 = node.tagName === "FONT" && node.getAttribute("size") === "7";
+      if (!isXxx && !isFont7) return;
+      if (node.tagName === "FONT") {
+        const span = document.createElement("span");
+        span.style.fontSize = `${px}px`;
+        while (node.firstChild) span.appendChild(node.firstChild);
+        node.replaceWith(span);
+      } else {
+        node.style.fontSize = `${px}px`;
+      }
+    });
+    setSizePick("");
+    emit();
+    pushNow();
+  };
+
+  /* ── رنگ متن ── */
+
+  const applyColor = (hex: string) => {
+    if (!restoreSaved()) ensureCaret();
+    document.execCommand("foreColor", false, hex);
+    setLastColor(hex);
+    setHexInput(hex);
+    emit();
+    pushNow();
+  };
+
+  const saveCustomColor = () => {
+    const c = lastColor.toUpperCase();
+    setCustomColors((prev) => {
+      if (prev.includes(c)) return prev;
+      const next = [...prev, c].slice(-14);
+      try {
+        localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(next));
+      } catch {
+        /* حافظه در دسترس نیست — بی‌خیال */
+      }
+      return next;
+    });
+    toast.success(`رنگ ${c} در پالت ذخیره شد.`);
+  };
+
+  const clearCustomColors = () => {
+    setCustomColors([]);
+    try {
+      localStorage.removeItem(CUSTOM_COLORS_KEY);
+    } catch {
+      /* بی‌خیال */
+    }
   };
 
   const insertTrack = (id: string, name: string) => {
@@ -542,27 +1213,40 @@ export function RichTextEditor({
     toast.success(`ترک «${name}» به متن اضافه شد.`);
   };
 
-  const TOOLS: ToolbarSpec[] = [
-    { icon: Bold, title: "بولد", run: ({ exec: e }) => e("bold"), activeCmd: "bold" },
-    { icon: Italic, title: "ایتالیک", run: ({ exec: e }) => e("italic"), activeCmd: "italic" },
-    { icon: Underline, title: "آندرلاین", run: ({ exec: e }) => e("underline"), activeCmd: "underline" },
-    { icon: Strikethrough, title: "خط‌خورده", run: ({ exec: e }) => e("strikeThrough"), activeCmd: "strikeThrough" },
-    { icon: Eraser, title: "حذف قالب‌بندی", run: ({ exec: e }) => e("removeFormat") },
-    { icon: Heading2, title: "تیتر بزرگ", run: ({ exec: e }) => e("formatBlock", "<h2>") },
-    { icon: Heading3, title: "تیتر کوچک", run: ({ exec: e }) => e("formatBlock", "<h3>") },
-    { icon: Quote, title: "نقل‌قول", run: ({ exec: e }) => e("formatBlock", "<blockquote>") },
-    { icon: List, title: "لیست نقطه‌ای", run: ({ exec: e }) => e("insertUnorderedList") },
-    { icon: ListOrdered, title: "لیست شماره‌ای", run: ({ exec: e }) => e("insertOrderedList") },
-    { icon: Table, title: "جدول", run: ({ insertHtml: i }) => i(tableHtml()) },
-    { icon: Link2, title: "لینک", run: () => setLinkOpen(true) },
-    { icon: Minus, title: "خط جداکننده", run: ({ exec: e }) => e("insertHorizontalRule") },
-    { icon: AlignRight, title: "تراز راست", run: ({ exec: e }) => e("justifyRight") },
-    { icon: AlignCenter, title: "تراز وسط", run: ({ exec: e }) => e("justifyCenter") },
-    { icon: AlignLeft, title: "تراز چپ", run: ({ exec: e }) => e("justifyLeft") },
-    { icon: AlignJustify, title: "تراز دوطرفه", run: ({ exec: e }) => e("justifyFull") },
-    { icon: SeparatorVertical, title: "راست‌به‌چپ", run: ({ exec: e }) => e("dirRTL") },
-    { icon: AlignStartVertical, title: "چپ‌به‌راست", run: ({ exec: e }) => e("dirLTR") },
-  ];
+  /** بخش ثابت نوار ابزار با دسترسی به توابع همین نمونه */
+  const ctx: EditorCtx = {
+    exec,
+    insertHtml,
+    quote: quoteSelection,
+    openLink: () => setLinkOpen(true),
+    openTracks: () =>
+      window.setTimeout(() => {
+        setTrackQuery("");
+        setTracksOpen(true);
+      }, 80),
+  };
+
+  /* با باز شدن فهرست ترک‌ها، فوکوس مستقیم به کادر جستجو */
+  useEffect(() => {
+    if (!tracksOpen) return;
+    const t = window.setTimeout(() => {
+      document.querySelector<HTMLInputElement>('input[aria-label="جستجوی ترک مسیر"]')?.focus();
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [tracksOpen]);
+
+  /* اسکرول فهرست ترک‌ها — دیالوگ ویرایشگر اسکرول سند را قفل می‌کند و wheel
+     روی پاپ‌اورِ portal‌شده را می‌بلعد؛ اسکرول فهرست را خودمان انجام می‌دهیم.
+     در مرزِ لیست، اسکرول به دیالوگ واگذار می‌شود. */
+  const wheelTrackList = (e: React.WheelEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (
+      (e.deltaY < 0 && el.scrollTop <= 0) ||
+      (e.deltaY > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1)
+    )
+      return;
+    el.scrollTop += e.deltaY;
+  };
 
   const isActive = (cmd?: string) => (cmd ? document.queryCommandState(cmd) : false);
 
@@ -581,22 +1265,9 @@ export function RichTextEditor({
     if (mode !== "visual" || pendingHtml.current === null) return;
     const el = ref.current;
     if (el && pendingHtml.current !== el.innerHTML) el.innerHTML = pendingHtml.current;
+    if (el) resetHistory(el.innerHTML);
     pendingHtml.current = null;
-  }, [mode]);
-
-  const BOX_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: string; color?: string; html: () => string }[] = [
-    { icon: TriangleAlert, label: "باکس هشدار", color: "#d97706", html: () => calloutHtml("warn") },
-    { icon: CircleAlert, label: "باکس مهم", color: "#dc2626", html: () => calloutHtml("important") },
-    { icon: Lightbulb, label: "باکس نکته", color: "#0f766e", html: () => calloutHtml("tip") },
-    { icon: MessageSquareQuote, label: "باکس نقل‌قول", color: "#d97706", html: () => calloutHtml("quote") },
-    { icon: ListChecks, label: "باکس چک‌لیست", color: "#16a34a", html: () => calloutHtml("check") },
-  ];
-
-  const ELEMENT_INSERTS: { icon: React.ComponentType<{ className?: string }>; label: string; run: () => void }[] = [
-    { icon: Footprints, label: "گام‌ها", run: () => insertHtml(STEPS_HTML) },
-    { icon: Route, label: "افزودن ترک مسیر", run: () => setTracksOpen(true) },
-    { icon: Table, label: "افزودن جدول", run: () => insertHtml(tableHtml()) },
-  ];
+  }, [mode, resetHistory]);
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-card shadow-card" dir="rtl">
@@ -648,7 +1319,7 @@ export function RichTextEditor({
           <DropdownMenuContent align="start" className="w-56">
             <DropdownMenuLabel className="text-[11px] text-smoke">درج عناصر</DropdownMenuLabel>
             {ELEMENT_INSERTS.map(({ icon: Icon, label, run }) => (
-              <DropdownMenuItem key={label} onSelect={run}>
+              <DropdownMenuItem key={label} onSelect={() => run(ctx)}>
                 <span className="grid size-4 place-items-center">
                   <Icon className="size-4" />
                 </span>
@@ -667,7 +1338,7 @@ export function RichTextEditor({
             title={title}
             aria-label={title}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => run({ exec, insertHtml })}
+            onClick={() => run(ctx)}
             className={cn(TOOL_BTN, isActive(activeCmd) && "bg-forest-tint text-forest-ink")}
           >
             <Icon className="size-4" />
@@ -675,7 +1346,13 @@ export function RichTextEditor({
         ))}
 
         {/* رنگ متن */}
-        <Popover open={clrOpen} onOpenChange={setClrOpen}>
+        <Popover
+          open={clrOpen}
+          onOpenChange={(o) => {
+            if (o) captureSelection();
+            setClrOpen(o);
+          }}
+        >
           <PopoverTrigger asChild>
             <button type="button" title="رنگ متن" aria-label="رنگ متن" onMouseDown={(e) => e.preventDefault()} className={TOOL_BTN}>
               <span className="grid place-items-center" aria-hidden="true">
@@ -684,42 +1361,178 @@ export function RichTextEditor({
               </span>
             </button>
           </PopoverTrigger>
-          <PopoverContent className="w-60 p-3" align="start">
+          <PopoverContent
+            className="w-64 p-3"
+            align="start"
+            onInteractOutside={(e) => {
+              if (nativeColorBusy.current) e.preventDefault();
+            }}
+            onPointerDownOutside={(e) => {
+              if (nativeColorBusy.current) e.preventDefault();
+            }}
+            onFocusOutside={(e) => {
+              if (nativeColorBusy.current) e.preventDefault();
+            }}
+          >
             <p className="mb-2 text-xs font-bold text-forest-ink">رنگ متن</p>
-            <div className="grid grid-cols-5 gap-1.5">
-              {TEXT_COLORS.map((c) => (
+            <div className="grid grid-cols-8 gap-1">
+              {TEXT_COLORS.map((hex) => (
                 <button
-                  key={c.hex}
+                  key={hex}
                   type="button"
-                  title={c.label}
-                  aria-label={c.label}
+                  title={hex}
+                  aria-label={`رنگ ${hex}`}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    exec("foreColor", c.hex);
-                    setLastColor(c.hex);
+                    applyColor(hex);
                     setClrOpen(false);
                   }}
-                  className="size-7 rounded-md border border-line transition-transform hover:scale-110"
-                  style={{ background: c.hex }}
+                  className="size-6 rounded border border-line transition-transform hover:scale-110"
+                  style={{ background: hex }}
                 />
               ))}
             </div>
-            <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs text-smoke">
-              <input
-                type="color"
-                value={lastColor}
-                onChange={(e) => {
-                  exec("foreColor", e.target.value);
-                  setLastColor(e.target.value);
-                }}
-                className="h-7 w-9 cursor-pointer rounded border border-line bg-transparent p-0.5"
-                title="رنگ دلخواه"
-                aria-label="انتخاب رنگ دلخواه"
-              />
-              رنگ دلخواه…
-            </label>
+
+            {customColors.length > 0 ? (
+              <div className="mt-2 border-t border-line pt-2">
+                <div className="mb-1 flex items-center justify-between">
+                  <p className="text-[11px] font-bold text-forest-ink">رنگ‌های ذخیره‌شده</p>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={clearCustomColors}
+                    className="flex items-center gap-0.5 text-[10px] text-smoke transition-colors hover:text-bad"
+                  >
+                    <X className="size-3" />
+                    پاک‌کردن
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {customColors.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      title={hex}
+                      aria-label={`رنگ ذخیره‌شده ${hex}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        applyColor(hex);
+                        setClrOpen(false);
+                      }}
+                      className="size-6 rounded border border-line transition-transform hover:scale-110"
+                      style={{ background: hex }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="mt-2.5 border-t border-line pt-2.5">
+              <p className="mb-1.5 text-[11px] font-bold text-forest-ink">رنگ دلخواه</p>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="color"
+                  value={lastColor}
+                  onClick={() => {
+                    nativeColorBusy.current = true;
+                  }}
+                  onBlur={() => {
+                    window.setTimeout(() => {
+                      nativeColorBusy.current = false;
+                    }, 600);
+                  }}
+                  onChange={(e) => {
+                    nativeColorBusy.current = true;
+                    applyColor(e.target.value);
+                    window.setTimeout(() => {
+                      nativeColorBusy.current = false;
+                    }, 600);
+                  }}
+                  className="h-8 w-9 shrink-0 cursor-pointer rounded border border-line bg-transparent p-0.5"
+                  title="انتخاب گرافیکی رنگ"
+                  aria-label="انتخاب گرافیکی رنگ"
+                />
+                <Input
+                  dir="ltr"
+                  value={hexInput}
+                  onChange={(e) => setHexInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const v = hexInput.trim();
+                      if (/^#[0-9a-fA-F]{3,8}$/.test(v)) applyColor(v);
+                      else toast.error("کد رنگ معتبر نیست — مثل ‎#1e3a63");
+                    }
+                  }}
+                  onBlur={() => {
+                    const v = hexInput.trim();
+                    if (/^#[0-9a-fA-F]{3,8}$/.test(v) && v.toLowerCase() !== lastColor.toLowerCase()) applyColor(v);
+                  }}
+                  className="h-8 flex-1 text-left font-mono text-xs"
+                  placeholder="#1e3a63"
+                  aria-label="کد رنگ HEX"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 shrink-0 border-line px-2 text-[11px] font-bold text-forest-ink"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={saveCustomColor}
+                >
+                  ذخیره در پالت
+                </Button>
+              </div>
+            </div>
           </PopoverContent>
         </Popover>
+
+        {/* Undo / Redo — کنار سایز و قلم (نمای چپ‌به‌راست: Undo سپس Redo) */}
+        <button
+          type="button"
+          title="جلو (Redo)"
+          aria-label="جلو"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => redo()}
+          className={cn(TOOL_BTN, "size-7")}
+        >
+          <Redo2 className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          title="برگشت (Undo)"
+          aria-label="برگشت"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => undo()}
+          className={cn(TOOL_BTN, "size-7")}
+        >
+          <Undo2 className="size-3.5" />
+        </button>
+
+        {/* سایز متن */}
+        <Select
+          value={sizePick}
+          onValueChange={(v) => {
+            const px = Number(v);
+            if (Number.isFinite(px)) applyFontSize(px);
+          }}
+        >
+          <SelectTrigger
+            size="sm"
+            title="سایز متن"
+            aria-label="سایز متن"
+            className="w-[58px] gap-0 rounded-md border-none bg-transparent px-1.5 text-[11px] text-smoke shadow-none hover:bg-forest-tint hover:text-forest-ink data-[placeholder]:text-smoke"
+          >
+            <SelectValue placeholder="سایز" />
+          </SelectTrigger>
+          <SelectContent>
+            {FONT_SIZES.map((px) => (
+              <SelectItem key={px} value={String(px)} className="text-xs">
+                {toFa(px)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         {/* قلم متن */}
         <Select
@@ -733,9 +1546,8 @@ export function RichTextEditor({
             size="sm"
             title="قلم متن"
             aria-label="قلم متن"
-            className="w-[104px] gap-1 rounded-md border-none bg-transparent px-2 text-xs text-smoke shadow-none hover:bg-forest-tint hover:text-forest-ink data-[placeholder]:text-smoke"
+            className="w-[62px] gap-0 rounded-md border-none bg-transparent px-1.5 text-[11px] text-smoke shadow-none hover:bg-forest-tint hover:text-forest-ink data-[placeholder]:text-smoke"
           >
-            <Type className="size-3.5 shrink-0" />
             <SelectValue placeholder="قلم" />
           </SelectTrigger>
           <SelectContent>
@@ -757,28 +1569,6 @@ export function RichTextEditor({
           className={TOOL_BTN}
         >
           <ImagePlus className="size-4" />
-        </button>
-
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
-        <button
-          type="button"
-          title="برگشت (Undo)"
-          aria-label="برگشت"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => exec("undo")}
-          className={TOOL_BTN}
-        >
-          <Undo2 className="size-4" />
-        </button>
-        <button
-          type="button"
-          title="جلو (Redo)"
-          aria-label="جلو"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => exec("redo")}
-          className={TOOL_BTN}
-        >
-          <Redo2 className="size-4" />
         </button>
 
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
@@ -843,7 +1633,13 @@ export function RichTextEditor({
 
       {/* لینک popover */}
       <div className="px-2">
-        <Popover open={linkOpen} onOpenChange={setLinkOpen}>
+        <Popover
+          open={linkOpen}
+          onOpenChange={(o) => {
+            if (o) captureSelection();
+            setLinkOpen(o);
+          }}
+        >
           <PopoverTrigger asChild>
             <span className="absolute size-0" aria-hidden="true" />
           </PopoverTrigger>
@@ -865,37 +1661,62 @@ export function RichTextEditor({
           </PopoverContent>
         </Popover>
 
-        {/* ترک مسیر popover — انتخاب از فهرست ترک‌های منتشرشده */}
+        {/* ترک مسیر popover — جستجو + انتخاب از فهرست ترک‌های منتشرشده
+            (فوکوس‌های سیستمیِ هنگام بسته‌شدن منو، آن را نمی‌بندد) */}
         <Popover open={tracksOpen} onOpenChange={setTracksOpen}>
           <PopoverTrigger asChild>
             <span className="absolute size-0" aria-hidden="true" />
           </PopoverTrigger>
-          <PopoverContent className="w-72 p-2" align="start">
-            <p className="mb-2 px-1 text-xs font-bold text-forest-ink">ترک مسیر موردنظر را انتخاب کنید</p>
-            <div className="scrollbar-slim max-h-64 space-y-1 overflow-y-auto">
-              {tracksLoading ? (
-                <p className="flex items-center gap-2 px-2 py-4 text-xs text-smoke">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  در حال خواندن ترک‌ها…
-                </p>
-              ) : (tracksData?.items ?? []).length === 0 ? (
-                <p className="px-2 py-4 text-center text-xs text-smoke">
-                  ترکی منتشر نشده است — ابتدا از بخش «مسیرها و Trackها» ترک اضافه کنید.
-                </p>
-              ) : (
-                (tracksData?.items ?? []).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => insertTrack(t.id, t.name)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-right transition-colors hover:bg-forest-tint"
-                  >
-                    <MapPin className="size-4 shrink-0 text-forest" />
-                    <span className="min-w-0 flex-1 truncate text-xs font-bold text-forest-ink">{t.name}</span>
-                    <span className="shrink-0 text-[10px] text-smoke">{toFa(t.distanceKm.toFixed(1))} کیلومتر</span>
-                  </button>
-                ))
-              )}
+          <PopoverContent
+            className="w-72 p-0"
+            align="start"
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onFocusOutside={(e) => e.preventDefault()}
+          >
+            <div
+              className="max-h-[340px] overflow-y-auto overscroll-contain"
+              onWheel={wheelTrackList}
+            >
+              <div className="sticky top-0 z-10 border-b border-line bg-card p-2">
+                <Input
+                  value={trackQuery}
+                  onChange={(e) => setTrackQuery(e.target.value)}
+                  placeholder="جستجوی ترک مسیر…"
+                  aria-label="جستجوی ترک مسیر"
+                  className="h-9 bg-sand/60 text-xs"
+                />
+              </div>
+              <div className="space-y-1 p-2">
+                {tracksLoading ? (
+                  <p className="flex items-center gap-2 px-2 py-4 text-xs text-smoke">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    در حال خواندن ترک‌ها…
+                  </p>
+                ) : (tracksData?.items ?? []).length === 0 ? (
+                  <p className="px-2 py-4 text-center text-xs text-smoke">
+                    ترکی منتشر نشده است — ابتدا از بخش «مسیرها و Trackها» ترک اضافه کنید.
+                  </p>
+                ) : (tracksData?.items ?? []).filter((t) => t.name.includes(trackQuery.trim())).length === 0 ? (
+                  <p className="px-2 py-4 text-center text-xs text-smoke">
+                    ترکی با این نام پیدا نشد.
+                  </p>
+                ) : (
+                  (tracksData?.items ?? [])
+                    .filter((t) => t.name.includes(trackQuery.trim()))
+                    .map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => insertTrack(t.id, t.name)}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-right transition-colors hover:bg-forest-tint"
+                      >
+                        <MapPin className="size-4 shrink-0 text-forest" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-bold text-forest-ink">{t.name}</span>
+                        <span className="shrink-0 text-[10px] text-smoke">{toFa(t.distanceKm.toFixed(1))} کیلومتر</span>
+                      </button>
+                    ))
+                )}
+              </div>
             </div>
           </PopoverContent>
         </Popover>
@@ -915,6 +1736,7 @@ export function RichTextEditor({
           onInput={onInput}
           onBlur={emit}
           onKeyDown={onKeyDown}
+          onClick={onEditorClick}
           onPaste={(e) => {
             // چسباندن به‌صورت متن ساده برای جلوگیری از HTML آلوده
             e.preventDefault();

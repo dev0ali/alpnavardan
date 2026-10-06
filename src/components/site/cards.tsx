@@ -259,7 +259,11 @@ export function ArticleCard({ article, featured = false }: { article: Article; f
     return (
       <article className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 flex flex-col md:flex-row-reverse">
         <Link href={`/articles/${article.slug}`} className="img-sweep relative md:w-[46%] shrink-0 aspect-[16/10] md:aspect-auto overflow-hidden">
-          <Image src={article.cover} alt={article.title} fill sizes="(max-width:768px) 100vw, 480px" className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+          {article.cover ? (
+            <Image src={article.cover} alt={article.title} fill sizes="(max-width:768px) 100vw, 480px" className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+          ) : (
+            <span className="absolute inset-0 bg-sand" aria-hidden="true" />
+          )}
         </Link>
         <div className="p-6 md:p-8 flex flex-col">
           <div className="flex items-center gap-2 mb-3">
@@ -279,7 +283,11 @@ export function ArticleCard({ article, featured = false }: { article: Article; f
   return (
     <article className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1 flex flex-col h-full">
       <Link href={`/articles/${article.slug}`} className="img-sweep relative aspect-[16/9] overflow-hidden">
-        <Image src={article.cover} alt={article.title} fill sizes="(max-width:768px) 100vw, 380px" className="object-cover transition-transform duration-500 group-hover:scale-[1.06]" />
+        {article.cover ? (
+          <Image src={article.cover} alt={article.title} fill sizes="(max-width:768px) 100vw, 380px" className="object-cover transition-transform duration-500 group-hover:scale-[1.06]" />
+        ) : (
+          <span className="absolute inset-0 bg-sand" aria-hidden="true" />
+        )}
         <span className="absolute top-2.5 right-2.5">{categoryChip}</span>
       </Link>
       <div className="p-5 flex flex-col flex-1">
@@ -298,7 +306,11 @@ export function ReportCard({ report }: { report: Report }) {
   return (
     <article className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1">
       <Link href={`/reports/${report.slug}`} className="img-sweep relative block overflow-hidden" style={{ height: report.id.length % 2 === 0 ? 300 : 230 }}>
-        <Image src={report.cover} alt={report.title} fill sizes="(max-width:768px) 100vw, 560px" className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+        {report.cover ? (
+          <Image src={report.cover} alt={report.title} fill sizes="(max-width:768px) 100vw, 560px" className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+        ) : (
+          <span className="absolute inset-0 bg-sand" aria-hidden="true" />
+        )}
         <span className="absolute top-2.5 right-2.5 rounded-full bg-white/92 backdrop-blur px-2.5 py-0.5 text-[11px] font-bold text-forest-ink shadow-sm">
           {report.type ?? "کوهنوردی"}
         </span>

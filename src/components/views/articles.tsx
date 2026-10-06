@@ -235,11 +235,14 @@ export function ArticleDetailView({ slug }: { slug: string }) {
         </p>
       </header>
 
-      <div className="mx-auto max-w-[1100px] px-4 md:px-6 mt-8">
-        <div className="relative aspect-[16/7] rounded-2xl overflow-hidden shadow-card">
-          <img src={a.cover} alt={a.title} className="absolute inset-0 w-full h-full object-cover" />
+      {/* تصویر شاخص — وقتی مقاله کاور ندارد رندر نشود (src خالی خطای کنسول می‌سازد) */}
+      {a.cover ? (
+        <div className="mx-auto max-w-[1100px] px-4 md:px-6 mt-8">
+          <div className="relative aspect-[16/7] rounded-2xl overflow-hidden shadow-card">
+            <img src={a.cover} alt={a.title} className="absolute inset-0 w-full h-full object-cover" />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Body — rich HTML از ادیتور یا رندر سازگارِ متن سادهٔ قدیمی */}
       <RichHtml

@@ -31,7 +31,22 @@ export function sanitizeRichHtml(input: string): string {
     .replace(/<script[\s\S]*?<\/script>/gi, "")
     .replace(/<style[\s\S]*?<\/style>/gi, "")
     .replace(/<(iframe|object|embed|form|input|button|textarea|select|link|meta|base|svg|video|audio|source)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(iframe|object|embed|form|input|button|textarea|select|link|meta|base|svg|video|audio|source)[^>]*\/?>/gi, "");
+    .replace(/<(iframe|object|embed|form|input|button|textarea|select|link|meta|base|svg|video|audio|source)[^>]*\/?>/gi, "")
+    // سازگاری جدول‌های قدیمی ویرایشگر — نوار سربرگ و زبرای نیمه‌شفاف به رنگ
+    // توپر توکن‌های سایت تبدیل می‌شود تا پس‌زمینهٔ جدول در هر صفحه یکدست بماند
+    .replace(/background:\s*color-mix\(in srgb,\s*var\(--color-forest\)\s*10%,\s*transparent\)/gi, "background:var(--color-forest-tint,#e9eef6)")
+    .replace(/background:\s*color-mix\(in srgb,\s*var\(--color-cream\)\s*60%,\s*transparent\)/gi, "background:var(--color-cream,#fafbfc)")
+    // جدول‌ها تا لبهٔ قاب خودشان بنشینند (بدون نوار سفید بالا/پایین) و بدون
+    // خطوط سلولیِ قاعدهٔ سراسری — شبیه جدول اقامت و وعده‌های برنامه‌ها
+    .replace(/(<table\b[^>]*style=")([^"]*)"/gi, (m, p: string, inner: string) =>
+      /margin\s*:/i.test(inner) ? m : `${p}margin:0;${inner}"`
+    )
+    .replace(/(<t[hd]\b[^>]*style=")([^"]*)"/gi, (m, p: string, inner: string) => {
+      let s = inner;
+      if (!/border\s*:/i.test(s)) s += "border:none;";
+      if (/^<th/i.test(m) && !/background\s*:/i.test(s)) s += "background:transparent;";
+      return `${p}${s}"`;
+    });
 
   // بازسازی تگ‌های مجاز با فیلتر ویژگی‌ها
   html = html.replace(/<\/?([a-zA-Z0-9-]+)((?:\s+[^<>]*)?)\s*\/?>/g, (match, rawTag: string, rawAttrs: string) => {

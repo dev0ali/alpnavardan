@@ -160,12 +160,14 @@ export function ReportDetailView({ slug }: { slug: string }) {
         </div>
       </header>
 
-      {/* Cover */}
-      <div className="mx-auto max-w-[1100px] px-4 md:px-6 mt-8">
-        <div className="relative aspect-[16/7] rounded-2xl overflow-hidden shadow-card">
-          <Image src={r.cover} alt={r.title} fill priority className="object-cover" sizes="(max-width:768px) 100vw, 1100px" />
+      {/* Cover — وقتی کاور ندارد رندر نشود (src خالی خطای کنسول می‌سازد) */}
+      {r.cover ? (
+        <div className="mx-auto max-w-[1100px] px-4 md:px-6 mt-8">
+          <div className="relative aspect-[16/7] rounded-2xl overflow-hidden shadow-card">
+            <Image src={r.cover} alt={r.title} fill priority className="object-cover" sizes="(max-width:768px) 100vw, 1100px" />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Body 720px centered, right-aligned text */}
       <div className="mx-auto max-w-[720px] px-4 md:px-6 mt-10">

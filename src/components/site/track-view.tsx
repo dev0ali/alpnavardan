@@ -144,7 +144,16 @@ function computeProfile(
 
 /* ── component ── */
 
-export function TrackView({ track, size = "full" }: { track: TrackData; size?: "full" | "compact" }) {
+export function TrackView({
+  track,
+  size = "full",
+  showProfile = true,
+}: {
+  track: TrackData;
+  size?: "full" | "compact";
+  /** نمودار ارتفاع — در درون‌ریزی محتوا (RichHtml) خاموش می‌شود */
+  showProfile?: boolean;
+}) {
   const compact = size === "compact";
   const uid = useId().replace(/:/g, "");
   const [hovered, setHovered] = useState<number | null>(null);
@@ -241,13 +250,14 @@ export function TrackView({ track, size = "full" }: { track: TrackData; size?: "
           opacity={track.opacity}
           name={`نقشهٔ مسیر — ${track.name}`}
           height={mapH}
-          hoveredIndex={hovered}
-          onHoverIndex={setHovered}
-          hoverLabel={(i) => <>ارتفاع: {faNumber(prof.eles[i] ?? 0)} متر</>}
+          hoveredIndex={showProfile ? hovered : null}
+          onHoverIndex={showProfile ? setHovered : undefined}
+          hoverLabel={showProfile ? (i) => <>ارتفاع: {faNumber(prof.eles[i] ?? 0)} متر</> : undefined}
         />
       </div>
 
       {/* ── ELEVATION PROFILE (directly below the GPS track — bidirectional sync) ── */}
+      {showProfile ? (
       <div className="px-3 pb-2 md:px-4">
         <div ref={profWrapRef} className="relative">
           <svg
@@ -342,6 +352,7 @@ export function TrackView({ track, size = "full" }: { track: TrackData; size?: "
           {"جهت حرکت: از شروع مبدأ (چپ) تا قله (راست) →"}
         </p>
       </div>
+      ) : null}
 
       {/* stats chips */}
       <div className="flex flex-wrap gap-2 px-4 pb-3 md:px-5">

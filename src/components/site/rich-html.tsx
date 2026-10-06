@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { toFa } from "@/lib/fa";
+import { cn } from "@/lib/utils";
 import { sanitizeRichHtml, looksLikeHtml } from "@/lib/sanitize";
 import { TrackEmbed } from "@/components/site/track-embed";
 
@@ -24,13 +25,23 @@ export function RichHtml({
   /** کلاس حالت متن ساده (سازگار با نمایش پارگرافی قبلی) */
   plainClassName?: string;
 }) {
-  const clean = useMemo(() => sanitizeRichHtml(html ?? ""), [html]);
+  const clean = useMemo(
+    () =>
+      // در نمایش عمومی هیچ بخشی از محتوا قابل ویرایش نیست (باکس‌های مزایا/معایب
+      // در ادیتور contenteditable=true دارند) — دکمه‌های ✕ هم با CSS پنهان‌اند
+      sanitizeRichHtml(html ?? "").replace(/contenteditable="true"/gi, 'contenteditable="false"'),
+    [html]
+  );
   const isHtml = looksLikeHtml(html ?? "");
   const parts = useMemo(() => (isHtml ? splitTrackBlocks(clean) : []), [isHtml, clean]);
 
   if (isHtml) {
     return (
-      <div className={`rich-editor-content max-w-none ${className}`}>
+      /* max-w-none پیش‌فرض است؛ className با twMerge ادغام می‌شود تا
+         max-w-[720px] صفحهٔ مقاله بتواند آن را بازنویسی کند (عرض محتوا).
+         کلاس rich-html برای قواعد «نمایش عمومی» (مثل پنهان‌کردن دکمه‌های
+         ویرایشی داخل محتوا) */
+      <div className={cn("rich-editor-content rich-html max-w-none", className)}>
         {parts.map((p, i) =>
           p.type === "track" ? (
             <TrackEmbed key={`t-${i}-${p.slug}`} slug={p.slug} />
