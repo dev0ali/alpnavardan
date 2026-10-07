@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  FileArchive,
   CalendarDays,
   Camera,
   ChevronLeft,
@@ -1060,6 +1061,7 @@ export function MediaSection() {
   const [editItem, setEditItem] = useState<MediaItem | null>(null);
   const [folderMgr, setFolderMgr] = useState(false);
   const [catMgr, setCatMgr] = useState(false);
+  const [compressing, setCompressing] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const lastDqRef = useRef("");
 
@@ -1150,6 +1152,22 @@ export function MediaSection() {
     setPage(1);
   };
 
+  /** فشرده‌سازی گروهی عکس‌های موجود — sharp سمت سرور، فقط فایل‌های کوچک‌شده بازنویسی می‌شوند */
+  const compressAll = async () => {
+    setCompressing(true);
+    const res = await adminApi<{ ok: boolean; compressed?: number; checked?: number; skipped?: number; savedBytes?: number }>(
+      "/api/admin/media/compress",
+      { method: "POST" }
+    );
+    setCompressing(false);
+    if (!res) return;
+    const savedKB = Math.round((res.savedBytes ?? 0) / 1024);
+    toast.success(
+      `فشرده‌سازی انجام شد — ${toFa(res.compressed ?? 0)} تصویر فشرده شد و حدود ${toFa(savedKB)} کیلوبایت صرفه‌جویی شد.`
+    );
+    void query.refetch();
+  };
+
   return (
     <div className="space-y-4">
       {/* Toolbar — مسیر + جستجو + مدیریت + آپلود */}
@@ -1177,6 +1195,17 @@ export function MediaSection() {
         <Button type="button" variant="outline" className="gap-1.5" onClick={() => setCatMgr(true)}>
           <Tags className="size-4" />
           دسته‌ها
+        </Button>
+        {/* فشرده‌سازی گروهی عکس‌های موجود */}
+        <Button
+          type="button"
+          variant="outline"
+          className="gap-1.5"
+          disabled={compressing}
+          onClick={() => void compressAll()}
+        >
+          {compressing ? <Loader2 className="size-4 animate-spin" /> : <FileArchive className="size-4" />}
+          {compressing ? "در حال فشرده‌سازی…" : "فشرده‌سازی عکس‌ها"}
         </Button>
         <input
           ref={fileRef}

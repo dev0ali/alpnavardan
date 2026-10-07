@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Compressor from "compressorjs";
 import { Check, CloudUpload, FolderOpen, FolderTree, Images, Link2, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/admin-auth-client";
@@ -48,37 +49,87 @@ export interface UploadMediaResult {
  * adminApi is JSON-only, so uploads go through XHR — which also gives us real
  * progress events. Resolves a parsed payload; never throws.
  */
+/**
+ * فشرده‌سازی سمت کاربر با CompressorJS — کیفیت ۰٫۸ و حداکثر ضلع ۲۵۶۰px.
+ * - JPEG: بازانکودینگ با کیفیت ۰٫۸؛
+ * - PNG بزرگ‌تر از ۳۰۰KB: به JPEG تبدیل می‌شود (پس‌زمینهٔ سفید جای شفافیت) و
+ *   پسوند نام به jpg تغییر می‌کند؛ PNG کوچک دست‌نخورده می‌ماند؛
+ * - SVG و GIF و فایل‌های زیر ۱۵۰ کیلوبایت اصلاً فشرده نمی‌شوند؛
+ * - اگر فشرده‌سازی صرفه نداشت، فایل اصلی برگردانده می‌شود.
+ */
+async function compressImageFile(file: File): Promise<File> {
+  const name = file.name.toLowerCase();
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml" || file.type === "image/gif") return file;
+  if (name.endsWith(".svg") || name.endsWith(".gif")) return file;
+  if (file.size < 150 * 1024) return file;
+  const isPng = file.type === "image/png";
+  const convertPngToJpeg = isPng && file.size > 300 * 1024;
+  try {
+    const result = await new Promise<Blob>((resolve, reject) => {
+      new Compressor(file, {
+        quality: 0.8,
+        maxWidth: 2560,
+        maxHeight: 2560,
+        convertSize: 300 * 1024,
+        beforeDraw: (ctx) => {
+          // PNG بزرگ هنگام تبدیل به JPEG شفافیت نمی‌تواند داشته باشد — پس‌زمینهٔ سفید
+          if (convertPngToJpeg) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          }
+        },
+        success: resolve,
+        error: reject,
+      });
+    });
+    if (result.size >= file.size) return file; // فشرده‌سازی صرفه نداشت
+    const outName =
+      result.type === "image/jpeg" && name.endsWith(".png") ? file.name.replace(/\.png$/i, ".jpg") : file.name;
+    return new File([result], outName, { type: result.type || file.type });
+  } catch {
+    return file;
+  }
+}
+
 export function uploadMediaFiles(
   files: File[],
   onProgress?: (pct: number) => void,
   folder?: string
 ): Promise<UploadMediaResult> {
   return new Promise((resolve) => {
-    const fd = new FormData();
-    files.forEach((f) => fd.append("file", f));
-    if (folder && folder.trim()) fd.append("folder", folder.trim());
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/admin/media");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && onProgress) {
-        onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
+    (async () => {
+      // فشرده‌سازی همهٔ تصاویر پیش از ارسال
+      const compressed: File[] = [];
+      for (let i = 0; i < files.length; i++) {
+        onProgress?.(Math.round((i / Math.max(files.length, 1)) * 20));
+        compressed.push(await compressImageFile(files[i]));
       }
-    };
-    xhr.onload = () => {
-      if (xhr.status === 401) {
-        useAuth.getState().clear();
-        toast.error("نشست مدیریت منقضی شده است — دوباره وارد شوید.");
-        resolve({ ok: false });
-        return;
-      }
-      try {
-        resolve(JSON.parse(xhr.responseText) as UploadMediaResult);
-      } catch {
-        resolve({ ok: false, error: "پاسخ سرور نامعتبر بود." });
-      }
-    };
-    xhr.onerror = () => resolve({ ok: false, error: "ارتباط با سرور برقرار نشد." });
-    xhr.send(fd);
+      const fd = new FormData();
+      compressed.forEach((f) => fd.append("file", f));
+      if (folder && folder.trim()) fd.append("folder", folder.trim());
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/admin/media");
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) {
+          onProgress(20 + Math.min(99, Math.round((e.loaded / e.total) * 80)));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status === 401) {
+          useAuth.getState().clear();
+          toast.error("نشست مدیریت منقضی شده است — دوباره وارد شوید.");
+          resolve({ ok: false });
+          return;
+        }
+        try {
+          resolve(JSON.parse(xhr.responseText) as UploadMediaResult);
+        } catch {
+          resolve({ ok: false, error: "پاسخ سرور نامعتبر بود." });
+        }
+      };
+      xhr.onerror = () => resolve({ ok: false, error: "ارتباط با سرور برقرار نشد." });
+      xhr.send(fd);
+    })();
   });
 }
 

@@ -19,6 +19,7 @@ import {
   Tag,
   Tags,
   Trash2,
+  Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -127,6 +128,39 @@ interface ArticleForm {
   kind: string;
 }
 
+/** تاریخ امروز به صورت ISO (پیش‌فرض زمان انتشار مقالهٔ جدید) */
+function todayISO(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** آوانگاری فارسی → لاتین برای تولید اسلاگ از عنوان فارسی */
+const FA_TO_LATIN: Record<string, string> = {
+  آ: "a", ا: "a", ب: "b", پ: "p", ت: "t", ث: "s", ج: "j", چ: "ch", ح: "h", خ: "kh",
+  د: "d", ذ: "z", ر: "r", ز: "z", ژ: "zh", س: "s", ش: "sh", ص: "s", ض: "z", ط: "t",
+  ظ: "z", ع: "a", غ: "gh", ف: "f", ق: "gh", ک: "k", ك: "k", گ: "g", ل: "l", م: "m",
+  ن: "n", و: "v", ه: "h", ی: "i", ي: "i", ئ: "i", ؤ: "o", ة: "h", ء: "",
+};
+
+/** متن → اسلاگ لاتین تمیز (فارسی آوانگاری می‌شود، نیم‌فاصله/فاصله = خط تیره) */
+function slugifyText(text: string): string {
+  const src = text.replace(/<[^>]*>/g, " ").replace(/\u200c/g, "-").trim();
+  if (!src) return "";
+  let out = "";
+  for (const ch of src) {
+    if (FA_TO_LATIN[ch] !== undefined) out += FA_TO_LATIN[ch];
+    else if (/[a-zA-Z0-9]/.test(ch)) out += ch.toLowerCase();
+    else if (/[\s_\-.:؛،!؟?()«»"'/,]/.test(ch)) out += "-";
+    // بقیهٔ نویسه‌ها حذف می‌شوند
+  }
+  return out
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
+}
+
 function emptyForm(kind: string): ArticleForm {
   return {
     slug: "",
@@ -140,7 +174,7 @@ function emptyForm(kind: string): ArticleForm {
     author: "",
     authorRole: "",
     readTime: 6,
-    publishedISO: "",
+    publishedISO: todayISO(),
     tags: "",
     kind,
   };
@@ -536,7 +570,41 @@ function ArticleEditor({
           <SectionCard title="اطلاعات محتوا" desc="عنوان، نشانی و دسته‌بندی" icon={Newspaper}>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="عنوان" value={f.title} onChange={(v) => set("title", v)} placeholder="تجهیزات ضروری برای صعود زمستانی" className="sm:col-span-2" />
-              <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="winter-gear-guide" hint={f.isNew ? "لاتین و بدون فاصله — یکتا" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."} />
+              <Field label="اسلاگ (نشانی)" hint={f.isNew ? "لاتین و بدون فاصله — با دکمهٔ کنارش از عنوان تولید می‌شود" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."}>
+                <div className="flex gap-2">
+                  <Input
+                    value={f.slug}
+                    onChange={(e) => set("slug", e.target.value)}
+                    placeholder="winter-gear-guide"
+                    dir="ltr"
+                    className="flex-1 text-left"
+                    aria-label="اسلاگ (نشانی)"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    title="تولید خودکار اسلاگ از عنوان، چکیده یا متن"
+                    aria-label="تولید خودکار اسلاگ"
+                    className="size-9 shrink-0"
+                    onClick={() => {
+                      const source =
+                        f.title.trim() ||
+                        f.excerpt.trim() ||
+                        f.content.replace(/<[^>]*>/g, " ").trim();
+                      const slug = slugifyText(source);
+                      if (!slug) {
+                        toast.error("برای تولید اسلاگ، ابتدا عنوان یا چکیده را پر کنید.");
+                        return;
+                      }
+                      set("slug", slug);
+                      toast.success(`اسلاگ تولید شد: ${slug}`);
+                    }}
+                  >
+                    <Wand2 className="size-4" />
+                  </Button>
+                </div>
+              </Field>
               <SelectField label="نوع محتوا" value={f.kind} onChange={(v) => set("kind", v)} options={KINDS} />
               {/* دسته‌بندی — از لیست (قابل مدیریت) یا جدید */}
               <Field label="دسته‌بندی">
