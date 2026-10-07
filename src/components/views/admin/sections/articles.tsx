@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  FileCode2,
   FileText,
   Image as ImageIcon,
   Info,
@@ -11,6 +14,7 @@ import {
   Newspaper,
   Pencil,
   Plus,
+  Search,
   Tag,
   Tags,
   Trash2,
@@ -67,11 +71,19 @@ import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
 import { looksLikeHtml } from "@/lib/sanitize";
 import { legacyToHtml } from "@/lib/legacy-content";
+import { PAGE_SEEDS } from "@/lib/static-pages";
+import type { SiteSettings } from "@/lib/site-settings";
 
 const KINDS = ["مقاله", "صفحه"] as const;
-const LEVELS = ["مبتدی", "متوسط", "حرفه‌ای", "تجهیزات", "ایمنی", "تغذیه", "آب و هوا"] as const;
 
 const DEFAULT_CATEGORY = "عمومی";
+
+/** صفحات ایستای سایت — ویرایش محتوا از تب «صفحات» (در Settings ذخیره می‌شود) */
+const STATIC_PAGES: { key: "pageAbout" | "pageTerms" | "pagePrivacy"; seed: "about" | "terms" | "privacy"; title: string; desc: string }[] = [
+  { key: "pageAbout", seed: "about", title: "درباره ما", desc: "صفحهٔ دربارهٔ گروه — داستان، ارزش‌ها و معرفی" },
+  { key: "pageTerms", seed: "terms", title: "شرایط استفاده", desc: "مقررات عضویت، ثبت‌نام، پرداخت و ایمنی" },
+  { key: "pagePrivacy", seed: "privacy", title: "حریم خصوصی", desc: "توضیح شفاف داده‌ها و حقوق کاربران" },
+];
 
 interface CategoryInfo {
   name: string;
@@ -597,7 +609,6 @@ function ArticleEditor({
                   </div>
                 )}
               </Field>
-              <SelectField label="سطح" value={f.level} onChange={(v) => set("level", v)} options={LEVELS} />
               <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
               <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
             </div>
@@ -643,18 +654,143 @@ function ArticleEditor({
   );
 }
 
+/* ── Pages section — ویرایش صفحات ایستا (درباره ما / شرایط / حریم خصوصی) ── */
+
+function StaticPageEditor({
+  page,
+  initial,
+  onClose,
+}: {
+  page: (typeof STATIC_PAGES)[number];
+  initial: string;
+  onClose: () => void;
+}) {
+  const [html, setHtml] = useState(initial);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { [page.key]: html } });
+    setBusy(false);
+    if (!res) return;
+    toast.success(`صفحهٔ «${page.title}» ذخیره شد.`);
+    onClose();
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-[calc(100%-2rem)] min-[72rem]:max-w-4xl overflow-y-auto" dir="rtl">
+        <DialogHeader className="text-right">
+          <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest-ink">
+            <FileCode2 className="size-5 text-forest" />
+            ویرایش صفحهٔ «{page.title}»
+          </DialogTitle>
+          <DialogDescription>
+            محتوای این صفحه در سایت جایگزین بخش‌های پیش‌فرض می‌شود — نشانی: <span dir="ltr">/{page.seed}</span>
+          </DialogDescription>
+        </DialogHeader>
+        <RichTextEditor
+          key={page.key}
+          value={html}
+          onChange={setHtml}
+          minHeight={380}
+          placeholder={`متن صفحهٔ ${page.title}…`}
+        />
+        <div className="flex gap-2">
+          <Button type="button" onClick={save} disabled={busy} className="min-w-36 gap-2">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+            ذخیره صفحه
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+            انصراف
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PagesSection() {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<(typeof STATIC_PAGES)[number] | null>(null);
+
+  const { data: settingsData } = useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: () => adminApi<{ settings: SiteSettings }>("/api/admin/settings"),
+  });
+  const settings = settingsData?.settings;
+
+  return (
+    <div className="space-y-3">
+      <p className="rounded-xl border border-dashed border-line bg-sand/50 px-4 py-3 text-xs leading-6 text-smoke">
+        محتوای هر صفحه را با ویرایشگر کامل (تیتر، تصویر، جدول و…) بنویسید و ذخیره کنید؛ صفحهٔ عمومی همان محتوا را
+        نشان می‌دهد. تا وقتی محتوایی ذخیره نشده، متن پیش‌فرض صفحه نمایش داده می‌شود.
+      </p>
+      {STATIC_PAGES.map((p) => {
+        const custom = (settings?.[p.key] ?? "").trim().length > 0;
+        return (
+          <div key={p.key} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-forest-tint text-forest-ink">
+              <FileCode2 className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 font-bold text-forest-ink">
+                {p.title}
+                {custom ? (
+                  <span className="rounded-full bg-ok-tint px-2 py-0.5 text-[10px] font-bold text-ok">محتوای سفارشی</span>
+                ) : (
+                  <span className="rounded-full bg-sand px-2 py-0.5 text-[10px] font-bold text-smoke">پیش‌فرض</span>
+                )}
+              </p>
+              <p className="text-xs text-smoke">{p.desc}</p>
+            </div>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditing(p)}>
+              <Pencil className="size-3.5" />
+              ویرایش صفحه
+            </Button>
+          </div>
+        );
+      })}
+
+      {editing ? (
+        <StaticPageEditor
+          key={editing.key}
+          page={editing}
+          initial={(settings?.[editing.key] ?? "").trim() || PAGE_SEEDS[editing.seed]}
+          onClose={() => {
+            setEditing(null);
+            void qc.invalidateQueries({ queryKey: ["admin-settings"] });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /* ── List section ── */
 
+const PAGE_SIZES = [10, 15, 20] as const;
+
 export function ArticlesSection() {
+  const [section, setSection] = useState<"articles" | "pages">("articles");
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ArticleForm>(() => emptyForm("مقاله"));
   const [catMgrOpen, setCatMgrOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [page, setPage] = useState(0);
   const qc = useQueryClient();
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-articles"],
     queryFn: () => adminApi<{ items: ArticleRow[] }>("/api/admin/articles").then((d) => d?.items ?? []),
   });
+
+  const { data: settingsData } = useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: () => adminApi<{ settings: SiteSettings }>("/api/admin/settings"),
+  });
+  const headerSlug = settingsData?.settings?.articleHeader ?? "";
 
   const { data: catData } = useQuery({
     queryKey: ["admin-article-categories"],
@@ -678,79 +814,224 @@ export function ArticlesSection() {
     void refetch();
   };
 
+  /** مقالهٔ هدر — فقط یک مقاله می‌تواند هدر باشد؛ انتخاب در Settings ذخیره می‌شود */
+  const setHeader = async (slug: string) => {
+    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { articleHeader: slug } });
+    if (!res) return;
+    toast.success("مقالهٔ هدر صفحهٔ مقالات به‌روزرسانی شد.");
+    void qc.invalidateQueries({ queryKey: ["admin-settings"] });
+  };
+
+  /* جستجو + صفحه‌بندی سمت کلاینت */
+  const needle = query.trim();
+  const filtered = useMemo(
+    () =>
+      (items ?? []).filter((a) =>
+        !needle
+          ? true
+          : [a.title, a.slug, a.category, a.publishedLabel].some((v) => String(v).includes(needle))
+      ),
+    [items, needle]
+  );
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = filtered.slice(safePage * pageSize, safePage * pageSize + pageSize);
+
   if (isPending || !items) return <AdminLoading />;
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
-        <p className="text-sm font-extrabold text-forest-ink">{toFa(items.length)} محتوا ثبت شده</p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setCatMgrOpen(true)}>
-            <Tags className="size-4" />
-            دسته‌بندی‌ها
-          </Button>
-          <Button size="sm" className="gap-1.5" onClick={() => openNew("مقاله")}>
-            <Plus className="size-4" />
-            مقاله جدید
-          </Button>
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openNew("صفحه")}>
-            <Plus className="size-4" />
-            صفحه جدید
-          </Button>
-        </div>
+      {/* زیرتب مقالات / صفحات */}
+      <div className="flex gap-1 border-b border-line px-4 pt-3">
+        {(
+          [
+            { key: "articles", label: "مقالات", icon: Newspaper },
+            { key: "pages", label: "صفحات", icon: FileCode2 },
+          ] as const
+        ).map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setSection(key)}
+            aria-selected={section === key}
+            role="tab"
+            className={`flex items-center gap-1.5 rounded-t-lg border border-b-0 px-4 py-2 text-xs font-bold transition-colors ${
+              section === key
+                ? "border-line bg-sand text-forest-ink"
+                : "border-transparent text-smoke hover:text-forest-ink"
+            }`}
+          >
+            <Icon className="size-4" />
+            {label}
+          </button>
+        ))}
       </div>
 
-      {items.length === 0 ? (
-        <EmptyHint icon={Newspaper} title="هنوز محتوایی منتشر نشده است." desc="اولین مقاله یا صفحه ایستا را بسازید." />
-      ) : (
-        <div className="scrollbar-slim overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow className="border-line bg-sand/50 hover:bg-transparent">
-                <TableHead className="text-right">عنوان</TableHead>
-                <TableHead className="text-right">نوع</TableHead>
-                <TableHead className="text-right">دسته</TableHead>
-                <TableHead className="text-right">بازدید</TableHead>
-                <TableHead className="text-right">انتشار</TableHead>
-                <TableHead className="text-right">عملیات</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((a) => (
-                <TableRow key={a.slug} className="border-line">
-                  <TableCell>
-                    <p className="font-bold text-forest-ink">{a.title}</p>
-                    <p className="text-[11px] text-smoke">/{a.slug}</p>
-                  </TableCell>
-                  <TableCell>
-                    <span
-                      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        a.kind === "صفحه" ? "bg-lake-tint text-lake" : "bg-forest-tint text-forest-ink"
-                      }`}
-                    >
-                      {a.kind}
-                    </span>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">
-                    {a.category}
-                    <span className="text-smoke"> — {a.level}</span>
-                  </TableCell>
-                  <TableCell className="tabular-fa">{toFa(a.views)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-smoke">{a.publishedLabel || toFa(a.publishedISO)}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEdit(a)}>
-                        <Pencil className="size-3.5" />
-                        ویرایش
-                      </Button>
-                      <DeleteButton onConfirm={() => void remove(a)} message={`«${a.title}» برای همیشه حذف می‌شود. مطمئنید؟`} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+      {section === "pages" ? (
+        <div className="p-4">
+          <PagesSection />
         </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
+            <p className="text-sm font-extrabold text-forest-ink">
+              {toFa(filtered.length)} مقاله ثبت شده
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {/* جستجو */}
+              <div className="relative">
+                <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-smoke" />
+                <Input
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPage(0);
+                  }}
+                  placeholder="جستجوی عنوان، نشانی یا دسته…"
+                  aria-label="جستجوی مقالات"
+                  className="h-9 w-52 pr-9 text-xs"
+                />
+              </div>
+              {/* تعداد در صفحه */}
+              <Select
+                value={String(pageSize)}
+                onValueChange={(v) => {
+                  setPageSize(Number(v));
+                  setPage(0);
+                }}
+                dir="rtl"
+              >
+                <SelectTrigger size="sm" aria-label="تعداد در هر صفحه" className="h-9 w-36 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAGE_SIZES.map((n) => (
+                    <SelectItem key={n} value={String(n)} className="text-xs">
+                      {toFa(n)} مقاله در صفحه
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setCatMgrOpen(true)}>
+                <Tags className="size-4" />
+                دسته‌بندی‌ها
+              </Button>
+              <Button size="sm" className="gap-1.5" onClick={() => openNew("مقاله")}>
+                <Plus className="size-4" />
+                مقاله جدید
+              </Button>
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <EmptyHint
+              icon={Newspaper}
+              title={needle ? "مقاله‌ای با این جستجو یافت نشد." : "هنوز مقاله‌ای منتشر نشده است."}
+              desc={needle ? "عبارت دیگری را امتحان کنید." : "اولین مقاله را بسازید."}
+            />
+          ) : (
+            <div className="scrollbar-slim overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-line bg-sand/50 hover:bg-transparent">
+                    <TableHead className="text-right">هدر</TableHead>
+                    <TableHead className="text-right">عنوان</TableHead>
+                    <TableHead className="text-right">دسته</TableHead>
+                    <TableHead className="text-right">بازدید</TableHead>
+                    <TableHead className="text-right">انتشار</TableHead>
+                    <TableHead className="text-right">عملیات</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pageRows.map((a) => (
+                    <TableRow key={a.slug} className="border-line">
+                      <TableCell>
+                        <input
+                          type="radio"
+                          name="article-header"
+                          checked={headerSlug === a.slug}
+                          onChange={() => void setHeader(a.slug)}
+                          title="انتخاب به عنوان مقالهٔ هدر"
+                          aria-label={`انتخاب «${a.title}» به عنوان مقالهٔ هدر`}
+                          className="size-4 cursor-pointer accent-forest"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-bold text-forest-ink">
+                          {a.title}
+                          {headerSlug === a.slug ? (
+                            <span className="mr-2 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
+                              هدر صفحهٔ مقالات
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-[11px] text-smoke">/{a.slug}</p>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">{a.category}</TableCell>
+                      <TableCell className="tabular-fa">{toFa(a.views)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs text-smoke">{a.publishedLabel || toFa(a.publishedISO)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEdit(a)}>
+                            <Pencil className="size-3.5" />
+                            ویرایش
+                          </Button>
+                          <DeleteButton onConfirm={() => void remove(a)} message={`«${a.title}» برای همیشه حذف می‌شود. مطمئنید؟`} />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {/* صفحه‌بندی */}
+          {filtered.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
+              <p className="text-[11px] text-smoke">
+                صفحهٔ {toFa(safePage + 1)} از {toFa(pageCount)} — {toFa(filtered.length)} مقاله
+              </p>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={safePage === 0}
+                  onClick={() => setPage(safePage - 1)}
+                  className="gap-1"
+                >
+                  <ChevronRight className="size-4" />
+                  قبلی
+                </Button>
+                {Array.from({ length: pageCount }).map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setPage(i)}
+                    aria-label={`صفحهٔ ${toFa(i + 1)}`}
+                    className={`grid size-8 place-items-center rounded-md text-xs font-bold transition-colors ${
+                      i === safePage ? "bg-forest text-white" : "text-smoke hover:bg-forest-tint hover:text-forest-ink"
+                    }`}
+                  >
+                    {toFa(i + 1)}
+                  </button>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={safePage >= pageCount - 1}
+                  onClick={() => setPage(safePage + 1)}
+                  className="gap-1"
+                >
+                  بعدی
+                  <ChevronLeft className="size-4" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </>
       )}
 
       {editorOpen ? (

@@ -28,6 +28,10 @@ export interface SiteSettings {
   seoTitle: string;
   seoDescription: string;
   domain: string;
+  articleHeader: string;
+  pageAbout: string;
+  pageTerms: string;
+  pagePrivacy: string;
 }
 
 export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
@@ -56,6 +60,12 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   seoDescription:
     "گروه کوهنوردی و طبیعت‌گردی آلپ نوردان تهران — برنامه‌های صعود قله، آموزش کوهنوردی و سفرهای طبیعت‌گردی در سراسر ایران.",
   domain: "alpnavardan.ir",
+  // مقالهٔ هدر صفحهٔ مقالات — اسلاگ تک‌مقاله‌ای که بالای فهرست و بزرگ رندر می‌شود
+  articleHeader: "",
+  // محتوای صفحات ایستا — ادیتور پنل ادمین؛ خالی = محتوای پیش‌فرض کامپوننت
+  pageAbout: "",
+  pageTerms: "",
+  pagePrivacy: "",
 };
 
 /** Keys the admin UI may write (guards against arbitrary row injection). */

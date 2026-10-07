@@ -1,6 +1,8 @@
 "use client";
 
 import { FileText, ShieldCheck, LifeBuoy, ScrollText, UserCheck, Database, Cookie } from "lucide-react";
+import { RichHtml } from "@/components/site/rich-html";
+import { useSettings } from "@/lib/use-settings";
 
 /** Static legal pages — «شرایط استفاده» و «حریم خصوصی» (linked from login modal + newsletter). */
 
@@ -96,62 +98,85 @@ function PageShell({
 }
 
 export function TermsView() {
+  const settings = useSettings();
+  // محتوای ویرایش‌شده از پنل ادمین — خالی = بخش‌های پیش‌فرض
+  const custom = settings.pageTerms.trim();
   return (
     <PageShell
       title="شرایط استفاده"
       lead="مقررات حاکم بر استفاده از وب‌سایت، عضویت و ثبت‌نام در برنامه‌های گروه کوهنوردی آلپ نوردان تهران. لطفاً پیش از ثبت‌نام این شرایط را با دقت بخوانید."
       icon={ScrollText}
     >
-      {TERMS.map((t, i) => (
-        <section key={t.title} className="bg-card rounded-2xl border border-line p-6 shadow-card">
-          <h2 className="font-bold text-lg text-forest-ink flex items-center gap-2.5">
-            <span className="size-8 rounded-lg bg-forest-tint text-forest-ink grid place-items-center text-sm font-extrabold tabular-fa">
-              {String(i + 1).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])}
-            </span>
-            {t.title}
-          </h2>
-          <div className="mt-3 space-y-2.5">
-            {t.body.map((p, j) => (
-              <p key={j} className="text-[14.5px] leading-8 text-ink/85">{p}</p>
-            ))}
-          </div>
-        </section>
-      ))}
-      <p className="text-center text-sm text-smoke pt-2">
-        پرسشی دربارهٔ شرایط دارید؟ از <a href="/contact" className="text-forest-ink font-bold underline underline-offset-4">صفحهٔ تماس</a> بپرسید.
-      </p>
+      {custom ? (
+        <RichHtml
+          html={custom}
+          className="bg-card rounded-2xl border border-line p-6 shadow-card [&_h2]:text-forest-ink [&_h2]:text-lg [&_h2]:font-bold [&_p]:text-[14.5px] [&_p]:leading-8 [&_p]:text-ink/85 [&_ul]:list-disc [&_ul]:pe-5 [&_li]:text-[14.5px] [&_li]:leading-8 [&_li]:text-ink/85 [&_a]:text-forest-ink"
+        />
+      ) : (
+        <>
+          {TERMS.map((t, i) => (
+            <section key={t.title} className="bg-card rounded-2xl border border-line p-6 shadow-card">
+              <h2 className="font-bold text-lg text-forest-ink flex items-center gap-2.5">
+                <span className="size-8 rounded-lg bg-forest-tint text-forest-ink grid place-items-center text-sm font-extrabold tabular-fa">
+                  {String(i + 1).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])}
+                </span>
+                {t.title}
+              </h2>
+              <div className="mt-3 space-y-2.5">
+                {t.body.map((p, j) => (
+                  <p key={j} className="text-[14.5px] leading-8 text-ink/85">{p}</p>
+                ))}
+              </div>
+            </section>
+          ))}
+          <p className="text-center text-sm text-smoke pt-2">
+            پرسشی دربارهٔ شرایط دارید؟ از <a href="/#/contact" className="text-forest-ink font-bold underline underline-offset-4">صفحهٔ تماس</a> بپرسید.
+          </p>
+        </>
+      )}
     </PageShell>
   );
 }
 
 export function PrivacyView() {
+  const settings = useSettings();
+  const custom = settings.pagePrivacy.trim();
   return (
     <PageShell
       title="حریم خصوصی"
       lead="شفافیت کامل دربارهٔ اطلاعاتی که جمع‌آوری می‌کنیم، چرا جمع می‌کنیم و چه کارهایی با آن‌ها انجام نمی‌دهیم."
       icon={ShieldCheck}
     >
-      {PRIVACY.map((s) => (
-        <section key={s.title} className="bg-card rounded-2xl border border-line p-6 shadow-card">
-          <h2 className="font-bold text-lg text-forest-ink flex items-center gap-2.5">
-            <span className="size-9 rounded-lg bg-forest-tint grid place-items-center">
-              <s.icon className="size-4.5 text-forest-ink" />
-            </span>
-            {s.title}
-          </h2>
-          <div className="mt-3 space-y-2.5">
-            {s.body.map((p, j) => (
-              <p key={j} className="text-[14.5px] leading-8 text-ink/85">{p}</p>
-            ))}
+      {custom ? (
+        <RichHtml
+          html={custom}
+          className="bg-card rounded-2xl border border-line p-6 shadow-card [&_h2]:text-forest-ink [&_h2]:text-lg [&_h2]:font-bold [&_p]:text-[14.5px] [&_p]:leading-8 [&_p]:text-ink/85 [&_ul]:list-disc [&_ul]:pe-5 [&_li]:text-[14.5px] [&_li]:leading-8 [&_li]:text-ink/85 [&_a]:text-forest-ink"
+        />
+      ) : (
+        <>
+          {PRIVACY.map((s) => (
+            <section key={s.title} className="bg-card rounded-2xl border border-line p-6 shadow-card">
+              <h2 className="font-bold text-lg text-forest-ink flex items-center gap-2.5">
+                <span className="size-9 rounded-lg bg-forest-tint grid place-items-center">
+                  <s.icon className="size-4.5 text-forest-ink" />
+                </span>
+                {s.title}
+              </h2>
+              <div className="mt-3 space-y-2.5">
+                {s.body.map((p, j) => (
+                  <p key={j} className="text-[14.5px] leading-8 text-ink/85">{p}</p>
+                ))}
+              </div>
+            </section>
+          ))}
+          <div className="rounded-2xl border border-line bg-forest-tint p-5 flex items-start gap-3">
+            <FileText className="size-5 text-forest-ink shrink-0 mt-0.5" />
+            <p className="text-sm leading-7 text-ink/85">
+              آخرین بازنگری: تیر ۱۴۰۵ — تغییرات آتی این سند در همین صفحه منتشر می‌شود.
+            </p>
           </div>
-        </section>
-      ))}
-      <div className="rounded-2xl border border-line bg-forest-tint p-5 flex items-start gap-3">
-        <FileText className="size-5 text-forest-ink shrink-0 mt-0.5" />
-        <p className="text-sm leading-7 text-ink/85">
-          آخرین بازنگری: تیر ۱۴۰۵ — تغییرات آتی این سند در همین صفحه منتشر می‌شود.
-        </p>
-      </div>
+        </>
+      )}
     </PageShell>
   );
 }

@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/site/ui-bits";
 import { SectionHeaderlessHero } from "./view-helpers";
+import { RichHtml } from "@/components/site/rich-html";
 import { toFa, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { IMAGES } from "@/lib/images";
 import { useSettings } from "@/lib/use-settings";
@@ -67,6 +68,15 @@ export function AboutView() {
     <div className="animate-in-fa">
       <SectionHeaderlessHero title={`درباره ${settings.clubName}`} subtitle="پانزده سال هم‌قدم، از پای کوه تا قله." imageKey="aboutHero" />
 
+      {settings.pageAbout.trim() ? (
+        <section className="mx-auto max-w-[900px] px-4 md:px-6 pt-10">
+          <RichHtml
+            html={settings.pageAbout}
+            className="bg-card rounded-2xl border border-line p-6 md:p-8 shadow-card [&_h2]:text-forest-ink [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-6 [&_p]:text-[14.5px] [&_p]:leading-8 [&_p]:text-ink/85 [&_ul]:list-disc [&_ul]:pe-5 [&_li]:text-[14.5px] [&_li]:leading-8 [&_li]:text-ink/85 [&_li]:mb-1.5 [&_a]:text-forest-ink"
+          />
+        </section>
+      ) : (
+        <>
       {/* Story timeline — markers on the RIGHT */}
       <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-12 grid lg:grid-cols-[1fr_420px] gap-10 items-start">
         <div>
@@ -137,6 +147,9 @@ export function AboutView() {
           ))}
         </div>
       </section>
+
+      </>
+      )}
 
       {/* Team — اعضای گروه */}
       <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-14">
