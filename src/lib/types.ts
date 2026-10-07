@@ -119,6 +119,7 @@ export interface Article {
   authorRole: string;
   readTime: number;
   publishedLabel: string;
+  publishedISO: string;
   views: number;
   tags: string[];
 }

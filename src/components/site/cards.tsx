@@ -265,7 +265,7 @@ export function ArticleCard({ article, featured = false }: { article: Article; f
             <span className="absolute inset-0 bg-sand" aria-hidden="true" />
           )}
         </Link>
-        <div className="p-6 md:p-8 flex flex-col">
+        <div className="p-6 md:p-8 flex flex-col flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-3">
             {categoryChip}
             <span className="text-xs text-smoke">{article.level}</span>

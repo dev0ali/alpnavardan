@@ -13,6 +13,7 @@ import {
   Loader2,
   Newspaper,
   Pencil,
+  Pin,
   Plus,
   Search,
   Tag,
@@ -814,11 +815,11 @@ export function ArticlesSection() {
     void refetch();
   };
 
-  /** مقالهٔ هدر — فقط یک مقاله می‌تواند هدر باشد؛ انتخاب در Settings ذخیره می‌شود */
+  /** مقالهٔ پین‌شده — فقط یک مقاله می‌تواند پین باشد؛ انتخاب در Settings ذخیره می‌شود */
   const setHeader = async (slug: string) => {
     const res = await adminApi("/api/admin/settings", { method: "PUT", body: { articleHeader: slug } });
     if (!res) return;
-    toast.success("مقالهٔ هدر صفحهٔ مقالات به‌روزرسانی شد.");
+    toast.success("وضعیت پین مقاله به‌روزرسانی شد.");
     void qc.invalidateQueries({ queryKey: ["admin-settings"] });
   };
 
@@ -934,7 +935,7 @@ export function ArticlesSection() {
               <Table>
                 <TableHeader>
                   <TableRow className="border-line bg-sand/50 hover:bg-transparent">
-                    <TableHead className="text-right">هدر</TableHead>
+                    <TableHead className="text-right">پین کردن</TableHead>
                     <TableHead className="text-right">عنوان</TableHead>
                     <TableHead className="text-right">دسته</TableHead>
                     <TableHead className="text-right">بازدید</TableHead>
@@ -951,8 +952,8 @@ export function ArticlesSection() {
                           name="article-header"
                           checked={headerSlug === a.slug}
                           onChange={() => void setHeader(a.slug)}
-                          title="انتخاب به عنوان مقالهٔ هدر"
-                          aria-label={`انتخاب «${a.title}» به عنوان مقالهٔ هدر`}
+                          title="پین کردن این مقاله"
+                          aria-label={`پین کردن «${a.title}»`}
                           className="size-4 cursor-pointer accent-forest"
                         />
                       </TableCell>
@@ -960,8 +961,9 @@ export function ArticlesSection() {
                         <p className="font-bold text-forest-ink">
                           {a.title}
                           {headerSlug === a.slug ? (
-                            <span className="mr-2 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
-                              هدر صفحهٔ مقالات
+                            <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
+                              <Pin className="size-3" />
+                              پین شده
                             </span>
                           ) : null}
                         </p>

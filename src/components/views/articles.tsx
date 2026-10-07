@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FileText, Flame, Sparkles, ThumbsUp, ThumbsDown, Send, Loader2, MessagesSquare } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Flame, Pin, Sparkles, ThumbsUp, ThumbsDown, Send, Loader2, MessagesSquare } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import { useAuth } from "@/lib/admin-auth-client";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import type { Article, CommentItem } from "@/lib/types";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 7;
 
 interface Payload {
   items: Article[];
@@ -45,12 +45,16 @@ export function ArticlesListView() {
 
   const headerSlug = data?.headerSlug ?? "";
   const header = headerSlug ? items.find((a) => a.slug === headerSlug) : undefined;
-  const rest = header ? items.filter((a) => a.slug !== headerSlug) : items;
+  // همهٔ مقاله‌ها (مقالهٔ پین‌شده همیشه اول) — ۷ تا در هر صفحه
+  const ordered = header ? [header, ...items.filter((a) => a.slug !== headerSlug)] : items;
 
-  const pageCount = Math.max(1, Math.ceil(rest.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const pageItems = rest.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
-  const newest = rest.slice(0, 5);
+  const pageItems = ordered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
+  // جدیدترین — بر اساس تاریخ انتشار (مستقل از پین)
+  const newest = [...items]
+    .sort((a, b) => (b.publishedISO || "").localeCompare(a.publishedISO || ""))
+    .slice(0, 5);
 
   return (
     <div className="animate-in-fa">
@@ -79,12 +83,12 @@ export function ArticlesListView() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-8 items-start">
-          {/* Main — همهٔ مقاله‌ها به سبک کارت مستطیلی، زیر هم، ۱۰ تا در صفحه */}
-          <div className="min-w-0 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-8 items-start">
+          {/* Main — همهٔ مقاله‌ها به سبک کارت مستطیلی، زیر هم، ۷ تا در صفحه */}
+          <div className="min-w-0 space-y-6 lg:order-2">
             {isLoading ? (
               <GridSkeleton count={4} />
-            ) : items.length === 0 ? (
+            ) : ordered.length === 0 ? (
               <EmptyState
                 title="مقاله‌ای یافت نشد"
                 text="از سربرگ‌های دیگر استفاده کنید یا همه مقالات را ببینید."
@@ -92,69 +96,39 @@ export function ArticlesListView() {
                 onAction={() => setTab("همه")}
               />
             ) : (
-              <>
-                {header ? <ArticleCard article={header} featured /> : null}
-                {pageItems.map((a) => (
-                  <ArticleCard key={a.slug} article={a} featured />
-                ))}
-
-                {/* صفحه‌بندی — ۱۰ مقاله در هر صفحه */}
-                {pageCount > 1 ? (
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={safePage === 0}
-                      onClick={() => setPage(safePage - 1)}
-                      className="gap-1"
+              pageItems.map((a) =>
+                a.slug === headerSlug ? (
+                  /* نشان پین — گوشهٔ راست‌بالای کارت پین‌شده */
+                  <div key={a.slug} className="relative">
+                    <ArticleCard article={a} featured />
+                    <span
+                      className="absolute -top-2.5 right-4 z-10 grid size-7 place-items-center rounded-full bg-sun text-ink-on-sun shadow-card"
+                      title="مقالهٔ پین‌شده"
+                      aria-label="مقالهٔ پین‌شده"
                     >
-                      <ChevronRight className="size-4" />
-                      قبلی
-                    </Button>
-                    {Array.from({ length: pageCount }).map((_, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => setPage(i)}
-                        aria-label={`صفحهٔ ${toFa(i + 1)}`}
-                        className={`grid size-9 place-items-center rounded-lg text-sm font-bold transition-colors ${
-                          i === safePage ? "bg-forest text-white" : "border border-line text-smoke hover:border-forest hover:text-forest-ink"
-                        }`}
-                      >
-                        {toFa(i + 1)}
-                      </button>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={safePage >= pageCount - 1}
-                      onClick={() => setPage(safePage + 1)}
-                      className="gap-1"
-                    >
-                      بعدی
-                      <ChevronLeft className="size-4" />
-                    </Button>
+                      <Pin className="size-3.5" />
+                    </span>
                   </div>
-                ) : null}
-              </>
+                ) : (
+                  <ArticleCard key={a.slug} article={a} featured />
+                )
+              )
             )}
           </div>
 
-          {/* Sidebar: پربازدیدترین + جدیدترین */}
-          <aside className="space-y-6 lg:sticky lg:top-36">
+          {/* Sidebar — سمت راست مقاله‌ها: پربازدیدترین + جدیدترین */}
+          <aside className="space-y-6 lg:order-1 lg:sticky lg:top-36">
             <div className="bg-card rounded-2xl border border-line shadow-card p-5">
               <h3 className="font-bold text-forest-ink flex items-center gap-2 mb-4">
                 <Flame className="size-5 text-sun" />
                 پربازدیدترین
               </h3>
               <ol className="space-y-4">
-                {(data?.popular ?? []).map((a, i) => (
+                {(data?.popular ?? []).map((a) => (
                   <li key={a.slug}>
                     <a href={`/articles/${a.slug}`} className="group flex items-start gap-3">
-                      <span className="font-display text-2xl text-sun leading-none w-7 shrink-0 text-center pt-0.5">
-                        {toFa(i + 1)}
+                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
+                        <FileText className="size-4" />
                       </span>
                       <div>
                         <h4 className="text-sm font-bold leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
@@ -193,6 +167,47 @@ export function ArticlesListView() {
             </div>
           </aside>
         </div>
+
+        {/* صفحه‌بندی — ۷ مقاله در هر صفحه، پایین کل محتوا */}
+        {ordered.length > 0 && pageCount > 1 ? (
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage === 0}
+              onClick={() => setPage(safePage - 1)}
+              className="gap-1"
+            >
+              <ChevronRight className="size-4" />
+              قبلی
+            </Button>
+            {Array.from({ length: pageCount }).map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setPage(i)}
+                aria-label={`صفحهٔ ${toFa(i + 1)}`}
+                className={`grid size-9 place-items-center rounded-lg text-sm font-bold transition-colors ${
+                  i === safePage ? "bg-forest text-white" : "border border-line text-smoke hover:border-forest hover:text-forest-ink"
+                }`}
+              >
+                {toFa(i + 1)}
+              </button>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={safePage >= pageCount - 1}
+              onClick={() => setPage(safePage + 1)}
+              className="gap-1"
+            >
+              بعدی
+              <ChevronLeft className="size-4" />
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
