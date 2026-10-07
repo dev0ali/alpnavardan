@@ -26,6 +26,8 @@ import { TermsView, PrivacyView } from "@/components/views/terms-privacy";
 import { NotFoundView } from "@/components/views/view-helpers";
 import AdminView from "@/components/views/admin";
 import { navigate } from "@/hooks/use-hash-route";
+import { staticPageSlug } from "@/lib/site-settings";
+import { useSettings } from "@/lib/use-settings";
 
 /**
  * App shell — the sandbox exposes only the `/` route, so the whole site runs
@@ -34,6 +36,11 @@ import { navigate } from "@/hooks/use-hash-route";
 export default function Page() {
   const route = useHashRoute();
   const [first, second] = route.segments;
+  const settings = useSettings();
+  // نشانی صفحات ایستا از تنظیمات می‌آید؛ مسیر پیش‌فرض همیشه alias می‌ماند
+  const aboutSlug = staticPageSlug(settings, "about");
+  const termsSlug = staticPageSlug(settings, "terms");
+  const privacySlug = staticPageSlug(settings, "privacy");
   const isAdminRoute = first === "cgpanel" || first === "admin";
 
   // مسیر قدیمی /admin → /cgpanel ( بوکمارک‌ها و پیوندهای قدیمی — بدون ری‌لود)
@@ -111,15 +118,18 @@ export default function Page() {
       view = <CompareView />;
       break;
     case "about":
+    case aboutSlug:
       view = <AboutView />;
       break;
     case "contact":
       view = <ContactView />;
       break;
     case "terms":
+    case termsSlug:
       view = <TermsView />;
       break;
     case "privacy":
+    case privacySlug:
       view = <PrivacyView />;
       break;
     case "admin":

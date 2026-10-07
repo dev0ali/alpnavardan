@@ -32,6 +32,10 @@ export interface SiteSettings {
   pageAbout: string;
   pageTerms: string;
   pagePrivacy: string;
+  /** نشانی (اسلاگ) صفحات ایستا — قابل ویرایش از پنل؛ خالی = مقدار پیش‌فرض */
+  pageAboutSlug: string;
+  pageTermsSlug: string;
+  pagePrivacySlug: string;
 }
 
 export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
@@ -66,10 +70,42 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   pageAbout: "",
   pageTerms: "",
   pagePrivacy: "",
+  // نشانی صفحات ایستا — پیش‌فرض همان مسیرهای همیشگی سایت
+  pageAboutSlug: "about",
+  pageTermsSlug: "terms",
+  pagePrivacySlug: "privacy",
 };
 
 /** Keys the admin UI may write (guards against arbitrary row injection). */
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTINGS_DEFAULTS) as (keyof SiteSettings)[];
+
+/** مسیرهای رزروشدهٔ سطح اول سایت — اسلاگ صفحات ایستا نباید با آن‌ها تداخل کند (هماهنگ با روتینگ page.tsx نگه داشته شود) */
+export const RESERVED_TOP_SLUGS = [
+  "programs",
+  "calendar",
+  "peaks",
+  "reports",
+  "articles",
+  "membership",
+  "profile",
+  "favorites",
+  "compare",
+  "contact",
+  "admin",
+  "cgpanel",
+  "api",
+] as const;
+
+/** اسلاگ فعال صفحهٔ ایستا — خالی/نامعتبر = اسلاگ پیش‌فرض (about/terms/privacy) */
+export function staticPageSlug(
+  settings: Pick<SiteSettings, "pageAboutSlug" | "pageTermsSlug" | "pagePrivacySlug">,
+  page: "about" | "terms" | "privacy"
+): string {
+  const key =
+    page === "about" ? "pageAboutSlug" : page === "terms" ? "pageTermsSlug" : "pagePrivacySlug";
+  const slug = (settings[key] ?? "").trim().replace(/^\/+|\/+$/g, "").replace(/[^a-zA-Z0-9-]/g, "");
+  return slug || page;
+}
 
 /** Replace the {year} placeholder in copyright-like strings. */
 export function renderTemplate(tpl: string, year: string): string {

@@ -11,6 +11,7 @@ import { useAuth, type SessionUser } from "@/lib/admin-auth-client";
 import { toast } from "sonner";
 import { toFa, isValidPhone, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
+import { staticPageSlug } from "@/lib/site-settings";
 import { isPanelRole } from "@/lib/roles";
 import { Phone, Mail, ShieldCheck, ArrowLeft, ArrowRight, UserRound, KeyRound } from "lucide-react";
 import { LogoMark } from "./header";
@@ -382,11 +383,11 @@ export function LoginModal() {
             {/* D8 — terms & privacy are real links */}
             <p className="text-xs text-smoke leading-6 text-center">
               با ادامه،{" "}
-              <a href="/terms" className="text-forest-ink font-bold underline underline-offset-4 hover:text-forest-ink-strong">
+              <a href={`/${staticPageSlug(settings, "terms")}`} className="text-forest-ink font-bold underline underline-offset-4 hover:text-forest-ink-strong">
                 شرایط استفاده
               </a>{" "}
               و{" "}
-              <a href="/privacy" className="text-forest-ink font-bold underline underline-offset-4 hover:text-forest-ink-strong">
+              <a href={`/${staticPageSlug(settings, "privacy")}`} className="text-forest-ink font-bold underline underline-offset-4 hover:text-forest-ink-strong">
                 حریم خصوصی
               </a>{" "}
               را می‌پذیرید.

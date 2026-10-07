@@ -18,6 +18,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { useWishlist } from "@/lib/wishlist";
 import { toFa } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
+import { staticPageSlug } from "@/lib/site-settings";
 
 const NAV = [
   { label: "صفحه اصلی", href: "/" },
@@ -89,6 +90,9 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   const wishCount = useWishlist((s) => s.slugs.length);
   const settings = useSettings();
 
+  /** نشانی «درباره ما» از تنظیمات سایت می‌آید — بقیهٔ مسیرها ثابت‌اند */
+  const navHref = (href: string) => (href === "/about" ? `/${staticPageSlug(settings, "about")}` : href);
+
   /** خروج — کوکی نشست سرور + هر دو استور کلاینت پاک می‌شوند. */
   const signOut = () => {
     void logoutEverywhere();
@@ -144,7 +148,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
             {NAV.map((item) => (
               <Link
                 key={item.href}
-                href={item.href}
+                href={navHref(item.href)}
                 className={cn(
                   "relative px-2.5 xl:px-3 py-2 text-[15px] font-medium rounded-md transition-colors hover:text-forest-ink whitespace-nowrap",
                   isActive(currentPath, item.href) ? "text-forest-ink" : "text-smoke"
@@ -269,7 +273,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                 {NAV.map((item) => (
                   <Link
                     key={item.href}
-                    href={item.href}
+                    href={navHref(item.href)}
                     onClick={() => setDrawerOpen(false)}
                     className={cn(
                       "flex items-center justify-between rounded-lg px-4 py-3 text-[15px] font-medium transition-colors",

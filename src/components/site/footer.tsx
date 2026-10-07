@@ -3,7 +3,7 @@
 import { AppLink as Link } from "@/components/site/app-link";
 import { Instagram, Send, MessageCircle, Globe, Mail, Phone, MapPin, Clock3, ChevronLeft, Mountain } from "lucide-react";
 import { faToday, toFa } from "@/lib/fa";
-import { renderTemplate, type SiteSettings } from "@/lib/site-settings";
+import { renderTemplate, staticPageSlug, type SiteSettings } from "@/lib/site-settings";
 import { useSettings } from "@/lib/use-settings";
 import { BrandLogo } from "./header";
 
@@ -79,7 +79,7 @@ export function SiteFooter() {
                 ["تقویم برنامه سفر", "/calendar"],
                 ["قله‌ها", "/peaks"],
                 ["مقالات", "/articles"],
-                ["درباره ما", "/about"],
+                ["درباره ما", `/${staticPageSlug(settings, "about")}`],
               ].map(([label, href]) => (
                 <li key={href}>
                   <Link href={href} className="inline-flex items-center gap-1 text-white/70 hover:text-sun transition-colors">

@@ -74,17 +74,24 @@ import { faDateParts, toFa } from "@/lib/fa";
 import { looksLikeHtml } from "@/lib/sanitize";
 import { legacyToHtml } from "@/lib/legacy-content";
 import { PAGE_SEEDS } from "@/lib/static-pages";
-import type { SiteSettings } from "@/lib/site-settings";
+import { RESERVED_TOP_SLUGS, staticPageSlug, type SiteSettings } from "@/lib/site-settings";
+import { refreshSettings } from "@/lib/use-settings";
 
 const KINDS = ["مقاله", "صفحه"] as const;
 
 const DEFAULT_CATEGORY = "عمومی";
 
-/** صفحات ایستای سایت — ویرایش محتوا از تب «صفحات» (در Settings ذخیره می‌شود) */
-const STATIC_PAGES: { key: "pageAbout" | "pageTerms" | "pagePrivacy"; seed: "about" | "terms" | "privacy"; title: string; desc: string }[] = [
-  { key: "pageAbout", seed: "about", title: "درباره ما", desc: "صفحهٔ دربارهٔ گروه — داستان، ارزش‌ها و معرفی" },
-  { key: "pageTerms", seed: "terms", title: "شرایط استفاده", desc: "مقررات عضویت، ثبت‌نام، پرداخت و ایمنی" },
-  { key: "pagePrivacy", seed: "privacy", title: "حریم خصوصی", desc: "توضیح شفاف داده‌ها و حقوق کاربران" },
+/** صفحات ایستای سایت — ویرایش محتوا و نشانی از تب «صفحات» (در Settings ذخیره می‌شود) */
+const STATIC_PAGES: {
+  key: "pageAbout" | "pageTerms" | "pagePrivacy";
+  slugKey: "pageAboutSlug" | "pageTermsSlug" | "pagePrivacySlug";
+  seed: "about" | "terms" | "privacy";
+  title: string;
+  desc: string;
+}[] = [
+  { key: "pageAbout", slugKey: "pageAboutSlug", seed: "about", title: "درباره ما", desc: "صفحهٔ دربارهٔ گروه — داستان، ارزش‌ها و معرفی" },
+  { key: "pageTerms", slugKey: "pageTermsSlug", seed: "terms", title: "شرایط استفاده", desc: "مقررات عضویت، ثبت‌نام، پرداخت و ایمنی" },
+  { key: "pagePrivacy", slugKey: "pagePrivacySlug", seed: "privacy", title: "حریم خصوصی", desc: "توضیح شفاف داده‌ها و حقوق کاربران" },
 ];
 
 interface CategoryInfo {
@@ -728,21 +735,49 @@ function ArticleEditor({
 function StaticPageEditor({
   page,
   initial,
+  initialSlug,
+  takenSlugs,
   onClose,
 }: {
   page: (typeof STATIC_PAGES)[number];
   initial: string;
+  /** نشانی فعال صفحه هنگام باز شدن دیالوگ */
+  initialSlug: string;
+  /** نشانی فعال دو صفحهٔ دیگر — برای جلوگیری از تداخل */
+  takenSlugs: string[];
   onClose: () => void;
 }) {
   const [html, setHtml] = useState(initial);
+  const [slug, setSlug] = useState(initialSlug);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
+    const cleanSlug = slugifyText(slug);
+    if (!cleanSlug) {
+      toast.error("نشانی صفحه الزامی است — فقط حروف لاتین، عدد و خط تیره.");
+      return;
+    }
+    if ((RESERVED_TOP_SLUGS as readonly string[]).includes(cleanSlug)) {
+      toast.error(`نشانی «${cleanSlug}» برای بخش‌های اصلی سایت رزرو شده است؛ عبارت دیگری انتخاب کنید.`);
+      return;
+    }
+    if (takenSlugs.includes(cleanSlug)) {
+      toast.error(`نشانی «${cleanSlug}» برای صفحهٔ دیگری ثبت شده است.`);
+      return;
+    }
     setBusy(true);
-    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { [page.key]: html } });
+    const res = await adminApi("/api/admin/settings", {
+      method: "PUT",
+      body: { [page.key]: html, [page.slugKey]: cleanSlug },
+    });
     setBusy(false);
     if (!res) return;
-    toast.success(`صفحهٔ «${page.title}» ذخیره شد.`);
+    refreshSettings(); // لینک‌ها و روتینگ سایت عمومی بدون ریلود به‌روز شوند
+    toast.success(
+      cleanSlug === initialSlug
+        ? `صفحهٔ «${page.title}» ذخیره شد.`
+        : `صفحهٔ «${page.title}» ذخیره شد — نشانی جدید: /${cleanSlug}`
+    );
     onClose();
   };
 
@@ -755,9 +790,24 @@ function StaticPageEditor({
             ویرایش صفحهٔ «{page.title}»
           </DialogTitle>
           <DialogDescription>
-            محتوای این صفحه در سایت جایگزین بخش‌های پیش‌فرض می‌شود — نشانی: <span dir="ltr">/{page.seed}</span>
+            محتوای این صفحه در سایت نمایش داده می‌شود؛ نشانی صفحه را نیز می‌توانید تغییر دهید.
           </DialogDescription>
         </DialogHeader>
+        <Field label="نشانی صفحه" hint="فقط حروف لاتین، عدد و خط تیره — لینک‌های هدر و فوتر خودکار به‌روز می‌شوند و نشانی قبلی هم کار می‌کند.">
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-bold text-smoke" dir="ltr">
+              /
+            </span>
+            <Input
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+              placeholder={page.seed}
+              dir="ltr"
+              className="flex-1 text-left"
+              aria-label="نشانی صفحه"
+            />
+          </div>
+        </Field>
         <RichTextEditor
           key={page.key}
           value={html}
@@ -796,22 +846,18 @@ function PagesSection() {
         نشان می‌دهد. تا وقتی محتوایی ذخیره نشده، متن پیش‌فرض صفحه نمایش داده می‌شود.
       </p>
       {STATIC_PAGES.map((p) => {
-        const custom = (settings?.[p.key] ?? "").trim().length > 0;
+        const slug = settings ? staticPageSlug(settings, p.seed) : p.seed;
         return (
           <div key={p.key} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-forest-tint text-forest-ink">
               <FileCode2 className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 font-bold text-forest-ink">
-                {p.title}
-                {custom ? (
-                  <span className="rounded-full bg-ok-tint px-2 py-0.5 text-[10px] font-bold text-ok">محتوای سفارشی</span>
-                ) : (
-                  <span className="rounded-full bg-sand px-2 py-0.5 text-[10px] font-bold text-smoke">پیش‌فرض</span>
-                )}
-              </p>
+              <p className="font-bold text-forest-ink">{p.title}</p>
               <p className="text-xs text-smoke">{p.desc}</p>
+              <p className="mt-0.5 text-[11px] font-bold text-smoke" dir="ltr">
+                /{slug}
+              </p>
             </div>
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditing(p)}>
               <Pencil className="size-3.5" />
@@ -826,6 +872,10 @@ function PagesSection() {
           key={editing.key}
           page={editing}
           initial={(settings?.[editing.key] ?? "").trim() || PAGE_SEEDS[editing.seed]}
+          initialSlug={settings ? staticPageSlug(settings, editing.seed) : editing.seed}
+          takenSlugs={STATIC_PAGES.filter((x) => x.key !== editing.key).map((x) =>
+            settings ? staticPageSlug(settings, x.seed) : x.seed
+          )}
           onClose={() => {
             setEditing(null);
             void qc.invalidateQueries({ queryKey: ["admin-settings"] });
