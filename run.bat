@@ -34,6 +34,36 @@ if not exist "node_modules\.prisma\client" (
     echo [2/2] Prisma client ready.
 )
 
+rem ── Security pre-flight: required environment secrets ──────────────────────
+rem Next.js loads .env automatically. The app refuses to boot without
+rem AUTH_SECRET (no default/fallback exists), so we fail early with a clear
+rem message instead of a runtime crash.
+set "ENVFILE=.env"
+if not exist "%ENVFILE%" (
+    echo [ERROR] .env file not found!
+    echo         Copy .env.example to .env and fill in the real values:
+    echo           DATABASE_URL=file:./db/custom.db
+    echo           ADMIN_PASSWORD=^<initial admin password - used only on first creation^>
+    echo           AUTH_SECRET=^<independent random secret, e.g. openssl rand -base64 48^>
+    echo           ADMIN_EMAIL=^<admin account email^>
+    echo         Never commit .env to the repository.
+    pause
+    exit /b 1
+)
+set "HAS_AUTH_SECRET="
+for /f "usebackq tokens=1,* delims==" %%a in ("%ENVFILE%") do (
+    if /i "%%a"=="AUTH_SECRET" if not "%%b"=="" set "HAS_AUTH_SECRET=1"
+)
+if not defined HAS_AUTH_SECRET (
+    echo [ERROR] AUTH_SECRET is missing or empty in .env!
+    echo         The session signer has no default secret by design.
+    echo         Generate one, e.g.:  openssl rand -base64 48
+    pause
+    exit /b 1
+)
+echo [OK] Environment secrets found in .env ^(values are never printed^).
+echo.
+
 echo.
 echo Starting dev server on http://localhost:3000 ...
 echo Press Ctrl+C to stop the server.

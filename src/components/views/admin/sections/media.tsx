@@ -976,7 +976,10 @@ function FolderTile({ info, total, onOpen }: { info: FolderInfo; total: number; 
       className="group overflow-hidden rounded-2xl border border-line bg-card text-right shadow-card transition-shadow hover:shadow-card-hover"
       title={info.name}
     >
-      <div className="relative aspect-square w-full bg-forest-tint/40 p-1.5">
+      <div
+        className="relative aspect-square w-full bg-forest-tint/40 p-1.5"
+        style={{ aspectRatio: "1 / 1", minHeight: 140 }}
+      >
         {thumbs.length === 0 ? (
           <div className="grid size-full place-items-center rounded-xl bg-sand">
             <FolderOpen className="size-9 text-smoke/50" aria-hidden />
@@ -1263,7 +1266,7 @@ export function MediaSection() {
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-                  <div className="skeleton-fa aspect-[4/3]" />
+                  <div className="skeleton-fa" style={{ height: 190 }} />
                   <div className="space-y-2 p-3">
                     <div className="skeleton-fa h-3 w-2/3 rounded-full" />
                     <div className="skeleton-fa h-2.5 w-1/3 rounded-full" />
@@ -1300,11 +1303,19 @@ export function MediaSection() {
                   key={m.id}
                   className="group overflow-hidden rounded-2xl border border-line bg-card shadow-card transition-shadow hover:shadow-card-hover"
                 >
-                  <div className="relative">
+                  {/* جعبهٔ تصویر با ارتفاع قطعی inline — فرونریختن بندانگشتی غیرممکن می‌شود */}
+                  <div className="relative w-full overflow-hidden" style={{ height: 190 }}>
                     <img
                       src={m.url}
                       alt={m.alt || m.title || "تصویر رسانه"}
-                      className="aspect-[4/3] w-full object-cover"
+                      className="block"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
                       loading="lazy"
                     />
                     {dq !== "" ? (

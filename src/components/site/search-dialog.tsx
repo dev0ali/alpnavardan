@@ -40,29 +40,35 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const [loading, setLoading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Debounced search — 300ms, stale requests aborted.
+  // Debounced search — 300ms for real queries, instant reset otherwise.
+  // همهٔ تغییرات state داخل تایمر/کال‌بک انجام می‌شود تا هیچ setState
+  // همگام داخل بدنهٔ effect اجرا نشود (react-hooks/set-state-in-effect).
   useEffect(() => {
     const q = query.trim();
-    if (!open || q.length < 2) {
-      setData(EMPTY);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const t = setTimeout(async () => {
-      abortRef.current?.abort();
-      const ac = new AbortController();
-      abortRef.current = ac;
-      try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ac.signal });
-        const json = (await res.json()) as SearchPayload;
-        setData(json);
-      } catch {
-        /* aborted or failed — keep previous */
-      } finally {
-        if (!ac.signal.aborted) setLoading(false);
-      }
-    }, 300);
+    const active = open && q.length >= 2;
+    const t = setTimeout(
+      async () => {
+        abortRef.current?.abort();
+        if (!active) {
+          setData(EMPTY);
+          setLoading(false);
+          return;
+        }
+        const ac = new AbortController();
+        abortRef.current = ac;
+        setLoading(true);
+        try {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ac.signal });
+          const json = (await res.json()) as SearchPayload;
+          setData(json);
+        } catch {
+          /* aborted or failed — keep previous */
+        } finally {
+          if (!ac.signal.aborted) setLoading(false);
+        }
+      },
+      active ? 300 : 0
+    );
     return () => clearTimeout(t);
   }, [query, open]);
 

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useUi, type LoginMode } from "@/lib/store";
 import { useAuth, type SessionUser } from "@/lib/admin-auth-client";
 import { toast } from "sonner";
@@ -18,10 +18,11 @@ import { LogoMark } from "./header";
 import { cn } from "@/lib/utils";
 
 /**
- * Login / Register modal (B5 + D8) — سه مسیر واقعی با حساب سمت سرور:
+ * Login / Register modal (B5 + D8) — مسیرهای واقعی با حساب سمت سرور:
  * - ورود با رمز عبور (ایمیل/موبایل + رمز) — مسیر اصلی، از جمله حساب مدیر
- * - ورود با کد یک‌بارمصرف نمایشی (۱۲۳۴) برای حساب‌های بدون رمز
- * - ثبت‌نام واقعی (نام + شناسه + رمز)
+ * - ورود واقعی با کد یک‌بارمصرف (دو مرحله‌ای سمت سرور — برای حساب‌های بدون رمز؛
+ *   تحویل کد فقط پیامک یا در حالت توسعه لاگ سرور)
+ * - ثبت‌نام واقعی (نام + شناسه + رمز) — مرحلهٔ کد نمایشی فقط UX است
  * پس از موفقیت، کوکی نشست httpOnly «cg_session» ست می‌شود.
  */
 
@@ -56,12 +57,14 @@ export function LoginModal() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [otpInfo, setOtpInfo] = useState<{ delivered?: string; expiresInSec?: number } | null>(null);
 
   const reset = () => {
     setStep("entry");
     setCode("");
     setPassword("");
     setLoading(false);
+    setOtpInfo(null);
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -114,8 +117,11 @@ export function LoginModal() {
     }
   };
 
-  /** ثبت‌نام واقعی — کد نمایشی ۱۲۳۴ سپس POST /api/auth/register */
-  const sendOtp = () => {
+  /**
+   * مرحلهٔ اول کد — برای ورود OTP: درخواست واقعی سمت سرور (کد هرگز در پاسخ
+   * نمی‌آید؛ تحویل فقط پیامک یا لاگ توسعه). برای ثبت‌نام: مرحلهٔ نمایشی فقط UX.
+   */
+  const sendOtp = async () => {
     const id = normalizeDigits(identifier).trim();
     if (!kindOf(id)) {
       toast.error("شماره موبایل (۰۹xxxxxxxxx) یا ایمیل معتبر وارد کنید.");
@@ -134,27 +140,56 @@ export function LoginModal() {
         toast.error("رمز عبور باید دست‌کم ۶ نویسه باشد.");
         return;
       }
-    } else if (way === "otp") {
-      // ورود با کد — اعتبارسنجی شناسه کافی است
-    }
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setStep("otp");
-      toast.success("کد تایید ارسال شد.", { description: "کد نمونه برای نمایش: ۱۲۳۴" });
-    }, 500);
-  };
-
-  /** تکمیل کد → ورود OTP یا ثبت‌نام نهایی */
-  const verify = async () => {
-    if (normalizeDigits(code) !== "1234") {
-      toast.error("کد واردشده صحیح نیست.", { description: "کد نمونه برای نمایش: ۱۲۳۴" });
+      setLoading(true);
+      setTimeout(() => {
+        setLoading(false);
+        setStep("otp");
+        toast.success("کد تایید ارسال شد.", { description: "کد نمونه برای نمایش: ۱۲۳۴" });
+      }, 500);
       return;
     }
+
+    // ورود با کد — مرحلهٔ ۱: درخواست کد از سرور
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: id }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; delivered?: string; expiresInSec?: number }
+        | null;
+      if (!res.ok || !data?.ok) {
+        toast.error(data?.error ?? "ارسال کد ناموفق بود.");
+        return;
+      }
+      setOtpInfo({ delivered: data.delivered, expiresInSec: data.expiresInSec });
+      setStep("otp");
+      toast.success("کد تایید ساخته شد.", {
+        description:
+          data.delivered === "sms"
+            ? "کد ۶ رقمی برای شما ارسال شد."
+            : "حالت پیش‌نمایش: سرویس پیامک تنظیم نشده — کد در لاگ سرور نوشته شد.",
+      });
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /** تکمیل کد → ورود OTP واقعی یا ثبت‌نام نهایی */
+  const verify = async () => {
     setLoading(true);
     try {
       const id = normalizeDigits(identifier).trim();
       if (loginMode === "register") {
+        // مرحلهٔ نمایشی ثبت‌نام (بدون ادعای امنیتی — حساب با رمز ساخته می‌شود)
+        if (normalizeDigits(code) !== "1234") {
+          toast.error("کد واردشده صحیح نیست.", { description: "کد نمونه برای نمایش: ۱۲۳۴" });
+          return;
+        }
         const res = await fetch("/api/auth/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -168,10 +203,11 @@ export function LoginModal() {
         applyAuth(data);
         handleOpenChange(false);
       } else {
+        // ورود OTP — مرحلهٔ ۲: تأیید کد سمت سرور → نشست
         const res = await fetch("/api/auth/otp", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ identifier: id }),
+          body: JSON.stringify({ identifier: id, code: normalizeDigits(code) }),
         });
         const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
         if (!res.ok || !data?.ok) {
@@ -205,38 +241,52 @@ export function LoginModal() {
           </div>
           <DialogDescription className="text-sm leading-7 text-smoke">
             {useOtpStep
-              ? `کد ۴ رقمی ارسال‌شده به ${toFa(normalizeDigits(identifier).trim())} را وارد کنید.`
+              ? isRegister
+                ? `کد نمایشی ۴ رقمی را وارد کنید تا ثبت‌نام ${toFa(normalizeDigits(identifier).trim())} تکمیل شود.`
+                : `کد ۶ رقمی ساخته‌شده برای ${toFa(normalizeDigits(identifier).trim())} را وارد کنید.`
               : isRegister
                 ? "اطلاعات خود را وارد کنید؛ حساب واقعی با رمز عبور برای شما ساخته می‌شود."
                 : way === "password"
                   ? "با ایمیل/شماره موبایل و رمز عبور حساب خود وارد شوید."
-                  : "شماره موبایل یا ایمیل خود را وارد کنید تا کد یک‌بارمصرف ارسال شود."}
+                  : "شماره موبایل یا ایمیل خود را وارد کنید تا کد یک‌بارمصرف ساخته شود."}
           </DialogDescription>
         </DialogHeader>
 
         {useOtpStep ? (
           <div className="space-y-5">
             <div className="flex justify-center" dir="ltr">
-              <InputOTP maxLength={4} value={code} onChange={setCode} dir="ltr">
+              <InputOTP maxLength={isRegister ? 4 : 6} value={code} onChange={setCode} dir="ltr">
                 <InputOTPGroup>
-                  <InputOTPSlot index={0} className="h-12 w-12 text-lg" />
-                  <InputOTPSlot index={1} className="h-12 w-12 text-lg" />
-                  <InputOTPSeparator />
-                  <InputOTPSlot index={2} className="h-12 w-12 text-lg" />
-                  <InputOTPSlot index={3} className="h-12 w-12 text-lg" />
+                  {Array.from({ length: isRegister ? 4 : 6 }, (_, i) => (
+                    <InputOTPSlot key={i} index={i} className="h-12 w-11 text-lg" />
+                  ))}
                 </InputOTPGroup>
               </InputOTP>
             </div>
-            <div className="flex items-center justify-center gap-2 text-xs text-smoke">
-              <ShieldCheck className="size-4 text-ok" />
-              کد نمایشی برای پیش‌نمایش: <span className="font-bold text-forest-ink">{toFa("1234")}</span>
+            <div className="flex items-center justify-center gap-2 text-xs text-smoke text-center">
+              <ShieldCheck className="size-4 text-ok shrink-0" />
+              {isRegister ? (
+                <span>
+                  کد نمایشی برای پیش‌نمایش: <span className="font-bold text-forest-ink">{toFa("1234")}</span>
+                </span>
+              ) : (
+                <span>
+                  {otpInfo?.delivered === "sms"
+                    ? "کد ۶ رقمی برای شما ارسال شد؛ اعتبار ۵ دقیقه."
+                    : "حالت پیش‌نمایش — سرویس پیامک تنظیم نشده؛ کد در لاگ سرور ثبت شده است."}
+                </span>
+              )}
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1 h-12" onClick={() => setStep("entry")}>
                 <ArrowRight className="size-4" />
                 ویرایش اطلاعات
               </Button>
-              <Button className="flex-1 h-12 bg-forest hover:bg-forest-deep" onClick={() => void verify()} disabled={loading || code.length < 4}>
+              <Button
+                className="flex-1 h-12 bg-forest hover:bg-forest-deep"
+                onClick={() => void verify()}
+                disabled={loading || code.length < (isRegister ? 4 : 6)}
+              >
                 {loading ? "در حال بررسی…" : isRegister ? "تکمیل ثبت‌نام" : "ورود"}
               </Button>
             </div>
@@ -306,7 +356,7 @@ export function LoginModal() {
                   placeholder="۰۹۱۲۳۴۵۶۷۸۹ یا you@example.com"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && (isRegister || way === "otp" ? sendOtp() : loginWithPassword())}
+                  onKeyDown={(e) => e.key === "Enter" && (isRegister || way === "otp" ? void sendOtp() : loginWithPassword())}
                   autoComplete={isRegister ? "tel" : "username"}
                 />
               </div>
@@ -354,7 +404,7 @@ export function LoginModal() {
 
             <Button
               className="w-full h-12 bg-forest hover:bg-forest-deep text-base"
-              onClick={() => (isRegister || way === "otp" ? sendOtp() : void loginWithPassword())}
+              onClick={() => (isRegister || way === "otp" ? void sendOtp() : void loginWithPassword())}
               disabled={loading}
             >
               {isRegister || way === "otp" ? (loading ? "در حال ارسال…" : "دریافت کد تایید") : loading ? "در حال ورود…" : "ورود"}

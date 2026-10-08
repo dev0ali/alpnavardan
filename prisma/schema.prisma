@@ -171,6 +171,21 @@ model Booking {
   createdAt    DateTime  @default(now())
 }
 
+/** چالش ورود با کد یک‌بارمصرف — فقط هش HMAC کد ذخیره می‌شود؛ خودِ کد هرگز. */
+model OtpChallenge {
+  id            String    @id @default(cuid())
+  /** شناسه نرمال‌شده (موبایل ۰۹… یا ایمیل lowercase) */
+  identifierKey String
+  /** HMAC-SHA256(code, AUTH_SECRET) — بازگشت‌پذیر نیست */
+  codeHash      String
+  attempts      Int       @default(0)
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([identifierKey, createdAt])
+}
+
 model Member {
   id           String   @id @default(cuid())
   fullName     String

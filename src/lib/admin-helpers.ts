@@ -22,8 +22,9 @@ export function delegate(model: string): CrudDelegate {
 }
 
 /**
- * گارد دسترسی پنل — نشست کاربر (کوکی cg_session) با نقش admin یا editor، یا
- * کلید عملیاتی قدیمی (x-admin-key). نقش همیشه از دیتابیس خوانده می‌شود تا
+ * گارد دسترسی پنل — فقط نشست معتبر کاربر (کوکی cg_session یا توکن Bearer
+ * امضاشده) با نقش admin یا editor از دیتابیس. هیچ مسیر secret-محور (هدر
+ * «x-admin-key» و مشابه آن) وجود ندارد؛ نقش همیشه از دیتابیس خوانده می‌شود تا
  * تغییر سطح دسترسی در بخش «کاربران» بی‌درنگ اثر کند.
  */
 export async function guard(req: NextRequest): Promise<NextResponse | null> {

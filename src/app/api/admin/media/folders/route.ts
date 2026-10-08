@@ -30,7 +30,17 @@ async function readRegistry(): Promise<string[]> {
     const row = await db.setting.findUnique({ where: { key: REGISTRY_KEY } });
     if (!row) return [];
     const arr = JSON.parse(row.value);
-    return Array.isArray(arr) ? arr.map((n) => String(n).trim()).filter(Boolean) : [];
+    if (!Array.isArray(arr)) return [];
+    // نسخه‌های قدیمی رجیستری را به‌صورت آبجکت ({name,count,thumbs}) می‌نوشتند —
+    // هر دو شکل (رشته و آبجکت) خوانده می‌شود و مقدار خراب به «[object Object]» تبدیل نمی‌شود.
+    return arr
+      .map((n) => {
+        if (typeof n === "string") return n.trim();
+        if (n && typeof n === "object" && typeof (n as { name?: unknown }).name === "string")
+          return String((n as { name?: unknown }).name).trim();
+        return "";
+      })
+      .filter(Boolean);
   } catch {
     return [];
   }

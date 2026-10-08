@@ -1,9 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
 import { isValidPhone, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { isProgramEnded } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * کد پیگیری ۱۰ نویسه‌ای تصادفی (crypto) بدون نویسه‌های مبهم (0/O/1/I/L).
+ * کدهای ۴ رقمی قدیمی در مسیر لغو همچنان معتبرند — این فرمت فقط برای ثبت‌نام‌های
+ * جدید است تا حدس‌زدن کد + لغو ثبت‌نام دیگران عملاً ناممکن شود.
+ */
+const TRACK_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newTrackingCode(): string {
+  const bytes = randomBytes(10);
+  return Array.from(bytes, (b) => TRACK_ALPHABET[b % TRACK_ALPHABET.length]).join("");
+}
 
 /** POST /api/booking — register for a program. */
 export async function POST(req: NextRequest) {
@@ -39,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "ظرفیت باقی‌مانده کافی نیست." }, { status: 409 });
   }
 
-  const trackingCode = String(Math.floor(1000 + Math.random() * 9000));
+  const trackingCode = newTrackingCode();
   const booking = await db.booking.create({
     data: { programSlug, fullName, phone, email, guests, note, trackingCode },
   });

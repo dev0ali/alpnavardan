@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { ADMIN_EMAIL, ADMIN_MANAGER_NAME, ADMIN_TOKEN, isAdmin } from "@/lib/admin-auth";
+import { ADMIN_EMAIL, ADMIN_MANAGER_NAME, ADMIN_PASSWORD } from "@/lib/admin-auth";
 import { SESSION_COOKIE, type PanelRole } from "@/lib/roles";
 import { defaultDocsFor } from "@/lib/user-docs";
 
@@ -9,14 +9,34 @@ import { defaultDocsFor } from "@/lib/user-docs";
  * احراز هویت کاربرمحور — جایگزین ورود جداگانه ادمین:
  * - نشست = کوکی httpOnly «cg_session» (توکن امضاشده HMAC) یا هدر Bearer.
  * - رمزها با scrypt هش می‌شوند؛ هیچ رمز خامی ذخیره نمی‌شود.
- * - حساب مدیر اصلی (arminkooh@alpnavardan.ir) در اولین نیاز به‌صورت خودکار
- *   ساخته می‌شود (ensureAdminUser) — فقط هنگام «ایجاد»، تا تغییر رمز از
- *   پنل کاربری بازنویسی نشود.
+ * - حساب مدیر اصلی (ADMIN_EMAIL) در اولین نیاز به‌صورت خودکار ساخته می‌شود
+ *   (ensureAdminUser) — فقط هنگام «ایجاد» و فقط با ADMIN_PASSWORD از env؛
+ *   اگر حساب موجود باشد، رمز آن هرگز بازنویسی نمی‌شود.
+ *
+ * امنیتی (P0):
+ * - مسیر قدیمی «x-admin-key → ops-key → admin» به‌طور کامل حذف شده است؛
+ *   هیچ هدر/secret مشترکی نمی‌تواند نقش admin بسازد. نقش فقط از دیتابیس.
+ * - AUTH_SECRET کاملاً مستقل از ADMIN_PASSWORD است و مقدار پیش‌فرض ندارد؛
+ *   نبودنش در استارت‌اپ با خطای واضح شکست می‌خورد (بدون fallback).
  */
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 روز
-const SESSION_SECRET =
-  process.env.AUTH_SECRET ?? `alpnavardan-session::${ADMIN_TOKEN}`;
+
+/** Secret امضای نشست — فقط از environment، مستقل از ADMIN_PASSWORD، بدون fallback. */
+const SESSION_SECRET = (() => {
+  const secret = process.env.AUTH_SECRET?.trim() ?? "";
+  if (!secret) {
+    throw new Error(
+      "[auth] AUTH_SECRET is required — set a strong independent random value in the environment (never derived from ADMIN_PASSWORD)."
+    );
+  }
+  return secret;
+})();
+
+/** دسترسی سرور-داخلی به secret (هش کد OTP و امضای نشست) — هرگز به کلاینت نمی‌رود. */
+export function getSessionSecret(): string {
+  return SESSION_SECRET;
+}
 
 export interface SessionPayload {
   uid: string;
@@ -93,6 +113,7 @@ export function sessionCookieFor(member: { id: string; role: string }) {
     name: SESSION_COOKIE,
     value: token,
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
@@ -104,6 +125,7 @@ export function clearSessionCookie() {
     name: SESSION_COOKIE,
     value: "",
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
     maxAge: 0,
@@ -118,15 +140,13 @@ function bearerToken(req: NextRequest): string | null {
   return req.headers.get("x-session-token");
 }
 
-/** نشست خام — کوکی، سپس Bearer، سپس کلید قدیمی ops (x-admin-key → نقش admin). */
+/** نشست خام — فقط کوکی امضاشده یا توکن Bearer/x-session-token معتبر؛
+ *  هیچ مسیر secret-محور دیگری (مثل x-admin-key) وجود ندارد. */
 export function readSession(req: NextRequest): SessionPayload | null {
   const cookie = req.cookies.get(SESSION_COOKIE)?.value;
   const fromCookie = verifySessionToken(cookie);
   if (fromCookie) return fromCookie;
-  const fromBearer = verifySessionToken(bearerToken(req));
-  if (fromBearer) return fromBearer;
-  if (isAdmin(req)) return { uid: "ops-key", role: "admin", exp: 0 };
-  return null;
+  return verifySessionToken(bearerToken(req));
 }
 
 /**
@@ -136,19 +156,6 @@ export function readSession(req: NextRequest): SessionPayload | null {
 export async function getSessionUser(req: NextRequest): Promise<SessionUser | null> {
   const session = readSession(req);
   if (!session) return null;
-  if (session.uid === "ops-key") {
-    return {
-      id: "ops-key",
-      fullName: ADMIN_MANAGER_NAME,
-      email: ADMIN_EMAIL,
-      phone: "",
-      role: "admin",
-      avatar: "",
-      hasPassword: true,
-      label: "",
-      labelColor: "",
-    };
-  }
   const member = await db.member.findUnique({ where: { id: session.uid } });
   if (!member) return null;
   return {
@@ -186,12 +193,26 @@ export async function findMemberByIdentifier(identifier: string) {
 
 let adminEnsured: Promise<{ id: string }> | null = null;
 
-/** تضمین وجود حساب مدیر اصلی — یک‌بار در طول عمر هر نمونه سرور. */
+/**
+ * تضمین وجود حساب مدیر اصلی — یک‌بار در طول عمر هر نمونه سرور.
+ *
+ * رفتار امن:
+ * - اگر حساب ادمین موجود باشد: هیچ تغییری داده نمی‌شود (رمز بازنویسی نمی‌شود).
+ * - اگر حساب موجود نباشد: ADMIN_PASSWORD از environment خوانده می‌شود؛
+ *   در نبود آن با خطای واضح شکست می‌خورد — هیچ حسابی با رمز پیش‌فرض ساخته
+ *   نمی‌شود.
+ * - رمز هرگز لاگ/بر‌نگشت نمی‌شود.
+ */
 export function ensureAdminUser(): Promise<{ id: string }> {
   adminEnsured ??= (async () => {
     try {
       const existing = await db.member.findFirst({ where: { email: ADMIN_EMAIL } });
       if (existing) return { id: existing.id };
+      if (!ADMIN_PASSWORD) {
+        throw new Error(
+          "[auth] ADMIN_PASSWORD is required to create the initial admin account — set it in the environment (no default password exists)."
+        );
+      }
       const created = await db.member.create({
         data: {
           fullName: ADMIN_MANAGER_NAME,
@@ -204,11 +225,12 @@ export function ensureAdminUser(): Promise<{ id: string }> {
           experience: "",
           trackingCode: "",
           role: "admin" satisfies PanelRole,
-          passwordHash: hashPassword(ADMIN_TOKEN),
+          passwordHash: hashPassword(ADMIN_PASSWORD),
           docsJson: await defaultDocsFor(),
         },
         select: { id: true },
       });
+      // فقط ایمیل لاگ می‌شود — رمز هرگز
       console.log("[auth] admin account created:", ADMIN_EMAIL);
       return created;
     } catch (e) {

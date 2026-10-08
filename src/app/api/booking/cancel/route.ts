@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { normalizeDigits } from "@/lib/fa";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "کد پیگیری و شماره موبایل معتبر الزامی است." },
       { status: 400 }
+    );
+  }
+
+  // محدودیت نرخ per-phone — حدس کد پیگیری (مخصوصاً کدهای ۴ رقمی قدیمی) را عملاً می‌بندد؛
+  // تلاش‌های ناموفق هم در سطل شمرده می‌شوند.
+  const rl = rateLimit(`cancel:${phone}`, 8, 15 * 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: `تلاش‌های زیاد؛ ${rl.retryAfterSec} ثانیه دیگر دوباره تلاش کنید.` },
+      { status: 429 }
     );
   }
 
