@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronUp,
-  CloudUpload,
   Eye,
+  ImageMinus,
   ImagePlus,
   Images,
   LayoutList,
@@ -14,12 +14,10 @@ import {
   Mountain,
   Pencil,
   Save,
-  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   AdminLoading,
@@ -30,12 +28,11 @@ import {
   TextField,
 } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
-import { MediaPicker, uploadMediaFiles } from "@/components/admin/media-picker";
+import { MediaPicker } from "@/components/admin/media-picker";
 import {
   MediaEditDialog,
   type CategoryInfo,
   type FolderInfo,
-  type MediaItem,
 } from "@/components/views/admin/sections/media";
 import {
   sanitizeHero,
@@ -44,9 +41,6 @@ import {
   type HomeSectionItem,
 } from "@/lib/home-config";
 import { cn } from "@/lib/utils";
-
-/** پوشهٔ اختصاصی گالری صفحه اصلی — همان پوشه‌ای که HomeView می‌خواند */
-const HOME_GALLERY_FOLDER = "گالری";
 
 /* ── Hero editor ── */
 
@@ -248,34 +242,40 @@ function SectionsManager({
   );
 }
 
-/* ── Home gallery manager — آپلود/ویرایش/حذف تصاویر «گالری تصاویر» صفحه اصلی ── */
+/* ── Home gallery manager — انتخاب تصاویر «گالری تصاویر» صفحه اصلی از کتابخانه رسانه.
+      حذف فقط یعنی خروج از انتخابِ گالری صفحه اصلی؛ تصویر در رسانه دست‌نخورده می‌ماند. ── */
+
+interface HomeGalleryAdminItem {
+  id: string;
+  url: string;
+  title: string;
+  dateLabel: string;
+  location: string;
+  peak: string;
+  photographer: string;
+  category: string;
+  tall: boolean;
+  alt: string;
+  caption: string;
+  description: string;
+  folder: string;
+  tags: string[];
+  /** false = آدرس دستی خارج از کتابخانه — ویرایش متادیتا ندارد */
+  inLibrary: boolean;
+}
 
 function HomeGalleryManager() {
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [editItem, setEditItem] = useState<MediaItem | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [editItem, setEditItem] = useState<HomeGalleryAdminItem | null>(null);
 
   const galleryQuery = useQuery({
     queryKey: ["admin-home-gallery"],
     queryFn: () =>
-      adminApi<{ items: MediaItem[] }>(
-        `/api/gallery?folder=${encodeURIComponent(HOME_GALLERY_FOLDER)}&pageSize=100`
-      ),
+      adminApi<{ curated: boolean; items: HomeGalleryAdminItem[] }>("/api/admin/home-gallery"),
   });
-  // API عمومی tags را به‌صورت رشتهٔ JSON برمی‌گرداند — برای دیالوگ ویرایش آرایه می‌شود
-  const items: MediaItem[] = (galleryQuery.data?.items ?? []).map((m) => ({
-    ...m,
-    tags: Array.isArray(m.tags)
-      ? m.tags
-      : (() => {
-          try {
-            const p = JSON.parse(String(m.tags ?? "[]"));
-            return Array.isArray(p) ? p.map(String) : [];
-          } catch {
-            return [];
-          }
-        })(),
-  }));
+  const items = galleryQuery.data?.items ?? [];
+  const curated = galleryQuery.data?.curated ?? true;
 
   const foldersQuery = useQuery({
     queryKey: ["admin-media-folders"],
@@ -286,60 +286,79 @@ function HomeGalleryManager() {
     queryFn: () => adminApi<{ categories: CategoryInfo[] }>("/api/admin/media/categories"),
   });
 
-  const refresh = () => {
+  /** ذخیرهٔ فهرست کامل مرتب — هر عملیات (افزودن/حذف/جابجایی) همین را صدا می‌زند. */
+  const persist = async (urls: string[], successMsg?: string) => {
+    setSaving(true);
+    const res = await adminApi<{ ok: boolean }>("/api/admin/home-gallery", {
+      method: "PUT",
+      body: { urls },
+    });
+    setSaving(false);
+    if (!res) return;
+    if (successMsg) toast.success(successMsg);
     void galleryQuery.refetch();
-    void foldersQuery.refetch();
   };
 
-  const onFiles = async (list: FileList | null) => {
-    const files = Array.from(list ?? []);
-    if (files.length === 0 || uploading) return;
-    setUploading(true);
-    const res = await uploadMediaFiles(files, undefined, HOME_GALLERY_FOLDER);
-    setUploading(false);
-    if (fileRef.current) fileRef.current.value = "";
-    if (!res.ok) {
-      if (res.error) toast.error(res.error);
+  const addToGallery = (picked: string | string[]) => {
+    const list = (Array.isArray(picked) ? picked : [picked]).map((u) => u.trim()).filter(Boolean);
+    if (list.length === 0) return;
+    const next = items.map((m) => m.url);
+    let added = 0;
+    for (const url of list) {
+      if (next.includes(url)) continue;
+      next.push(url);
+      added += 1;
+    }
+    if (added === 0) {
+      toast.info("این تصویرها از قبل در گالری صفحه اصلی هستند.");
       return;
     }
-    (res.items ?? []).forEach((it) => toast.success(`تصویر «${it.title}» به گالری اضافه شد.`));
-    (res.errors ?? []).forEach((e) => toast.error(e));
-    refresh();
+    void persist(next, `${added.toLocaleString("fa-IR")} تصویر به گالری صفحه اصلی اضافه شد.`);
   };
 
-  const remove = async (m: MediaItem) => {
-    const res = await adminApi(`/api/admin/media?id=${encodeURIComponent(m.id)}`, { method: "DELETE" });
-    if (!res) return;
-    toast.success(`تصویر «${m.title || "بدون عنوان"}» از گالری حذف شد.`);
-    refresh();
+  const removeFromGallery = (m: HomeGalleryAdminItem) => {
+    const next = items.filter((it) => it.url !== m.url).map((it) => it.url);
+    void persist(
+      next,
+      `تصویر «${m.title || "بدون عنوان"}» از گالری صفحه اصلی حذف شد — در رسانه باقی ماند.`
+    );
+  };
+
+  const move = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= items.length) return;
+    const next = [...items];
+    [next[index], next[target]] = [next[target], next[index]];
+    void persist(next.map((it) => it.url));
   };
 
   return (
     <SectionCard
       title="گالری تصاویر صفحه اصلی"
-      desc={`آپلود، ویرایش و حذف تصاویر بخش «گالری تصاویر» — تصاویر در پوشهٔ «${HOME_GALLERY_FOLDER}» کتابخانه رسانه نگه‌داری می‌شوند و ۶ تصویر تازه در صفحه اصلی دیده می‌شود.`}
+      desc="انتخاب تصاویر بخش «گالری تصاویر» از کتابخانه رسانه — ترتیب این فهرست همان ترتیب نمایش در صفحه اصلی است. حذف فقط تصویر را از گالری صفحه اصلی خارج می‌کند و از رسانه پاک نمی‌شود."
       icon={Images}
     >
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={(e) => void onFiles(e.target.files)}
-        aria-hidden
-      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-smoke">
-          {items.length > 0
-            ? `${items.length.toLocaleString("fa-IR")} تصویر در گالری — ۶ تصویر تازه در صفحه اصلی نمایش داده می‌شود.`
-            : "هنوز تصویری در گالری نیست."}
+          {galleryQuery.isPending
+            ? "در حال بارگذاری گالری…"
+            : items.length > 0
+              ? `${items.length.toLocaleString("fa-IR")} تصویر در گالری صفحه اصلی انتخاب شده است.`
+              : "هنوز تصویری انتخاب نشده است."}
         </p>
-        <Button type="button" size="sm" className="gap-1.5" onClick={() => fileRef.current?.click()} disabled={uploading}>
-          {uploading ? <Loader2 className="size-4 animate-spin" /> : <CloudUpload className="size-4" />}
-          {uploading ? "در حال آپلود…" : "آپلود تصویر"}
+        <Button type="button" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)} disabled={saving}>
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+          انتخاب از رسانه
         </Button>
       </div>
+
+      {/* حالت سازگاری — پیش از اولین ذخیرهٔ انتخاب دستی، رفتار قدیمی (پوشهٔ «گالری») */}
+      {!galleryQuery.isPending && !curated && items.length > 0 ? (
+        <p className="rounded-xl border border-dashed border-line bg-sand/60 px-3 py-2 text-[11px] leading-5 text-smoke">
+          فعلاً ۶ تصویر تازهٔ پوشهٔ «گالری» نمایش داده می‌شود. با اولین تغییر (افزودن، حذف یا جابه‌جایی) همین
+          فهرست به‌عنوان انتخاب دستی شما ذخیره می‌شود.
+        </p>
+      ) : null}
 
       {galleryQuery.isPending ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -350,8 +369,8 @@ function HomeGalleryManager() {
       ) : items.length === 0 ? (
         <EmptyHint
           icon={Images}
-          title="گالری خالی است."
-          desc="با دکمهٔ «آپلود تصویر» اولین عکس را به گالری صفحه اصلی بیفزایید."
+          title="گالری صفحه اصلی خالی است."
+          desc="با دکمهٔ «انتخاب از رسانه» تصاویر را از کتابخانه رسانه برگزینید — آپلود مستقیم انجام نمی‌شود؛ می‌توانید از داخل همان پنجره هم تصویر تازه به رسانه بیفزایید."
         />
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -364,7 +383,11 @@ function HomeGalleryManager() {
                   className="aspect-[4/3] w-full object-cover"
                   loading="lazy"
                 />
-                {i < 6 ? (
+                {curated ? (
+                  <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-forest text-[11px] font-extrabold text-white">
+                    {(i + 1).toLocaleString("fa-IR")}
+                  </span>
+                ) : i < 6 ? (
                   <span className="absolute right-2 top-2 rounded-full bg-forest px-2 py-0.5 text-[10px] font-bold text-white">
                     در صفحه اصلی
                   </span>
@@ -376,29 +399,41 @@ function HomeGalleryManager() {
                 </p>
                 <div className="flex items-center gap-1">
                   <MiniIconBtn
-                    icon={Pencil}
-                    title="ویرایش تصویر"
-                    onClick={() => setEditItem(m)}
+                    icon={ChevronUp}
+                    title="جابه‌جایی به بالا"
+                    disabled={saving || i === 0}
+                    onClick={() => move(i, -1)}
                   />
                   <MiniIconBtn
-                    icon={Trash2}
-                    title="حذف از گالری"
-                    tone="danger"
-                    onClick={() => {
-                      if (window.confirm(`تصویر «${m.title || "بدون عنوان"}» برای همیشه حذف شود؟`)) {
-                        void remove(m);
-                      }
-                    }}
+                    icon={ChevronDown}
+                    title="جابه‌جایی به پایین"
+                    disabled={saving || i === items.length - 1}
+                    onClick={() => move(i, 1)}
                   />
-                  {i >= 6 ? (
-                    <span className="mr-auto text-[10px] text-smoke">خارج از صفحه اصلی</span>
+                  {m.inLibrary ? (
+                    <MiniIconBtn icon={Pencil} title="ویرایش اطلاعات تصویر در رسانه" onClick={() => setEditItem(m)} />
                   ) : null}
+                  <MiniIconBtn
+                    icon={ImageMinus}
+                    title="حذف از گالری صفحه اصلی (تصویر از رسانه حذف نمی‌شود)"
+                    tone="danger"
+                    disabled={saving}
+                    onClick={() => void removeFromGallery(m)}
+                  />
                 </div>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <MediaPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        multi
+        title="انتخاب تصاویر گالری صفحه اصلی"
+        onPick={(urls) => addToGallery(urls)}
+      />
 
       {editItem ? (
         <MediaEditDialog
@@ -409,7 +444,7 @@ function HomeGalleryManager() {
           onClose={() => setEditItem(null)}
           onSaved={() => {
             setEditItem(null);
-            refresh();
+            void galleryQuery.refetch();
           }}
         />
       ) : null}

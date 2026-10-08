@@ -43,9 +43,29 @@ export interface HomeSectionItem {
   enabled: boolean;
 }
 
+/** یک تصویر گالری صفحه اصلی — حداقل دادهٔ لازم برای نمایش (کامل‌ترش از دیتابیس می‌آید) */
+export interface HomeGalleryItem {
+  id: string;
+  url: string;
+  title: string;
+  alt: string;
+}
+
+/**
+ * گالری صفحه اصلی:
+ * - curated=true → فهرست «انتخاب دستی» از کتابخانه رسانه (کلید homeGallery)؛
+ * - curated=false → حالت سازگاری با دادهٔ قدیمی: تازه‌ترین تصاویر پوشهٔ «گالری».
+ */
+export interface HomeGalleryConfig {
+  curated: boolean;
+  items: HomeGalleryItem[];
+}
+
 export interface HomeConfig {
   hero: HomeHeroConfig;
   sections: HomeSectionItem[];
+  /** از /api/home-config برمی‌گردد؛ تا نبودِ پاسخ undefined می‌ماند. */
+  gallery?: HomeGalleryConfig;
 }
 
 /** Canonical Persian label per section (never stored — derived at read time). */
@@ -83,6 +103,26 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = (
 /** Setting-table keys. */
 export const HOME_HERO_SETTING_KEY = "homeHero";
 export const HOME_SECTIONS_SETTING_KEY = "homeSections";
+/** گالری صفحه اصلی — آرایهٔ مرتبِ URL تصاویر انتخابی از کتابخانه رسانه */
+export const HOME_GALLERY_SETTING_KEY = "homeGallery";
+
+/** پوشهٔ اختصاصی گالری صفحه اصلی — فقط برای حالت سازگاری (دادهٔ قدیمی قبل از انتخاب دستی) */
+export const HOME_GALLERY_FOLDER = "گالری";
+
+/** Coerce arbitrary stored JSON into an ordered unique URL list.
+ *  Returns null when the key was never saved (→ legacy folder fallback). */
+export function sanitizeHomeGalleryUrls(raw: unknown): string[] | null {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw)) return null;
+  const out: string[] = [];
+  for (const it of raw) {
+    if (typeof it !== "string") continue;
+    const url = it.trim();
+    if (!url || out.includes(url)) continue;
+    out.push(url);
+  }
+  return out.slice(0, 300);
+}
 
 /** Coerce arbitrary stored JSON into a complete hero config. */
 export function sanitizeHero(raw: unknown): HomeHeroConfig {

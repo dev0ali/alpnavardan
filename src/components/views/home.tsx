@@ -8,10 +8,12 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { SectionHeader, Stars, InitialsAvatar, GridSkeleton, CountUp } from "@/components/site/ui-bits";
 import { ProgramCard, PeakCard, ReportCard, ArticleCard } from "@/components/site/cards";
 import { HomeWeatherBand } from "@/components/site/home-weather";
+import { GalleryLightbox } from "@/components/site/gallery-lightbox";
 import { HERO_IMG } from "@/lib/images";
 import { DEFAULT_HOME_HERO, type HomeConfig, type HomeSectionKey } from "@/lib/home-config";
 import { cn } from "@/lib/utils";
-import type { Program, Peak, Report, Article, GalleryPhoto, Testimonial, SiteStats } from "@/lib/types";
+import { toFa } from "@/lib/fa";
+import type { Program, Peak, Report, Article, Testimonial, SiteStats } from "@/lib/types";
 import { Mountain, ShieldCheck, Compass, HeartHandshake, Quote, ChevronDown } from "lucide-react";
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -22,9 +24,6 @@ async function fetchJson<T>(url: string): Promise<T> {
 
 const PEAK_TABS = ["همه", "آسان", "متوسط", "دشوار", "فنی"] as const;
 
-/** پوشهٔ اختصاصی گالری صفحه اصلی — مدیریت تصاویر از پنل ← بخش «صفحه اصلی» */
-export const HOME_GALLERY_FOLDER = "گالری";
-
 const TEAM = [
   { name: "مهرداد کاظمی", role: "سرپرست فنی" },
   { name: "نگار احمدی", role: "مربی کوهنوردی" },
@@ -34,6 +33,8 @@ const TEAM = [
 
 export function HomeView() {
   const [peakTab, setPeakTab] = useState<string>("همه");
+  // لایت‌باکس گالری صفحه اصلی — ایندکس تصویر باز (null = بسته)
+  const [galleryOpen, setGalleryOpen] = useState<number | null>(null);
 
   const { data: stats } = useQuery({ queryKey: ["stats"], queryFn: () => fetchJson<SiteStats>("/api/stats") });
   const { data: programsData, isLoading: loadingPrograms } = useQuery({
@@ -49,11 +50,8 @@ export function HomeView() {
     queryKey: ["articles", "home"],
     queryFn: () => fetchJson<{ items: Article[] }>("/api/articles?limit=3"),
   });
-  // گالری صفحه اصلی — تصاویر پوشهٔ «گالری» از کتابخانه رسانه (مدیریت از پنل)
-  const { data: galleryData } = useQuery({
-    queryKey: ["gallery", "home"],
-    queryFn: () => fetchJson<{ items: GalleryPhoto[] }>(`/api/gallery?folder=${encodeURIComponent(HOME_GALLERY_FOLDER)}`),
-  });
+  // گالری صفحه اصلی — انتخاب مرتب از کتابخانه رسانه (مدیریت از پنل ← «صفحه اصلی»)؛
+  // تا ذخیرهٔ اولین انتخاب دستی، تازه‌ترین تصاویر پوشهٔ «گالری» نمایش داده می‌شود
   const { data: testimonialsData } = useQuery({
     queryKey: ["testimonials"],
     queryFn: () => fetchJson<{ items: Testimonial[] }>("/api/testimonials"),
@@ -66,7 +64,7 @@ export function HomeView() {
   const homeSections = homeCfg?.sections ?? [];
 
   const peaks = (peaksData?.items ?? []).filter((p) => peakTab === "همه" || p.difficulty === peakTab);
-  const galleryTiles = (galleryData?.items ?? []).slice(0, 6);
+  const galleryTiles = homeCfg?.gallery?.items ?? [];
 
   const statItems: { value: number; label: string }[] | null = stats
     ? [
@@ -163,16 +161,20 @@ export function HomeView() {
       </section>
     ),
 
-    /* ── گالری تصاویر — 6-tile grid, NO dead cell (audit #2) ── */
+    /* ── گالری تصاویر — 6-tile grid, NO dead cell (audit #2)؛
+          کلیک روی هر کاشی → GalleryLightbox (لایت‌باکس مشترک با «گالری عکس» مقالات) ── */
     gallery: () => (
       <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
         <SectionHeader title="گالری تصاویر" />
         <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[150px] md:auto-rows-[190px] gap-4">
           {galleryTiles.map((g, i) => (
-            <div
+            <button
               key={g.id}
+              type="button"
+              onClick={() => setGalleryOpen(i)}
+              aria-label={`نمایش تصویر ${g.title || toFa(i + 1)}`}
               className={cn(
-                "group relative rounded-xl overflow-hidden",
+                "group relative block w-full cursor-pointer rounded-xl overflow-hidden text-right",
                 i === 0 && "row-span-2",
                 i === 3 && "row-span-2",
                 i > 3 && "hidden md:block"
@@ -180,7 +182,7 @@ export function HomeView() {
             >
               <Image
                 src={g.url}
-                alt={g.title}
+                alt={g.alt || g.title}
                 fill
                 sizes="(max-width:768px) 50vw, 280px"
                 className="object-cover transition-transform duration-500 group-hover:scale-[1.07]"
@@ -189,9 +191,14 @@ export function HomeView() {
               <span className="absolute bottom-2.5 right-3 left-3 text-white text-[13px] font-medium opacity-0 group-hover:opacity-100 transition-opacity line-clamp-1">
                 {g.title}
               </span>
-            </div>
+            </button>
           ))}
         </div>
+        <GalleryLightbox
+          urls={galleryTiles.map((g) => g.url)}
+          open={galleryOpen}
+          onClose={() => setGalleryOpen(null)}
+        />
       </section>
     ),
 

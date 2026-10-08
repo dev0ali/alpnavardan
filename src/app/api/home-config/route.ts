@@ -6,14 +6,17 @@ import {
   sanitizeHero,
   sanitizeSections,
   type HomeConfig,
+  type HomeGalleryItem,
 } from "@/lib/home-config";
+import { resolveHomeGallery } from "@/lib/home-gallery-server";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/home-config — public homepage configuration (hero + section order).
- * Always merges over defaults; any DB failure silently falls back so the
- * homepage never breaks. no-store: the admin expects instant reflection.
+ * GET /api/home-config — public homepage configuration (hero + section order
+ * + home gallery). Always merges over defaults; any DB failure silently falls
+ * back so the homepage never breaks. no-store: the admin expects instant
+ * reflection.
  */
 export async function GET() {
   let hero: HomeConfig["hero"] = sanitizeHero(undefined);
@@ -35,5 +38,21 @@ export async function GET() {
   } catch (e) {
     console.error("[home-config] falling back to defaults:", e);
   }
-  return NextResponse.json({ hero, sections }, { headers: { "Cache-Control": "no-store" } });
+
+  // گالری صفحه اصلی — انتخاب دستی از کتابخانه رسانه (یا حالت سازگاری پوشهٔ «گالری»)
+  let gallery: HomeConfig["gallery"] = { curated: false, items: [] };
+  try {
+    const resolved = await resolveHomeGallery();
+    const items: HomeGalleryItem[] = resolved.entries.map((e) => ({
+      id: e.row?.id ?? e.url,
+      url: e.url,
+      title: e.row?.title ?? "",
+      alt: e.row?.alt ?? "",
+    }));
+    gallery = { curated: resolved.curated, items };
+  } catch (e) {
+    console.error("[home-config] gallery fallback:", e);
+  }
+
+  return NextResponse.json({ hero, sections, gallery }, { headers: { "Cache-Control": "no-store" } });
 }

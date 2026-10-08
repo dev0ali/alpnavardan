@@ -358,8 +358,8 @@ export function TrackView({
       <div className="flex flex-wrap gap-2 px-4 pb-3 md:px-5">
         {stats.map((s) => (
           <span key={s.label} className="inline-flex items-baseline gap-1.5 rounded-full bg-forest-tint px-3 py-1.5 text-[11.5px] text-forest-ink">
-            <span className="font-bold">{s.value}</span>
             <span className="opacity-75">{s.label}</span>
+            <span className="font-bold">{s.value}</span>
           </span>
         ))}
       </div>
