@@ -48,8 +48,10 @@ RUN LIST=$(node -e 'const fs=require("fs");const S=["-linux-x64-gnu","-linux-x64
  && echo "linux natives: $LIST" \
  && npm install --no-save $LIST
 
-# کل سورس + دیتابیس SQLite + تاریخچه گیت (.git)
+# کل سورس + تاریخچه گیت (‎.git) — دیتابیس واقعی با .dockerignore بیرون می‌ماند
+# و در زمان اجرا توسط docker-entrypoint.sh روی volume ساخته/همگام می‌شود.
 COPY . .
+RUN chmod +x docker-entrypoint.sh
 
 # کلاینت Prisma و بیلد پروداکشن (standalone)
 RUN npx prisma generate \
@@ -63,4 +65,6 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
+# قبل از بوت: ساخت/همگام‌سازی اسکیمای دیتابیس روی volume + seed نصب جدید
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["node", ".next/standalone/server.js"]

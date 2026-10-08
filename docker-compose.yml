@@ -7,12 +7,20 @@ services:
     build: .
     image: alpnavardan:latest
     container_name: alpnavardan
+    # متغیرهای محرمانه (AUTH_SECRET و ...) از .env خوانده می‌شوند — .env خودش
+    # هیچ‌وقت داخل ایمیج نیست (‎.dockerignore) و به گیت هم راه پیدا نمی‌کند.
+    env_file: .env
+    environment:
+      # مسیر مطلق داخل کانتینر — بر مقدار نسبیِ DATABASE_URL داخل .env اولویت دارد
+      DATABASE_URL: file:/app/db/custom.db
     ports:
       # اگر پورت ۳۰۰۰ ویندوز اشغال بود (مثلاً سرور dev روشن است)،
       # با پورت دیگری بالا بیاور:  WEB_PORT=3001 docker compose up -d
       - "${WEB_PORT:-3000}:3000"
     volumes:
-      # دیتابیس SQLite روی volume — با حذف و ساخت دوباره کانتینر، داده‌ها می‌مانند
+      # دیتابیس SQLite روی volume — با rebuild ایمیج و حذف/ساخت دوباره کانتینر،
+      # داده‌ها می‌مانند (فقط ‎down -v‎ آن را پاک می‌کند). دیتابیس داخل ایمیج نیست؛
+      # اسکیمای نصب جدید را docker-entrypoint.sh روی همین volume می‌سازد.
       - db-data:/app/db
       # کانفیگ گیت + توکن ذخیره‌شده گیت‌هاب بین ری‌استارت‌ها حفظ می‌شود
       - git-home:/root
