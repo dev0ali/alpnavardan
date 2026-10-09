@@ -489,16 +489,15 @@
   background-size: 400% 100%;
 }
 
-/* Multicol masonry that respects RTL (first column = rightmost) */
+/* Multicol masonry that respects RTL (first column = rightmost)
+   گالری داخل کانتینر متن (۷۲۰px) رندر می‌شود — سقف ۳ ستون تا کاشی‌ها در
+   دسکتاپ باریک و خوانا بمانند و لبه‌ها با متن یکی باشند. */
 .masonry-fa {
   column-gap: 1rem;
   columns: 2;
 }
 @media (min-width: 768px) {
   .masonry-fa { columns: 3; }
-}
-@media (min-width: 1024px) {
-  .masonry-fa { columns: 4; }
 }
 .masonry-fa > * {
   break-inside: avoid;

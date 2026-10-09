@@ -196,11 +196,9 @@ export function ReportDetailView({ slug }: { slug: string }) {
           className="text-right"
           plainClassName="space-y-5 text-[15.5px] leading-9 text-ink/90 text-right"
         />
-      </div>
 
-      {/* Masonry gallery */}
-      <div className="mx-auto max-w-[1100px] px-4 md:px-6 mt-12">
-        <h2 className="text-2xl text-forest-ink mb-5">تصاویر این صعود</h2>
+        {/* Masonry gallery — داخل کانتینر متن اصلی (۷۲۰px) با همان padding تا لبه‌ها در همهٔ بریک‌پوینت‌ها با متن هم‌تراز بماند */}
+        <h2 className="text-2xl text-forest-ink mt-12 mb-5">تصاویر این صعود</h2>
         <div className="masonry-fa">
           {r.images.map((url, i) => (
             <button
