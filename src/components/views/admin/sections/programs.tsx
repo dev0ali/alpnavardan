@@ -64,7 +64,7 @@ import type { FaqItem, GearGroup, GuideInfo, ItineraryDay, MealRow } from "@/lib
 
 const CATEGORIES = ["صعود قله", "اردوی آموزشی", "طبیعت‌گردی", "سفر چندروزه"] as const;
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
-const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته"] as const;
+const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته", "لغو شده"] as const;
 const DEPARTURE_TIMES = [
   "۰۴:۰۰",
   "۰۴:۳۰",

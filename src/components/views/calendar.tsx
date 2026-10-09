@@ -5,7 +5,7 @@ import { AppLink as Link } from "@/components/site/app-link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarDays, ChevronLeft, ChevronRight, Users, Mountain, ArrowLeft, MapPin, Tent, Flag, Undo2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Users, Mountain, ArrowLeft, MapPin, Tent, Flag, Undo2, CheckCircle2 } from "lucide-react";
 import { SectionHeaderlessHero } from "@/components/views/view-helpers";
 import { Countdown } from "@/components/site/countdown";
 import { DifficultyBadge } from "@/components/site/ui-bits";
@@ -23,6 +23,7 @@ import {
   todayJalali,
 } from "@/lib/fa";
 import { navigate } from "@/hooks/use-hash-route";
+import { isProgramCancelled, isProgramEnded } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import type { Program } from "@/lib/types";
 
@@ -65,12 +66,21 @@ const tripEndISO = (p: Program): string => {
 const CategoryIcon = ({ category, className }: { category: string; className?: string }) =>
   category.includes("طبیعت") ? <Tent className={className} /> : <Mountain className={className} />;
 
+/** برنامهٔ اجراشده: تاریخ اعزامش گذشته یا وضعیتش «پایان یافته» است → نشان «اتمام برنامه». */
+const isEndedProgram = (p: Program): boolean =>
+  isProgramEnded(p) || p.status === "پایان یافته";
+
 export function CalendarView() {
   const { data, isLoading } = useQuery({
     queryKey: ["programs", "calendar"],
     queryFn: () => fetch("/api/programs?pageSize=24").then((r) => r.json() as Promise<{ items: Program[] }>),
   });
-  const programs = useMemo(() => data?.items ?? [], [data]);
+  // برنامه‌های لغوشده هرگز وارد تقویم نمی‌شوند — اولویت لغو بر تاریخ، حتی اگر
+  // تاریخ اعزام فرا رسیده یا گذشته باشد.
+  const programs = useMemo(
+    () => (data?.items ?? []).filter((p) => !isProgramCancelled(p)),
+    [data],
+  );
 
   // Map: startISO → programs starting that day
   const byDate = useMemo(() => {
@@ -385,23 +395,33 @@ export function CalendarView() {
                             ))}
                           </div>
                           <div className="hidden sm:flex flex-col gap-1 mt-auto">
-                            {dayList.slice(0, 2).map((p) => (
-                              <a
-                                key={p.slug}
-                                href={`/programs/${p.slug}`}
-                                title={`${p.title} — ${p.status}`}
-                                className={cn(
-                                  "group flex items-center gap-1 rounded-md px-1.5 py-1 text-[10.5px] font-medium leading-tight transition-colors",
-                                  difficultyColor(p.difficulty).bg,
-                                  difficultyColor(p.difficulty).text,
-                                  p.status === "تکمیل ظرفیت" && "border border-dashed border-current/40",
-                                  hasPast ? "opacity-45" : "hover:brightness-95 hover:shadow-card"
-                                )}
-                              >
-                                <CategoryIcon category={p.category} className="size-3 shrink-0 opacity-80" />
-                                <span className="truncate">{p.peakName}</span>
-                              </a>
-                            ))}
+                            {dayList.slice(0, 2).map((p) => {
+                              const ended = isEndedProgram(p);
+                              return (
+                                <a
+                                  key={p.slug}
+                                  href={`/programs/${p.slug}`}
+                                  title={`${p.title} — ${ended ? "اتمام برنامه" : p.status}`}
+                                  className={cn(
+                                    "group flex items-center gap-1 rounded-md px-1.5 py-1 text-[10.5px] font-medium leading-tight transition-colors",
+                                    ended
+                                      ? "bg-ink/8 text-smoke border border-line"
+                                      : difficultyColor(p.difficulty).bg,
+                                    !ended && difficultyColor(p.difficulty).text,
+                                    !ended && p.status === "تکمیل ظرفیت" && "border border-dashed border-current/40",
+                                    hasPast ? "opacity-45" : "hover:brightness-95 hover:shadow-card"
+                                  )}
+                                >
+                                  {ended ? (
+                                    <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <CategoryIcon category={p.category} className="size-3 shrink-0 opacity-80" />
+                                  )}
+                                  <span className="truncate">{p.peakName}</span>
+                                  {ended && <span className="shrink-0 text-[9px] font-bold">اتمام برنامه</span>}
+                                </a>
+                              );
+                            })}
                             {dayList.length > 2 && (
                               <span className="text-[10px] text-smoke px-1">+{toFa(dayList.length - 2)} برنامه</span>
                             )}
@@ -431,6 +451,10 @@ export function CalendarView() {
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block size-2.5 rounded-full border border-dashed border-smoke" />
               تکمیل ظرفیت
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 aria-hidden="true" className="size-3.5 text-smoke" />
+              اتمام برنامه
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-sun/70" />
@@ -483,6 +507,7 @@ export function CalendarView() {
               {monthPrograms.map((p) => {
                 const d = faDateParts(p.startISO);
                 const past = d?.past ?? false;
+                const ended = past || isEndedProgram(p);
                 return (
                   <Link
                     key={p.slug}
@@ -495,7 +520,7 @@ export function CalendarView() {
                     <div className="relative w-20 h-14 rounded-lg overflow-hidden shrink-0">
                       <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-500 group-hover:scale-105" sizes="80px" />
                     </div>
-                    <div className="flex-1 min-w-[140px]">
+                    <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-[14.5px] leading-snug group-hover:text-forest-ink transition-colors line-clamp-1">
                         {p.title}
                       </h3>
@@ -512,10 +537,15 @@ export function CalendarView() {
                     </div>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
                       <DifficultyBadge difficulty={p.difficulty} />
-                      <span className="text-[13px] font-extrabold text-forest-ink tabular-fa">{faPrice(p.priceMember)}</span>
-                      <span className={cn("text-[11px] font-bold", past ? "text-smoke" : "text-ok")}>
-                        {p.status}
-                      </span>
+                      <span className="text-[13px] font-extrabold text-forest-ink tabular-fa whitespace-nowrap">{faPrice(p.priceMember)}</span>
+                      {ended ? (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-ink/8 border border-line px-1.5 py-0.5 text-[10px] font-bold text-smoke whitespace-nowrap">
+                          <CheckCircle2 className="size-2.5 shrink-0" aria-hidden="true" />
+                          اتمام برنامه
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold text-ok whitespace-nowrap">{p.status}</span>
+                      )}
                     </div>
                   </Link>
                 );

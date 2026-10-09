@@ -15,10 +15,12 @@ import {
   Pencil,
   Plus,
   TriangleAlert,
+  Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
@@ -46,6 +48,7 @@ import { MediaPicker } from "@/components/admin/media-picker";
 import { TrackLinkSelect } from "@/components/views/admin/sections/tracks";
 import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
+import { slugifyFa } from "@/lib/slug";
 import { looksLikeHtml } from "@/lib/sanitize";
 import { legacyToHtml } from "@/lib/legacy-content";
 
@@ -134,6 +137,39 @@ function toEditorContent(raw: string): string {
   }
 }
 
+/** تاریخ امروز به ISO محلی — برای «تاریخ ایجاد» گزارش جدید */
+function todayISO(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * مقدار پیشنهادی اسلاگ/عنوان گزارش بر اساس الگوی:
+ * «گزارش صعود به قله [نام قله] در تاریخ [تاریخ ایجاد گزارش]»
+ *
+ * نام قله به‌صورت خودکار از اطلاعات گزارش استخراج می‌شود: اول مطابقت با
+ * فهرست قله‌های سایت داخل «برنامه مرتبط»/عنوان، سپس الگوی متنی «قله …».
+ * تاریخ: گزارش جدید = امروز (تاریخ ایجاد)؛ گزارش موجود = تاریخ سفر ثبت‌شده
+ * (مدل Report ستون createdAt ندارد) و در نبود آن امروز.
+ */
+function suggestReportText(opts: {
+  programTitle: string;
+  title: string;
+  dateISO: string;
+  isNew: boolean;
+  peakNames: string[];
+}): string {
+  const src = `${opts.programTitle} ${opts.title}`.trim();
+  const peak =
+    opts.peakNames.find((n) => n && src.includes(n)) ??
+    /قله\s+([^\s،؛،—–\-()«»"'.:]+)/.exec(src)?.[1] ??
+    "";
+  const iso = opts.isNew || !opts.dateISO ? todayISO() : opts.dateISO;
+  const date = faDateParts(iso)?.yearLabel ?? "";
+  return `گزارش صعود به قله ${peak} در تاریخ ${date}`.replace(/\s+/g, " ").trim();
+}
+
 function toForm(r: ReportRow): ReportForm {
   return {
     id: r.id,
@@ -183,6 +219,11 @@ function ReportEditor({
   const [coverPicker, setCoverPicker] = useState(false);
   const [galleryPicker, setGalleryPicker] = useState(false);
   const authorLock = useAuthorFromSession();
+  // فهرست قله‌ها برای استخراج خودکار نام قله در اسلاگ پیشنهادی
+  const { data: peaksData } = useQuery({
+    queryKey: ["peaks", "admin-slug"],
+    queryFn: () => fetch("/api/peaks").then((r) => r.json() as Promise<{ items: { name: string }[] }>),
+  });
 
   const set = <K extends keyof ReportForm>(key: K, value: ReportForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -342,7 +383,50 @@ function ReportEditor({
           <SectionCard title="اطلاعات سفر" desc="مشخصات اصلی گزارش" icon={Newspaper}>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="عنوان گزارش" value={f.title} onChange={(v) => set("title", v)} placeholder="سه روز در دامنه سبلان" className="sm:col-span-2" />
-              <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="sabalan-three-days" hint="لاتین و بدون فاصله — یکتا" />
+              <Field label="اسلاگ (نشانی)" hint="فارسی یا لاتین، بدون فاصله — با دکمهٔ کنارش از اطلاعات گزارش (نام قله و تاریخ) تولید می‌شود">
+                <div className="flex gap-2">
+                  <Input
+                    value={f.slug}
+                    onChange={(e) => set("slug", e.target.value)}
+                    placeholder="گزارش-صعود-به-قله-دماوند"
+                    dir="auto"
+                    className="flex-1"
+                    aria-label="اسلاگ (نشانی)"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    title="تولید خودکار اسلاگ از اطلاعات گزارش (نام قله و تاریخ ایجاد)"
+                    aria-label="تولید خودکار اسلاگ"
+                    className="size-9 shrink-0"
+                    onClick={() => {
+                      if (!f.programTitle.trim() && !f.title.trim()) {
+                        toast.error("برای تولید اسلاگ، ابتدا «برنامه مرتبط» یا عنوان گزارش را پر کنید تا نام قله استخراج شود.");
+                        return;
+                      }
+                      const suggested = suggestReportText({
+                        programTitle: f.programTitle,
+                        title: f.title,
+                        dateISO: f.dateISO,
+                        isNew: !f.id,
+                        peakNames: (peaksData?.items ?? []).map((p) => p.name),
+                      });
+                      const slug = slugifyFa(suggested);
+                      if (!slug) {
+                        toast.error("اسلاگی تولید نشد — عنوان یا برنامه مرتبط را کامل کنید.");
+                        return;
+                      }
+                      set("slug", slug);
+                      // عنوان پیشنهادی پیش‌فرض — فقط وقتی عنوان خالی است
+                      if (!f.title.trim()) set("title", suggested);
+                      toast.success(`اسلاگ تولید شد: ${slug}`);
+                    }}
+                  >
+                    <Wand2 className="size-4" />
+                  </Button>
+                </div>
+              </Field>
               <SelectField label="نوع سفر" value={f.type} onChange={(v) => set("type", v)} options={TYPES} />
               <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
             </div>

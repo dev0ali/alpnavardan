@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
 import { isValidPhone, isValidEmail, normalizeDigits } from "@/lib/fa";
-import { isProgramEnded } from "@/lib/status";
+import { isProgramEnded, PROGRAM_CANCELLED } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,12 @@ export async function POST(req: NextRequest) {
   if (isProgramEnded(program)) {
     return NextResponse.json(
       { error: "مهلت ثبت‌نام این برنامه پایان یافته است." },
+      { status: 409 }
+    );
+  }
+  if (program.status === PROGRAM_CANCELLED) {
+    return NextResponse.json(
+      { error: "این برنامه لغو شده است و امکان ثبت‌نام وجود ندارد." },
       { status: 409 }
     );
   }

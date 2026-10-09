@@ -71,6 +71,7 @@ export const STATUS_COLORS: Record<string, string> = {
   "در حال اجرا": "bg-lake-tint text-lake",
   "به‌زودی": "bg-sand text-smoke",
   "پایان یافته": "bg-ink/8 text-smoke border border-line",
+  "لغو شده": "bg-bad-tint text-bad border border-bad/30",
 };
 
 export function statusColor(s: string) {

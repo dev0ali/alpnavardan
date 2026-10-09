@@ -72,6 +72,7 @@ import { MediaPicker } from "@/components/admin/media-picker";
 import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
 import { looksLikeHtml } from "@/lib/sanitize";
+import { slugifyFa } from "@/lib/slug";
 import { legacyToHtml } from "@/lib/legacy-content";
 import { PAGE_SEEDS } from "@/lib/static-pages";
 import { RESERVED_TOP_SLUGS, staticPageSlug, type SiteSettings } from "@/lib/site-settings";
@@ -167,6 +168,11 @@ function slugifyText(text: string): string {
     .slice(0, 60)
     .replace(/-+$/g, "");
 }
+
+/**
+ * اسلاگ مقاله — فارسی/لاتین بدون تبدیل فینگلیش (slugifyFa از @/lib/slug).
+ * تبدیل لاتین (slugifyText بالا) فقط ویژهٔ نشانی صفحات ایستا می‌ماند.
+ */
 
 function emptyForm(kind: string): ArticleForm {
   return {
@@ -577,14 +583,14 @@ function ArticleEditor({
           <SectionCard title="اطلاعات محتوا" desc="عنوان، نشانی و دسته‌بندی" icon={Newspaper}>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="عنوان" value={f.title} onChange={(v) => set("title", v)} placeholder="تجهیزات ضروری برای صعود زمستانی" className="sm:col-span-2" />
-              <Field label="اسلاگ (نشانی)" hint={f.isNew ? "لاتین و بدون فاصله — با دکمهٔ کنارش از عنوان تولید می‌شود" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."}>
+              <Field label="اسلاگ (نشانی)" hint={f.isNew ? "فارسی یا لاتین، بدون فاصله — با دکمهٔ کنارش از عنوان تولید می‌شود" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."}>
                 <div className="flex gap-2">
                   <Input
                     value={f.slug}
                     onChange={(e) => set("slug", e.target.value)}
-                    placeholder="winter-gear-guide"
-                    dir="ltr"
-                    className="flex-1 text-left"
+                    placeholder="راهنمای-کفش-کوهنوردی"
+                    dir="auto"
+                    className="flex-1"
                     aria-label="اسلاگ (نشانی)"
                   />
                   <Button
@@ -599,7 +605,7 @@ function ArticleEditor({
                         f.title.trim() ||
                         f.excerpt.trim() ||
                         f.content.replace(/<[^>]*>/g, " ").trim();
-                      const slug = slugifyText(source);
+                      const slug = slugifyFa(source);
                       if (!slug) {
                         toast.error("برای تولید اسلاگ، ابتدا عنوان یا چکیده را پر کنید.");
                         return;
