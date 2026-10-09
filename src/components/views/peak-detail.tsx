@@ -6,7 +6,7 @@ import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { navigate } from "@/hooks/use-hash-route";
 import { Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Droplets, Snowflake, Thermometer, Mountain, Layers, MapPin, CalendarCheck2, Compass, Camera, Images, ArrowLeft, Gauge, Route, Sunrise, Sunset, TriangleAlert, BadgeCheck, Map, Navigation } from "lucide-react";
-import { Breadcrumb, DifficultyBadge, StatusBadge, EmptyState, GridSkeleton } from "@/components/site/ui-bits";
+import { Breadcrumb, EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { ProgramCard } from "@/components/site/cards";
 import { ElevationChart } from "@/components/site/elevation-chart";
 import { Lightbox } from "@/components/site/lightbox";
@@ -302,11 +302,7 @@ export function PeakDetailView({ slug }: { slug: string }) {
               { label: peak.name },
             ]}
           />
-          <div className="flex items-center gap-2 mt-4 flex-wrap">
-            <DifficultyBadge difficulty={peak.difficulty} className="shadow-sm" />
-            <StatusBadge status={peak.status} className="shadow-sm" />
-          </div>
-          <div className="flex items-end justify-between gap-4 flex-wrap mt-2">
+          <div className="flex items-end justify-between gap-4 flex-wrap mt-5">
             <h1 className="font-display text-white text-[40px] md:text-[56px] leading-tight">{peak.name}</h1>
             <span className="inline-flex items-center gap-2 rounded-full bg-white/12 backdrop-blur border border-white/25 px-4 py-2 text-white font-bold" dir="ltr">
               <Mountain className="size-5 text-sun" />
@@ -487,9 +483,7 @@ export function PeakDetailView({ slug }: { slug: string }) {
                   ["ارتفاع", `${faNumber(peak.height)} متر`],
                   ["رده کوهستان", peak.range],
                   ["استان", peak.province],
-                  ["درجه سختی", peak.difficulty],
                   ["بهترین فصل", peak.bestSeason],
-                  ["وضعیت برنامه", peak.status],
                 ].map(([k, v]) => (
                   <div key={k} className="flex items-center justify-between gap-3 pb-3 border-b border-line last:border-0 last:pb-0">
                     <dt className="text-smoke shrink-0">{k}</dt>

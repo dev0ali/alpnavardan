@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Minus, Crosshair } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toFa, faNumber, difficultyColor } from "@/lib/fa";
+import { toFa, faNumber } from "@/lib/fa";
 import { IRAN_VIEWBOX, IRAN_PROVINCES, projectLatLng } from "@/components/site/iran-admin1";
 import { AppLink } from "@/components/site/app-link";
 import type { Peak } from "@/lib/types";
@@ -258,35 +258,17 @@ export function IranMap({ peaks }: { peaks: Peak[] }) {
   const labelStroke = labelUnits * 0.18;
 
   /**
-   * رنگ نشان = درجه سختی (آسان سبز · متوسط کهربایی · دشوار نارنجی · فنی سرخ).
-   * خاکستری فقط برای پیش‌نویس — قله‌های ثبت‌شده از ادمین («منتشرشده») هم رنگ
-   * درجه سختی خودشان را می‌گیرند (رفع باگ وضعیت قدیمی «برنامه فعال دارد»).
+   * رنگ نشان = رنگ ثابت برند — درجه سختی از قله حذف شد (سختی فقط ویژهٔ برنامه است).
+   * خاکستری فقط برای پیش‌نویس می‌ماند.
    */
   const pinColor = (p: Peak) => {
     if (p.status === "پیش‌نویس") return "#9A978C";
-    if (p.difficulty === "آسان") return "#27AE60";
-    if (p.difficulty === "متوسط") return "#E8A838";
-    if (p.difficulty === "دشوار") return "#E67E22";
-    return "#C0392B";
+    return "#1e3a63";
   };
 
   return (
     <div className="rounded-2xl border border-line bg-card p-4 md:p-6">
       <div className="flex items-center justify-between flex-wrap gap-3 mb-2">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-smoke">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-ok" /> آسان
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-sun" /> متوسط
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-warn" /> دشوار
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-bad" /> فنی
-          </span>
-        </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-smoke tabular-fa" dir="ltr">×{toFa(zoomPct)}٪</span>
           <div className="flex items-center rounded-lg border border-line overflow-hidden bg-background/60">
@@ -378,7 +360,7 @@ export function IranMap({ peaks }: { peaks: Peak[] }) {
                     <animate attributeName="r" values="2.2;4;2.2" dur="2.6s" repeatCount="indefinite" />
                     <animate attributeName="opacity" values="0.3;0.04;0.3" dur="2.6s" repeatCount="indefinite" />
                   </circle>
-                  {/* نشان کوه کوچک — مثلث با کلاهک برفی، به رنگ درجه سختی */}
+                  {/* نشان کوه کوچک — مثلث با کلاهک برفی، به رنگ ثابت برند */}
                   <g className="peak-pin-glyph">
                     <path d="M-1.7 1.7 L0 -2.1 L1.7 1.7 Z" fill={color} stroke="var(--card)" strokeWidth="0.55" strokeLinejoin="round" />
                     <path d="M-0.34 -1.33 L0 -2.1 L0.34 -1.33 L0.15 -1.02 L0 -1.24 L-0.15 -1.02 Z" fill="#fff" opacity="0.92" />
@@ -459,7 +441,6 @@ export function PeakTable({ peaks }: { peaks: Peak[] }) {
               <th className="py-3.5 px-4 font-bold">نام قله</th>
               <th className="py-3.5 px-4 font-bold">ارتفاع (متر)</th>
               <th className="py-3.5 px-4 font-bold">استان</th>
-              <th className="py-3.5 px-4 font-bold">درجه سختی</th>
               <th className="py-3.5 px-4 font-bold">بهترین فصل</th>
               <th className="py-3.5 px-4 font-bold">عملیات</th>
             </tr>
@@ -470,11 +451,6 @@ export function PeakTable({ peaks }: { peaks: Peak[] }) {
                 <td className="py-3.5 px-4 font-bold text-ink">{p.name}</td>
                 <td className="py-3.5 px-4 tabular-fa text-forest-ink font-bold">{faNumber(p.height)}</td>
                 <td className="py-3.5 px-4 text-smoke">{p.province}</td>
-                <td className="py-3.5 px-4">
-                  <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold", difficultyColor(p.difficulty).bg, difficultyColor(p.difficulty).text)}>
-                    {p.difficulty}
-                  </span>
-                </td>
                 <td className="py-3.5 px-4 text-smoke">{p.bestSeason}</td>
                 <td className="py-3.5 px-4">
                   <AppLink

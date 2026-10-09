@@ -70,7 +70,6 @@ interface PeakForm {
   province: string;
   range: string;
   difficulty: string;
-  customDifficulty: string;
   status: string;
   bestSeason: string;
   image: string;
@@ -84,7 +83,6 @@ interface PeakForm {
   programsCount: number;
 }
 
-const DIFFICULTY_OPTIONS = ["آسان", "متوسط", "دشوار", "فنی"] as const;
 const STATUS_OPTIONS = ["منتشرشده", "پیش‌نویس"] as const;
 
 /** تب‌های ادیتور قله — هم‌الگو با ادیتور برنامه‌ها/گزارش‌ها/مقالات (B9) */
@@ -117,7 +115,6 @@ const emptyForm = (): PeakForm => ({
   province: "",
   range: "",
   difficulty: "متوسط",
-  customDifficulty: "",
   status: "منتشرشده",
   bestSeason: "",
   image: "",
@@ -137,12 +134,9 @@ const formOf = (p: PeakRow): PeakForm => ({
   height: p.height,
   province: p.province,
   range: p.range,
-  difficulty: DIFFICULTY_OPTIONS.includes(p.difficulty as (typeof DIFFICULTY_OPTIONS)[number])
-    ? p.difficulty
-    : "متوسط",
-  customDifficulty: DIFFICULTY_OPTIONS.includes(p.difficulty as (typeof DIFFICULTY_OPTIONS)[number])
-    ? ""
-    : p.difficulty,
+  /* درجه سختی از پنل قله حذف شد (سختی ویژهٔ برنامه‌هاست) — مقدار قدیمی
+     دیتابیس فقط برای حفظ دادهٔ موجود به‌صورت دست‌نخورده فرستاده می‌شود. */
+  difficulty: p.difficulty || "متوسط",
   status: STATUS_OPTIONS.includes(p.status as (typeof STATUS_OPTIONS)[number]) ? p.status : "منتشرشده",
   bestSeason: p.bestSeason,
   image: p.image,
@@ -348,7 +342,7 @@ function PeakEditor({
       height: f.height,
       province: f.province.trim(),
       range: f.range.trim(),
-      difficulty: f.customDifficulty.trim() || f.difficulty,
+      difficulty: f.difficulty,
       status: f.status,
       bestSeason: f.bestSeason.trim(),
       image: f.image,
@@ -487,19 +481,6 @@ function PeakEditor({
           <NumField label="ارتفاع (متر)" value={f.height} onChange={(v) => set("height", v)} hint="مثلاً ۵۶۱۰ — عدد مثبت الزامی است." />
           <TextField label="استان" value={f.province} onChange={(v) => set("province", v)} placeholder="مثلاً مازندران" />
           <TextField label="رشته‌کوه" value={f.range} onChange={(v) => set("range", v)} placeholder="مثلاً البرز مرکزی" />
-          <SelectField
-            label="درجه سختی"
-            value={f.difficulty}
-            onChange={(v) => set("difficulty", v)}
-            options={DIFFICULTY_OPTIONS}
-          />
-          <TextField
-            label="درجه سفارشی (اختیاری)"
-            value={f.customDifficulty}
-            onChange={(v) => set("customDifficulty", v)}
-            placeholder="مثلاً نیمه‌فنی"
-            hint="اگر پر شود، جایگزین درجه انتخابی بالا می‌شود."
-          />
           <TextField label="بهترین فصل صعود" value={f.bestSeason} onChange={(v) => set("bestSeason", v)} placeholder="مثلاً تیر تا شهریور" />
           <SelectField
             label="وضعیت"
@@ -665,7 +646,7 @@ export function PeaksSection() {
                   ) : null}
                 </p>
                 <p className="truncate text-xs text-smoke">
-                  {p.range ? `${p.range} · ` : ""}استان {p.province || "—"} · درجه {p.difficulty}
+                  {p.range ? `${p.range} · ` : ""}استان {p.province || "—"}
                 </p>
               </div>
               <span className="shrink-0 rounded-lg bg-forest-tint px-2.5 py-1 text-xs font-extrabold text-forest-ink" title="ارتفاع">

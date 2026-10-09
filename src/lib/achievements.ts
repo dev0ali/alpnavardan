@@ -16,13 +16,12 @@ export interface Achievement {
 
 /**
  * دستاوردها — club badges derived from real user actions across the site
- * (wishlist hearts, compare picks, gear checklists, bookings, membership).
+ * (wishlist hearts, gear checklists, bookings, membership).
  */
 export const ACHIEVEMENTS: Achievement[] = [
   { id: "member", title: "عضو گروه", description: "به خانوادهٔ آلپ نوردان تهران بپیوندید", tier: "bronze", goal: 1 },
   { id: "wishlist-1", title: "کاشف رؤیاها", description: "اولین برنامه را به علاقه‌مندی‌ها بیفزایید", tier: "bronze", goal: 1 },
   { id: "wishlist-3", title: "عاشق قله‌ها", description: "سه برنامه را نشان ستاره‌دار کنید", tier: "silver", goal: 3 },
-  { id: "compare-2", title: "تحلیل‌گر مسیر", description: "دو برنامه را کنار هم بسنجید", tier: "silver", goal: 2 },
   { id: "articles-3", title: "کتاب‌خوان قله‌ها", description: "سه مقالهٔ آموزشی را مطالعه کنید", tier: "bronze", goal: 3 },
   { id: "reports-2", title: "راوی ارتفاعات", description: "دو گزارش سفر کوهنوردان را بخوانید", tier: "silver", goal: 2 },
   { id: "gear-full", title: "چمدان‌بند ماهر", description: "چک‌لیست تجهیزات یک برنامه را کامل علامت بزنید", tier: "gold", goal: 1 },
@@ -58,7 +57,6 @@ export const GEAR_FULL_ITEMS = 10;
 export interface AchievementSources {
   userSignedIn: boolean;
   wishlistCount: number;
-  compareCount: number;
   gearFull: boolean;
   bookingsCount: number;
   reportsRead: number;
@@ -77,7 +75,6 @@ export function achievementProgress(src: AchievementSources, celebrated: string[
     member: src.userSignedIn ? 1 : 0,
     "wishlist-1": src.wishlistCount,
     "wishlist-3": src.wishlistCount,
-    "compare-2": src.compareCount,
     "articles-3": src.articlesRead,
     "reports-2": src.reportsRead,
     "gear-full": src.gearFull ? 1 : 0,

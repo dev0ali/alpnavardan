@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BadgeCheck, Clock3, FileCheck2, FileBadge, RefreshCcw, LogIn, CalendarDays, Mountain, Trophy, Sprout, Award, Crown, QrCode, Medal, Heart, Scale, Backpack, Footprints, UserRound, CalendarX2, Ban, BookOpen, ScrollText, Phone, Tag } from "lucide-react";
+import { BadgeCheck, Clock3, FileCheck2, FileBadge, RefreshCcw, LogIn, CalendarDays, Mountain, Trophy, Sprout, Award, Crown, QrCode, Medal, Heart, Backpack, Footprints, UserRound, CalendarX2, Ban, BookOpen, ScrollText, Phone, Tag } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ import { SummitCertificateDialog, CertificateDocument, type CertBooking } from "
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useWishlist } from "@/lib/wishlist";
-import { useCompare } from "@/lib/compare";
 import { useGear } from "@/lib/gear";
 import { useReading } from "@/lib/reading";
 import { useUnlocked, achievementProgress, GEAR_FULL_ITEMS } from "@/lib/achievements";
@@ -88,7 +87,6 @@ const ACH_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   member: UserRound,
   "wishlist-1": Heart,
   "wishlist-3": Heart,
-  "compare-2": Scale,
   "articles-3": BookOpen,
   "reports-2": ScrollText,
   "gear-full": Backpack,
@@ -111,7 +109,6 @@ const TIER_CHIP: Record<string, string> = {
 function AchievementsBoard({ bookingsCount }: { bookingsCount: number }) {
   const userSignedIn = !!useUi((s) => s.user);
   const wishlistCount = useWishlist((s) => s.slugs).length;
-  const compareCount = useCompare((s) => s.slugs).length;
   const gearDone = useGear((s) => s.done);
   // primitive selectors only — object-allocating selectors break useSyncExternalStore
   const reportsRead = useReading((s) => s.reports.length);
@@ -122,7 +119,6 @@ function AchievementsBoard({ bookingsCount }: { bookingsCount: number }) {
     {
       userSignedIn,
       wishlistCount,
-      compareCount,
       gearFull,
       bookingsCount,
       reportsRead,

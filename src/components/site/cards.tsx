@@ -2,12 +2,10 @@
 
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
-import { toast } from "sonner";
-import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Scale, Flower2, Sun, Wind, Snowflake } from "lucide-react";
+import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Flower2, Sun, Wind, Snowflake } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { faNumber, faPrice, toFa, isoToJalali, seasonOfJalaliMonth, type FaSeasonTone } from "@/lib/fa";
 import { useWishlist } from "@/lib/wishlist";
-import { useCompare, MAX_COMPARE } from "@/lib/compare";
 import { PEAK_FALLBACK_IMAGE } from "@/lib/images";
 import { DifficultyBadge, StatusBadge, Stars } from "./ui-bits";
 import type { Program, Peak, Article, Report } from "@/lib/types";
@@ -34,38 +32,6 @@ export function WishlistButton({ slug, className }: { slug: string; className?: 
       )}
     >
       <Heart className={cn("size-4.5", active && "fill-white")} />
-    </button>
-  );
-}
-
-/* ── مقایسه — compare toggle (over the image, bottom-right) ── */
-export function CompareButton({ slug, className }: { slug: string; className?: string }) {
-  const { slugs, toggle } = useCompare();
-  const active = slugs.includes(slug);
-  return (
-    <button
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const result = toggle(slug);
-        if (result === "full") {
-          toast.info(`حداکثر ${toFa(MAX_COMPARE)} برنامه را هم‌زمان می‌توان مقایسه کرد.`);
-        } else if (result === "added") {
-          toast.success("به فهرست مقایسه افزوده شد.");
-        }
-      }}
-      aria-label={active ? "حذف از مقایسه" : "افزودن به مقایسه"}
-      aria-pressed={active}
-      title={active ? "حذف از مقایسه" : "مقایسهٔ برنامه‌ها"}
-      className={cn(
-        "absolute bottom-2.5 right-2.5 z-10 size-9 rounded-full grid place-items-center backdrop-blur transition-all",
-        active
-          ? "bg-forest text-white shadow-card-hover"
-          : "bg-white/85 text-[#1a1a1a]/70 hover:bg-white hover:text-[#1e3a63] shadow-card", // fixed ink — plate stays white in dark mode
-        className
-      )}
-    >
-      <Scale className="size-4.5" />
     </button>
   );
 }
@@ -114,7 +80,6 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
         </div>
         <StatusBadge status={program.status} className="absolute top-2.5 right-2.5 shadow-sm" />
         {!sm && <WishlistButton slug={program.slug} />}
-        {!sm && <CompareButton slug={program.slug} />}
       </Link>
 
       <div className={cn("flex flex-col flex-1", sm ? "p-3.5" : "p-5")}>
@@ -195,17 +160,6 @@ export function PeakCard({ peak }: { peak: Peak }) {
           sizes="(max-width:768px) 100vw, 300px"
           className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
         />
-        <div className="absolute top-2.5 left-2.5">
-          <DifficultyBadge difficulty={peak.difficulty} className="shadow-sm" />
-        </div>
-        <span
-          className={cn(
-            "absolute top-2.5 right-2.5 rounded-full px-2.5 py-0.5 text-xs font-bold shadow-sm",
-            peak.status === "برنامه فعال دارد" ? "bg-ok-tint text-ok" : "bg-white/85 text-[#6b6b66]" // fixed smoke — plate stays white in dark mode
-          )}
-        >
-          {peak.status}
-        </span>
       </Link>
       <div className="p-5">
         <div className="flex items-start justify-between gap-2">

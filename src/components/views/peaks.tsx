@@ -110,16 +110,12 @@ function WeatherStrip({ peaks }: { peaks: Peak[] }) {
   );
 }
 
-const DIFFS = ["همه", "آسان", "متوسط", "دشوار", "فنی"];
-
 export function PeaksView() {
   const [q, setQ] = useState("");
-  const [diff, setDiff] = useState("همه");
   const [view, setView] = useState<"grid" | "table">("grid");
 
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
-  if (diff !== "همه") params.set("difficulty", diff);
 
   const { data, isLoading } = useQuery({
     queryKey: ["peaks", params.toString()],
@@ -148,20 +144,6 @@ export function PeaksView() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex gap-1 bg-card rounded-xl border border-line p-1">
-              {DIFFS.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setDiff(d)}
-                  className={cn(
-                    "h-9 rounded-lg px-3 text-[13px] font-medium transition-colors",
-                    diff === d ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
-                  )}
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
             <div className="flex rounded-xl border border-line bg-card p-1" role="group" aria-label="نوع نمایش">
               <button
                 onClick={() => setView("grid")}
@@ -197,12 +179,9 @@ export function PeaksView() {
         ) : peaks.length === 0 ? (
           <EmptyState
             title="قله‌ای یافت نشد"
-            text="نام دیگری را جستجو کنید یا فیلتر درجه سختی را تغییر دهید."
-            actionLabel="حذف فیلترها"
-            onAction={() => {
-              setQ("");
-              setDiff("همه");
-            }}
+            text="نام دیگری را جستجو کنید."
+            actionLabel="پاک کردن جستجو"
+            onAction={() => setQ("")}
           />
         ) : view === "grid" ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

@@ -6,7 +6,6 @@ import { useHashRoute } from "@/hooks/use-hash-route";
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { ScrollFab, ReadingProgress } from "@/components/site/scroll-ui";
-import { CompareBar } from "@/components/site/compare-bar";
 import { AuthPromptMenu } from "@/components/site/auth-prompt";
 import { HomeView } from "@/components/views/home";
 import { ProgramsListView } from "@/components/views/programs-list";
@@ -20,7 +19,6 @@ import { ArticlesListView, ArticleDetailView } from "@/components/views/articles
 import { MembershipView } from "@/components/views/membership";
 import { ProfileView } from "@/components/views/profile";
 import { FavoritesView } from "@/components/views/favorites";
-import { CompareView } from "@/components/views/compare";
 import { AboutView, ContactView } from "@/components/views/about-contact";
 import { TermsView, PrivacyView } from "@/components/views/terms-privacy";
 import { NotFoundView } from "@/components/views/view-helpers";
@@ -114,9 +112,6 @@ export default function Page() {
     case "favorites":
       view = <FavoritesView />;
       break;
-    case "compare":
-      view = <CompareView />;
-      break;
     case "about":
     case aboutSlug:
       view = <AboutView />;
@@ -161,7 +156,6 @@ export default function Page() {
       </main>
       <SiteFooter />
       <ScrollFab />
-      <CompareBar />
       <AuthPromptMenu />
     </>
   );

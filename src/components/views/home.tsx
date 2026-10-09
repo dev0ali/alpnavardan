@@ -22,8 +22,6 @@ async function fetchJson<T>(url: string): Promise<T> {
   return res.json();
 }
 
-const PEAK_TABS = ["همه", "آسان", "متوسط", "دشوار", "فنی"] as const;
-
 const TEAM = [
   { name: "مهرداد کاظمی", role: "سرپرست فنی" },
   { name: "نگار احمدی", role: "مربی کوهنوردی" },
@@ -32,7 +30,6 @@ const TEAM = [
 ];
 
 export function HomeView() {
-  const [peakTab, setPeakTab] = useState<string>("همه");
   // لایت‌باکس گالری صفحه اصلی — ایندکس تصویر باز (null = بسته)
   const [galleryOpen, setGalleryOpen] = useState<number | null>(null);
 
@@ -63,7 +60,7 @@ export function HomeView() {
   const hero = { ...DEFAULT_HOME_HERO, ...(homeCfg?.hero ?? {}) };
   const homeSections = homeCfg?.sections ?? [];
 
-  const peaks = (peaksData?.items ?? []).filter((p) => peakTab === "همه" || p.difficulty === peakTab);
+  const peaks = peaksData?.items ?? [];
   const galleryTiles = homeCfg?.gallery?.items ?? [];
 
   const statItems: { value: number; label: string }[] | null = stats
@@ -101,30 +98,13 @@ export function HomeView() {
     peaks: () => (
       <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
         <SectionHeader title="قله‌های قابل صعود" linkHref="/peaks" />
-        <div className="flex gap-1 border-b border-line mb-6 overflow-x-auto no-scrollbar" role="tablist" aria-label="فیلتر درجه سختی قله‌ها">
-          {PEAK_TABS.map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={peakTab === t}
-              onClick={() => setPeakTab(t)}
-              className={cn(
-                "relative px-4 py-2.5 text-[15px] font-medium whitespace-nowrap transition-colors",
-                peakTab === t ? "text-forest-ink font-bold" : "text-smoke hover:text-ink"
-              )}
-            >
-              {t}
-              {peakTab === t && <span className="absolute bottom-0 right-2 left-2 h-[3px] rounded-full bg-forest" />}
-            </button>
-          ))}
-        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {peaks.slice(0, 4).map((p) => (
             <PeakCard key={p.id} peak={p} />
           ))}
         </div>
         {peaks.length === 0 && (
-          <p className="text-center text-smoke py-10">قله‌ای با این درجه سختی در فهرست نیست.</p>
+          <p className="text-center text-smoke py-10">قله‌ای در فهرست نیست.</p>
         )}
       </section>
     ),

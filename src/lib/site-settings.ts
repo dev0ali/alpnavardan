@@ -89,7 +89,6 @@ export const RESERVED_TOP_SLUGS = [
   "membership",
   "profile",
   "favorites",
-  "compare",
   "contact",
   "admin",
   "cgpanel",
