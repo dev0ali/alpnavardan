@@ -16,7 +16,7 @@ if errorlevel 1 (
 )
 
 if not exist "node_modules" (
-    echo [1/2] Installing dependencies ...
+    echo [1/3] Installing dependencies ...
     call npm install
     if errorlevel 1 (
         echo [ERROR] npm install failed.
@@ -24,14 +24,14 @@ if not exist "node_modules" (
         exit /b 1
     )
 ) else (
-    echo [1/2] Dependencies already installed.
+    echo [1/3] Dependencies already installed.
 )
 
 if not exist "node_modules\.prisma\client" (
-    echo [2/2] Generating Prisma client ...
+    echo [2/3] Generating Prisma client ...
     call npx prisma generate
 ) else (
-    echo [2/2] Prisma client ready.
+    echo [2/3] Prisma client ready.
 )
 
 rem ── Security pre-flight: required environment secrets ──────────────────────
@@ -42,7 +42,7 @@ set "ENVFILE=.env"
 if not exist "%ENVFILE%" (
     echo [ERROR] .env file not found!
     echo         Copy .env.example to .env and fill in the real values:
-    echo           DATABASE_URL=file:./db/custom.db
+    echo           DATABASE_URL=file:../db/custom.db
     echo           ADMIN_PASSWORD=^<initial admin password - used only on first creation^>
     echo           AUTH_SECRET=^<independent random secret, e.g. openssl rand -base64 48^>
     echo           ADMIN_EMAIL=^<admin account email^>
@@ -62,6 +62,29 @@ if not defined HAS_AUTH_SECRET (
     exit /b 1
 )
 echo [OK] Environment secrets found in .env ^(values are never printed^).
+echo.
+
+rem ── Database initialization (fresh clones: db/*.db is gitignored) ──────────
+rem A fresh clone has no db\custom.db. Create the schema (prisma db push)
+rem and seed initial content — same lifecycle as docker-entrypoint.sh.
+if not exist "db" mkdir "db"
+if not exist "db\custom.db" (
+    echo [3/3] Fresh install: creating database schema ...
+    call npx prisma db push --skip-generate
+    if errorlevel 1 (
+        echo [ERROR] prisma db push failed - cannot create the database schema.
+        pause
+        exit /b 1
+    )
+    echo       Seeding initial content ...
+    call node --experimental-strip-types prisma\seed.ts
+    if errorlevel 1 (
+        echo [WARN] Seed failed - the site starts with an empty database.
+        echo        Content can be added later from the admin panel.
+    )
+) else (
+    echo [3/3] Database found - schema untouched.
+)
 echo.
 
 echo.
