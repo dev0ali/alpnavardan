@@ -259,7 +259,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-[300px] p-0 bg-cream">
-              <SheetHeader className="border-b border-line p-5 text-right">
+              <SheetHeader className="shrink-0 border-b border-line p-5 text-right">
                 <SheetTitle asChild>
                   <div className="flex items-center gap-2.5">
                     <BrandLogo logo={settings.logo} className="h-9 w-9" />
@@ -269,7 +269,12 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                   </div>
                 </SheetTitle>
               </SheetHeader>
-              <nav aria-label="منوی موبایل" className="flex flex-col p-4 gap-1">
+              {/* overscroll-contain + overflow-y-auto: در صفحه‌های کوتاه منو اسکرول می‌شود
+                  و اسکرولِ پشتِ درایور (body، که Radix قفل کرده) به آن نشت نمی‌کند */}
+              <nav
+                aria-label="منوی موبایل"
+                className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain p-4"
+              >
                 {NAV.map((item) => (
                   <Link
                     key={item.href}
