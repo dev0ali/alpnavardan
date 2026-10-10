@@ -16,7 +16,7 @@ const SPEC: FieldSpec = {
   difficulty: "string",
   durationLabel: "string",
   content: "string",
-  stats: "json", // {distance, altitude, duration, gain}
+  stats: "json", // {startTime, summitTime, returnTime, distance, startAltitude, altitude}
   images: "json", // string[]
   type: "string",
   trackSlug: "string",
@@ -24,7 +24,7 @@ const SPEC: FieldSpec = {
 
 const transformOut = (row: Record<string, unknown>) => ({
   ...row,
-  stats: parseJson(row.stats, { distance: "", altitude: "", duration: "", gain: "" }),
+  stats: parseJson(row.stats, { startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" }),
   images: parseJson(row.images, [] as unknown[]),
 });
 
@@ -46,7 +46,7 @@ const handlers = crudHandlers({
     difficulty: "متوسط",
     durationLabel: "",
     content: "",
-    stats: JSON.stringify({ distance: "", altitude: "", duration: "", gain: "" }),
+    stats: JSON.stringify({ startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" }),
     images: "[]",
   },
   transformOut,

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
-import { Heart, Footprints, Mountain, Timer, TrendingUp, Send, Loader2 } from "lucide-react";
+import { Heart, Footprints, Mountain, MountainSnow, Clock, Undo2, TrendingUp, Send, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -217,18 +217,20 @@ export function ReportDetailView({ slug }: { slug: string }) {
       {/* مسیر ثبت‌شده گزارش — Track واقعی GPX/KML مرتبط با این گزارش */}
       {r.trackSlug ? <ReportRealTrack trackSlug={r.trackSlug} /> : null}
 
-      {/* Route stats */}
+      {/* Route stats — آمار صعود */}
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {[
-            { Icon: Footprints, label: "مسافت", v: r.stats.distance },
-            { Icon: Mountain, label: "ارتفاع قله", v: r.stats.altitude },
-            { Icon: Timer, label: "مدت صعود", v: r.stats.duration },
-            { Icon: TrendingUp, label: "اختلاف ارتفاع", v: r.stats.gain },
+            { Icon: Clock, label: "زمان حرکت از مبدا", v: r.stats.startTime },
+            { Icon: Mountain, label: "زمان رسیدن به قله", v: r.stats.summitTime },
+            { Icon: Undo2, label: "زمان رسیدن به مبدا", v: r.stats.returnTime },
+            { Icon: Footprints, label: "مجموع پیمایش رفت و برگشت", v: r.stats.distance },
+            { Icon: TrendingUp, label: "ارتفاع نقطه شروع", v: r.stats.startAltitude },
+            { Icon: MountainSnow, label: "ارتفاع قله", v: r.stats.altitude },
           ].map(({ Icon, label, v }) => (
             <div key={label} className="bg-card rounded-2xl border border-line shadow-card p-5 text-center">
               <Icon className="size-6 text-forest-ink mx-auto" />
-              <div className="font-display text-2xl text-forest-ink mt-2 pt-1">{v}</div>
+              <div className="font-display text-2xl text-forest-ink mt-2 pt-1">{v || "—"}</div>
               <div className="text-sm text-smoke mt-1">{label}</div>
             </div>
           ))}

@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CategoryManagerButton, type ManagedCategoryRow } from "@/components/admin/categories-admin";
+import { SHARED_CATEGORY_DEFAULTS } from "@/lib/category-registry";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -52,15 +54,31 @@ import { slugifyFa } from "@/lib/slug";
 import { looksLikeHtml } from "@/lib/sanitize";
 import { legacyToHtml } from "@/lib/legacy-content";
 
-const TYPES = ["کوهنوردی", "طبیعت‌گردی"] as const;
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
 
 interface ReportStats {
+  /** زمان حرکت از مبدا */
+  startTime: string;
+  /** زمان رسیدن به قله */
+  summitTime: string;
+  /** زمان رسیدن به مبدا */
+  returnTime: string;
+  /** مجموع پیمایش رفت و برگشت */
   distance: string;
+  /** ارتفاع نقطه شروع */
+  startAltitude: string;
+  /** ارتفاع قله */
   altitude: string;
-  duration: string;
-  gain: string;
 }
+
+const EMPTY_STATS: ReportStats = {
+  startTime: "",
+  summitTime: "",
+  returnTime: "",
+  distance: "",
+  startAltitude: "",
+  altitude: "",
+};
 
 interface ReportRow {
   id: string;
@@ -116,7 +134,7 @@ function emptyForm(): ReportForm {
     difficulty: "متوسط",
     durationLabel: "",
     content: "",
-    stats: { distance: "", altitude: "", duration: "", gain: "" },
+    stats: { startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" },
     images: [],
     type: "کوهنوردی",
     trackSlug: "",
@@ -185,10 +203,12 @@ function toForm(r: ReportRow): ReportForm {
     durationLabel: r.durationLabel,
     content: toEditorContent(r.content),
     stats: {
+      startTime: r.stats?.startTime ?? "",
+      summitTime: r.stats?.summitTime ?? "",
+      returnTime: r.stats?.returnTime ?? "",
       distance: r.stats?.distance ?? "",
+      startAltitude: r.stats?.startAltitude ?? "",
       altitude: r.stats?.altitude ?? "",
-      duration: r.stats?.duration ?? "",
-      gain: r.stats?.gain ?? "",
     },
     images: Array.isArray(r.images) ? r.images : [],
     type: r.type,
@@ -196,11 +216,11 @@ function toForm(r: ReportRow): ReportForm {
   };
 }
 
-/* ── Wide tabbed editor (5-d) — اطلاعات پایه / تاریخ و کاور / متن / تصاویر و آمار ── */
+/* ── Wide tabbed editor (5-d) — اطلاعات پایه / جزئیات گزارش / متن / تصاویر و آمار ── */
 
 const EDITOR_TABS: EditorTabDef[] = [
   { key: "basic", label: "اطلاعات پایه", icon: Info },
-  { key: "meta", label: "تاریخ و کاور", icon: CalendarDays },
+  { key: "meta", label: "جزئیات گزارش", icon: CalendarDays },
   { key: "content", label: "متن گزارش", icon: FileText },
   { key: "media", label: "تصاویر و آمار", icon: Images },
 ];
@@ -224,6 +244,18 @@ function ReportEditor({
     queryKey: ["peaks", "admin-slug"],
     queryFn: () => fetch("/api/peaks").then((r) => r.json() as Promise<{ items: { name: string }[] }>),
   });
+  /* دسته‌های مدیریت‌شدهٔ گزارش — همان رجیستری که فیلترهای صفحهٔ عمومی /reports از آن می‌خواند */
+  const { data: typeCats } = useQuery({
+    queryKey: ["admin-categories", "reports"],
+    queryFn: () => adminApi<{ categories: ManagedCategoryRow[] }>("/api/admin/categories/reports"),
+  });
+  const typeOptions: string[] = (() => {
+    const names = (typeCats?.categories ?? []).map((c) => c.name).filter(Boolean);
+    // رجیستری یکپارچه ∪ پیش‌فرض‌های مشترک — دقیقاً همان فهرست هر دو بخش
+    const base = [...new Set([...names, ...SHARED_CATEGORY_DEFAULTS.map((c) => c.name)])];
+    if (f.type && !base.includes(f.type)) return [...base, f.type];
+    return base;
+  })();
 
   const set = <K extends keyof ReportForm>(key: K, value: ReportForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -277,15 +309,14 @@ function ReportEditor({
       case "meta":
         return (
           <div className="space-y-4">
-            <SectionCard title="زمان‌بندی و مشخصات سفر" desc="تاریخ شمسی، برنامه مرتبط و سطح دشواری" icon={CalendarDays}>
+            <SectionCard title="زمان‌بندی و مشخصات سفر" desc="تاریخ انتشار شمسی و سطح دشواری" icon={CalendarDays}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <JalaliDateField
-                  label="تاریخ سفر"
+                  label="تاریخ انتشار"
                   value={f.dateISO}
                   onChange={(iso) => set("dateISO", iso)}
                   hint="تاریخ شمسی را انتخاب کنید؛ برچسب نمایشی خودکار ساخته می‌شود."
                 />
-                <TextField label="برنامه مرتبط" value={f.programTitle} onChange={(v) => set("programTitle", v)} placeholder="صعود قله سبلان — شمال شرقی" />
                 <SelectField label="سطح دشواری" value={f.difficulty} onChange={(v) => set("difficulty", v)} options={DIFFICULTIES} />
                 <TextField label="مدت سفر" value={f.durationLabel} onChange={(v) => set("durationLabel", v)} placeholder="۳ روز / ۲ شب" />
                 <div className="space-y-1.5">
@@ -341,12 +372,14 @@ function ReportEditor({
       case "media":
         return (
           <div className="space-y-4">
-            <SectionCard title="آمار صعود" desc="چهار شاخص کلیدی سفر — دقیقاً همان‌طور که در صفحه گزارش نمایش داده می‌شود" icon={Coins}>
-              <div className="grid gap-3 sm:grid-cols-4">
-                <TextField label="مسافت" value={f.stats.distance} onChange={(v) => setStat("distance", v)} placeholder="۴۲ کیلومتر" />
-                <TextField label="ارتفاع" value={f.stats.altitude} onChange={(v) => setStat("altitude", v)} placeholder="۴۸۱۱ متر" />
-                <TextField label="مدت" value={f.stats.duration} onChange={(v) => setStat("duration", v)} placeholder="۳ روز" />
-                <TextField label="اختلاف ارتفاع" value={f.stats.gain} onChange={(v) => setStat("gain", v)} placeholder="+۲,۹۰۰ متر" />
+            <SectionCard title="آمار صعود" desc="شاخص‌های کلیدی سفر — دقیقاً همان‌طور که در صفحه گزارش نمایش داده می‌شود" icon={Coins}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <TextField label="زمان حرکت از مبدا" value={f.stats.startTime} onChange={(v) => setStat("startTime", v)} placeholder="۰۴:۳۰" />
+                <TextField label="زمان رسیدن به قله" value={f.stats.summitTime} onChange={(v) => setStat("summitTime", v)} placeholder="۱۱:۱۵" />
+                <TextField label="زمان رسیدن به مبدا" value={f.stats.returnTime} onChange={(v) => setStat("returnTime", v)} placeholder="۱۸:۴۵" />
+                <TextField label="مجموع پیمایش رفت و برگشت" value={f.stats.distance} onChange={(v) => setStat("distance", v)} placeholder="۴۲ کیلومتر" />
+                <TextField label="ارتفاع نقطه شروع" value={f.stats.startAltitude} onChange={(v) => setStat("startAltitude", v)} placeholder="۲٬۲۰۰ متر" />
+                <TextField label="ارتفاع قله" value={f.stats.altitude} onChange={(v) => setStat("altitude", v)} placeholder="۴٬۸۱۱ متر" />
               </div>
             </SectionCard>
 
@@ -401,8 +434,8 @@ function ReportEditor({
                     aria-label="تولید خودکار اسلاگ"
                     className="size-9 shrink-0"
                     onClick={() => {
-                      if (!f.programTitle.trim() && !f.title.trim()) {
-                        toast.error("برای تولید اسلاگ، ابتدا «برنامه مرتبط» یا عنوان گزارش را پر کنید تا نام قله استخراج شود.");
+                      if (!f.title.trim()) {
+                        toast.error("برای تولید اسلاگ، ابتدا عنوان گزارش را پر کنید تا نام قله استخراج شود.");
                         return;
                       }
                       const suggested = suggestReportText({
@@ -414,7 +447,7 @@ function ReportEditor({
                       });
                       const slug = slugifyFa(suggested);
                       if (!slug) {
-                        toast.error("اسلاگی تولید نشد — عنوان یا برنامه مرتبط را کامل کنید.");
+                        toast.error("اسلاگی تولید نشد — عنوان گزارش را کامل کنید.");
                         return;
                       }
                       set("slug", slug);
@@ -427,7 +460,18 @@ function ReportEditor({
                   </Button>
                 </div>
               </Field>
-              <SelectField label="نوع سفر" value={f.type} onChange={(v) => set("type", v)} options={TYPES} />
+              <div className="flex items-start gap-2">
+                <SelectField
+                  label="دسته‌بندی"
+                  value={f.type}
+                  onChange={(v) => set("type", v)}
+                  options={typeOptions}
+                  className="flex-1"
+                />
+                <div className="pt-[26px]">
+                  <CategoryManagerButton kind="reports" label="دسته‌بندی" />
+                </div>
+              </div>
               <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
             </div>
           </SectionCard>
@@ -505,10 +549,13 @@ export function ReportsSection() {
     <div className="rounded-2xl border border-line bg-card shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
         <p className="text-sm font-extrabold text-forest-ink">{toFa(items.length)} گزارش ثبت شده</p>
-        <Button size="sm" className="gap-1.5" onClick={() => { setForm(emptyForm()); setEditorOpen(true); }}>
-          <Plus className="size-4" />
-          گزارش جدید
-        </Button>
+        <div className="flex items-center gap-2">
+          <CategoryManagerButton kind="reports" label="دسته‌بندی" />
+          <Button size="sm" className="gap-1.5" onClick={() => { setForm(emptyForm()); setEditorOpen(true); }}>
+            <Plus className="size-4" />
+            گزارش جدید
+          </Button>
+        </div>
       </div>
 
       {items.length === 0 ? (
@@ -519,9 +566,8 @@ export function ReportsSection() {
             <TableHeader>
               <TableRow className="border-line bg-sand/50 hover:bg-transparent">
                 <TableHead className="text-right">عنوان</TableHead>
-                <TableHead className="text-right">نوع</TableHead>
-                <TableHead className="text-right">برنامه مرتبط</TableHead>
-                <TableHead className="text-right">تاریخ</TableHead>
+                <TableHead className="text-right">دسته‌بندی</TableHead>
+                <TableHead className="text-right">تاریخ انتشار</TableHead>
                 <TableHead className="text-right">پسندها</TableHead>
                 <TableHead className="text-right">عملیات</TableHead>
               </TableRow>
@@ -542,7 +588,6 @@ export function ReportsSection() {
                       {r.type}
                     </span>
                   </TableCell>
-                  <TableCell className="max-w-44 truncate text-xs text-smoke">{r.programTitle}</TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-smoke">{r.dateLabel || toFa(r.dateISO)}</TableCell>
                   <TableCell className="tabular-fa">{toFa(r.likes)}</TableCell>
                   <TableCell>

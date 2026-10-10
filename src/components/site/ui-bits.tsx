@@ -239,12 +239,15 @@ export function PaginationRTL({
   page,
   totalPages,
   onChange,
+  alwaysShow = false,
 }: {
   page: number;
   totalPages: number;
   onChange: (p: number) => void;
+  /** true = شماره صفحات حتی با ۱ صفحه هم بماند (مثل /reports) */
+  alwaysShow?: boolean;
 }) {
-  if (totalPages <= 1) return null;
+  if (totalPages <= 1 && !alwaysShow) return null;
   const pages: (number | "…")[] = [];
   if (totalPages <= 7) {
     for (let i = 1; i <= totalPages; i++) pages.push(i);

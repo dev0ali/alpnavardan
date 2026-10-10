@@ -79,6 +79,7 @@ export function SiteFooter() {
                 ["تقویم برنامه سفر", "/calendar"],
                 ["قله‌ها", "/peaks"],
                 ["مقالات", "/articles"],
+                ["گالری تصاویر", "/gallery"],
                 ["درباره ما", `/${staticPageSlug(settings, "about")}`],
               ].map(([label, href]) => (
                 <li key={href}>

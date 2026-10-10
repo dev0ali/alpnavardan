@@ -2,42 +2,43 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guard, apiErr } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
+import {
+  readArticleRegistry,
+  writeArticleRegistry,
+  ARTICLE_CATEGORY_DEFAULTS,
+} from "@/lib/article-category-store";
+import type { ManagedCategory } from "@/lib/category-registry";
 
 export const dynamic = "force-dynamic";
 
 /**
- * مدیریت دسته‌بندی‌های مقالات و صفحات — همان الگوی دسته‌های رسانه:
- * رجیستری Setting («articleCategories») + دسته‌های واقعی روی محتواها.
+ * مدیریت دسته‌بندی‌های مقالات و صفحات — همان الگوی دسته‌های برنامه/گزارش:
+ * رجیستری Setting («articleCategories») + دسته‌های واقعی روی محتواها، با آیکون lucide.
  * اولین فراخوانی رجیستری را با دسته‌های موجود روی مقالات seed می‌کند.
- *  GET                    → فهرست دسته‌ها با تعداد محتوا
- *  POST {name}            → ساخت دسته
- *  POST {name, renameTo}  → تغییر نام (محتواها همانتقال می‌شوند)
- *  DELETE ?name=          → حذف؛ محتواها به «عمومی» می‌روند
+ *  GET                        → فهرست دسته‌ها با تعداد محتوا و آیکون
+ *  POST {name, icon}          → ساخت دسته
+ *  POST {name, renameTo, icon}→ تغییر نام (+ آیکون تازه) — محتواها منتقل می‌شوند
+ *  PUT  {name, icon}          → فقط تغییر آیکون
+ *  DELETE ?name=              → حذف؛ محتواها به «عمومی» می‌روند
  */
 
 const DEFAULT_CATEGORY = "عمومی";
-const REGISTRY_KEY = "articleCategories";
-const DEFAULTS = ["عمومی"];
 const MAX_NAME = 40;
+const MAX_ICON = 40;
 
-async function readRegistry(): Promise<string[] | null> {
-  try {
-    const row = await db.setting.findUnique({ where: { key: REGISTRY_KEY } });
-    if (!row) return null;
-    const arr = JSON.parse(row.value);
-    return Array.isArray(arr) ? arr.map((n) => String(n).trim()).filter(Boolean) : [];
-  } catch {
-    return null;
+/** رجیستری را در صورت نبود seed می‌کند (defaults ∪ دسته‌های واقعی محتواها). */
+async function ensureRegistry(): Promise<ManagedCategory[]> {
+  const existing = await readArticleRegistry();
+  if (existing.length > 0) return existing;
+  const rows = await db.article.findMany({ distinct: ["category"], select: { category: true } });
+  const derived = rows.map((r) => r.category).filter((c) => c && c.trim() !== "");
+  const merged = new Map<string, ManagedCategory>();
+  for (const c of [...ARTICLE_CATEGORY_DEFAULTS, ...derived.map((name) => ({ name, icon: "" }))]) {
+    if (!merged.has(c.name)) merged.set(c.name, c);
   }
-}
-
-async function writeRegistry(names: string[]): Promise<void> {
-  const value = JSON.stringify([...new Set(names)]);
-  await db.setting.upsert({
-    where: { key: REGISTRY_KEY },
-    create: { key: REGISTRY_KEY, value },
-    update: { value },
-  });
+  const seeded = [...merged.values()];
+  await writeArticleRegistry(seeded);
+  return seeded;
 }
 
 /** دسته‌های موجود روی مقالات/صفحات. */
@@ -46,18 +47,10 @@ async function itemCategories(): Promise<string[]> {
   return rows.map((r) => r.category).filter((c) => c && c.trim() !== "");
 }
 
-/** رجیستری را در صورت نبود seed می‌کند (defaults ∪ دسته‌های واقعی محتواها). */
-async function ensureRegistry(): Promise<string[]> {
-  const existing = await readRegistry();
-  if (existing !== null) return existing;
-  const seeded = [...new Set([...DEFAULTS, ...(await itemCategories())])];
-  await writeRegistry(seeded);
-  return seeded;
-}
-
 const cleanName = (raw: unknown) => String(raw ?? "").trim().slice(0, MAX_NAME);
+const cleanIcon = (raw: unknown) => String(raw ?? "").trim().slice(0, MAX_ICON);
 
-/* ── GET — categories with item counts (registry ∪ item-derived) ── */
+/* ── GET — categories with item counts + icons (registry ∪ item-derived) ── */
 
 export async function GET(req: NextRequest) {
   const denied = await guard(req);
@@ -73,10 +66,11 @@ export async function GET(req: NextRequest) {
       const name = g.category && g.category.trim() !== "" ? g.category : DEFAULT_CATEGORY;
       counts.set(name, (counts.get(name) ?? 0) + g._count._all);
     }
-    const names = [...new Set([...registry, ...counts.keys()])];
+    const iconOf = new Map(registry.map((c) => [c.name, c.icon]));
+    const names = [...new Set([...registry.map((c) => c.name), ...counts.keys()])];
     const categories = names
       .sort((a, b) => a.localeCompare(b, "fa"))
-      .map((name) => ({ name, count: counts.get(name) ?? 0 }));
+      .map((name) => ({ name, icon: iconOf.get(name) ?? "", count: counts.get(name) ?? 0 }));
     return NextResponse.json({ ok: true, categories });
   } catch (e) {
     console.error("[admin-article-categories:GET]", e);
@@ -84,7 +78,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/* ── POST — { name } create · { name, renameTo } rename ── */
+/* ── POST — { name, icon } create · { name, renameTo, icon } rename ── */
 
 export async function POST(req: NextRequest) {
   const denied = await guard(req);
@@ -95,6 +89,7 @@ export async function POST(req: NextRequest) {
 
   const name = cleanName(body.name);
   const renameTo = body.renameTo === undefined ? null : cleanName(body.renameTo);
+  const icon = cleanIcon(body.icon);
 
   if (!name) return apiErr("نام دسته الزامی است.");
   if (renameTo !== null && !renameTo) return apiErr("نام تازهٔ دسته الزامی است.");
@@ -107,14 +102,16 @@ export async function POST(req: NextRequest) {
     if (renameTo !== null) {
       if (renameTo === name) return apiErr("نام تازه با نام فعلی یکسان است.");
       if (name === DEFAULT_CATEGORY) return apiErr("دستهٔ پیش‌فرض «عمومی» قابل تغییر نام نیست.");
-      if (registry.includes(renameTo) || derived.includes(renameTo))
+      if (registry.some((c) => c.name === renameTo) || derived.includes(renameTo))
         return apiErr(`دسته‌ای با نام «${renameTo}» از قبل وجود دارد.`);
 
       const moved = await db.article.updateMany({
         where: { category: name },
         data: { category: renameTo },
       });
-      await writeRegistry([...registry.filter((n) => n !== name), renameTo]);
+      await writeArticleRegistry(
+        registry.map((c) => (c.name === name ? { name: renameTo, icon: icon || c.icon } : c))
+      );
       await logAudit(
         "مدیر",
         "update",
@@ -125,14 +122,42 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, moved: moved.count });
     }
 
-    if (registry.includes(name) || derived.includes(name))
+    if (registry.some((c) => c.name === name) || derived.includes(name))
       return apiErr(`دسته‌ای با نام «${name}» از قبل وجود دارد.`);
-    await writeRegistry([...registry, name]);
+    await writeArticleRegistry([...registry, { name, icon }]);
     await logAudit("مدیر", "create", "دسته محتوا", name, "دستهٔ جدید ساخته شد");
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[admin-article-categories:POST]", e);
     return apiErr("خطا در ذخیره‌سازی دسته.", 500);
+  }
+}
+
+/* ── PUT — { name, icon } فقط تغییر آیکون دستهٔ موجود ── */
+
+export async function PUT(req: NextRequest) {
+  const denied = await guard(req);
+  if (denied) return denied;
+
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return apiErr("بدنه درخواست نامعتبر است.");
+  const name = cleanName(body.name);
+  const icon = cleanIcon(body.icon);
+  if (!name) return apiErr("نام دسته الزامی است.");
+
+  try {
+    const [registry, derived] = await Promise.all([ensureRegistry(), itemCategories()]);
+    const exists = registry.some((c) => c.name === name) || derived.includes(name);
+    if (!exists) return apiErr("دسته یافت نشد.", 404);
+    const next = registry.some((c) => c.name === name)
+      ? registry.map((c) => (c.name === name ? { ...c, icon } : c))
+      : [...registry, { name, icon }];
+    await writeArticleRegistry(next);
+    await logAudit("مدیر", "update", "دسته محتوا", name, icon ? `آیکون دسته به «${icon}» تغییر یافت` : "آیکون دسته حذف شد");
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error("[admin-article-categories:PUT]", e);
+    return apiErr("خطا در ذخیره‌سازی آیکون دسته.", 500);
   }
 }
 
@@ -152,7 +177,7 @@ export async function DELETE(req: NextRequest) {
       data: { category: DEFAULT_CATEGORY },
     });
     const registry = await ensureRegistry();
-    await writeRegistry(registry.filter((n) => n !== name));
+    await writeArticleRegistry(registry.filter((c) => c.name !== name));
     await logAudit(
       "مدیر",
       "delete",

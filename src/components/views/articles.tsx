@@ -18,6 +18,8 @@ import { useRecent } from "@/lib/recent";
 import { useReading } from "@/lib/reading";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
+import { iconFor } from "@/lib/category-icons";
+import type { LucideIcon } from "lucide-react";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import type { Article, CommentItem } from "@/lib/types";
 
@@ -27,6 +29,8 @@ interface Payload {
   items: Article[];
   popular: Article[];
   headerSlug?: string;
+  /** تب‌های دسته‌بندی با آیکون — رجیستری پنل ∪ دسته‌های واقعی (سمت سرور) */
+  categories?: { name: string; icon: string }[];
 }
 
 export function ArticlesListView() {
@@ -39,9 +43,11 @@ export function ArticlesListView() {
   });
 
   const items = data?.items ?? [];
-  // تب‌ها = دسته‌بندی‌های واقعی مقالات (سطح از ویرایشگر حذف شده است)
-  const categories = useMemo(() => [...new Set(items.map((a) => a.category))], [items]);
-  const TABS = ["همه", ...categories];
+  // تب‌ها = دسته‌های رجیستری پنل با آیکون — از پاسخ سرور می‌آیند تا با فیلترشدن فهرست کوچک نشوند
+  const TABS = useMemo<{ name: string; Icon?: LucideIcon }[]>(
+    () => [{ name: "همه" }, ...(data?.categories ?? []).map((c) => ({ name: c.name, Icon: iconFor(c.icon) }))],
+    [data?.categories]
+  );
 
   const headerSlug = data?.headerSlug ?? "";
   const header = headerSlug ? items.find((a) => a.slug === headerSlug) : undefined;
@@ -65,20 +71,21 @@ export function ArticlesListView() {
         <div className="flex gap-1 border-b border-line overflow-x-auto no-scrollbar mb-8" role="tablist" aria-label="دسته‌بندی مقالات">
           {TABS.map((t) => (
             <button
-              key={t}
+              key={t.name}
               role="tab"
-              aria-selected={tab === t}
+              aria-selected={tab === t.name}
               onClick={() => {
-                setTab(t);
+                setTab(t.name);
                 setPage(0);
               }}
               className={cn(
-                "relative px-4 py-2.5 text-[15px] font-medium whitespace-nowrap transition-colors",
-                tab === t ? "text-forest-ink font-bold" : "text-smoke hover:text-ink"
+                "relative flex items-center gap-1.5 px-4 py-2.5 text-[15px] font-medium whitespace-nowrap transition-colors",
+                tab === t.name ? "text-forest-ink font-bold" : "text-smoke hover:text-ink"
               )}
             >
-              {t}
-              {tab === t && <span className="absolute bottom-0 right-2 left-2 h-[3px] rounded-full bg-forest" />}
+              {t.Icon ? <t.Icon className="size-4" /> : null}
+              {t.name}
+              {tab === t.name && <span className="absolute bottom-0 right-2 left-2 h-[3px] rounded-full bg-forest" />}
             </button>
           ))}
         </div>

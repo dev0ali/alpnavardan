@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
-import { BookOpen, FileText, Mountain, TrendingUp, CornerUpLeft } from "lucide-react";
+import { BookOpen, FileText, Mountain, TrendingUp, Camera, CornerUpLeft } from "lucide-react";
 import { faPrice, toFa } from "@/lib/fa";
 import { navigate } from "@/hooks/use-hash-route";
 import { useSettings } from "@/lib/use-settings";
@@ -21,6 +21,7 @@ const EMPTY: SearchPayload = { programs: [], peaks: [], articles: [], reports: [
 const QUICK_LINKS = [
   { label: "برنامه‌های صعود", hash: "/programs", icon: Mountain },
   { label: "قله‌های ایران", hash: "/peaks", icon: TrendingUp },
+  { label: "گالری تصاویر", hash: "/gallery", icon: Camera },
   { label: "مقالات آموزشی", hash: "/articles", icon: BookOpen },
 ];
 

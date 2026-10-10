@@ -97,6 +97,7 @@ const STATIC_PAGES: {
 
 interface CategoryInfo {
   name: string;
+  icon: string;
   count: number;
 }
 
@@ -249,9 +250,12 @@ function ArticleCategoryManagerDialog({
   onChanged: () => void;
 }) {
   const [newName, setNewName] = useState("");
+  const [newIcon, setNewIcon] = useState("");
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [iconEditing, setIconEditing] = useState<string | null>(null);
+  const [iconValue, setIconValue] = useState("");
 
   const create = async () => {
     const name = newName.trim();
@@ -260,11 +264,29 @@ function ArticleCategoryManagerDialog({
       return;
     }
     setBusy(true);
-    const res = await adminApi("/api/admin/articles/categories", { method: "POST", body: { name } });
+    const res = await adminApi("/api/admin/articles/categories", {
+      method: "POST",
+      body: { name, icon: newIcon.trim() },
+    });
     setBusy(false);
     if (!res) return;
     toast.success(`دستهٔ «${name}» ساخته شد.`);
     setNewName("");
+    setNewIcon("");
+    onChanged();
+  };
+
+  const saveIcon = async (name: string) => {
+    setBusy(true);
+    const res = await adminApi("/api/admin/articles/categories", {
+      method: "PUT",
+      body: { name, icon: iconValue.trim() },
+    });
+    setBusy(false);
+    if (!res) return;
+    toast.success(`آیکون «${name}» ذخیره شد.`);
+    setIconEditing(null);
+    setIconValue("");
     onChanged();
   };
 
@@ -304,18 +326,28 @@ function ArticleCategoryManagerDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {/* ساخت دستهٔ جدید — نام + آیکون اختیاری */}
         <div className="flex gap-2 rounded-xl border border-dashed border-line bg-sand/50 p-2.5">
           <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="نام دستهٔ جدید — مثال: تجهیزات"
             aria-label="نام دستهٔ جدید"
+            className="flex-1"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
                 void create();
               }
             }}
+          />
+          <Input
+            value={newIcon}
+            onChange={(e) => setNewIcon(e.target.value)}
+            placeholder="آیکون (اختیاری) — مثل Mountain"
+            aria-label="آیکون دستهٔ جدید"
+            dir="ltr"
+            className="w-40 shrink-0 sm:w-52"
           />
           <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={create} disabled={busy}>
             <Plus className="size-4" />
@@ -332,6 +364,7 @@ function ArticleCategoryManagerDialog({
             categories.map((c) => {
               const isProtected = c.name === DEFAULT_CATEGORY;
               const isRenaming = renaming === c.name;
+              const isIconEditing = iconEditing === c.name;
               return (
                 <div key={c.name} className="rounded-xl border border-line bg-card p-2.5 shadow-card">
                   <div className="flex items-center gap-2.5">
@@ -347,6 +380,22 @@ function ArticleCategoryManagerDialog({
                     </div>
                     {isRenaming ? null : (
                       <>
+                        {/* آیکون */}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="ویرایش آیکون"
+                          aria-label={`ویرایش آیکون ${c.name}`}
+                          disabled={busy}
+                          onClick={() => {
+                            setIconEditing(c.name);
+                            setIconValue(c.icon);
+                          }}
+                          className="size-8 shrink-0 rounded-lg text-smoke hover:bg-forest-tint hover:text-forest-ink"
+                        >
+                          <ImageIcon className="size-4" />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
@@ -395,6 +444,40 @@ function ArticleCategoryManagerDialog({
                       </>
                     )}
                   </div>
+                  {/* ردیف ویرایش آیکون */}
+                  {isIconEditing ? (
+                    <div className="mt-2 flex gap-2 border-t border-line pt-2.5">
+                      <Input
+                        value={iconValue}
+                        onChange={(e) => setIconValue(e.target.value)}
+                        placeholder="نام آیکون lucide — مثل Mountain"
+                        dir="ltr"
+                        aria-label={`آیکون دستهٔ ${c.name}`}
+                        className="flex-1"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void saveIcon(c.name);
+                          }
+                        }}
+                      />
+                      <Button type="button" size="sm" className="shrink-0" onClick={() => void saveIcon(c.name)} disabled={busy}>
+                        ذخیره
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => {
+                          setIconEditing(null);
+                          setIconValue("");
+                        }}
+                      >
+                        انصراف
+                      </Button>
+                    </div>
+                  ) : null}
                   {isRenaming ? (
                     <div className="mt-2 flex gap-2 border-t border-line pt-2.5">
                       <Input

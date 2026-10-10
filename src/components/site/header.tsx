@@ -27,6 +27,7 @@ const NAV = [
   { label: "قله‌ها", href: "/peaks" },
   { label: "گزارش سفرها", href: "/reports" },
   { label: "مقالات", href: "/articles" },
+  { label: "گالری تصاویر", href: "/gallery" },
   { label: "درباره ما", href: "/about" },
   { label: "تماس", href: "/contact" },
 ];

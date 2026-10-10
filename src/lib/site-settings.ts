@@ -86,6 +86,7 @@ export const RESERVED_TOP_SLUGS = [
   "peaks",
   "reports",
   "articles",
+  "gallery",
   "membership",
   "profile",
   "favorites",

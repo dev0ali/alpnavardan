@@ -125,10 +125,18 @@ export interface Article {
 }
 
 export interface ReportStats {
+  /** زمان حرکت از مبدا */
+  startTime: string;
+  /** زمان رسیدن به قله */
+  summitTime: string;
+  /** زمان رسیدن به مبدا */
+  returnTime: string;
+  /** مجموع پیمایش رفت و برگشت */
   distance: string;
+  /** ارتفاع نقطه شروع */
+  startAltitude: string;
+  /** ارتفاع قله */
   altitude: string;
-  duration: string;
-  gain: string;
 }
 
 export interface Report {

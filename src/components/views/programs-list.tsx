@@ -2,37 +2,49 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, SlidersHorizontal, CalendarRange } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ProgramCard } from "@/components/site/cards";
 import { SectionHeaderlessHero } from "./view-helpers";
-import { ActiveChips, EmptyState, PaginationRTL, GridSkeleton } from "@/components/site/ui-bits";
+import {
+  ActiveChips,
+  EmptyState,
+  PaginationRTL,
+  GridSkeleton,
+} from "@/components/site/ui-bits";
+import { FilterChipRow, type FilterChipOption } from "@/components/site/filter-chip-row";
+import { ICON_MAP } from "@/lib/category-icons";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import type { ProgramListResponse } from "@/lib/types";
 
-const CATEGORIES = ["همه", "صعود قله", "طبیعت‌گردی", "اردوی آموزشی", "سفر چندروزه"];
 const DIFFICULTIES = ["همه سطوح", "آسان", "متوسط", "دشوار", "فنی"];
 const PROVINCES = ["همه استان‌ها", "تهران", "مازندران", "اردبیل", "همدان", "کرمان", "لرستان", "چهارمحال و بختیاری"];
-const MONTHS = ["همه ماه‌ها", "مهر", "آبان", "آذر", "دی", "بهمن"];
-const SORTS = [
-  { value: "newest", label: "جدیدترین" },
-  { value: "date", label: "نزدیک‌ترین تاریخ" },
-  { value: "priceAsc", label: "ارزان‌ترین" },
-  { value: "priceDesc", label: "گران‌ترین" },
-];
+
+interface CategoryResp {
+  categories: { name: string; icon: string; count: number }[];
+}
 
 export function ProgramsListView() {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("همه");
   const [difficulty, setDifficulty] = useState("همه سطوح");
   const [province, setProvince] = useState("همه استان‌ها");
-  const [month, setMonth] = useState("همه ماه‌ها");
-  const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  /** دسته‌های مدیریت‌شدهٔ پنل — ادمین هر دسته‌ای بسازد اینجا با آیکونش ظاهر می‌شود */
+  const { data: catData } = useQuery({
+    queryKey: ["categories", "programs"],
+    queryFn: () => fetch("/api/categories/programs").then((r) => r.json() as Promise<CategoryResp>),
+  });
+
+  const catOptions: FilterChipOption[] = useMemo(() => {
+    const managed = (catData?.categories ?? []).map((c) => ({ value: c.name, Icon: c.icon ? ICON_MAP[c.icon] : undefined }));
+    return [{ value: "همه" }, ...managed];
+  }, [catData]);
 
   const params = useMemo(() => {
     const p = new URLSearchParams();
@@ -40,12 +52,11 @@ export function ProgramsListView() {
     if (category !== "همه") p.set("category", category);
     if (difficulty !== "همه سطوح") p.set("difficulty", difficulty);
     if (province !== "همه استان‌ها") p.set("province", province);
-    if (month !== "همه ماه‌ها") p.set("month", month);
-    p.set("sort", sort);
+    p.set("sort", "newest");
     p.set("page", String(page));
     p.set("pageSize", "6");
     return p.toString();
-  }, [q, category, difficulty, province, month, sort, page]);
+  }, [q, category, difficulty, province, page]);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["programs", params],
@@ -56,43 +67,30 @@ export function ProgramsListView() {
     category !== "همه" && { key: "cat", label: category, onRemove: () => setCategory("همه") },
     difficulty !== "همه سطوح" && { key: "diff", label: `سختی: ${difficulty}`, onRemove: () => setDifficulty("همه سطوح") },
     province !== "همه استان‌ها" && { key: "prov", label: province, onRemove: () => setProvince("همه استان‌ها") },
-    month !== "همه ماه‌ها" && { key: "month", label: month, onRemove: () => setMonth("همه ماه‌ها") },
   ].filter(Boolean) as { key: string; label: string; onRemove: () => void }[];
 
   const clearAll = () => {
     setCategory("همه");
     setDifficulty("همه سطوح");
     setProvince("همه استان‌ها");
-    setMonth("همه ماه‌ها");
     setQ("");
     setPage(1);
   };
 
   const filtersBody = (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="دسته‌بندی برنامه‌ها">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c}
-            onClick={() => {
-              setCategory(c);
-              setPage(1);
-            }}
-            className={cn(
-              "h-9 rounded-full px-4 text-sm font-medium transition-colors border",
-              category === c
-                ? "bg-forest text-white border-forest shadow-card"
-                : "bg-card border-line text-smoke hover:border-forest hover:text-forest-ink"
-            )}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <FilterChipRow
+        value={category}
+        options={catOptions}
+        onChange={(v) => {
+          setCategory(v);
+          setPage(1);
+        }}
+        label="دسته‌بندی برنامه‌ها"
+      />
+      <div className="grid grid-cols-2 gap-3">
         <Select dir="rtl" value={difficulty} onValueChange={(v) => { setDifficulty(v); setPage(1); }}>
-          <SelectTrigger className="h-11 bg-card" aria-label="درجه سختی">
+          <SelectTrigger className="h-11 w-full bg-card dark:bg-card" aria-label="درجه سختی">
             <SelectValue placeholder="سختی" />
           </SelectTrigger>
           <SelectContent>
@@ -103,35 +101,12 @@ export function ProgramsListView() {
         </Select>
 
         <Select dir="rtl" value={province} onValueChange={(v) => { setProvince(v); setPage(1); }}>
-          <SelectTrigger className="h-11 bg-card" aria-label="استان">
+          <SelectTrigger className="h-11 w-full bg-card dark:bg-card" aria-label="استان">
             <SelectValue placeholder="استان" />
           </SelectTrigger>
           <SelectContent>
             {PROVINCES.map((p) => (
               <SelectItem key={p} value={p}>{p}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select dir="rtl" value={month} onValueChange={(v) => { setMonth(v); setPage(1); }}>
-          <SelectTrigger className="h-11 bg-card" aria-label="بازه تاریخ">
-            <CalendarRange className="size-4 text-smoke" />
-            <SelectValue placeholder="بازه تاریخ" />
-          </SelectTrigger>
-          <SelectContent>
-            {MONTHS.map((m) => (
-              <SelectItem key={m} value={m}>{m}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select dir="rtl" value={sort} onValueChange={setSort}>
-          <SelectTrigger className="h-11 bg-card" aria-label="مرتب‌سازی">
-            <SelectValue placeholder="مرتب‌سازی" />
-          </SelectTrigger>
-          <SelectContent>
-            {SORTS.map((s) => (
-              <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -155,7 +130,7 @@ export function ProgramsListView() {
                 setPage(1);
               }}
               placeholder="جستجوی برنامه، قله یا استان…"
-              className="h-12 pr-11 bg-card shadow-card rounded-xl"
+              className="h-12 pr-11 bg-card dark:bg-card text-foreground shadow-card rounded-xl"
               aria-label="جستجوی برنامه"
             />
           </div>
@@ -198,7 +173,7 @@ export function ProgramsListView() {
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {data.items.map((p) => (
+            {(data?.items ?? []).map((p) => (
               <ProgramCard key={p.id} program={p} />
             ))}
           </div>

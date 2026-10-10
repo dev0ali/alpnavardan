@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CategoryManagerButton, type ManagedCategoryRow } from "@/components/admin/categories-admin";
+import { SHARED_CATEGORY_DEFAULTS } from "@/lib/category-registry";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -62,7 +64,6 @@ import type { FaqItem, GearGroup, GuideInfo, ItineraryDay, MealRow } from "@/lib
 
 /* ── Options ── */
 
-const CATEGORIES = ["صعود قله", "اردوی آموزشی", "طبیعت‌گردی", "سفر چندروزه"] as const;
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
 const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته", "لغو شده"] as const;
 const DEPARTURE_TIMES = [
@@ -161,7 +162,7 @@ function emptyForm(): ProgramForm {
     title: "",
     peakName: "",
     province: "",
-    category: "صعود قله",
+    category: "کوهنوردی",
     difficulty: "متوسط",
     status: "در حال ثبت‌نام",
     featured: false,
@@ -313,6 +314,20 @@ function ProgramEditor({
   const [busy, setBusy] = useState(false);
   const authorLock = useAuthorFromSession();
   const [pickerOpen, setPickerOpen] = useState(false);
+  /* دسته‌های مدیریت‌شده — همان رجیستری یکپارچه‌ای که گزارش‌ها و صفحهٔ عمومی از آن می‌خوانند */
+  const { data: catRows } = useQuery({
+    queryKey: ["admin-categories", "programs"],
+    queryFn: () => adminApi<{ categories: ManagedCategoryRow[] }>("/api/admin/categories/programs"),
+  });
+  const catOptions: string[] = (() => {
+    const names = (catRows?.categories ?? []).map((c) => c.name).filter(Boolean);
+    // رجیستری یکپارچه ∪ پیش‌فرض‌های مشترک — دقیقاً همان فهرست هر دو بخش
+    const base = [...new Set([...names, ...SHARED_CATEGORY_DEFAULTS.map((c) => c.name)])];
+    if (f.category && !base.includes(f.category)) return [...base, f.category];
+    return base;
+  })();
+  /* ترک مسیر فقط برای دستهٔ «کوهنوردی» الزامی است */
+  const trackRequired = f.category === "کوهنوردی";
 
   const set = <K extends keyof ProgramForm>(key: K, value: ProgramForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -336,9 +351,9 @@ function ProgramEditor({
       toast.error("عنوان و اسلاگ برنامه الزامی است.");
       return;
     }
-    // 8-d — ترک مسیر برای برنامه‌ها و گزارش‌های پیش‌رو الزامی است
-    if (!f.trackSlug.trim()) {
-      toast.error("انتخاب ترک مسیر الزامی است.");
+    // ترک مسیر فقط وقتی دسته «کوهنوردی» است الزامی است
+    if (trackRequired && !f.trackSlug.trim()) {
+      toast.error("برای دستهٔ «کوهنوردی» انتخاب ترک مسیر الزامی است.");
       return;
     }
     if (f.endISO && f.startISO && f.endISO.slice(0, 10) < f.startISO.slice(0, 10)) {
@@ -469,13 +484,12 @@ function ProgramEditor({
           <div className="space-y-2.5">
             <div className="space-y-1.5">
               <TrackLinkSelect value={f.trackSlug} onChange={(v) => set("trackSlug", v)} />
-              {/* 8-d — ترک مسیر الزامی است؛ ردیف‌های قدیمی بدون ترک با همین هشدار مشخص می‌شوند */}
-              {!f.trackSlug.trim() && (
+              {trackRequired && !f.trackSlug.trim() ? (
                 <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-warn">
                   <TriangleAlert className="size-3.5 shrink-0" />
-                  ترک مسیری انتخاب نشده است
+                  برای دستهٔ «کوهنوردی» ترک مسیری انتخاب نشده است
                 </p>
-              )}
+              ) : null}
             </div>
             {f.itinerary.map((row, i) => (
               <RowShell key={i}>
@@ -762,7 +776,12 @@ function ProgramEditor({
           <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="damavand-south" hint="لاتین و بدون فاصله — یکتا" />
           <TextField label="قله / مقصد" value={f.peakName} onChange={(v) => set("peakName", v)} placeholder="دماوند" />
           <TextField label="استان" value={f.province} onChange={(v) => set("province", v)} placeholder="مازندران" />
-          <SelectField label="دسته‌بندی" value={f.category} onChange={(v) => set("category", v)} options={CATEGORIES} />
+          <div className="flex items-start gap-2">
+            <SelectField label="دسته‌بندی" value={f.category} onChange={(v) => set("category", v)} options={catOptions} className="flex-1" />
+            <div className="pt-[26px]">
+              <CategoryManagerButton kind="programs" label="دسته‌بندی" />
+            </div>
+          </div>
           <SelectField label="سطح دشواری" value={f.difficulty} onChange={(v) => set("difficulty", v)} options={DIFFICULTIES} />
           <SelectField label="وضعیت" value={f.status} onChange={(v) => set("status", v)} options={STATUSES} />
           <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
@@ -849,10 +868,13 @@ export function ProgramsSection() {
         <p className="text-sm font-extrabold text-forest-ink">
           {toFa(items.length)} برنامه ثبت شده
         </p>
-        <Button size="sm" className="gap-1.5" onClick={openNew}>
-          <Plus className="size-4" />
-          برنامه جدید
-        </Button>
+        <div className="flex items-center gap-2">
+          <CategoryManagerButton kind="programs" label="دسته‌بندی" />
+          <Button size="sm" className="gap-1.5" onClick={openNew}>
+            <Plus className="size-4" />
+            برنامه جدید
+          </Button>
+        </div>
       </div>
 
       {items.length === 0 ? (
@@ -863,6 +885,7 @@ export function ProgramsSection() {
             <TableHeader>
               <TableRow className="border-line bg-sand/50 hover:bg-transparent">
                 <TableHead className="text-right">عنوان</TableHead>
+                <TableHead className="text-right">دسته‌بندی</TableHead>
                 <TableHead className="text-right">شروع</TableHead>
                 <TableHead className="text-right">وضعیت</TableHead>
                 <TableHead className="text-right">ظرفیت</TableHead>
@@ -876,8 +899,17 @@ export function ProgramsSection() {
                   <TableCell>
                     <p className="font-bold text-forest-ink">{p.title}</p>
                     <p className="text-[11px] text-smoke">
-                      {p.peakName} — {p.category}
+                      {p.peakName}
                     </p>
+                  </TableCell>
+                  <TableCell>
+                    <span
+                      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        p.category === "طبیعت‌گردی" ? "bg-lake-tint text-lake" : "bg-forest-tint text-forest-ink"
+                      }`}
+                    >
+                      {p.category}
+                    </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
                     {faDateParts(p.startISO)?.yearLabel ?? toFa(p.startISO)}
