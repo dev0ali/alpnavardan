@@ -14,6 +14,7 @@ model Program {
   peakName         String
   category         String
   province         String
+  cityRegion       String   @default("")
   difficulty       String
   status           String
   durationDays     Int
@@ -42,7 +43,6 @@ model Program {
   guide            String
   departureTime    String   @default("")
   trackSlug        String   @default("")
-  featured         Boolean  @default(false)
   createdAt        DateTime @default(now())
 }
 
@@ -114,6 +114,9 @@ model Report {
   stats         String
   images        String
   type          String   @default("کوهنوردی")
+  /** لوکیشن سفر — درج هر دو فیلد در پنل الزامی است */
+  province      String   @default("")
+  cityRegion    String   @default("")
   likes         Int
   trackSlug     String   @default("")
 }

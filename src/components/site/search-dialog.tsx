@@ -5,12 +5,13 @@ import Image from "next/image";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { BookOpen, FileText, Mountain, TrendingUp, Camera, CornerUpLeft } from "lucide-react";
 import { faPrice, toFa } from "@/lib/fa";
+import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
 import { navigate } from "@/hooks/use-hash-route";
 import { useSettings } from "@/lib/use-settings";
 
 /** Lean shapes returned by /api/search. */
 interface SearchPayload {
-  programs: { slug: string; title: string; image: string; province: string; peakName: string; difficulty: string; priceMember: number }[];
+  programs: { slug: string; title: string; image: string; province: string; cityRegion: string; peakName: string; difficulty: string; priceMember: number }[];
   peaks: { name: string; height: number; province: string; range: string; image: string; difficulty: string }[];
   articles: { slug: string; title: string; cover: string; category: string; readTime: number }[];
   reports: { slug: string; title: string; cover: string; author: string; dateLabel: string }[];
@@ -28,7 +29,7 @@ const QUICK_LINKS = [
 function Thumb({ src, alt }: { src: string; alt: string }) {
   return (
     <span className="relative size-10 rounded-lg overflow-hidden shrink-0 bg-sand" aria-hidden="true">
-      <Image src={src} alt={alt} fill sizes="40px" className="object-cover" />
+      <Image src={src || PROGRAM_FALLBACK_IMAGE} alt={alt} fill sizes="40px" className="object-cover" />
     </span>
   );
 }
@@ -123,7 +124,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                     <span className="flex-1 min-w-0">
                       <span className="block text-[14px] font-bold text-ink truncate">{p.title}</span>
                       <span className="block text-xs text-smoke mt-0.5">
-                        {p.province} · {p.peakName} · {faPrice(p.priceMember)}
+                        {p.province} · {p.cityRegion || p.peakName} · {faPrice(p.priceMember)}
                       </span>
                     </span>
                   </CommandItem>

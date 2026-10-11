@@ -35,8 +35,8 @@ export function HomeView() {
 
   const { data: stats } = useQuery({ queryKey: ["stats"], queryFn: () => fetchJson<SiteStats>("/api/stats") });
   const { data: programsData, isLoading: loadingPrograms } = useQuery({
-    queryKey: ["programs", "featured"],
-    queryFn: () => fetchJson<{ items: Program[] }>("/api/programs?featured=1&limit=3"),
+    queryKey: ["programs", "latest"],
+    queryFn: () => fetchJson<{ items: Program[] }>("/api/programs?limit=3"),
   });
   const { data: peaksData } = useQuery({ queryKey: ["peaks", "all"], queryFn: () => fetchJson<{ items: Peak[] }>("/api/peaks") });
   const { data: reportsData, isLoading: loadingReports } = useQuery({

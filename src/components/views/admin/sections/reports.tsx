@@ -50,11 +50,13 @@ import { MediaPicker } from "@/components/admin/media-picker";
 import { TrackLinkSelect } from "@/components/views/admin/sections/tracks";
 import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
+import { PROVINCES } from "@/lib/provinces";
 import { slugifyFa } from "@/lib/slug";
 import { looksLikeHtml } from "@/lib/sanitize";
 import { legacyToHtml } from "@/lib/legacy-content";
 
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
+const PROVINCE_OPTIONS: string[] = [...PROVINCES];
 
 interface ReportStats {
   /** زمان حرکت از مبدا */
@@ -93,6 +95,8 @@ interface ReportRow {
   programTitle: string;
   difficulty: string;
   durationLabel: string;
+  province: string;
+  cityRegion: string;
   content: string;
   stats: ReportStats;
   images: string[];
@@ -113,6 +117,8 @@ interface ReportForm {
   programTitle: string;
   difficulty: string;
   durationLabel: string;
+  province: string;
+  cityRegion: string;
   content: string;
   stats: ReportStats;
   images: string[];
@@ -133,6 +139,8 @@ function emptyForm(): ReportForm {
     programTitle: "",
     difficulty: "متوسط",
     durationLabel: "",
+    province: "",
+    cityRegion: "",
     content: "",
     stats: { startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" },
     images: [],
@@ -201,6 +209,8 @@ function toForm(r: ReportRow): ReportForm {
     programTitle: r.programTitle,
     difficulty: r.difficulty,
     durationLabel: r.durationLabel,
+    province: r.province ?? "",
+    cityRegion: r.cityRegion ?? "",
     content: toEditorContent(r.content),
     stats: {
       startTime: r.stats?.startTime ?? "",
@@ -268,6 +278,15 @@ function ReportEditor({
       toast.error("عنوان و اسلاگ گزارش الزامی است.");
       return;
     }
+    // لوکیشن سفر — درج استان و شهر/منطقه الزامی است (مثل برنامه‌ها)
+    if (!f.province.trim()) {
+      toast.error("استان گزارش الزامی است — از فهرست انتخاب کنید.");
+      return;
+    }
+    if (!f.cityRegion.trim()) {
+      toast.error("شهر / منطقه گزارش الزامی است.");
+      return;
+    }
     // 8-d — ترک مسیر برای گزارش‌ها الزامی است
     if (!f.trackSlug.trim()) {
       toast.error("انتخاب ترک مسیر الزامی است.");
@@ -309,8 +328,10 @@ function ReportEditor({
       case "meta":
         return (
           <div className="space-y-4">
-            <SectionCard title="زمان‌بندی و مشخصات سفر" desc="تاریخ انتشار شمسی و سطح دشواری" icon={CalendarDays}>
+            <SectionCard title="زمان‌بندی و مشخصات سفر" desc="لوکیشن، تاریخ انتشار شمسی و سطح دشواری" icon={CalendarDays}>
               <div className="grid gap-3 sm:grid-cols-2">
+                <SelectField label="استان" value={f.province} onChange={(v) => set("province", v)} options={PROVINCE_OPTIONS} />
+                <TextField label="شهر / منطقه" value={f.cityRegion} onChange={(v) => set("cityRegion", v)} placeholder="مثلاً کلاردشت" />
                 <JalaliDateField
                   label="تاریخ انتشار"
                   value={f.dateISO}

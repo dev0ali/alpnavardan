@@ -17,7 +17,6 @@ import {
   Pencil,
   Plus,
   Route,
-  Star,
   TriangleAlert,
   UserRound,
   UtensilsCrossed,
@@ -61,10 +60,13 @@ import { adminApi } from "@/components/admin/api";
 import { legacyToHtml } from "@/lib/legacy-content";
 import { faDateParts, faPrice, statusColor, toFa } from "@/lib/fa";
 import type { FaqItem, GearGroup, GuideInfo, ItineraryDay, MealRow } from "@/lib/types";
+import { PROVINCES as PROVINCE_LIST } from "@/lib/provinces";
 
 /* ── Options ── */
 
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
+/* هر ۳۱ استان کشور — منبع مشترک در lib/provinces */
+const PROVINCES = PROVINCE_LIST;
 const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته", "لغو شده"] as const;
 const DEPARTURE_TIMES = [
   "۰۴:۰۰",
@@ -88,6 +90,7 @@ interface ProgramRow {
   peakName: string;
   category: string;
   province: string;
+  cityRegion: string;
   difficulty: string;
   status: string;
   durationDays: number;
@@ -116,7 +119,6 @@ interface ProgramRow {
   guide: GuideInfo;
   departureTime?: string;
   trackSlug?: string;
-  featured: boolean;
 }
 
 interface ProgramForm {
@@ -125,15 +127,17 @@ interface ProgramForm {
   title: string;
   peakName: string;
   province: string;
+  cityRegion: string;
   category: string;
   difficulty: string;
   status: string;
-  featured: boolean;
   startISO: string;
   endISO: string;
   durationDays: number;
   nights: number;
   regDeadlineLabel: string;
+  /** تاریخ ماشین‌خوان مهلت ثبت‌نام (فقط فرم — برچسب نمایشی از همین ساخته می‌شود) */
+  regDeadlineISO: string;
   capacity: number;
   departureTime: string;
   priceMember: number;
@@ -162,15 +166,16 @@ function emptyForm(): ProgramForm {
     title: "",
     peakName: "",
     province: "",
+    cityRegion: "",
     category: "کوهنوردی",
     difficulty: "متوسط",
     status: "در حال ثبت‌نام",
-    featured: false,
     startISO: "",
     endISO: "",
     durationDays: 2,
     nights: 1,
     regDeadlineLabel: "",
+    regDeadlineISO: "",
     capacity: 12,
     departureTime: "۰۵:۰۰",
     priceMember: 0,
@@ -200,15 +205,17 @@ function toForm(p: ProgramRow): ProgramForm {
     title: p.title,
     peakName: p.peakName,
     province: p.province,
+    cityRegion: p.cityRegion ?? "",
     category: p.category,
     difficulty: p.difficulty,
     status: p.status,
-    featured: p.featured,
     startISO: p.startISO,
     endISO: p.endISO ?? "",
     durationDays: p.durationDays,
     nights: p.nights,
     regDeadlineLabel: p.regDeadlineLabel,
+    // برچسب‌های قدیمی متنی‌اند و ISO ندارند — انتخاب مجدد، برچسب را بازتولید می‌کند
+    regDeadlineISO: "",
     capacity: p.capacity,
     departureTime: p.departureTime ?? "",
     priceMember: p.priceMember,
@@ -326,8 +333,13 @@ function ProgramEditor({
     if (f.category && !base.includes(f.category)) return [...base, f.category];
     return base;
   })();
-  /* ترک مسیر فقط برای دستهٔ «کوهنوردی» الزامی است */
-  const trackRequired = f.category === "کوهنوردی";
+  /* ترک مسیر و نشان سیمرغی فقط برای دستهٔ «کوهنوردی» معنا دارد */
+  const isKoohnavardi = f.category === "کوهنوردی";
+  const provinceOptions: string[] = (() => {
+    const base = [...PROVINCES] as string[];
+    if (f.province && !base.includes(f.province)) return [...base, f.province];
+    return base;
+  })();
 
   const set = <K extends keyof ProgramForm>(key: K, value: ProgramForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -343,7 +355,7 @@ function ProgramEditor({
   };
 
   const endPreview = f.startISO && f.durationDays > 0 ? faDateParts(addDaysIso(f.startISO, f.durationDays - 1)) : null;
-  // 8-d — تاریخ بازگشت واقعی (اختیاری)؛ خالی ⇒ برچسب پایان از مدت سفر محاسبه می‌شود
+  // تاریخ بازگشت الزامی است؛ endPreview فقط برای نمایش تخمینی پیش از انتخاب تاریخ است
   const endActual = f.endISO ? faDateParts(f.endISO) : null;
 
   const save = async () => {
@@ -351,8 +363,40 @@ function ProgramEditor({
       toast.error("عنوان و اسلاگ برنامه الزامی است.");
       return;
     }
+    if (!f.province.trim()) {
+      toast.error("استان برنامه الزامی است — از فهرست انتخاب کنید.");
+      return;
+    }
+    if (!f.cityRegion.trim()) {
+      toast.error("شهر / منطقه الزامی است.");
+      return;
+    }
+    if (!f.startISO.split("T")[0]) {
+      toast.error("تاریخ شروع سفر الزامی است (ساعت اختیاری است).");
+      return;
+    }
+    if (!f.endISO.trim()) {
+      toast.error("تاریخ بازگشت الزامی است.");
+      return;
+    }
+    if (f.durationDays < 1) {
+      toast.error("مدت سفر (روز) باید حداقل ۱ باشد.");
+      return;
+    }
+    if (f.nights < 0) {
+      toast.error("شب‌مانی نمی‌تواند منفی باشد.");
+      return;
+    }
+    if (f.capacity < 1) {
+      toast.error("ظرفیت باید حداقل ۱ نفر باشد.");
+      return;
+    }
+    if (!f.regDeadlineLabel.trim()) {
+      toast.error("مهلت ثبت‌نام الزامی است.");
+      return;
+    }
     // ترک مسیر فقط وقتی دسته «کوهنوردی» است الزامی است
-    if (trackRequired && !f.trackSlug.trim()) {
+    if (isKoohnavardi && !f.trackSlug.trim()) {
       toast.error("برای دستهٔ «کوهنوردی» انتخاب ترک مسیر الزامی است.");
       return;
     }
@@ -370,7 +414,7 @@ function ProgramEditor({
         initials: initialsFrom(authorLock.name),
       },
       startDateLabel: faDateParts(f.startISO)?.yearLabel ?? "",
-      // با endISO ⇒ برچسب بازگشت از خودش؛ بدون endISO ⇒ تخمین از مدت سفر (رفتار قبلی)
+      // تاریخ بازگشت الزامی است و برچسب آن از همان ساخته می‌شود
       endDateLabel: (f.endISO ? faDateParts(f.endISO)?.yearLabel : endPreview?.yearLabel) ?? "",
     };
     const res = await adminApi("/api/admin/programs", { method: f.id ? "PUT" : "POST", body: payload });
@@ -408,21 +452,30 @@ function ProgramEditor({
               withTime
               value={f.startISO}
               onChange={(iso) => set("startISO", iso)}
-              hint="تاریخ شمسی را انتخاب کنید؛ ساعت حرکت را می‌توانید در همان ردیف یا از فهرست پایین تنظیم کنید."
+              hint="تاریخ شمسی الزامی است؛ ساعت حرکت اختیاری است و می‌توانید در همان ردیف یا از فهرست پایین تنظیم کنید."
             />
             <JalaliDateField
               label="تاریخ بازگشت"
               value={f.endISO}
               onChange={(iso) => set("endISO", iso)}
-              hint="اختیاری — در صورت خالی بودن، از مدت سفر محاسبه می‌شود؛ نباید قبل از تاریخ اعزام باشد."
+              hint="تاریخ بازگشت شمسی الزامی است — نباید قبل از تاریخ اعزام باشد."
             />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <NumField label="مدت (روز)" value={f.durationDays} onChange={(v) => set("durationDays", v)} />
               <NumField label="شب‌مانی" value={f.nights} onChange={(v) => set("nights", v)} />
               <NumField label="ظرفیت (نفر)" value={f.capacity} onChange={(v) => set("capacity", v)} />
-              <TextField label="مهلت ثبت‌نام" value={f.regDeadlineLabel} onChange={(v) => set("regDeadlineLabel", v)} placeholder="تا ۱۰ مهر" />
               <SelectField label="ساعت حرکت" value={f.departureTime} onChange={(v) => set("departureTime", v)} options={DEPARTURE_TIMES} />
             </div>
+            <JalaliDateField
+              label="مهلت ثبت‌نام"
+              withTime
+              value={f.regDeadlineISO}
+              onChange={(iso) => {
+                set("regDeadlineISO", iso);
+                set("regDeadlineLabel", faDateParts(iso)?.yearLabel ?? "");
+              }}
+              hint="روز و ساعت پایان ثبت‌نام را از تقویم شمسی انتخاب کنید — همین تاریخ در صفحه برنامه نمایش داده می‌شود."
+            />
             {f.durationDays > 0 ? (
               <p className="rounded-lg bg-forest-tint px-3 py-2 text-[11px] font-bold leading-5 text-forest-ink">
                 مدت سفر: {toFa(f.durationDays)} روز و {toFa(f.nights)} شب
@@ -484,7 +537,7 @@ function ProgramEditor({
           <div className="space-y-2.5">
             <div className="space-y-1.5">
               <TrackLinkSelect value={f.trackSlug} onChange={(v) => set("trackSlug", v)} />
-              {trackRequired && !f.trackSlug.trim() ? (
+              {isKoohnavardi && !f.trackSlug.trim() ? (
                 <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-warn">
                   <TriangleAlert className="size-3.5 shrink-0" />
                   برای دستهٔ «کوهنوردی» ترک مسیری انتخاب نشده است
@@ -774,8 +827,8 @@ function ProgramEditor({
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="عنوان برنامه" value={f.title} onChange={(v) => set("title", v)} placeholder="صعود قله دماوند — جنوبی" className="sm:col-span-2" />
           <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="damavand-south" hint="لاتین و بدون فاصله — یکتا" />
-          <TextField label="قله / مقصد" value={f.peakName} onChange={(v) => set("peakName", v)} placeholder="دماوند" />
-          <TextField label="استان" value={f.province} onChange={(v) => set("province", v)} placeholder="مازندران" />
+          <SelectField label="استان" value={f.province} onChange={(v) => set("province", v)} options={provinceOptions} />
+          <TextField label="شهر / منطقه" value={f.cityRegion} onChange={(v) => set("cityRegion", v)} placeholder="مثلاً کلاردشت" />
           <div className="flex items-start gap-2">
             <SelectField label="دسته‌بندی" value={f.category} onChange={(v) => set("category", v)} options={catOptions} className="flex-1" />
             <div className="pt-[26px]">
@@ -784,13 +837,6 @@ function ProgramEditor({
           </div>
           <SelectField label="سطح دشواری" value={f.difficulty} onChange={(v) => set("difficulty", v)} options={DIFFICULTIES} />
           <SelectField label="وضعیت" value={f.status} onChange={(v) => set("status", v)} options={STATUSES} />
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
-            <div>
-              <p className="text-xs font-bold text-forest-ink">برنامه ویژه</p>
-              <p className="text-[11px] text-smoke">در صفحه اصلی و بخش پیشنهادی نمایش داده می‌شود.</p>
-            </div>
-            <Switch checked={f.featured} onCheckedChange={(v) => set("featured", v)} aria-label="برنامه ویژه" />
-          </div>
         </div>
       </SectionCard>
     );
@@ -889,7 +935,6 @@ export function ProgramsSection() {
                 <TableHead className="text-right">شروع</TableHead>
                 <TableHead className="text-right">وضعیت</TableHead>
                 <TableHead className="text-right">ظرفیت</TableHead>
-                <TableHead className="text-right">ویژه</TableHead>
                 <TableHead className="text-right">عملیات</TableHead>
               </TableRow>
             </TableHeader>
@@ -922,13 +967,6 @@ export function ProgramsSection() {
                   <TableCell className="whitespace-nowrap text-xs">
                     <span className="tabular-fa font-bold">{toFa(p.booked)}</span>
                     <span className="text-smoke"> / {toFa(p.capacity)}</span>
-                  </TableCell>
-                  <TableCell>
-                    {p.featured ? (
-                      <Star className="size-4 fill-sun text-sun-deep" aria-label="برنامه ویژه" />
-                    ) : (
-                      <span className="text-smoke">—</span>
-                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">

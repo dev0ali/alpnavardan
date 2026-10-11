@@ -6,7 +6,7 @@ import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Flower2, Sun,
 import { cn } from "@/lib/utils";
 import { faNumber, faPrice, toFa, isoToJalali, seasonOfJalaliMonth, type FaSeasonTone } from "@/lib/fa";
 import { useWishlist } from "@/lib/wishlist";
-import { PEAK_FALLBACK_IMAGE } from "@/lib/images";
+import { PEAK_FALLBACK_IMAGE, PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
 import { DifficultyBadge, StatusBadge, Stars } from "./ui-bits";
 import type { Program, Peak, Article, Report } from "@/lib/types";
 
@@ -69,7 +69,7 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
         aria-label={program.title}
       >
         <Image
-          src={program.image}
+          src={program.image || PROGRAM_FALLBACK_IMAGE}
           alt={program.title}
           fill
           sizes={sm ? "144px" : "(max-width:768px) 100vw, 380px"}
@@ -85,7 +85,7 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
       <div className={cn("flex flex-col flex-1", sm ? "p-3.5" : "p-5")}>
         <div className="flex items-center gap-1.5 text-xs text-smoke mb-2">
           <MapPin className="size-3.5" />
-          {program.province} · {program.peakName}
+          {[program.province, program.cityRegion || program.peakName].filter(Boolean).join(" · ")}
         </div>
         <h3 className={cn("font-bold text-ink leading-7 group-hover:text-forest-ink transition-colors", sm ? "text-[15px] line-clamp-2" : "text-lg")}>
           <Link href={`/programs/${program.slug}`}>{program.title}</Link>
@@ -257,6 +257,7 @@ export function ArticleCard({ article, featured = false }: { article: Article; f
 
 /* ── Trip report card (masonry) ── */
 export function ReportCard({ report }: { report: Report }) {
+  const location = [report.province, report.cityRegion].filter(Boolean).join(" · ");
   return (
     <article className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1">
       <Link href={`/reports/${report.slug}`} className="img-sweep relative block overflow-hidden" style={{ height: report.id.length % 2 === 0 ? 300 : 230 }}>
@@ -271,6 +272,12 @@ export function ReportCard({ report }: { report: Report }) {
         <DifficultyBadge difficulty={report.difficulty} className="absolute top-2.5 left-2.5 shadow-sm" />
       </Link>
       <div className="p-5">
+        {location && (
+          <div className="flex items-center gap-1.5 text-xs text-smoke mb-2">
+            <MapPin className="size-3.5" />
+            {location}
+          </div>
+        )}
         <h3 className="text-[17px] font-bold text-ink leading-7 group-hover:text-forest-ink transition-colors line-clamp-2">
           <Link href={`/reports/${report.slug}`}>{report.title}</Link>
         </h3>
@@ -301,7 +308,7 @@ export function ProgramMiniCard({ program }: { program: Program }) {
       className="group flex gap-3 items-center bg-card rounded-xl border border-line p-2.5 hover:shadow-card hover:border-forest/30 transition-all"
     >
       <div className="relative w-20 h-16 rounded-lg overflow-hidden shrink-0">
-        <Image src={program.image} alt={program.title} fill sizes="80px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
+        <Image src={program.image || PROGRAM_FALLBACK_IMAGE} alt={program.title} fill sizes="80px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
       </div>
       <div className="min-w-0 flex-1">
         <h4 className="text-[13px] font-bold text-ink leading-6 line-clamp-2 group-hover:text-forest-ink transition-colors">{program.title}</h4>

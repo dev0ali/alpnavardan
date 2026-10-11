@@ -85,6 +85,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
   }
 
   const r = data.report;
+  const location = [r.province, r.cityRegion].filter(Boolean).join(" - ");
 
   const like = async (e: React.MouseEvent) => {
     if (!requireAuth(e, "پسندیدن گزارش")) return;
@@ -150,6 +151,12 @@ export function ReportDetailView({ slug }: { slug: string }) {
       <header className="mx-auto max-w-[820px] px-4 md:px-6 pt-4 text-center">
         <h1 className="text-[28px] md:text-[40px] text-forest-ink leading-snug">{r.title}</h1>
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-smoke mt-4">
+          {location && (
+            <>
+              <span>لوکیشن: <b className="text-ink">{location}</b></span>
+              <span className="opacity-40">|</span>
+            </>
+          )}
           <span>تاریخ صعود: <b className="text-ink">{r.dateLabel}</b></span>
           <span className="opacity-40">|</span>
           <span>سرپرست: <b className="text-ink">{r.author}</b></span>

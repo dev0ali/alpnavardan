@@ -19,6 +19,8 @@ const SPEC: FieldSpec = {
   stats: "json", // {startTime, summitTime, returnTime, distance, startAltitude, altitude}
   images: "json", // string[]
   type: "string",
+  province: "string",
+  cityRegion: "string",
   trackSlug: "string",
 };
 
@@ -45,6 +47,8 @@ const handlers = crudHandlers({
     programTitle: "",
     difficulty: "متوسط",
     durationLabel: "",
+    province: "",
+    cityRegion: "",
     content: "",
     stats: JSON.stringify({ startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" }),
     images: "[]",
@@ -53,7 +57,9 @@ const handlers = crudHandlers({
   validate: (data) =>
     !String(data.slug ?? "").trim() || !String(data.title ?? "").trim()
       ? "عنوان و اسلاگ گزارش الزامی است."
-      : null,
+      : !String(data.province ?? "").trim() || !String(data.cityRegion ?? "").trim()
+        ? "استان و شهر / منطقه گزارش الزامی است."
+        : null,
   duplicateMsg: "اسلاگ تکراری است — برای این گزارش نشانی دیگری انتخاب کنید.",
 });
 

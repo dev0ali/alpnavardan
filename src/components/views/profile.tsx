@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
+import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
 import { AccountSettings } from "@/components/site/account-settings";
 import { MemberDocs } from "@/components/site/member-docs";
 import { TrackingQr } from "@/components/site/qr-code";
@@ -372,7 +373,7 @@ export function ProfileView() {
                   >
                     <div className="relative w-16 h-12 rounded-lg overflow-hidden shrink-0">
                       <img
-                        src={b.program.image}
+                        src={b.program.image || PROGRAM_FALLBACK_IMAGE}
                         alt={b.program.title}
                         className={cn("absolute inset-0 w-full h-full object-cover", isCancelled(b) && "grayscale opacity-70")}
                       />
@@ -461,7 +462,7 @@ export function ProfileView() {
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Mountain className="size-3.5" />
-                        {p.peakName}
+                        {p.cityRegion || p.peakName}
                       </span>
                     </p>
                   </div>

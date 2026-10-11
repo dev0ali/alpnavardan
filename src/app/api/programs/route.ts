@@ -29,7 +29,6 @@ export async function GET(req: NextRequest) {
   const difficulty = sp.get("difficulty") ?? "";
   const province = sp.get("province") ?? "";
   const sort = sp.get("sort") ?? "newest";
-  const featured = sp.get("featured");
   const limitParam = sp.get("limit");
   const page = Math.max(1, Number(sp.get("page") ?? 1) || 1);
   const pageSize = Math.min(24, Math.max(1, Number(sp.get("pageSize") ?? 6) || 6));
@@ -40,6 +39,7 @@ export async function GET(req: NextRequest) {
       { title: { contains: q } },
       { peakName: { contains: q } },
       { province: { contains: q } },
+      { cityRegion: { contains: q } },
       { summary: { contains: q } },
     ];
   }
@@ -54,7 +54,6 @@ export async function GET(req: NextRequest) {
   }
   const month = sp.get("month");
   if (month && month !== "همه ماه‌ها") where.startDateLabel = { contains: month };
-  if (featured === "1") where.featured = true;
 
   const orderBy =
     sort === "date"

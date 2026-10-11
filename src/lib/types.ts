@@ -38,6 +38,7 @@ export interface Program {
   peakName: string;
   category: string;
   province: string;
+  cityRegion: string;
   difficulty: string;
   status: string;
   durationDays: number;
@@ -67,7 +68,6 @@ export interface Program {
   guide: GuideInfo;
   departureTime?: string;
   trackSlug?: string;
-  featured: boolean;
 }
 
 export interface ProgramListResponse {
@@ -155,6 +155,9 @@ export interface Report {
   stats: ReportStats;
   images: string[];
   type?: string;
+  /** لوکیشن سفر — استان و شهر/منطقه (درج در پنل الزامی است) */
+  province?: string;
+  cityRegion?: string;
   trackSlug?: string;
   likes: number;
 }

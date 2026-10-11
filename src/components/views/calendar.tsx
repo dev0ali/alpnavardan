@@ -9,6 +9,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Users, Mountain, ArrowLeft, Ma
 import { SectionHeaderlessHero } from "@/components/views/view-helpers";
 import { Countdown } from "@/components/site/countdown";
 import { DifficultyBadge } from "@/components/site/ui-bits";
+import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
 import {
   FA_MONTHS,
   FA_WEEKDAYS,
@@ -196,7 +197,7 @@ export function CalendarView() {
                 <p className="text-white/80 text-sm mt-2 flex flex-wrap gap-x-4 gap-y-1">
                   <span className="inline-flex items-center gap-1.5">
                     <Mountain className="size-4" />
-                    {next.p.peakName} · {next.p.province}
+                    {next.p.cityRegion || next.p.peakName} · {next.p.province}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <CalendarDays className="size-4" />
@@ -417,7 +418,7 @@ export function CalendarView() {
                                   ) : (
                                     <CategoryIcon category={p.category} className="size-3 shrink-0 opacity-80" />
                                   )}
-                                  <span className="truncate">{p.peakName}</span>
+                                  <span className="truncate">{p.cityRegion || p.peakName}</span>
                                   {ended && <span className="shrink-0 text-[9px] font-bold">اتمام برنامه</span>}
                                 </a>
                               );
@@ -518,7 +519,7 @@ export function CalendarView() {
                     )}
                   >
                     <div className="relative w-20 h-14 rounded-lg overflow-hidden shrink-0">
-                      <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-500 group-hover:scale-105" sizes="80px" />
+                      <Image src={p.image || PROGRAM_FALLBACK_IMAGE} alt={p.title} fill className="object-cover transition-transform duration-500 group-hover:scale-105" sizes="80px" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-[14.5px] leading-snug group-hover:text-forest-ink transition-colors line-clamp-1">

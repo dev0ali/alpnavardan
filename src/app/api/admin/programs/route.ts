@@ -10,6 +10,7 @@ const SPEC: FieldSpec = {
   title: "string",
   peakName: "string",
   province: "string",
+  cityRegion: "string",
   category: "string",
   difficulty: "string",
   status: "string",
@@ -38,7 +39,6 @@ const SPEC: FieldSpec = {
   guide: "json",
   departureTime: "string",
   trackSlug: "string",
-  featured: "bool",
 };
 
 const transformOut = (row: Record<string, unknown>) => ({
@@ -68,13 +68,13 @@ const handlers = crudHandlers({
     rating: 0,
     reviewsCount: 0,
     departureTime: "",
-    featured: false,
     startDateLabel: "",
     endDateLabel: "",
     regDeadlineLabel: "",
     startISO: "",
     peakName: "",
     province: "",
+    cityRegion: "",
     category: "",
     difficulty: "",
     status: "",

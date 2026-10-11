@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Breadcrumb, DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
 import { AppLink as Link } from "@/components/site/app-link";
+import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
 import { ProgramCard, ProgramMiniCard } from "@/components/site/cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
@@ -37,11 +38,14 @@ interface DetailPayload {
 
 /* ── گزارش‌های سفرهای مرتبط (B4) — matched by peak name ── */
 function RelatedReports({ peakName }: { peakName: string }) {
+  const hasPeak = peakName.trim() !== "";
   const { data } = useQuery({
     queryKey: ["reports", "peak", peakName],
     queryFn: () =>
       fetch(`/api/reports?peak=${encodeURIComponent(peakName)}`).then((r) => r.json() as Promise<{ items: Report[] }>),
+    enabled: hasPeak,
   });
+  if (!hasPeak) return null;
   const items = (data?.items ?? []).slice(0, 3);
   if (items.length === 0) return null;
   return (
@@ -76,12 +80,15 @@ function RelatedReports({ peakName }: { peakName: string }) {
 
 /* ── برنامه‌های پیشین این قله — دوره‌های قبلی سفر به همین قله (from /api/programs?peak=) ── */
 function PastEditions({ peakName, currentSlug }: { peakName: string; currentSlug: string }) {
+  const hasPeak = peakName.trim() !== "";
   const { data } = useQuery({
     queryKey: ["programs", "peak-editions", peakName],
     queryFn: () =>
       fetch(`/api/programs?peak=${encodeURIComponent(peakName)}&limit=12`).then((r) => r.json() as Promise<{ items: Program[] }>),
     staleTime: 60_000,
+    enabled: hasPeak,
   });
+  if (!hasPeak) return null;
 
   const others = (data?.items ?? []).filter((x) => x.slug !== currentSlug);
   const past = others.filter((x) => faDateParts(x.startISO)?.past === true || isProgramEnded(x));
@@ -133,11 +140,14 @@ const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
  * and snow-line chips + the 5-day mini outlook for the program's peak.
  */
 function WeatherAdvisory({ peakName }: { peakName: string }) {
+  const hasPeak = peakName.trim() !== "";
   const { data, isLoading } = useQuery({
     queryKey: ["weather", peakName],
     queryFn: () =>
       fetch(`/api/weather?peaks=${encodeURIComponent(peakName)}`).then((r) => r.json() as Promise<{ items: AdvisoryItem[] }>),
+    enabled: hasPeak,
   });
+  if (!hasPeak) return null;
   const w = data?.items?.[0];
   const a = w?.advisory;
 
@@ -279,7 +289,7 @@ function BreadcrumbBar({ title }: { title: string }) {
 function DetailHero({ program: p }: { program: Program }) {
   return (
     <section className="relative h-[380px] md:h-[460px]">
-      <Image src={p.image} alt={p.title} fill priority className="object-cover" sizes="100vw" />
+      <Image src={p.image || PROGRAM_FALLBACK_IMAGE} alt={p.title} fill priority className="object-cover" sizes="100vw" />
       <div className="absolute inset-0 hero-overlay-b" />
       <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
         <div className="flex flex-wrap gap-2 mb-4">
@@ -298,7 +308,7 @@ function DetailHero({ program: p }: { program: Program }) {
         <p className="text-white/85 text-sm md:text-[15px] mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="size-4 text-sun" />
-            {p.province} — {p.peakName}
+            {[p.province, p.cityRegion || p.peakName].filter(Boolean).join(" · ")}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CalendarDays className="size-4 text-sun" />
