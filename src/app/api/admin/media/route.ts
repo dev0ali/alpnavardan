@@ -1,0 +1,378 @@
+import { NextRequest, NextResponse } from "next/server";
+import { mkdir, writeFile, unlink, access } from "node:fs/promises";
+import path from "node:path";
+import { db } from "@/lib/db";
+import { guard, apiErr, parseJson } from "@/lib/admin-helpers";
+import { logAudit, auditDetail } from "@/lib/audit";
+
+export const dynamic = "force-dynamic";
+
+/* ── Constants ── */
+
+const MAX_SIZE = 8 * 1024 * 1024; // ۸ مگابایت
+const MAX_FILES_PER_REQUEST = 20;
+const ALLOWED_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/svg+xml",
+  "image/gif",
+]);
+const ALLOWED_EXT = new Set(["jpg", "jpeg", "png", "webp", "svg", "gif"]);
+const MEDIA_ROOT = path.join(process.cwd(), "public", "uploads", "media");
+
+const ERR_TYPE = "فقط تصاویر JPG، PNG، WEBP، SVG یا GIF مجاز است.";
+const ERR_SIZE = "حجم فایل بیش از حد مجاز است (۸ مگابایت).";
+
+/* ── Helpers ── */
+
+/** Clean a filename: strip path/control chars, keep unicode (Persian-safe) letters,
+ *  replace spaces with dashes. Returns the stem + a safe lowercased extension. */
+function sanitizeName(raw: string): { stem: string; ext: string } {
+  const base = raw.split(/[\\/]/).pop() ?? "";
+  const dot = base.lastIndexOf(".");
+  let stem = dot > 0 ? base.slice(0, dot) : base;
+  const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+  stem = stem
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/[/\\?%*:|"<>'`$;&{}]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[.\-]+/, "")
+    .replace(/[.\-]+$/, "")
+    .slice(0, 80)
+    .trim();
+  if (!stem) stem = "تصویر";
+  return { stem, ext: ALLOWED_EXT.has(ext) ? ext : "" };
+}
+
+/** Basic magic-byte sniff (jpeg/png/gif/webp + svg text head). */
+async function sniffKind(buf: Uint8Array): Promise<string | null> {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (
+    buf.length > 4 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  )
+    return "image/png";
+  if (
+    buf.length > 4 &&
+    buf[0] === 0x47 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x38
+  )
+    return "image/gif";
+  if (
+    buf.length > 12 &&
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  )
+    return "image/webp";
+  // SVG is text — sniff the head for a real <svg> tag.
+  const head = new TextDecoder("utf-8", { fatal: false })
+    .decode(buf.subarray(0, 2048))
+    .toLowerCase();
+  if (head.includes("<svg")) return "image/svg+xml";
+  return null;
+}
+
+/** Today in the Persian calendar, e.g. «۵ آبان ۱۴۰۴». */
+function faDateLabel(): string {
+  try {
+    return new Intl.DateTimeFormat("fa-IR", { dateStyle: "long" }).format(new Date());
+  } catch {
+    return "";
+  }
+}
+
+/** Split a comma string (latin «,» or persian «،») into a clean tag array. */
+function parseTags(raw: string): string[] {
+  return raw
+    .split(/[,،]/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/** Shape a row for output — tags JSON string → array. */
+function transformOut(row: Record<string, unknown>) {
+  return { ...row, tags: parseJson<string[]>(row.tags, []) };
+}
+
+/** Best-effort unlink of an uploaded file (never throws). */
+async function unlinkUpload(url: string): Promise<void> {
+  if (!url.startsWith("/uploads/")) return;
+  try {
+    const root = path.join(process.cwd(), "public");
+    const target = path.resolve(root, "." + url);
+    if (!target.startsWith(path.resolve(root, "uploads"))) return; // path-escape guard
+    await unlink(target);
+  } catch {
+    /* best-effort */
+  }
+}
+
+/** Unique name on disk — dedupe by appending -2, -3 … (in-request + disk check). */
+async function uniqueName(dir: string, stem: string, ext: string, used: Set<string>): Promise<string> {
+  let name = `${stem}.${ext}`;
+  let n = 2;
+  const exists = async (candidate: string) => {
+    if (used.has(candidate)) return true;
+    try {
+      await access(path.join(dir, candidate));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const MAX_TRIES = 999;
+  for (let i = 0; i < MAX_TRIES && (await exists(name)); i += 1) {
+    name = `${stem}-${n}.${ext}`;
+    n += 1;
+  }
+  used.add(name);
+  return name;
+}
+
+/* ── GET — paginated, searchable library listing ── */
+
+export async function GET(req: NextRequest) {
+  const denied = await guard(req);
+  if (denied) return denied;
+
+  const sp = req.nextUrl.searchParams;
+  const q = (sp.get("q") ?? "").trim();
+  const folder = (sp.get("folder") ?? "").trim();
+  const pageRaw = Number(sp.get("page") ?? "1");
+  const pageSizeRaw = Number(sp.get("pageSize") ?? "24");
+  const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+  const pageSize =
+    Number.isFinite(pageSizeRaw) && pageSizeRaw >= 1
+      ? Math.min(100, Math.floor(pageSizeRaw))
+      : 24;
+
+  const where: Record<string, unknown> = {};
+  if (folder && folder !== "همه") where.folder = folder;
+  if (q) {
+    where.OR = [
+      { title: { contains: q } },
+      { tags: { contains: q } },
+      { peak: { contains: q } },
+      { location: { contains: q } },
+      { alt: { contains: q } },
+    ];
+  }
+
+  try {
+    const [rows, total, folderRows] = await Promise.all([
+      db.galleryImage.findMany({
+        where,
+        orderBy: { id: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      db.galleryImage.count({ where }),
+      db.galleryImage.findMany({ distinct: ["folder"], select: { folder: true }, orderBy: { folder: "asc" } }),
+    ]);
+    return NextResponse.json({
+      items: rows.map(transformOut),
+      total,
+      page,
+      pageSize,
+      folders: folderRows.map((r) => r.folder).filter(Boolean),
+    });
+  } catch (e) {
+    console.error("[admin-media:GET]", e);
+    return apiErr("خطا در خواندن کتابخانه رسانه.", 500);
+  }
+}
+
+/* ── POST — multipart upload (repeatable «file» field + optional metadata) ── */
+
+export async function POST(req: NextRequest) {
+  const denied = await guard(req);
+  if (denied) return denied;
+
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return apiErr("بدنه درخواست باید multipart/form-data باشد.");
+  }
+
+  const files = form.getAll("file").filter((f): f is File => f instanceof File);
+  if (files.length === 0) return apiErr("فایلی برای آپلود ارسال نشده است.");
+  if (files.length > MAX_FILES_PER_REQUEST)
+    return apiErr(`حداکثر ${MAX_FILES_PER_REQUEST} فایل در هر بار آپلود مجاز است.`);
+
+  const titleIn = String(form.get("title") ?? "").trim();
+  const folderIn = String(form.get("folder") ?? "").trim() || "عمومی";
+  const altIn = String(form.get("alt") ?? "").trim();
+  const tagsIn = String(form.get("tags") ?? "").trim();
+  const photographerIn = String(form.get("photographer") ?? "").trim();
+
+  // Validate everything first — one bad file aborts the batch with a clear Persian error.
+  const buffers: { file: File; buf: Buffer }[] = [];
+  for (const file of files) {
+    if (!ALLOWED_MIME.has(file.type)) return apiErr(ERR_TYPE, 415);
+    if (file.size > MAX_SIZE) return apiErr(ERR_SIZE, 413);
+    const buf = Buffer.from(await file.arrayBuffer());
+    const kind = await sniffKind(new Uint8Array(buf));
+    if (!kind) return apiErr(ERR_TYPE, 415);
+    buffers.push({ file, buf });
+  }
+
+  const now = new Date();
+  const monthDir = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const dir = path.join(MEDIA_ROOT, monthDir);
+  const dateLabel = faDateLabel();
+  const tags = parseTags(tagsIn);
+  const used = new Set<string>();
+  const created: Record<string, unknown>[] = [];
+  const errors: string[] = [];
+
+  try {
+    await mkdir(dir, { recursive: true });
+
+    for (const { file, buf } of buffers) {
+      const { stem, ext } = sanitizeName(file.name);
+      if (!ext) {
+        errors.push(`«${file.name}»: ${ERR_TYPE}`);
+        continue;
+      }
+      const name = await uniqueName(dir, stem, ext, used);
+      await writeFile(path.join(dir, name), buf);
+      const url = `/uploads/media/${monthDir}/${name}`;
+      const row = await db.galleryImage.create({
+        data: {
+          url,
+          title: titleIn || stem,
+          dateLabel,
+          location: "",
+          peak: "",
+          photographer: photographerIn,
+          category: "سایر",
+          tall: false,
+          alt: altIn,
+          caption: "",
+          description: "",
+          folder: folderIn,
+          tags: JSON.stringify(tags),
+        },
+      });
+      created.push(transformOut(row));
+    }
+
+    if (created.length > 0) {
+      await logAudit(
+        "مدیر",
+        "create",
+        "تصویر رسانه",
+        created.map((c) => String(c.id)).join(","),
+        created.map((c) => auditDetail(c)).filter(Boolean).join("، ")
+      );
+    }
+
+    if (created.length === 0) {
+      return apiErr(errors[0] ?? "آپلود ناموفق بود.", 400);
+    }
+    return NextResponse.json({ ok: true, items: created, ...(errors.length ? { errors } : {}) });
+  } catch (e) {
+    console.error("[admin-media:POST]", e);
+    return apiErr("خطای سرور در ذخیره‌سازی فایل.", 500);
+  }
+}
+
+/* ── PUT ?id= — metadata edit ── */
+
+const PUT_SPEC: Record<string, "string" | "bool" | "json"> = {
+  title: "string",
+  alt: "string",
+  caption: "string",
+  description: "string",
+  folder: "string",
+  category: "string",
+  photographer: "string",
+  peak: "string",
+  location: "string",
+  tall: "bool",
+  tags: "json",
+};
+
+export async function PUT(req: NextRequest) {
+  const denied = await guard(req);
+  if (denied) return denied;
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return apiErr("شناسه تصویر الزامی است.");
+
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return apiErr("بدنه درخواست نامعتبر است.");
+
+  try {
+    const current = await db.galleryImage.findUnique({ where: { id } });
+    if (!current) return apiErr("تصویر مورد نظر یافت نشد.", 404);
+
+    const merged: Record<string, unknown> = { ...current, ...body };
+    // Tags: accept a live array or a comma string from the payload; when absent,
+    // revive the stored JSON string so nothing gets double-encoded.
+    if ("tags" in body) {
+      const v = body.tags;
+      merged.tags = Array.isArray(v) ? v : parseTags(String(v ?? ""));
+    } else {
+      merged.tags = parseJson<unknown[]>(current.tags, []);
+    }
+
+    const data: Record<string, unknown> = {};
+    for (const [key, type] of Object.entries(PUT_SPEC)) {
+      if (!(key in merged)) continue;
+      const v = merged[key];
+      if (type === "bool") data[key] = Boolean(v);
+      else if (type === "json")
+        data[key] = JSON.stringify(Array.isArray(v) ? v : parseTags(String(v ?? "")));
+      else data[key] = String(v ?? "");
+    }
+    if (typeof data.tags === "string") {
+      // keep normalized array around for the audit detail
+      merged.tags = parseJson<string[]>(data.tags, []);
+    }
+
+    const row = await db.galleryImage.update({ where: { id }, data });
+    await logAudit("مدیر", "update", "تصویر رسانه", id, auditDetail(row));
+    return NextResponse.json({ ok: true, item: transformOut(row) });
+  } catch (e) {
+    console.error("[admin-media:PUT]", e);
+    return apiErr("خطا در ذخیره‌سازی تغییرات تصویر.", 500);
+  }
+}
+
+/* ── DELETE ?id= — remove row + best-effort disk unlink ── */
+
+export async function DELETE(req: NextRequest) {
+  const denied = await guard(req);
+  if (denied) return denied;
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return apiErr("شناسه تصویر الزامی است.");
+
+  try {
+    const row = await db.galleryImage.findUnique({ where: { id } });
+    if (!row) return apiErr("تصویر مورد نظر یافت نشد.", 404);
+
+    await db.galleryImage.delete({ where: { id } });
+    await unlinkUpload(row.url);
+    await logAudit("مدیر", "delete", "تصویر رسانه", id, auditDetail(row));
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error("[admin-media:DELETE]", e);
+    return apiErr("خطا در حذف تصویر.", 500);
+  }
+}

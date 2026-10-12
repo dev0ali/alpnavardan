@@ -1,0 +1,132 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { toFa } from "@/lib/fa";
+import { cn } from "@/lib/utils";
+
+/**
+ * GalleryLightbox — لایت‌باکس مشترک تصاویر (همان لایت‌باکس بلوک «گالری عکس»
+ * ویرایشگر متن): تصویر بزرگ + فلش‌های قبلی/بعدی + شمارنده + نوار بندانگشتی زیر
+ * تصویر + پیمایش با کلیدهای جهت و Escape + بستن با کلیک روی پس‌زمینهٔ تیره.
+ *
+ * با portal در body رندر می‌شود تا transform/overflow اجداد، position:fixed
+ * را خراب نکنند. هم «گالری عکس» مقالات و هم «گالری تصاویر» صفحه اصلی از همین
+ * کامپوننت استفاده می‌کنند تا رفتار لایت‌باکس در کل سایت یکی باشد.
+ */
+export function GalleryLightbox({
+  urls,
+  open,
+  onClose,
+}: {
+  urls: string[];
+  /** ایندکس تصویر باز؛ null = بسته */
+  open: number | null;
+  onClose: () => void;
+}) {
+  const n = urls.length;
+  const [index, setIndex] = useState(open ?? 0);
+
+  // با هر باز شدن روی تصویرِ درخواست‌شده پرش کن (تنظیم state حین رندر — بدون فریم واسط)
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open !== null) setIndex(open);
+  }
+
+  // کلیدهای جهت (ArrowLeft = بعدی، مطابق قرارداد RTL همین لایت‌باکس) و Escape
+  // + قفل اسکرول بدنه فقط وقتی لایت‌باکس باز است
+  useEffect(() => {
+    if (open === null || n === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft") setIndex((i) => i + 1);
+      else if (e.key === "ArrowRight") setIndex((i) => i - 1);
+    };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open, n, onClose]);
+
+  if (open === null || n === 0) return null;
+  const current = ((index % n) + n) % n;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex flex-col bg-black/92 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div className="flex items-center justify-between px-4 pt-4" onClick={(e) => e.stopPropagation()}>
+        <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white" dir="ltr">
+          {toFa(current + 1)} / {toFa(n)}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="بستن"
+          className="grid size-10 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/25"
+        >
+          <X className="size-5" />
+        </button>
+      </div>
+
+      <div
+        className="relative flex min-h-0 flex-1 items-center justify-center p-4 md:px-16"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <img
+          src={urls[current]}
+          alt={`تصویر ${toFa(current + 1)} گالری`}
+          className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+        />
+        {n > 1 ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setIndex(current + 1)}
+              aria-label="تصویر بعدی"
+              className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/30 md:left-6"
+            >
+              <ChevronLeft className="size-6" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIndex(current - 1)}
+              aria-label="تصویر قبلی"
+              className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/30 md:right-6"
+            >
+              <ChevronRight className="size-6" />
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      {n > 1 ? (
+        <div className="flex justify-center gap-2 overflow-x-auto p-3 pt-1" onClick={(e) => e.stopPropagation()}>
+          {urls.map((u, i) => (
+            <button
+              key={`${u}-t-${i}`}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={`نمایش تصویر ${toFa(i + 1)}`}
+              className={cn(
+                "shrink-0 overflow-hidden rounded-lg border-2 transition-all",
+                i === current ? "border-sun" : "border-transparent opacity-60 hover:opacity-100"
+              )}
+            >
+              <img src={u} alt="" className="h-14 w-auto max-w-40 object-contain" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>,
+    document.body
+  );
+}

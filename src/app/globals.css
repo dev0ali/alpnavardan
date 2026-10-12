@@ -1,0 +1,659 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-vazir);
+  --font-display: var(--font-lalezar);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* ─── Hamrah Kooh design tokens (adaptive: light «کوهستان» / dark «شب کوهستان») ─── */
+  --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
+  --color-forest-dark: var(--forest-dark);
+  --color-forest-ink: var(--forest-ink);
+  --color-forest-ink-strong: var(--forest-ink-strong);
+  --color-forest-tint: var(--forest-tint);
+  --color-sun: var(--sun);
+  --color-sun-deep: var(--sun-deep);
+  --color-sun-tint: var(--sun-tint);
+  --color-ink-on-sun: var(--ink-on-sun);
+  --color-lake: var(--lake);
+  --color-lake-tint: var(--lake-tint);
+  --color-cream: var(--cream);
+  --color-sand: var(--sand);
+  --color-ink: var(--ink);
+  --color-smoke: var(--smoke);
+  --color-line: var(--line);
+  --color-ok: var(--ok);
+  --color-ok-tint: var(--ok-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-bad: var(--bad);
+  --color-bad-tint: var(--bad-tint);
+}
+
+:root {
+  --radius: 0.75rem;
+  --font-vazir: "Vazirmatn", "Segoe UI", Tahoma, ui-sans-serif, system-ui, sans-serif;
+  --font-lalezar: "Lalezar", "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+  --background: #fafbfc;
+  --foreground: #16181d;
+  --card: #ffffff;
+  --card-foreground: #16181d;
+  --popover: #ffffff;
+  --popover-foreground: #16181d;
+  --primary: #1e3a63;
+  --primary-foreground: #ffffff;
+  --secondary: #eef1f6;
+  --secondary-foreground: #14284a;
+  --muted: #eef1f6;
+  --muted-foreground: #636c7a;
+  --accent: #e9eef6;
+  --accent-foreground: #14284a;
+  --destructive: #c0392b;
+  --border: #e6e9ef;
+  --input: #e6e9ef;
+  --ring: #1e3a63;
+  --chart-1: #1e3a63;
+  --chart-2: #e8a838;
+  --chart-3: #4a90d9;
+  --chart-4: #27ae60;
+  --chart-5: #e67e22;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #16181d;
+  --sidebar-primary: #1e3a63;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9eef6;
+  --sidebar-accent-foreground: #14284a;
+  --sidebar-border: #e6e9ef;
+  --sidebar-ring: #1e3a63;
+
+  /* Alp Nordan Tehran palette — LIGHT (آلپ نوردان؛ آبی/سرمه‌ای کوهستانی).
+     Historic token names (forest*) are kept for stability across the codebase;
+     their values now carry the alpine navy brand. */
+  --forest: #1e3a63;
+  --forest-deep: #172c4e;
+  --forest-dark: #101f38;
+  --forest-ink: #1e3a63;
+  --forest-ink-strong: #14284a;
+  --forest-tint: #e9eef6;
+  --sun: #e8a838;
+  --sun-deep: #d18f1f;
+  --sun-tint: #fdf3e0;
+  --ink-on-sun: #1a1a1a;
+  --lake: #4a90d9;
+  --lake-tint: #eaf3fb;
+  --cream: #fafbfc;
+  --sand: #f0f2f6;
+  --ink: #16181d;
+  --smoke: #636c7a;
+  --line: #e6e9ef;
+  --ok: #27ae60;
+  --ok-tint: #e8f7ef;
+  --warn: #e67e22;
+  --warn-tint: #fdefe3;
+  --bad: #c0392b;
+  --bad-tint: #fbeae8;
+  --chart-grid: #e6e9ef;
+  --map-land-1: #e9eef6;
+  --map-land-2: #dbe4f0;
+}
+
+/* Dark palette — «شب روی قله»: deep midnight-navy surfaces, cool moonlight
+   text. Brand solids (bg-forest*, bg-sun) stay static so hero/footer/CTA bands
+   keep their identity. */
+.dark {
+  --background: #0d131c;
+  --foreground: #e9edf4;
+  --card: #151d29;
+  --card-foreground: #e9edf4;
+  --popover: #1a2432;
+  --popover-foreground: #e9edf4;
+  --primary: #4c7cb8;
+  --primary-foreground: #ffffff;
+  --secondary: #1e2938;
+  --secondary-foreground: #c7d6ea;
+  --muted: #1b2532;
+  --muted-foreground: #9aa6b6;
+  --accent: #202c3d;
+  --accent-foreground: #c7d6ea;
+  --destructive: #e0604e;
+  --border: #273243;
+  --input: #303c4f;
+  --ring: #6f9cd1;
+  --chart-1: #7fa8d9;
+  --chart-2: #e8a838;
+  --chart-3: #6fb0e8;
+  --chart-4: #3fd28b;
+  --chart-5: #f09a4e;
+  --sidebar: #151d29;
+  --sidebar-foreground: #e9edf4;
+  --sidebar-primary: #4c7cb8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #202c3d;
+  --sidebar-accent-foreground: #c7d6ea;
+  --sidebar-border: #273243;
+  --sidebar-ring: #6f9cd1;
+
+  /* Alp Nordan Tehran palette — DARK (شب کوهستان) */
+  --forest: #1e3450;
+  --forest-deep: #182a42;
+  --forest-dark: #122036;
+  --forest-ink: #9cc0e8;
+  --forest-ink-strong: #b9d3ef;
+  --forest-tint: #1a2735;
+  --sun: #e8a838;
+  --sun-deep: #d18f1f;
+  --sun-tint: #2b2412;
+  --ink-on-sun: #211906;
+  --lake: #5f9fd8;
+  --lake-tint: #132230;
+  --cream: #0f151e;
+  --sand: #1b2531;
+  --ink: #e9edf4;
+  --smoke: #a2adbc;
+  --line: #273243;
+  --ok: #27ae60;
+  --ok-tint: #12271a;
+  --warn: #e67e22;
+  --warn-tint: #2b1f10;
+  --bad: #c0392b;
+  --bad-tint: #33201d;
+  --chart-grid: #273243;
+  --map-land-1: #1e2c3d;
+  --map-land-2: #172433;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-cream text-ink;
+    font-family: var(--font-vazir);
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+  }
+  [dir="rtl"] body {
+    letter-spacing: 0;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-lalezar);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  h4, h5, h6 {
+    font-family: var(--font-vazir);
+    font-weight: 700;
+    line-height: 1.6;
+  }
+  input, textarea, select, button {
+    font-family: inherit;
+  }
+  ::selection {
+    background: #1e3a63;
+    color: #fff;
+  }
+  /* Accessible keyboard focus ring (skip for mouse clicks) */
+  :focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-lalezar);
+    font-weight: 400;
+  }
+  .shadow-card {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+  .shadow-card-hover {
+    box-shadow: 0 10px 28px rgba(26, 26, 26, 0.14);
+  }
+  .hero-overlay {
+    background: linear-gradient(180deg, rgba(26, 26, 26, 0.72) 0%, rgba(26, 26, 26, 0.25) 100%);
+  }
+  .hero-overlay-b {
+    background: linear-gradient(0deg, rgba(26, 26, 26, 0.75) 0%, rgba(26, 26, 26, 0.2) 60%, rgba(26, 26, 26, 0.35) 100%);
+  }
+  .scrollbar-slim::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+  .scrollbar-slim::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-slim::-webkit-scrollbar-thumb {
+    background: #d8d6cc;
+    border-radius: 999px;
+  }
+  .scrollbar-slim::-webkit-scrollbar-thumb:hover {
+    background: #b9b6a8;
+  }
+  .dark .scrollbar-slim::-webkit-scrollbar-thumb {
+    background: #33405a;
+  }
+  .dark .scrollbar-slim::-webkit-scrollbar-thumb:hover {
+    background: #44557a;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .text-balance-fa {
+    text-wrap: balance;
+  }
+  .tabular-fa {
+    font-feature-settings: "tnum";
+  }
+  .animate-in-fa {
+    animation: fadeUpFa 0.5s ease both;
+  }
+}
+
+/* Gradient accent text for display headings (top-level → never tree-shaken) */
+.text-gradient-fa {
+  background: linear-gradient(105deg, var(--color-forest) 20%, var(--color-forest-deep) 55%, var(--color-sun) 110%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.dark .text-gradient-fa {
+  background: linear-gradient(105deg, #bcd7f2 15%, #8fb8e4 55%, #e8a838 110%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Decorative section divider — tiny mountain silhouette */
+.peak-divider {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 12 L14 2 L26 12 L40 0 L54 12 L62 5 L72 12 Z' fill='%231e3a63' opacity='.55'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.dark .peak-divider {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 12 L14 2 L26 12 L40 0 L54 12 L62 5 L72 12 Z' fill='%238fb8e4' opacity='.5'/%3E%3C/svg%3E");
+}
+
+/* Iran map provinces (simplemaps geometry) — subtle darken on hover */
+.iran-prov {
+  transition: filter 0.18s ease;
+}
+.iran-prov:hover {
+  filter: brightness(0.92) saturate(1.15);
+}
+
+/* Peak map pins (mountain glyph) — pop on hover/focus of the pin link */
+.peak-pin-glyph {
+  transition: transform 0.15s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.peak-pin-link:hover .peak-pin-glyph,
+.peak-pin-link:focus-visible .peak-pin-glyph {
+  transform: scale(1.35);
+}
+
+/* ── شب کوهستان: cinematic depth on heroes ──
+   Photos keep their daylight brightness in dark mode everywhere else;
+   hero images get a deeper, cooler overlay + slight dim so white display
+   type stays comfortably readable without glaring. */
+.dark .hero-overlay {
+  background: linear-gradient(180deg, rgba(5, 9, 4, 0.84) 0%, rgba(5, 9, 4, 0.38) 100%);
+}
+.dark .hero-overlay-b {
+  background: linear-gradient(0deg, rgba(5, 9, 4, 0.86) 0%, rgba(5, 9, 4, 0.3) 60%, rgba(5, 9, 4, 0.46) 100%);
+}
+.dark .page-hero img {
+  filter: brightness(0.64) saturate(0.9);
+}
+
+/* Hover gradient sweep on card imagery — grounds the photo, lifts title contrast */
+.img-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(13, 20, 9, 0.32), transparent 55%);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+.group:hover .img-sweep::after {
+  opacity: 1;
+}
+
+/* Animated amber sheen travelling along the border of the featured
+   membership card — mask-composite keeps it to the 1px rim only. */
+.premium-glow {
+  position: relative;
+}
+.premium-glow::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    rgba(232, 168, 56, 0.9) 42%,
+    rgba(255, 214, 130, 0.55) 50%,
+    transparent 68%
+  );
+  background-size: 280% 280%;
+  animation: premiumSweepFa 4.2s ease-in-out infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+.dark .premium-glow::before {
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    rgba(232, 168, 56, 0.75) 42%,
+    rgba(255, 226, 160, 0.4) 50%,
+    transparent 68%
+  );
+  background-size: 280% 280%;
+}
+@keyframes premiumSweepFa {
+  0%,
+  100% {
+    background-position: 0% 50%;
+    opacity: 0.55;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .premium-glow::before {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+@keyframes fadeUpFa {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Slow cinematic zoom on hero imagery */
+@keyframes kenBurnsFa {
+  from {
+    transform: scale(1) translateY(0);
+  }
+  to {
+    transform: scale(1.08) translateY(-1.2%);
+  }
+}
+
+.ken-burns {
+  animation: kenBurnsFa 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ken-burns {
+    animation: none;
+  }
+}
+
+/* Gentle breathing pulse for the countdown seconds cell */
+@keyframes pulseSoftFa {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.animate-pulse-soft {
+  animation: pulseSoftFa 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-soft {
+    animation: none;
+  }
+}
+
+@keyframes shimmerFa {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.skeleton-fa {
+  background: linear-gradient(90deg, #f0eee6 25%, #e5e2d6 37%, #f0eee6 63%);
+  background-size: 400% 100%;
+  animation: shimmerFa 1.4s ease infinite;
+}
+.dark .skeleton-fa {
+  background: linear-gradient(90deg, #1f2818 25%, #2a351f 37%, #1f2818 63%);
+  background-size: 400% 100%;
+}
+
+/* Multicol masonry that respects RTL (first column = rightmost)
+   گالری داخل کانتینر متن (۷۲۰px) رندر می‌شود — سقف ۳ ستون تا کاشی‌ها در
+   دسکتاپ باریک و خوانا بمانند و لبه‌ها با متن یکی باشند. */
+.masonry-fa {
+  column-gap: 1rem;
+  columns: 2;
+}
+@media (min-width: 768px) {
+  .masonry-fa { columns: 3; }
+}
+.masonry-fa > * {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+}
+
+/* ── Print stylesheet: clean itinerary printout (چاپ برنامه) ── */
+@media print {
+  html {
+    font-size: 12px;
+  }
+  body {
+    background: #fff !important;
+  }
+  /* full-bleed heroes look wrong on paper — soften gradients */
+  section img.object-cover {
+    min-height: 0 !important;
+  }
+  /* avoid awkward page breaks inside cards/timeline items */
+  .rounded-2xl, .rounded-xl, li {
+    break-inside: avoid;
+  }
+  /* kill entrance animations & sticky offsets for a flat document flow */
+  .animate-in-fa {
+    animation: none !important;
+  }
+  .lg\:sticky, .lg\:top-36, .lg\:top-24, .sticky {
+    position: static !important;
+  }
+  /* hide hero overlays' negative margin so content starts at page top */
+  .-mt-16, .-mt-20, .lg\:-mt-20 {
+    margin-top: 0 !important;
+  }
+}
+
+/* ── Summit certificate (گواهی ثبت‌نام) ──
+   The certificate is a print artifact: always renders with the LIGHT palette,
+   even inside dark mode (re-pins raw tokens on the subtree). */
+.cert-print {
+  color-scheme: light;
+  --forest: #1e3a63;
+  --forest-deep: #172c4e;
+  --forest-ink: #1e3a63;
+  --forest-ink-strong: #14284a;
+  --forest-tint: #e9eef6;
+  --sun: #e8a838;
+  --sun-deep: #d18f1f;
+  --sun-tint: #fdf3e0;
+  --ink-on-sun: #1a1a1a;
+  --cream: #fafaf7;
+  --sand: #f1efe6;
+  --ink: #1a1a1a;
+  --smoke: #6b6b66;
+  --line: #e7e7e2;
+  --card: #ffffff;
+  --background: #ffffff;
+  --foreground: #1a1a1a;
+}
+.cert-pattern {
+  background-image:
+    radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--color-sun) 9%, transparent) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--color-forest) 7%, transparent) 0 2px, transparent 2.5px),
+    radial-gradient(color-mix(in srgb, var(--color-forest) 5%, transparent) 1px, transparent 1.4px);
+  background-size: 220px 220px, 260px 260px, 18px 18px;
+}
+
+/* While printing a certificate, everything except .cert-print-copy disappears.
+   display:none via :not(:has()) is far more reliable in Chrome's print
+   pipeline than the classic visibility trick (which produced blank pages). */
+@media print {
+  body.certificate-open *:not(.cert-print-copy):not(.cert-print-copy *):not(:has(.cert-print-copy)) {
+    display: none !important;
+  }
+  body.certificate-open .cert-print-copy {
+    display: block !important;
+    padding: 0 !important;
+  }
+}
+
+/* ── RichTextEditor / RichHtml shared content styles (B7/B10) ── */
+.rich-editor-content:empty::before {
+  content: attr(data-placeholder);
+  color: var(--color-smoke);
+  pointer-events: none;
+}
+.rich-editor-content h2 {
+  font-size: 1.35em;
+  font-weight: 800;
+  margin: 1.1em 0 0.5em;
+  color: var(--color-forest-ink);
+}
+.rich-editor-content h3 {
+  font-size: 1.15em;
+  font-weight: 800;
+  margin: 1em 0 0.45em;
+  color: var(--color-forest-ink);
+}
+.rich-editor-content p { margin: 0.55em 0; }
+.rich-editor-content ul,
+.rich-editor-content ol {
+  padding-inline-start: 1.5em;
+  margin: 0.55em 0;
+}
+.rich-editor-content ul { list-style: disc; }
+.rich-editor-content ol { list-style: decimal; }
+.rich-editor-content li { margin: 0.25em 0; }
+.rich-editor-content blockquote {
+  border-inline-start: 3px solid var(--color-sun);
+  background: color-mix(in srgb, var(--color-sun) 8%, transparent);
+  padding: 0.6em 1em;
+  border-radius: 0.75rem;
+  margin: 0.8em 0;
+  color: var(--color-ink);
+}
+.rich-editor-content table {
+  width: auto;
+  border-collapse: collapse;
+  margin: 0.9em 0;
+  font-size: 0.95em;
+}
+.rich-editor-content th,
+.rich-editor-content td {
+  border: 1px solid var(--color-line);
+  padding: 0.45em 0.9em;
+}
+.rich-editor-content th {
+  background: color-mix(in srgb, var(--color-forest) 8%, transparent);
+  font-weight: 800;
+  color: var(--color-forest-ink);
+}
+.rich-editor-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 0.6em 0;
+}
+.rich-editor-content a {
+  color: var(--color-forest-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rich-editor-content hr {
+  border: none;
+  border-top: 1.5px dashed var(--color-line);
+  margin: 1.2em 0;
+}
+
+/* ── Round 7 (6-a) — فاصلهٔ پاراگرافی برای divهای سطح بالا (محتوای قدیمی) ──
+   قدیماً Enter داخل ادیتور <div> می‌ساخت و متن‌ها «چسبیده» دیده می‌شدند؛ الان
+   defaultParagraphSeparator=p است اما برای محتوای قبلی این قاعده فاصله می‌گذارد.
+   فقط فرزندان مستقیم: جعبه‌های «درج ویژه» (div تو در تو نمی‌گیرند) و چون
+   استایل inline خودشان margin دارند، inline بر این قاعده مقدم است و حاشیهٔ
+   دوبل رخ نمی‌دهد. (RichHtml عمومی هم همین کلاس را استفاده می‌کند.) */
+.rich-editor-content > div { margin: 0.55em 0; }
+
+/* ── نمایش عمومی محتوا (RichHtml) — ابزارهای ویرایشی داخل محتوا پنهان می‌شوند
+   (دکمهٔ ✕ حذف باکس در «لیست مزایا/معایب» فقط داخل ادیتور معنا دارد) ── */
+.rich-html [data-el="del"] { display: none; }

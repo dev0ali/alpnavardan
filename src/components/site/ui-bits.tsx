@@ -1,0 +1,371 @@
+"use client";
+
+import { AppLink as Link } from "@/components/site/app-link";
+import { useEffect, useRef, useState } from "react";
+import { animate, motion, useInView } from "framer-motion";
+import { ChevronLeft, ChevronRight, Star, SearchX } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { difficultyColor, statusColor, toFa, faNumber } from "@/lib/fa";
+import type { ReactNode } from "react";
+
+/* ── Section header: vertical forest→sun accent bar + optional «مشاهده همه ‹» link (chevron points left) ──
+    Rises softly into view once when scrolled to (respects reduced motion via framer defaults). */
+const headerReveal = {
+  initial: { opacity: 0, y: 22 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "-60px" },
+  transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] as const },
+};
+
+export function SectionHeader({
+  title,
+  linkHref,
+  linkLabel = "مشاهده همه",
+  subtitle,
+  center,
+}: {
+  title: string;
+  linkHref?: string;
+  linkLabel?: string;
+  subtitle?: string;
+  center?: boolean;
+}) {
+  if (center) {
+    return (
+      <motion.div {...headerReveal} className="flex flex-col items-center text-center mb-8">
+        <span className="peak-divider h-3 w-[72px] mb-3" aria-hidden="true" />
+        <h2 className="text-[26px] md:text-[32px] text-forest-ink leading-snug">{title}</h2>
+        {subtitle && <p className="text-smoke text-[15px] mt-1.5">{subtitle}</p>}
+      </motion.div>
+    );
+  }
+  return (
+    <motion.div {...headerReveal} className="flex items-end justify-between gap-4 mb-8">
+      <div>
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="shrink-0 h-7 w-1.5 rounded-full bg-gradient-to-b from-forest to-sun" />
+          <h2 className="text-[26px] md:text-[32px] text-forest-ink leading-snug">{title}</h2>
+        </div>
+        {subtitle && <p className="text-smoke text-[15px] mt-1.5 pr-[18px]">{subtitle}</p>}
+      </div>
+      {linkHref && (
+        <Link
+          href={linkHref}
+          className="shrink-0 inline-flex items-center gap-1 text-[15px] font-medium text-forest-ink hover:text-forest-ink-strong transition-colors group pb-1"
+        >
+          {linkLabel}
+          <ChevronLeft className="size-4 transition-transform group-hover:-translate-x-0.5" />
+        </Link>
+      )}
+    </motion.div>
+  );
+}
+
+/* ── Animated Persian count-up (hero stats) — starts when scrolled into view ── */
+export function CountUp({
+  value,
+  plus = false,
+  className,
+}: {
+  value: number;
+  plus?: boolean;
+  className?: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-40px" });
+  const [display, setDisplay] = useState("۰");
+
+  useEffect(() => {
+    if (!inView) return;
+    const controls = animate(0, value, {
+      duration: 1.5,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (v) => setDisplay(faNumber(Math.round(v))),
+    });
+    return () => controls.stop();
+  }, [inView, value]);
+
+  return (
+    <span ref={ref} className={cn("tabular-fa", className)}>
+      {display}
+      {plus && "+"}
+    </span>
+  );
+}
+
+/* ── Difficulty badge: آسان green · متوسط amber · دشوار warning · فنی danger ── */
+export function DifficultyBadge({ difficulty, className }: { difficulty: string; className?: string }) {
+  const c = difficultyColor(difficulty);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold h-6",
+        c.bg,
+        c.text,
+        className
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full", c.dot)} />
+      {difficulty}
+    </span>
+  );
+}
+
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold h-6", statusColor(status), className)}>
+      {status}
+    </span>
+  );
+}
+
+/* ── Stars ── */
+export function Stars({ rating, className }: { rating: number; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-0.5", className)} aria-label={`امتیاز ${toFa(rating)} از ۵`}>
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Star key={i} className={cn("size-3.5", i < Math.round(rating) ? "fill-sun text-sun" : "fill-line text-line")} />
+      ))}
+    </span>
+  );
+}
+
+/* ── Breadcrumb: خانه rightmost, chevrons point LEFT, last item = current. onDark = for hero overlays ── */
+export function Breadcrumb({
+  items,
+  onDark = false,
+}: {
+  items: { label: string; href?: string }[];
+  onDark?: boolean;
+}) {
+  return (
+    <nav
+      aria-label="مسیر صفحه"
+      className={cn(
+        "flex items-center flex-wrap gap-1 text-sm",
+        onDark ? "text-white/70" : "text-smoke"
+      )}
+    >
+      {items.map((item, i) => (
+        <span key={i} className="flex items-center gap-1">
+          {i > 0 && <ChevronLeft className="size-3.5 opacity-50" />}
+          {item.href ? (
+            <Link
+              href={item.href}
+              className={cn("transition-colors", onDark ? "text-white/80 hover:text-white" : "hover:text-forest-ink")}
+            >
+              {item.label}
+            </Link>
+          ) : (
+            <span className={cn("font-medium", onDark ? "text-white" : "text-forest-ink")}>{item.label}</span>
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+/* ── Empty state (audit #15) ── */
+export function EmptyState({
+  title,
+  text,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  text: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="relative overflow-hidden flex flex-col items-center justify-center text-center py-16 px-6 bg-card rounded-2xl border border-dashed border-line">
+      {/* decorative mountain ridge + soft sun glow */}
+      <svg
+        viewBox="0 0 400 90"
+        aria-hidden="true"
+        className="absolute bottom-0 left-0 right-0 w-full h-20 text-forest/10"
+        preserveAspectRatio="none"
+      >
+        <path d="M0,90 L60,38 L110,72 L170,18 L230,68 L290,30 L345,60 L400,26 L400,90 Z" fill="currentColor" />
+        <path d="M0,90 L50,62 L105,84 L160,52 L215,86 L275,58 L330,84 L400,60 L400,90 Z" fill="currentColor" opacity="0.6" />
+      </svg>
+      <div
+        aria-hidden="true"
+        className="absolute top-10 left-1/2 -translate-x-1/2 size-40 rounded-full bg-sun/10 blur-2xl pointer-events-none"
+      />
+      <div className="relative h-24 w-24 rounded-full bg-sand grid place-items-center mb-5 ring-4 ring-sun/10">
+        <SearchX className="size-10 text-smoke" strokeWidth={1.5} />
+      </div>
+      <h3 className="relative text-xl text-forest-ink">{title}</h3>
+      <p className="relative text-smoke text-[15px] mt-2 max-w-sm leading-7">{text}</p>
+      {actionLabel && onAction && (
+        <button
+          onClick={onAction}
+          className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-forest px-5 h-11 text-white text-[15px] font-medium hover:bg-forest-deep transition-colors"
+        >
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* ── Active filter chips (audit #14) ── */
+export function ActiveChips({ chips, onClearAll }: { chips: { key: string; label: string; onRemove: () => void }[]; onClearAll: () => void }) {
+  if (chips.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {chips.map((chip) => (
+        <span key={chip.key} className="inline-flex items-center gap-1.5 rounded-full bg-forest-tint text-forest-ink pl-2 pr-3 py-1 text-[13px] font-medium">
+          {chip.label}
+          <button
+            onClick={chip.onRemove}
+            aria-label={`حذف فیلتر ${chip.label}`}
+            className="size-5 rounded-full grid place-items-center hover:bg-forest hover:text-white transition-colors"
+          >
+            ✕
+          </button>
+        </span>
+      ))}
+      <button onClick={onClearAll} className="text-[13px] font-medium text-bad hover:underline underline-offset-4 mr-1">
+        پاک کردن همه
+      </button>
+    </div>
+  );
+}
+
+/* ── RTL pagination: ۱ rightmost; «قبلی» on right with →, «بعدی» on left with ← ── */
+export function PaginationRTL({
+  page,
+  totalPages,
+  onChange,
+  alwaysShow = false,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (p: number) => void;
+  /** true = شماره صفحات حتی با ۱ صفحه هم بماند (مثل /reports) */
+  alwaysShow?: boolean;
+}) {
+  if (totalPages <= 1 && !alwaysShow) return null;
+  const pages: (number | "…")[] = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) pages.push(i);
+  } else {
+    pages.push(1);
+    if (page > 3) pages.push("…");
+    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i);
+    if (page < totalPages - 2) pages.push("…");
+    pages.push(totalPages);
+  }
+  return (
+    <nav aria-label="صفحه‌بندی" className="flex items-center justify-center gap-1.5 mt-10">
+      <button
+        onClick={() => onChange(page - 1)}
+        disabled={page === 1}
+        className="inline-flex items-center gap-1 h-10 px-4 rounded-lg border border-line bg-card text-sm font-medium hover:border-forest hover:text-forest-ink transition-colors disabled:opacity-40 disabled:pointer-events-none"
+      >
+        <ChevronRight className="size-4" />
+        قبلی
+      </button>
+      {pages.map((p, i) =>
+        p === "…" ? (
+          <span key={`e${i}`} className="w-8 text-center text-smoke select-none">
+            …
+          </span>
+        ) : (
+          <button
+            key={p}
+            onClick={() => onChange(p)}
+            aria-current={p === page ? "page" : undefined}
+            className={cn(
+              "size-10 rounded-lg text-sm font-bold transition-colors",
+              p === page ? "bg-forest text-white shadow-card" : "bg-card border border-line text-ink hover:border-forest hover:text-forest-ink"
+            )}
+          >
+            {toFa(p)}
+          </button>
+        )
+      )}
+      <button
+        onClick={() => onChange(page + 1)}
+        disabled={page === totalPages}
+        className="inline-flex items-center gap-1 h-10 px-4 rounded-lg border border-line bg-card text-sm font-medium hover:border-forest hover:text-forest-ink transition-colors disabled:opacity-40 disabled:pointer-events-none"
+      >
+        بعدی
+        <ChevronLeft className="size-4" />
+      </button>
+    </nav>
+  );
+}
+
+/* ── Initials avatar (no photos needed for people) ── */
+export function InitialsAvatar({
+  name,
+  size = 48,
+  ring = false,
+  className,
+}: {
+  name: string;
+  size?: number;
+  ring?: boolean;
+  className?: string;
+}) {
+  const initials = name
+    .split(" ")
+    .slice(0, 2)
+    .map((w) => w.charAt(0))
+    .join("‌");
+  return (
+    <span
+      className={cn(
+        "inline-grid place-items-center rounded-full bg-gradient-to-br from-forest to-forest-deep text-white font-bold select-none shrink-0",
+        ring && "ring-3 ring-forest/30 ring-offset-2 ring-offset-cream",
+        className
+      )}
+      style={{ width: size, height: size, fontSize: Math.max(12, size * 0.34) }}
+      aria-hidden="true"
+    >
+      {initials}
+    </span>
+  );
+}
+
+/* ── Skeletons ── */
+export function CardSkeleton() {
+  return (
+    <div className="rounded-2xl bg-card border border-line overflow-hidden">
+      <div className="aspect-[16/9] skeleton-fa" />
+      <div className="p-5 space-y-3">
+        <div className="h-5 w-3/4 rounded skeleton-fa" />
+        <div className="h-4 w-1/2 rounded skeleton-fa" />
+        <div className="h-10 w-full rounded-lg skeleton-fa" />
+      </div>
+    </div>
+  );
+}
+
+export function GridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {Array.from({ length: count }).map((_, i) => (
+        <CardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+/* ── Info boxes for articles (no emoji — Lucide icons, audit #9) ── */
+export function InfoBox({ variant, children }: { variant: "tip" | "warn" | "check"; children: ReactNode }) {
+  const styles = {
+    tip: { bg: "bg-lake-tint border-lake/30", text: "text-lake", label: "نکته" },
+    warn: { bg: "bg-warn-tint border-warn/40", text: "text-warn", label: "هشدار" },
+    check: { bg: "bg-ok-tint border-ok/30", text: "text-ok", label: "چک‌لیست" },
+  }[variant];
+  return (
+    <div className={cn("rounded-xl border p-4 flex gap-3", styles.bg)}>
+      <span className={cn("font-bold text-sm shrink-0 mt-0.5", styles.text)}>{styles.label}:</span>
+      <div className="text-[15px] leading-8 text-ink">{children}</div>
+    </div>
+  );
+}
