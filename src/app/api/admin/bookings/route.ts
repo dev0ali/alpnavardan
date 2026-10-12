@@ -190,8 +190,22 @@ export async function PUT(req: NextRequest) {
   }
 }
 
-/** DELETE /api/admin/bookings?id= — remove the row (seats are NOT re-freed; keep simple). */
-export async function DELETE(req: NextRequest) {
+/** POST /api/admin/bookings — mark all unseen bookings as seen (called when the section opens). */
+export async function POST(req: NextRequest) {
+  const denied = await guard(req);
+  if (denied) return denied;
+  try {
+    const { count } = await db.booking.updateMany({
+      where: { seenByAdmin: false },
+      data: { seenByAdmin: true },
+    });
+    return NextResponse.json({ ok: true, marked: count });
+  } catch (e) {
+    return dbError(e);
+  }
+}
+
+/** DELETE /api/admin/bookings?id= — remove the row (seats are NOT re-freed; keep simple). */export async function DELETE(req: NextRequest) {
   const denied = await guard(req);
   if (denied) return denied;
   const id = req.nextUrl.searchParams.get("id");

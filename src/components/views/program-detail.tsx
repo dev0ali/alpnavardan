@@ -39,6 +39,8 @@ import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, f
 import { canRegister, isProgramEnded } from "@/lib/status";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
+import { useSettings } from "@/lib/use-settings";
+import { staticPageSlug } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import type { Program, Report } from "@/lib/types";
 
@@ -918,6 +920,9 @@ type Companion = { firstName: string; lastName: string };
 function BookingModal({ program: p, open, onOpenChange }: { program: Program; open: boolean; onOpenChange: (v: boolean) => void }) {
   const sessionUser = useAuth((s) => s.user);
   const { openLogin } = useUi();
+  const settings = useSettings();
+  /** نشانی صفحهٔ قوانین گروه — لینک داخل جملهٔ تاییدیهٔ نهایی */
+  const rulesHref = `/${staticPageSlug(settings, "terms")}`;
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -1267,7 +1272,16 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
         <AlertDialogHeader>
           <AlertDialogTitle>پذیرش قوانین گروه</AlertDialogTitle>
           <AlertDialogDescription className="text-sm leading-7">
-            ثبت‌نام شما به معنی پذیرفتن قوانین گروه است. آیا می‌پذیرید؟
+            ثبت‌نام شما به معنی پذیرفتن{" "}
+            <a
+              href={rulesHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-forest-ink underline underline-offset-4 hover:text-forest-ink-strong"
+            >
+              قوانین گروه
+            </a>{" "}
+            است. آیا می‌پذیرید؟
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

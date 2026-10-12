@@ -178,6 +178,8 @@ model Booking {
   status       String    @default("در حال بررسی")
   cancelledAt  DateTime?
   createdAt    DateTime  @default(now())
+  /** ادمین بخش ثبت‌نام‌ها را بعد از این ثبت‌نام باز کرده (نشان قرمز سایدبار) */
+  seenByAdmin  Boolean   @default(false)
 
   @@index([memberId])
 }
@@ -241,6 +243,8 @@ model ContactMessage {
   subject   String
   message   String
   createdAt DateTime @default(now())
+  /** ادمین بخش پیام‌ها را بعد از این پیام باز کرده (نشان قرمز سایدبار) */
+  seenByAdmin Boolean @default(false)
 }
 
 model NewsletterSubscriber {

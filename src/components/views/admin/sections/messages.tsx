@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Inbox, Mail, Phone } from "lucide-react";
 import { AdminLoading, AdminPager, DeleteButton, EmptyHint } from "@/components/admin/admin-ui";
@@ -19,11 +19,23 @@ interface MessageRow {
 }
 
 export function MessagesSection() {
+  const qc = useQueryClient();
   const [page, setPage] = useState(0);
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-messages"],
     queryFn: () => adminApi<{ items: MessageRow[] }>("/api/admin/messages").then((d) => d?.items ?? []),
   });
+
+  // با باز شدن بخش، نشان قرمز پیام‌های تازه پاک می‌شود
+  useEffect(() => {
+    let alive = true;
+    adminApi<{ ok: boolean }>("/api/admin/messages", { method: "POST" }).then((r) => {
+      if (alive && r) void qc.invalidateQueries({ queryKey: ["admin-unseen"] });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [qc]);
 
   const remove = async (m: MessageRow) => {
     const res = await adminApi(`/api/admin/messages?id=${encodeURIComponent(m.id)}`, { method: "DELETE" });

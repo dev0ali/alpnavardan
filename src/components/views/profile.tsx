@@ -277,7 +277,15 @@ export function ProfileView() {
       <div className="bg-gradient-to-l from-forest to-forest-deep rounded-2xl p-6 md:p-8 text-white flex flex-wrap items-center gap-5 shadow-card relative overflow-hidden">
         {/* decorative ridge glow */}
         <div aria-hidden="true" className="absolute -left-14 -bottom-16 size-56 rounded-full bg-sun/10 blur-2xl" />
-        <InitialsAvatar name={user.name} size={96} className="ring-3 ring-white/40 ring-offset-4 ring-offset-forest" />
+        {session?.avatar ? (
+          <img
+            src={session.avatar}
+            alt={`عکس پروفایل ${user.name}`}
+            className="size-24 rounded-full object-cover ring-3 ring-white/40 ring-offset-4 ring-offset-forest"
+          />
+        ) : (
+          <InitialsAvatar name={user.name} size={96} className="ring-3 ring-white/40 ring-offset-4 ring-offset-forest" />
+        )}
         <div className="flex-1 min-w-[200px]">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-3xl leading-none pt-1.5">{user.name}</h1>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ticket, Eye, Plus, Trash2, Car, Clock3, BadgeCheck, Ban } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AdminLoading, DeleteButton, EmptyHint } from "@/components/admin/admin-ui";
+import { AdminLoading, AdminPager, DeleteButton, EmptyHint } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
@@ -55,6 +55,7 @@ interface BookingRow {
   trackingCode: string;
   status: string;
   createdAt: string;
+  seenByAdmin: boolean;
 }
 
 const PENDING = "در حال بررسی";
@@ -303,11 +304,24 @@ function BookingDetailsDialog({
 }
 
 export function BookingsSection() {
+  const qc = useQueryClient();
+  const [page, setPage] = useState(0);
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-bookings"],
     queryFn: () => adminApi<{ items: BookingRow[] }>("/api/admin/bookings").then((d) => d?.items ?? []),
   });
   const [detailsFor, setDetailsFor] = useState<BookingRow | null>(null);
+
+  // با باز شدن بخش، نشان قرمز ثبت‌نام‌های تازه پاک می‌شود
+  useEffect(() => {
+    let alive = true;
+    adminApi<{ ok: boolean }>("/api/admin/bookings", { method: "POST" }).then((r) => {
+      if (alive && r) void qc.invalidateQueries({ queryKey: ["admin-unseen"] });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [qc]);
 
   const remove = async (b: BookingRow) => {
     const res = await adminApi(`/api/admin/bookings?id=${encodeURIComponent(b.id)}`, { method: "DELETE" });
@@ -317,6 +331,11 @@ export function BookingsSection() {
   };
 
   if (isPending || !items) return <AdminLoading />;
+
+  const PAGE_SIZE = 15;
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
@@ -341,7 +360,7 @@ export function BookingsSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((b) => (
+              {pageRows.map((b) => (
                 <TableRow key={b.id} className="border-line">
                   <TableCell className="whitespace-nowrap tabular-fa font-bold">{toFa(b.trackingCode)}</TableCell>
                   <TableCell className="whitespace-nowrap font-bold text-forest-ink">{b.fullName}</TableCell>
@@ -376,6 +395,7 @@ export function BookingsSection() {
           </Table>
         </div>
       )}
+      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="رزرو" onPage={setPage} />
 
       <BookingDetailsDialog
         booking={detailsFor}

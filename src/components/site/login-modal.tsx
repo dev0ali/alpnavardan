@@ -434,7 +434,7 @@ export function LoginModal() {
             <p className="text-xs text-smoke leading-6 text-center">
               با ادامه،{" "}
               <a href={`/${staticPageSlug(settings, "terms")}`} className="text-forest-ink font-bold underline underline-offset-4 hover:text-forest-ink-strong">
-                شرایط استفاده
+                قوانین گروه
               </a>{" "}
               و{" "}
               <a href={`/${staticPageSlug(settings, "privacy")}`} className="text-forest-ink font-bold underline underline-offset-4 hover:text-forest-ink-strong">
