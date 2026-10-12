@@ -41,6 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -71,6 +72,10 @@ const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const
 /* هر ۳۱ استان کشور — منبع مشترک در lib/provinces */
 const PROVINCES = PROVINCE_LIST;
 const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته", "لغو شده"] as const;
+
+/** سمت پیش‌فرض سرپرست و مسئولین — هنگام انتخاب عضو پر می‌شود و قابل ویرایش است */
+const GUIDE_ROLE_DEFAULT = "سرپرست برنامه";
+const CREW_ROLE_DEFAULT = "مسئول برنامه";
 
 interface ProgramRow {
   id: string;
@@ -145,10 +150,14 @@ interface ProgramForm {
   excludes: string[];
   /** سرپرست برنامه — شناسهٔ عضو گروه از لیست اعضا؛ خالی = هنوز انتخاب نشده */
   guideId: string;
+  /** سمت سرپرست در این برنامه — پیش‌فرض «سرپرست برنامه»، قابل ویرایش */
+  guideRole: string;
   /** نام سرپرستِ ثبت‌شدهٔ قبلی (دادهٔ قدیمی) — برای پیش‌انتخاب و نمایش تا وقتی عضو متناظر انتخاب شود */
   guideLegacyName: string;
   /** مسئولین دوم تا چهارم — شناسهٔ اعضای گروه */
   crewIds: string[];
+  /** سمت هر مسئول در این برنامه — هم‌موقعیت با crewIds، پیش‌فرض «مسئول برنامه» */
+  crewRoles: string[];
   trackSlug: string;
 }
 
@@ -186,8 +195,10 @@ function emptyForm(): ProgramForm {
     includes: [],
     excludes: [],
     guideId: "",
+    guideRole: GUIDE_ROLE_DEFAULT,
     guideLegacyName: "",
     crewIds: [],
+    crewRoles: [CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT],
     trackSlug: "",
   };
 }
@@ -229,8 +240,10 @@ function toForm(p: ProgramRow): ProgramForm {
     includes: Array.isArray(p.includes) ? p.includes : [],
     excludes: Array.isArray(p.excludes) ? p.excludes : [],
     guideId: "",
+    guideRole: p.guide?.role?.trim() || GUIDE_ROLE_DEFAULT,
     guideLegacyName: p.guide?.name ?? "",
     crewIds: (p.guide?.crew ?? []).map((c) => c.id).filter(Boolean),
+    crewRoles: [0, 1, 2].map((i) => p.guide?.crew?.[i]?.label?.trim() || CREW_ROLE_DEFAULT),
     trackSlug: p.trackSlug ?? "",
   };
 }
@@ -505,14 +518,24 @@ function ProgramEditor({
       id: f.id ?? undefined,
       // ساعت حرکت از فیلد ساعت کنار تاریخ شروع می‌آید (فهرست پایین فرم حذف شد) — همان در صفحهٔ عمومی نمایش داده می‌شود
       departureTime: departureTimeFromIso(f.startISO),
-      // سرپرست از لیست اعضای گروه — نقش حذف شده؛ مسئولین (نفر دوم به بعد) با آواتار ذخیره می‌شوند
+      // سرپرست از لیست اعضای گروه + سمت قابل ویرایش هر نفر در همین برنامه؛
+      // مسئولین (نفر دوم به بعد) با آواتار و سمت ذخیره می‌شوند
       guide: {
         name: memberById.get(f.guideId)?.name ?? f.guideLegacyName ?? "",
+        role: f.guideRole.trim() || GUIDE_ROLE_DEFAULT,
         initials: initialsFrom(memberById.get(f.guideId)?.name ?? f.guideLegacyName ?? ""),
         avatar: memberById.get(f.guideId)?.avatar ?? "",
         crew: [...new Set(f.crewIds)]
           .filter((id) => id && id !== f.guideId)
-          .map((id) => ({ id, name: memberById.get(id)?.name ?? "", avatar: memberById.get(id)?.avatar ?? "" }))
+          .map((id) => {
+            const idx = f.crewIds.indexOf(id);
+            return {
+              id,
+              name: memberById.get(id)?.name ?? "",
+              avatar: memberById.get(id)?.avatar ?? "",
+              label: (f.crewRoles[idx] ?? "").trim() || CREW_ROLE_DEFAULT,
+            };
+          })
           .filter((c) => c.name),
       },
       startDateLabel: faDateParts(f.startISO)?.yearLabel ?? "",
@@ -994,6 +1017,21 @@ function ProgramEditor({
                     ? "ابتدا سرپرست را انتخاب کنید"
                     : `ابتدا ${crewIndex === 1 ? "مسئول دوم" : "مسئول سوم"} را انتخاب کنید`
                   : "از لیست اعضا…";
+                // سمت هر نفر در همین برنامه — با انتخاب عضو، پیش‌فرض می‌نشیند و قابل ویرایش است
+                const isGuideSlot = crewIndex === -1;
+                const roleDefault = isGuideSlot ? GUIDE_ROLE_DEFAULT : CREW_ROLE_DEFAULT;
+                const roleValue = isGuideSlot ? f.guideRole : (f.crewRoles[crewIndex] ?? CREW_ROLE_DEFAULT);
+                const setRole = (v: string) => {
+                  if (isGuideSlot) set("guideRole", v);
+                  else {
+                    setF((prev) => {
+                      const roles = [...prev.crewRoles];
+                      while (roles.length < 3) roles.push(CREW_ROLE_DEFAULT);
+                      roles[crewIndex] = v;
+                      return { ...prev, crewRoles: roles };
+                    });
+                  }
+                };
                 return (
                   <Field key={slot.key} label={slot.label}>
                     <div className="flex items-center gap-2">
@@ -1017,15 +1055,23 @@ function ProgramEditor({
                         onValueChange={(v) => {
                           const id = v === "__none__" ? "" : v;
                           if (crewIndex === -1) {
-                            set("guideId", id);
+                            setF((prev) => ({
+                              ...prev,
+                              guideId: id,
+                              guideRole: id && id !== prev.guideId ? GUIDE_ROLE_DEFAULT : prev.guideRole,
+                            }));
                           } else {
                             setF((prev) => {
                               const ids = [...prev.crewIds];
                               while (ids.length < 3) ids.push("");
+                              const prevId = ids[crewIndex] ?? "";
                               ids[crewIndex] = id;
                               // پاک‌کردن یک حلقه، حلقه‌های بعدی را هم خالی می‌کند تا زنجیره بی‌شکاف بماند
                               if (!id) for (let k = crewIndex + 1; k < ids.length; k++) ids[k] = "";
-                              return { ...prev, crewIds: ids };
+                              const roles = [...prev.crewRoles];
+                              while (roles.length < 3) roles.push(CREW_ROLE_DEFAULT);
+                              if (id && id !== prevId) roles[crewIndex] = CREW_ROLE_DEFAULT;
+                              return { ...prev, crewIds: ids, crewRoles: roles };
                             });
                           }
                         }}
@@ -1047,6 +1093,16 @@ function ProgramEditor({
                         </SelectContent>
                       </Select>
                     </div>
+                    <Input
+                      value={roleValue}
+                      onChange={(e) => setRole(e.target.value)}
+                      placeholder={roleDefault}
+                      aria-label={`سمت ${slot.label} در این برنامه`}
+                      title={`سمت ${slot.label} در این برنامه — قابل ویرایش`}
+                      disabled={locked || !slot.value}
+                      maxLength={60}
+                      className="mt-2 h-9 text-xs"
+                    />
                   </Field>
                 );
               })}
@@ -1119,6 +1175,7 @@ function ProgramEditor({
 export function ProgramsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ProgramForm>(emptyForm);
+  const [page, setPage] = useState(0);
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-programs"],
@@ -1142,6 +1199,11 @@ export function ProgramsSection() {
   };
 
   if (isPending || !items) return <AdminLoading />;
+
+  const PAGE_SIZE = 15;
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
@@ -1174,7 +1236,7 @@ export function ProgramsSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((p) => (
+              {pageRows.map((p) => (
                 <TableRow key={p.id} className="border-line">
                   <TableCell>
                     <p className="font-bold text-forest-ink">{p.title}</p>
@@ -1221,6 +1283,7 @@ export function ProgramsSection() {
           </Table>
         </div>
       )}
+      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="برنامه" onPage={setPage} />
 
       {editorOpen ? (
         <ProgramEditor

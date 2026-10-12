@@ -134,6 +134,53 @@ export function CalendarView() {
     return { start, end };
   }, [programs]);
 
+  interface DayEntry {
+    p: Program;
+    /** ISO آن روز سفر — برای محوکردن روزهای گذشته */
+    iso: string;
+    /** شمارهٔ روز سفر (روز اعزام = ۱) */
+    dayNo: number;
+    isDeparture: boolean;
+    /** تیتر همان روز از روزشمار برنامه (خالی = ندارد) */
+    dayTitle: string;
+  }
+
+  // لیبل روزهای تقویم از روزشمار برنامه:
+  // - روز اعزام: عنوان برنامه + تیتر روز اول (در همان کادر)
+  // - روزهای بعد: تیتر همان روز («روز ۲: …») روی تاریخ متناظر
+  const dayEntries = useMemo(() => {
+    const m = new Map<number, DayEntry[]>();
+    for (const p of programs) {
+      const start = p.startISO.slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) continue;
+      const byDay = new Map<number, string>();
+      for (const d of Array.isArray(p.itinerary) ? p.itinerary : []) {
+        const n = Number(d?.day);
+        const t = String(d?.title ?? "").trim();
+        if (n >= 1 && t && !byDay.has(n)) byDay.set(n, t);
+      }
+      const pushDay = (iso: string, e: DayEntry) => {
+        const jp = isoToJalali(iso);
+        if (!jp) return;
+        const key = jp.jy * 10000 + jp.jm * 100 + jp.jd;
+        const list = m.get(key) ?? [];
+        list.push(e);
+        m.set(key, list);
+      };
+      pushDay(start, { p, iso: start, dayNo: 1, isDeparture: true, dayTitle: byDay.get(1) ?? "" });
+      for (const [n, t] of byDay) {
+        if (n === 1) continue;
+        const iso = addDaysISO(start, n - 1);
+        pushDay(iso, { p, iso, dayNo: n, isDeparture: false, dayTitle: t });
+      }
+    }
+    // اعزام‌ها اول، بعد روزهای بعدی سفر
+    for (const list of m.values()) {
+      list.sort((a, b) => Number(b.isDeparture) - Number(a.isDeparture) || a.dayNo - b.dayNo);
+    }
+    return m;
+  }, [programs]);
+
   // Nearest upcoming departure (drives hero strip + initial month)
   const next = useMemo(() => {
     const upcoming = programs
@@ -331,6 +378,20 @@ export function CalendarView() {
                   // 8-d — این روز شروع/پایان سفر است؟ (یک روز می‌تواند هم اعزام و هم بازگشت باشد)
                   const startsTrip = tripMarks.start.get(dayKey);
                   const endsTrip = tripMarks.end.get(dayKey);
+                  // لیبل‌های این روز: اعزام (عنوان برنامه + تیتر روز اول) و روزهای بعدی روزشمار
+                  const cellEntries = dayEntries.get(dayKey) ?? [];
+                  // عنوان برنامه لیبل جداست و روز ۱ لیبل جدای دیگری زیر آن —
+                  // با همان فونت و تراز بقیه روزها
+                  interface CellChip { key: string; entry: DayEntry; kind: "title" | "day"; dayNo: number; text: string }
+                  const cellChips: CellChip[] = [];
+                  for (const e of cellEntries) {
+                    if (e.isDeparture) {
+                      cellChips.push({ key: `${e.p.slug}-title`, entry: e, kind: "title", dayNo: 1, text: e.p.title });
+                      if (e.dayTitle) cellChips.push({ key: `${e.p.slug}-d1`, entry: e, kind: "day", dayNo: 1, text: e.dayTitle });
+                    } else {
+                      cellChips.push({ key: `${e.p.slug}-d${e.dayNo}`, entry: e, kind: "day", dayNo: e.dayNo, text: e.dayTitle });
+                    }
+                  }
                   return (
                     <div
                       key={day}
@@ -384,7 +445,7 @@ export function CalendarView() {
                         </div>
                       )}
                       {/* chips — small screens: colored dots only */}
-                      {dayList.length > 0 && (
+                      {cellEntries.length > 0 && (
                         <>
                           <div className="sm:hidden flex flex-wrap gap-1 mt-auto justify-start">
                             {dayList.slice(0, 4).map((p) => (
@@ -397,35 +458,53 @@ export function CalendarView() {
                             ))}
                           </div>
                           <div className="hidden sm:flex flex-col gap-1 mt-auto">
-                            {dayList.slice(0, 2).map((p) => {
-                              const ended = isEndedProgram(p);
+                            {cellChips.slice(0, 3).map((c) => {
+                              const ended = isEndedProgram(c.entry.p);
+                              const past = faDateParts(c.entry.iso)?.past ?? false;
+                              const color = difficultyColor(c.entry.p.difficulty);
+                              const label = c.kind === "title" ? c.text : `روز ${toFa(c.dayNo)}: ${c.text}`;
                               return (
                                 <a
-                                  key={p.slug}
-                                  href={`/programs/${p.slug}`}
-                                  title={`${p.title} — ${ended ? "اتمام برنامه" : p.status}`}
+                                  key={c.key}
+                                  href={`/programs/${c.entry.p.slug}`}
+                                  title={
+                                    c.kind === "title"
+                                      ? `${c.text}${c.entry.dayTitle ? ` — روز ${toFa(1)}: ${c.entry.dayTitle}` : ""} — ${ended ? "اتمام برنامه" : c.entry.p.status}`
+                                      : `${c.entry.p.title} — روز ${toFa(c.dayNo)}: ${c.text}`
+                                  }
                                   className={cn(
-                                    "group flex items-center gap-1 rounded-md px-1.5 py-1 text-[10.5px] font-medium leading-tight transition-colors",
+                                    "group flex items-start gap-1 rounded-md px-1.5 py-1 leading-snug transition-colors",
                                     ended
                                       ? "bg-ink/8 text-smoke border border-line"
-                                      : difficultyColor(p.difficulty).bg,
-                                    !ended && difficultyColor(p.difficulty).text,
-                                    !ended && p.status === "تکمیل ظرفیت" && "border border-dashed border-current/40",
-                                    hasPast ? "opacity-45" : "hover:brightness-95 hover:shadow-card"
+                                      : color.bg,
+                                    !ended && color.text,
+                                    !ended && c.entry.isDeparture && c.entry.p.status === "تکمیل ظرفیت" && "border border-dashed border-current/40",
+                                    past ? "opacity-45" : "hover:brightness-95 hover:shadow-card"
                                   )}
                                 >
-                                  {ended ? (
-                                    <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
-                                  ) : (
-                                    <CategoryIcon category={p.category} className="size-3 shrink-0 opacity-80" />
-                                  )}
-                                  <span className="truncate">{p.cityRegion || p.peakName}</span>
+                                  {c.kind === "title" ? (
+                                    ended ? (
+                                      <CheckCircle2 className="size-3 shrink-0 mt-0.5" aria-hidden="true" />
+                                    ) : (
+                                      <CategoryIcon category={c.entry.p.category} className="size-3 shrink-0 opacity-80 mt-0.5" />
+                                    )
+                                  ) : null}
+                                  <span
+                                    className={cn(
+                                      "min-w-0 flex-1",
+                                      c.kind === "title"
+                                        ? "line-clamp-2 text-[10.5px] font-bold"
+                                        : "line-clamp-2 text-[10px] font-normal"
+                                    )}
+                                  >
+                                    {label}
+                                  </span>
                                   {ended && <span className="shrink-0 text-[9px] font-bold">اتمام برنامه</span>}
                                 </a>
                               );
                             })}
-                            {dayList.length > 2 && (
-                              <span className="text-[10px] text-smoke px-1">+{toFa(dayList.length - 2)} برنامه</span>
+                            {cellChips.length > 3 && (
+                              <span className="text-[10px] text-smoke px-1">+{toFa(cellChips.length - 3)} مورد</span>
                             )}
                           </div>
                         </>

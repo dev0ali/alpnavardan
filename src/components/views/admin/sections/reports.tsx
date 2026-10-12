@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/table";
 import {
   AdminLoading,
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -551,6 +552,7 @@ function ReportEditor({
 export function ReportsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ReportForm>(emptyForm);
+  const [page, setPage] = useState(0);
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-reports"],
@@ -565,6 +567,11 @@ export function ReportsSection() {
   };
 
   if (isPending || !items) return <AdminLoading />;
+
+  const PAGE_SIZE = 15;
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
@@ -594,7 +601,7 @@ export function ReportsSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((r) => (
+              {pageRows.map((r) => (
                 <TableRow key={r.id} className="border-line">
                   <TableCell>
                     <p className="font-bold text-forest-ink">{r.title}</p>
@@ -626,6 +633,7 @@ export function ReportsSection() {
           </Table>
         </div>
       )}
+      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="گزارش" onPage={setPage} />
 
       {editorOpen ? (
         <ReportEditor

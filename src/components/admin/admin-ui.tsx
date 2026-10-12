@@ -1,12 +1,13 @@
 "use client";
 
 import { type ComponentType, type ReactNode } from "react";
-import { Loader2, Lock, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Lock, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/admin-auth-client";
 import { authorRoleFor } from "@/lib/roles";
+import { toFa } from "@/lib/fa";
 import {
   Select,
   SelectContent,
@@ -307,8 +308,7 @@ export function DeleteButton({
 }
 
 /** Centered spinner while a section loads its data. */
-export function AdminLoading({ label = "در حال بارگذاری…" }: { label?: string }) {
-  return (
+export function AdminLoading({ label = "در حال بارگذاری…" }: { label?: string }) {  return (
     <div className="flex items-center justify-center gap-2 py-16 text-smoke" role="status">
       <Loader2 className="size-5 animate-spin text-forest" />
       <span className="text-sm">{label}</span>
@@ -331,6 +331,70 @@ export function EmptyHint({
       {Icon ? <Icon className="size-10 text-smoke/60" /> : null}
       <p className="text-sm font-bold text-forest-ink">{title}</p>
       {desc ? <p className="max-w-sm text-xs leading-6 text-smoke">{desc}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Client-side pager footer — same look in every admin list (قبلی/شماره‌ها/بعدی).
+ * `page` is 0-based and must already be clamped to [0, pageCount-1].
+ */
+export function AdminPager({
+  page,
+  pageCount,
+  total,
+  unit,
+  onPage,
+}: {
+  page: number;
+  pageCount: number;
+  total: number;
+  unit: string;
+  onPage: (p: number) => void;
+}) {
+  if (total === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
+      <p className="text-[11px] text-smoke">
+        صفحهٔ {toFa(page + 1)} از {toFa(pageCount)} — {toFa(total)} {unit}
+      </p>
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={page === 0}
+          onClick={() => onPage(page - 1)}
+          className="gap-1"
+        >
+          <ChevronRight className="size-4" />
+          قبلی
+        </Button>
+        {Array.from({ length: pageCount }).map((_, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onPage(i)}
+            aria-label={`صفحهٔ ${toFa(i + 1)}`}
+            className={`grid size-8 place-items-center rounded-md text-xs font-bold transition-colors ${
+              i === page ? "bg-forest text-white" : "text-smoke hover:bg-forest-tint hover:text-forest-ink"
+            }`}
+          >
+            {toFa(i + 1)}
+          </button>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={page >= pageCount - 1}
+          onClick={() => onPage(page + 1)}
+          className="gap-1"
+        >
+          بعدی
+          <ChevronLeft className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }

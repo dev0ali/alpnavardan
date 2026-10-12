@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AdminLoading, DeleteButton, EmptyHint, SelectField, TextField } from "@/components/admin/admin-ui";
+import { AdminLoading, AdminPager, DeleteButton, EmptyHint, SelectField, TextField } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { toFa } from "@/lib/fa";
 
@@ -147,6 +147,7 @@ function TestimonialEditor({
 export function TestimonialsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<TestimonialForm>(emptyForm);
+  const [page, setPage] = useState(0);
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-testimonials"],
@@ -161,6 +162,11 @@ export function TestimonialsSection() {
   };
 
   if (isPending || !items) return <AdminLoading />;
+
+  const PAGE_SIZE = 15;
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
@@ -188,7 +194,7 @@ export function TestimonialsSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((t) => (
+              {pageRows.map((t) => (
                 <TableRow key={t.id} className="border-line">
                   <TableCell className="whitespace-nowrap font-bold text-forest-ink">{t.name}</TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-smoke">{t.role}</TableCell>
@@ -227,6 +233,7 @@ export function TestimonialsSection() {
           </Table>
         </div>
       )}
+      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="نظر" onPage={setPage} />
 
       {editorOpen ? (
         <TestimonialEditor

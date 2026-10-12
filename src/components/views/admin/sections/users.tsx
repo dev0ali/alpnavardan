@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/select";
 import {
   AdminLoading,
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -59,7 +60,7 @@ import { adminApi } from "@/components/admin/api";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useUi } from "@/lib/store";
 import { ROLE_FA, type PanelRole } from "@/lib/roles";
-import { toFa } from "@/lib/fa";
+import { toFa, faDateParts } from "@/lib/fa";
 import { AvatarCropDialog } from "@/components/admin/avatar-crop-dialog";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +100,11 @@ interface BookingRow {
   trackingCode: string;
   status: string;
   createdAt: string;
+  /** نام ثبت‌نام‌کننده */
+  fullName: string;
+  /** اعضای همراه ثبت‌نام‌شده */
+  companions: { firstName: string; lastName: string }[];
+  hasVehicle: boolean;
 }
 
 interface UserRow {
@@ -669,40 +675,65 @@ function BookingsTab({ userId }: { userId: string }) {
   }
 
   return (
-    <SectionCard title="برنامه‌های ثبت‌نام‌شده" desc={`${toFa(bookings.length)} ثبت‌نام — تطبیق با ایمیل/موبایل حساب`} icon={CalendarDays}>
+    <SectionCard title="برنامه‌های ثبت‌نام‌شده" desc={`${toFa(bookings.length)} ثبت‌نام — برنامه، تاریخ ثبت‌نام و اعضای همراه`} icon={CalendarDays}>
       <div className="space-y-2">
         {bookings.map((b) => {
           const cancelled = b.status === "لغوشده";
+          const regDate = faDateParts(String(b.createdAt).slice(0, 10));
+          const people = [
+            b.fullName,
+            ...b.companions.map((c) => [c.firstName, c.lastName].filter(Boolean).join(" ")),
+          ].filter(Boolean);
           return (
-            <div key={b.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5", cancelled && "opacity-70")}>
-              {b.programImage ? (
-                <img src={b.programImage} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
-              ) : (
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
-                  <Mountain className="size-4.5" />
-                </span>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-forest-ink">{b.programTitle}</p>
-                <p className="text-[11px] text-smoke">
-                  {b.startDateLabel ? `${b.startDateLabel} · ` : ""}
-                  {toFa(b.guests)} نفر · کد پیگیری {toFa(b.trackingCode)}
-                </p>
+            <div key={b.id} className={cn("rounded-xl border border-line bg-card px-3 py-2.5", cancelled && "opacity-70")}>
+              <div className="flex flex-wrap items-center gap-3">
+                {b.programImage ? (
+                  <img src={b.programImage} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
+                ) : (
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
+                    <Mountain className="size-4.5" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-forest-ink">{b.programTitle}</p>
+                  <p className="text-[11px] text-smoke">
+                    {b.startDateLabel ? `حرکت: ${b.startDateLabel} · ` : ""}
+                    ثبت‌نام: {regDate ? regDate.yearLabel : "—"}
+                  </p>
+                </div>
+                {cancelled ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-smoke">
+                    <Ban className="size-3" />
+                    لغو شده
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2.5 py-0.5 text-[11px] font-bold text-ok">
+                    <BadgeCheck className="size-3" />
+                    {b.status || "تاییدشده"}
+                  </span>
+                )}
+                <a href={`/programs/${b.programSlug}`} className="text-xs font-bold text-forest-ink hover:underline underline-offset-4">
+                  صفحهٔ برنامه ‹
+                </a>
               </div>
-              {cancelled ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-smoke">
-                  <Ban className="size-3" />
-                  لغو شده
+              <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1 border-t border-line/70 pt-2 text-[11px] leading-6 text-smoke">
+                <span>
+                  <b className="text-forest-ink">ثبت‌نام‌کننده:</b> {b.fullName || "—"}
                 </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2.5 py-0.5 text-[11px] font-bold text-ok">
-                  <BadgeCheck className="size-3" />
-                  {b.status || "تاییدشده"}
+                <span className="min-w-0">
+                  <b className="text-forest-ink">اعضای ثبت‌نام‌شده ({toFa(b.guests)} نفر):</b>{" "}
+                  {people.length > 0 ? people.map((n, i) => (
+                    <span key={i}>
+                      {i > 0 ? "، " : ""}
+                      {n}
+                    </span>
+                  )) : "—"}
                 </span>
-              )}
-              <a href={`/programs/${b.programSlug}`} className="text-xs font-bold text-forest-ink hover:underline underline-offset-4">
-                صفحهٔ برنامه ‹
-              </a>
+                {b.hasVehicle ? (
+                  <span className="font-bold text-forest-ink">وسیله نقلیه دارد</span>
+                ) : null}
+                <span>کد پیگیری {toFa(b.trackingCode)}</span>
+              </div>
             </div>
           );
         })}
@@ -937,6 +968,7 @@ export function UsersSection() {
   const qc = useQueryClient();
   const me = useAuth((s) => s.user);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<UserForm | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -952,6 +984,16 @@ export function UsersSection() {
     () => (needle ? users.filter((u) => displayNameOf(u).includes(needle) || u.email.includes(needle) || u.phone.includes(needle)) : users),
     [users, needle]
   );
+  // مدیران همیشه بالا، بعد ویرایشگران، بعد اعضا — ترتیب درون هر گروه مثل قبل (تازه‌ترین اول)
+  const ROLE_ORDER: Record<string, number> = { admin: 0, editor: 1, member: 2 };
+  const sorted = useMemo(
+    () => [...filtered].sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9)),
+    [filtered]
+  );
+  const PAGE_SIZE = 8;
+  const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = sorted.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   const removeUser = async (u: UserRow) => {
     setBusyId(u.id);
@@ -974,7 +1016,7 @@ export function UsersSection() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-smoke" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام، ایمیل یا موبایل…" className="h-9 pr-10 text-sm" aria-label="جستجوی کاربر" />
+            <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="جستجوی نام، ایمیل یا موبایل…" className="h-9 pr-10 text-sm" aria-label="جستجوی کاربر" />
           </div>
           <p className="text-sm font-extrabold text-forest-ink">{toFa(users.length)} حساب</p>
           <Button size="sm" className="ms-auto gap-1.5" onClick={() => setAddOpen(true)}>
@@ -994,7 +1036,7 @@ export function UsersSection() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filtered.map((u) => {
+          {pageRows.map((u) => {
             const isMe = me?.id === u.id;
             return (
               <div key={u.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap">
@@ -1017,6 +1059,9 @@ export function UsersSection() {
                     <span className={roleChip(u.role)}>
                       {u.role === "admin" ? <ShieldCheck className="size-3" /> : null}
                       {roleFa(u.role)}
+                    </span>
+                    <span className="text-[10px] font-medium text-smoke">
+                      عضو از {faDateParts(String(u.createdAt).slice(0, 10))?.yearLabel ?? "—"}
                     </span>
                     {u.label ? <LabelChip label={u.label} color={u.labelColor} /> : null}
                     {isMe ? <span className="rounded-full bg-sun/20 px-2 py-0.5 text-[10px] font-bold text-[#8a5f0a]">شما</span> : null}
@@ -1051,6 +1096,10 @@ export function UsersSection() {
           })}
         </div>
       )}
+
+      <div className="rounded-2xl border border-line bg-card shadow-card">
+        <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="کاربر" onPage={setPage} />
+      </div>
 
       {editing ? (
         <UserEditor

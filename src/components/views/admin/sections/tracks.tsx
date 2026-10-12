@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   Route as RouteIcon,
+  Search,
   Tag,
   UploadCloud,
   X,
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import {
   AdminLoading,
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -753,11 +755,26 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
 export function TracksSection() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-tracks"],
     queryFn: () => adminApi<{ items: TrackRow[] }>("/api/admin/tracks").then((d) => d?.items ?? []),
   });
+
+  const needle = q.trim();
+  const filtered = useMemo(
+    () => {
+      const list = items ?? [];
+      return needle ? list.filter((t) => t.name.includes(needle) || (t.peakName || "").includes(needle)) : list;
+    },
+    [items, needle]
+  );
+  const PAGE_SIZE = 9;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   const togglePublished = async (t: TrackRow, published: boolean) => {
     const res = await adminApi(`/api/admin/tracks?id=${encodeURIComponent(t.id)}`, { method: "PUT", body: { published } });
@@ -778,7 +795,22 @@ export function TracksSection() {
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
-        <p className="text-sm font-extrabold text-forest-ink">{toFa(items.length)} مسیر ثبت شده</p>
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-smoke" />
+            <Input
+              value={q}
+              onChange={(e) => { setQ(e.target.value); setPage(0); }}
+              placeholder="جستجوی نام یا قله…"
+              className="h-9 pr-10 text-sm"
+              aria-label="جستجوی مسیر"
+            />
+          </div>
+          <p className="text-sm font-extrabold text-forest-ink">
+            {toFa(items.length)} مسیر ثبت شده
+            {needle && filtered.length !== items.length ? ` — ${toFa(filtered.length)} نتیجه` : ""}
+          </p>
+        </div>
         <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
           <Plus className="size-4" />
           بارگذاری مسیر جدید
@@ -791,9 +823,15 @@ export function TracksSection() {
           title="هنوز مسیری بارگذاری نشده است."
           desc="فایل‌های GPX، KML یا KMZ را بارگذاری کنید تا روی صفحات برنامه‌ها و گزارش‌ها نمایش داده شوند."
         />
+      ) : filtered.length === 0 ? (
+        <EmptyHint
+          icon={RouteIcon}
+          title="مسیری با این مشخصات پیدا نشد."
+          desc="عبارت جستجو را تغییر دهید."
+        />
       ) : (
         <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((t) => (
+          {pageRows.map((t) => (
             <div key={t.id} className="flex flex-col rounded-2xl border border-line bg-sand/60 p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -863,6 +901,8 @@ export function TracksSection() {
           ))}
         </div>
       )}
+
+      <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="مسیر" onPage={setPage} />
 
       {uploadOpen ? (
         <UploadDialog

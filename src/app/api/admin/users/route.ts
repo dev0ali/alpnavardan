@@ -21,6 +21,11 @@ interface BookingRow {
   trackingCode: string;
   status: string;
   createdAt: string;
+  /** نام ثبت‌نام‌کننده */
+  fullName: string;
+  /** اعضای همراه ثبت‌نام‌شده (به‌جز خود ثبت‌نام‌کننده) */
+  companions: { firstName: string; lastName: string }[];
+  hasVehicle: boolean;
 }
 
 const SAFE_SELECT = {
@@ -80,13 +85,18 @@ const shape = (m: MemberRow) => ({
 const parseRole = (v: unknown): PanelRole | null =>
   PANEL_ROLES.includes(v as PanelRole) ? (v as PanelRole) : null;
 
-/** ثبت‌نام‌های کاربر — تطبیق با ایمیل یا موبایل ثبت‌شده در ثبت‌نام‌ها. */
+/** ثبت‌نام‌های کاربر — تطبیق با شناسهٔ حساب و در نبودن آن با ایمیل/موبایل. */
 async function bookingsFor(member: MemberRow): Promise<BookingRow[]> {
   const ids = [member.phone, member.email].map((v) => v.trim()).filter(Boolean);
-  if (ids.length === 0) return [];
   const bookings = await db.booking.findMany({
-    where: { OR: ids.flatMap((v) => [{ phone: v }, { email: v }]) },
+    where: {
+      OR: [
+        { memberId: member.id },
+        ...(ids.length > 0 ? ids.flatMap((v) => [{ phone: v }, { email: v }]) : []),
+      ],
+    },
     orderBy: { createdAt: "desc" },
+    distinct: ["id"],
   });
   const programs = await db.program.findMany({
     select: { slug: true, title: true, image: true, startDateLabel: true },
@@ -102,7 +112,24 @@ async function bookingsFor(member: MemberRow): Promise<BookingRow[]> {
     trackingCode: b.trackingCode,
     status: b.status,
     createdAt: b.createdAt.toISOString(),
+    fullName: b.fullName,
+    companions: parseCompanions(b.companionsJson),
+    hasVehicle: b.hasVehicle,
   }));
+}
+
+/** اعضای همراه ذخیره‌شده در JSON — هر خرابی داده → لیست خالی. */
+function parseCompanions(json: string): { firstName: string; lastName: string }[] {
+  try {
+    const raw = JSON.parse(json || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+      .map((c) => ({ firstName: String(c.firstName ?? "").trim(), lastName: String(c.lastName ?? "").trim() }))
+      .filter((c) => c.firstName || c.lastName);
+  } catch {
+    return [];
+  }
 }
 
 /** GET /api/admin/users — فهرست حساب‌ها؛ ?id= → جزئیات یک کاربر با ثبت‌نام‌ها. */

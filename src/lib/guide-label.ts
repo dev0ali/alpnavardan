@@ -5,7 +5,9 @@ import { db } from "@/lib/db";
  * - آواتار سرپرست و مسئولین همیشه از پروفایل فعلی عضو می‌آید — برنامه‌های
  *   قدیمی که فقط نام دارند هم عکس می‌گیرند و تغییر عکس در پنل کاربران بی‌درنگ
  *   در همهٔ برنامه‌ها دیده می‌شود.
- * - نقش (برچسب کنار نام) اگر عضو لیبل داشته باشد همان استفاده می‌شود.
+ * - نقش ذخیره‌شدهٔ هر برنامه مقدم است (در پنل برنامه قابل ویرایش است)؛ اگر
+ *   خالی باشد لیبل پروفایل عضو می‌نشیند و در نهایت صفحهٔ عمومی پیش‌فرض
+ *   («سرپرست برنامه» / «مسئول برنامه») را نشان می‌دهد.
  * - مسئولین با شناسهٔ عضو تطبیق داده می‌شوند؛ ردیف‌های بدون تطابق دست‌نخورده می‌مانند.
  */
 export async function applyGuideLabels<
@@ -14,7 +16,7 @@ export async function applyGuideLabels<
       name: string;
       role?: string;
       avatar?: string;
-      crew?: { id: string; name: string; avatar: string }[];
+      crew?: { id: string; name: string; avatar: string; label?: string }[];
     } | null;
   }
 >(programs: T[]): Promise<T[]> {
@@ -46,14 +48,16 @@ export async function applyGuideLabels<
   return programs.map((p) => {
     if (!p.guide) return p;
     const leader = byName.get(p.guide.name);
+    const savedRole = p.guide.role?.trim() ?? "";
     const guide = {
       ...p.guide,
       avatar: leader?.avatar || p.guide.avatar || "",
-      ...(leader?.label ? { role: leader.label } : {}),
+      role: savedRole || leader?.label || "",
     };
     const crew = (p.guide.crew ?? []).map((c) => {
       const m = c.id ? byId.get(c.id) : byName.get(c.name);
-      return m ? { ...c, name: m.fullName || c.name, avatar: m.avatar || c.avatar, label: m.label || "" } : c;
+      const savedLabel = c.label?.trim() ?? "";
+      return m ? { ...c, name: m.fullName || c.name, avatar: m.avatar || c.avatar, label: savedLabel || m.label || "" } : c;
     });
     return { ...p, guide: { ...guide, crew } };
   });

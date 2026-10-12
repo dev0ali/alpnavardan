@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
+import { getSessionUser, joinFullName } from "@/lib/auth";
 import { isValidPhone, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { isProgramEnded, PROGRAM_CANCELLED } from "@/lib/status";
 
@@ -17,25 +18,68 @@ function newTrackingCode(): string {
   return Array.from(bytes, (b) => TRACK_ALPHABET[b % TRACK_ALPHABET.length]).join("");
 }
 
-/** POST /api/booking — register for a program. */
-export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => null);
-  const programSlug = String(body?.programSlug ?? "").trim();
-  const fullName = String(body?.fullName ?? "").trim();
-  const phone = normalizeDigits(String(body?.phone ?? "")).trim();
-  const email = String(body?.email ?? "").trim();
-  const guests = Math.max(1, Math.min(8, Number(body?.guests ?? 1) || 1));
-  const note = String(body?.note ?? "").trim();
+export interface CompanionInput {
+  firstName: string;
+  lastName: string;
+}
 
-  if (!programSlug || !fullName || !isValidPhone(phone)) {
+const MAX_PEOPLE = 8;
+
+/** POST /api/booking — register for a program (login required). */
+export async function POST(req: NextRequest) {
+  // ثبت‌نام نیازمند ورود/عضویت است — بدون نشست معتبر، ۴۰۱
+  const session = await getSessionUser(req);
+  if (!session) {
     return NextResponse.json(
-      { error: "نام و شماره موبایل معتبر (۰۹xxxxxxxxx) الزامی است." },
-      { status: 400 }
+      { error: "برای ثبت‌نام ابتدا وارد حساب خود شوید." },
+      { status: 401 }
     );
   }
-  if (email && !isValidEmail(email)) {
-    return NextResponse.json({ error: "ایمیل واردشده معتبر نیست." }, { status: 400 });
+
+  const body = await req.json().catch(() => null);
+  const programSlug = String(body?.programSlug ?? "").trim();
+  const firstName = String(body?.firstName ?? "").trim();
+  const lastName = String(body?.lastName ?? "").trim();
+  const phone = normalizeDigits(String(body?.phone ?? "")).trim();
+  const email = String(body?.email ?? "").trim();
+  const hasVehicle = Boolean(body?.hasVehicle);
+  const note = String(body?.note ?? "").trim();
+
+  // سازگاری با کلاینت قدیمی (fullName تکی)
+  let fn = firstName;
+  let ln = lastName;
+  if ((!fn || !ln) && typeof body?.fullName === "string") {
+    const parts = String(body.fullName).trim().split(/\s+/).filter(Boolean);
+    if (!fn && parts.length > 0) fn = parts[0];
+    if (!ln && parts.length > 1) ln = parts.slice(1).join(" ");
   }
+
+  const rawCompanions = Array.isArray(body?.companions) ? body.companions : [];
+  const companions: CompanionInput[] = rawCompanions
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+    .map((c) => ({ firstName: String(c.firstName ?? "").trim(), lastName: String(c.lastName ?? "").trim() }))
+    .filter((c) => c.firstName || c.lastName)
+    .slice(0, MAX_PEOPLE - 1);
+
+  if (!programSlug) {
+    return NextResponse.json({ error: "برنامه مشخص نیست." }, { status: 400 });
+  }
+  if (fn.length < 2 || ln.length < 2) {
+    return NextResponse.json({ error: "نام و نام خانوادگی ثبت‌نام‌کننده الزامی است." }, { status: 400 });
+  }
+  for (const c of companions) {
+    if (c.firstName.length < 2 || c.lastName.length < 2) {
+      return NextResponse.json({ error: "نام و نام خانوادگی همهٔ همراهان الزامی است." }, { status: 400 });
+    }
+  }
+  if (!isValidPhone(phone)) {
+    return NextResponse.json({ error: "شماره موبایل معتبر (۰۹xxxxxxxxx) الزامی است." }, { status: 400 });
+  }
+  if (!isValidEmail(email)) {
+    return NextResponse.json({ error: "ایمیل معتبر الزامی است." }, { status: 400 });
+  }
+  const guests = 1 + companions.length;
+
   const program = await db.program.findUnique({ where: { slug: programSlug } });
   if (!program) {
     return NextResponse.json({ error: "برنامه یافت نشد." }, { status: 404 });
@@ -59,7 +103,18 @@ export async function POST(req: NextRequest) {
 
   const trackingCode = newTrackingCode();
   const booking = await db.booking.create({
-    data: { programSlug, fullName, phone, email, guests, note, trackingCode },
+    data: {
+      memberId: session.id,
+      programSlug,
+      fullName: joinFullName(fn, ln),
+      phone,
+      email,
+      guests,
+      companionsJson: JSON.stringify(companions),
+      hasVehicle,
+      note,
+      trackingCode,
+    },
   });
   await db.program.update({
     where: { slug: programSlug },

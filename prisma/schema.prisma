@@ -162,16 +162,24 @@ model Testimonial {
 
 model Booking {
   id           String    @id @default(cuid())
+  /** حساب واردشده هنگام ثبت‌نام — تطبیق دقیق در تب «ثبت‌نام‌های» کاربر */
+  memberId     String?
   programSlug  String
   fullName     String
   phone        String
   email        String
   guests       Int       @default(1)
+  /** همراهان (به‌جز ثبت‌نام‌کننده) — [{firstName, lastName}]؛ guests = ۱ + تعداد همراهان */
+  companionsJson String  @default("[]")
+  /** وسیله نقلیه شخصی به همراه دارد */
+  hasVehicle   Boolean   @default(false)
   note         String
   trackingCode String
   status       String    @default("تاییدشده")
   cancelledAt  DateTime?
   createdAt    DateTime  @default(now())
+
+  @@index([memberId])
 }
 
 /** چالش ورود با کد یک‌بارمصرف — فقط هش HMAC کد ذخیره می‌شود؛ خودِ کد هرگز. */

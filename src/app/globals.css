@@ -206,12 +206,17 @@
   }
   html {
     scroll-behavior: smooth;
+    /* سرریز افقی جزئی (گرد شدن زیرپیکسلی در زوم‌های کسری) در صفحهٔ راست‌به‌چپ
+       به سمت چپ می‌زند و کنار فوتر نوار سفید می‌سازد؛ clip آن را می‌بندد ولی
+       برخلاف hidden اسکرول‌کانتینر نمی‌سازد پس هدرِ sticky سالم می‌ماند */
+    overflow-x: clip;
   }
   body {
     @apply bg-cream text-ink;
     font-family: var(--font-vazir);
     line-height: 1.8;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
   [dir="rtl"] body {
     letter-spacing: 0;

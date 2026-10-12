@@ -933,7 +933,7 @@ export function ArticlesSection() {
   const [form, setForm] = useState<ArticleForm>(() => emptyForm("مقاله"));
   const [catMgrOpen, setCatMgrOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [pageSize, setPageSize] = useState<number>(15);
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
 
