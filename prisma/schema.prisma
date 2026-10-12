@@ -175,7 +175,7 @@ model Booking {
   hasVehicle   Boolean   @default(false)
   note         String
   trackingCode String
-  status       String    @default("تاییدشده")
+  status       String    @default("در حال بررسی")
   cancelledAt  DateTime?
   createdAt    DateTime  @default(now())
 

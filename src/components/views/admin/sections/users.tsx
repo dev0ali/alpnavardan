@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   CalendarDays,
   CheckCircle2,
+  Clock3,
   Eye,
   FileCheck2,
   FileText,
@@ -706,10 +707,15 @@ function BookingsTab({ userId }: { userId: string }) {
                     <Ban className="size-3" />
                     لغو شده
                   </span>
-                ) : (
+                ) : b.status === "تاییدشده" || !b.status ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2.5 py-0.5 text-[11px] font-bold text-ok">
                     <BadgeCheck className="size-3" />
-                    {b.status || "تاییدشده"}
+                    تاییدشده
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint px-2.5 py-0.5 text-[11px] font-bold text-[#8a5f0a]">
+                    <Clock3 className="size-3" />
+                    {b.status}
                   </span>
                 )}
                 <a href={`/programs/${b.programSlug}`} className="text-xs font-bold text-forest-ink hover:underline underline-offset-4">

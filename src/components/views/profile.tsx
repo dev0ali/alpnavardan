@@ -246,7 +246,7 @@ export function ProfileView() {
 
   const realBookings = bookingsData?.items ?? [];
   // Cancelled registrations don't count toward levels, stats or achievements.
-  const confirmedBookings = realBookings.filter((b) => !isCancelled(b));
+  const confirmedBookings = realBookings.filter((b) => (b.status ?? "تاییدشده") === "تاییدشده");
   const activePrograms = confirmedBookings.filter((b) => b.program && b.program.status !== "به‌زودی").length;
   const level = levelFor(confirmedBookings.length);
   const LevelIcon = level.current.Icon;
@@ -391,10 +391,15 @@ export function ProfileView() {
                             <Ban className="size-3" />
                             لغو شده
                           </span>
-                        ) : (
+                        ) : (b.status ?? "تاییدشده") === "تاییدشده" ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint text-ok text-[11px] font-bold px-2.5 py-0.5">
                             <BadgeCheck className="size-3" />
                             تاییدشده
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint text-[#8a5f0a] text-[11px] font-bold px-2.5 py-0.5">
+                            <Clock3 className="size-3" />
+                            در حال بررسی
                           </span>
                         )}
                       </div>
@@ -417,14 +422,16 @@ export function ProfileView() {
                     <div className="flex items-center gap-2">
                       {!isCancelled(b) && (
                         <>
-                          <button
-                            onClick={() => setCertFor(b)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-forest/30 bg-forest-tint px-3 h-9 text-sm font-bold text-forest-ink hover:bg-forest hover:text-white hover:border-forest transition-colors"
-                            title="گواهی ثبت‌نام قابل چاپ"
-                          >
-                            <FileBadge className="size-4" />
-                            گواهی
-                          </button>
+                          {(b.status ?? "تاییدشده") === "تاییدشده" && (
+                            <button
+                              onClick={() => setCertFor(b)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-forest/30 bg-forest-tint px-3 h-9 text-sm font-bold text-forest-ink hover:bg-forest hover:text-white hover:border-forest transition-colors"
+                              title="گواهی ثبت‌نام قابل چاپ"
+                            >
+                              <FileBadge className="size-4" />
+                              گواهی
+                            </button>
+                          )}
                           {canSelfCancel(b.program.startISO) ? (
                             <button
                               onClick={() => setCancelTarget(b)}

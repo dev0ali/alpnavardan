@@ -23,6 +23,11 @@ export interface CompanionInput {
   lastName: string;
 }
 
+/** وضعیت پیش‌فرض ثبت‌نام تازه — ادمین بعداً تایید/لغو می‌کند. */
+export const BOOKING_PENDING = "در حال بررسی";
+export const BOOKING_CONFIRMED = "تاییدشده";
+export const BOOKING_CANCELLED = "لغوشده";
+
 const MAX_PEOPLE = 8;
 
 /** POST /api/booking — register for a program (login required). */
@@ -114,6 +119,7 @@ export async function POST(req: NextRequest) {
       hasVehicle,
       note,
       trackingCode,
+      status: BOOKING_PENDING,
     },
   });
   await db.program.update({
@@ -124,7 +130,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     trackingCode,
-    message: `ثبت‌نام شما با موفقیت انجام شد؛ کد پیگیری: ${trackingCode}.`,
+    message: `ثبت‌نام شما ثبت شد و در حال بررسی است؛ کد پیگیری: ${trackingCode}.`,
     id: booking.id,
   });
 }

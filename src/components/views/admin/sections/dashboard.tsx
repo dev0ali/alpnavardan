@@ -72,7 +72,13 @@ function faIso(iso: string): string {
 
 function StatusBadge({ status }: { status: string }) {
   const cls =
-    status === "لغوشده" ? "bg-bad-tint text-bad" : status === "تاییدشده" ? "bg-ok-tint text-ok" : "bg-sand text-smoke";
+    status === "لغوشده"
+      ? "bg-bad-tint text-bad"
+      : status === "تاییدشده"
+        ? "bg-ok-tint text-ok"
+        : status === "در حال بررسی"
+          ? "bg-sun-tint text-[#8a5f0a]"
+          : "bg-sand text-smoke";
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${cls}`}>{status}</span>;
 }
 
