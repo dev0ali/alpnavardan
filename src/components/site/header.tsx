@@ -206,7 +206,9 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                     پنل ادمین
                   </Button>
                 )}
-                <DropdownMenu dir="rtl">
+                {/* غیرمودال: قفل اسکرول body در حالت مودال، هدرِ sticky را از چسبندگی
+                    می‌اندازد و با اسکرول، نوار بالا ناپدید می‌شود */}
+                <DropdownMenu dir="rtl" modal={false}>
                   <DropdownMenuTrigger asChild>
                     <button className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-3 pr-1 hover:shadow-card transition-shadow">
                       {session?.avatar ? (

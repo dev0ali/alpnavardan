@@ -10,6 +10,7 @@ import {
   Globe,
   Image as ImageIcon,
   Loader2,
+  Mail,
   PanelBottom,
   Phone,
   RotateCcw,
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { AdminLoading, Field } from "@/components/admin/admin-ui";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "@/components/admin/api";
+import { MessagingSettingsTab } from "@/components/admin/messaging-settings";
 import { refreshSettings } from "@/lib/use-settings";
 import { SITE_SETTING_KEYS, type SiteSettings } from "@/lib/site-settings";
 
@@ -32,7 +34,7 @@ import { SITE_SETTING_KEYS, type SiteSettings } from "@/lib/site-settings";
  * (Setting rows in DB merged over SITE_SETTINGS_DEFAULTS on the server).
  */
 
-type TabKey = "identity" | "descriptions" | "contact" | "socials" | "footer" | "seo";
+type TabKey = "identity" | "descriptions" | "contact" | "socials" | "footer" | "seo" | "messaging";
 
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
   { key: "identity", label: "هویت برند", icon: Building2 },
@@ -41,6 +43,7 @@ const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
   { key: "socials", label: "شبکه‌های اجتماعی", icon: Share2 },
   { key: "footer", label: "فوتر و کپی‌رایت", icon: PanelBottom },
   { key: "seo", label: "SEO", icon: Globe },
+  { key: "messaging", label: "ایمیل و SMS", icon: Mail },
 ];
 
 /* ── local field widgets ── */
@@ -349,6 +352,11 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
                 onChange={(v) => patch("domain", v)}
                 hint="بدون https و www — مثل alpnavardan.ir"
               />
+            </TabsContent>
+
+            {/* ── ایمیل و SMS ── */}
+            <TabsContent value="messaging" className="mt-0">
+              <MessagingSettingsTab />
             </TabsContent>
           </div>
         </Tabs>

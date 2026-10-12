@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { applyTrackAltitudes } from "@/lib/track-altitude";
 
 export const dynamic = "force-dynamic";
 
-const hydrateProgram = (r: Record<string, string>) => ({
+const hydrateProgram = (r: Record<string, unknown>) => ({
   ...r,
-  itinerary: JSON.parse(r.itinerary),
-  meals: JSON.parse(r.meals),
-  gear: JSON.parse(r.gear),
-  faq: JSON.parse(r.faq),
-  includes: JSON.parse(r.includes),
-  excludes: JSON.parse(r.excludes),
-  guide: JSON.parse(r.guide),
+  itinerary: JSON.parse(String(r.itinerary)),
+  meals: JSON.parse(String(r.meals)),
+  gear: JSON.parse(String(r.gear)),
+  faq: JSON.parse(String(r.faq)),
+  includes: JSON.parse(String(r.includes)),
+  excludes: JSON.parse(String(r.excludes)),
+  guide: JSON.parse(String(r.guide)),
 });
 
 /**
@@ -69,7 +70,8 @@ export async function GET(
 
   return NextResponse.json({
     peak: { ...peak, route },
-    programs: programs.map(hydrateProgram),
+    // ارتفاع صفر → از حداکثر ارتفاع ترک مسیر لینک‌شده
+    programs: await applyTrackAltitudes(programs.map(hydrateProgram)),
     photos,
   });
 }

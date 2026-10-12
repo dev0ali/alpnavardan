@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/table";
 import {
   AdminLoading,
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -287,9 +288,9 @@ function ReportEditor({
       toast.error("شهر / منطقه گزارش الزامی است.");
       return;
     }
-    // 8-d — ترک مسیر برای گزارش‌ها الزامی است
-    if (!f.trackSlug.trim()) {
-      toast.error("انتخاب ترک مسیر الزامی است.");
+    // 8-d — ترک مسیر فقط برای دستهٔ «کوهنوردی» (پیش‌فرض) الزامی است
+    if (f.type === "کوهنوردی" && !f.trackSlug.trim()) {
+      toast.error("برای دستهٔ کوهنوردی، انتخاب ترک مسیر الزامی است.");
       return;
     }
     setBusy(true);
@@ -342,8 +343,8 @@ function ReportEditor({
                 <TextField label="مدت سفر" value={f.durationLabel} onChange={(v) => set("durationLabel", v)} placeholder="۳ روز / ۲ شب" />
                 <div className="space-y-1.5">
                   <TrackLinkSelect value={f.trackSlug} onChange={(v) => set("trackSlug", v)} />
-                  {/* 8-d — ترک مسیر الزامی است؛ ردیف‌های قدیمی بدون ترک با همین هشدار مشخص می‌شوند */}
-                  {!f.trackSlug.trim() && (
+                  {/* 8-d — ترک مسیر فقط برای کوهنوردی الزامی است؛ در سایر دسته‌ها اختیاری */}
+                  {f.type === "کوهنوردی" && !f.trackSlug.trim() && (
                     <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-warn">
                       <TriangleAlert className="size-3.5 shrink-0" />
                       ترک مسیری انتخاب نشده است
@@ -551,6 +552,7 @@ function ReportEditor({
 export function ReportsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ReportForm>(emptyForm);
+  const [page, setPage] = useState(0);
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-reports"],
@@ -565,6 +567,11 @@ export function ReportsSection() {
   };
 
   if (isPending || !items) return <AdminLoading />;
+
+  const PAGE_SIZE = 15;
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
@@ -594,7 +601,7 @@ export function ReportsSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((r) => (
+              {pageRows.map((r) => (
                 <TableRow key={r.id} className="border-line">
                   <TableCell>
                     <p className="font-bold text-forest-ink">{r.title}</p>
@@ -626,6 +633,7 @@ export function ReportsSection() {
           </Table>
         </div>
       )}
+      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="گزارش" onPage={setPage} />
 
       {editorOpen ? (
         <ReportEditor

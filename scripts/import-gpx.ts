@@ -369,7 +369,6 @@ async function main() {
         peakName: seed.peakName,
         programSlug: seed.programSlug,
         published: true,
-        featured: seed.featured,
       },
     });
     created += 1;
@@ -453,7 +452,6 @@ async function main() {
         guide: GUIDE_ARMIN,
         departureTime: "۰۴:۳۰",
         trackSlug: t?.id ?? "",
-        featured: p.featured,
       },
     });
     console.log(`✓ program created: ${p.slug} (${p.status}, start ${p.startISO})`);

@@ -246,7 +246,7 @@ export function ProfileView() {
 
   const realBookings = bookingsData?.items ?? [];
   // Cancelled registrations don't count toward levels, stats or achievements.
-  const confirmedBookings = realBookings.filter((b) => !isCancelled(b));
+  const confirmedBookings = realBookings.filter((b) => (b.status ?? "تاییدشده") === "تاییدشده");
   const activePrograms = confirmedBookings.filter((b) => b.program && b.program.status !== "به‌زودی").length;
   const level = levelFor(confirmedBookings.length);
   const LevelIcon = level.current.Icon;
@@ -277,7 +277,15 @@ export function ProfileView() {
       <div className="bg-gradient-to-l from-forest to-forest-deep rounded-2xl p-6 md:p-8 text-white flex flex-wrap items-center gap-5 shadow-card relative overflow-hidden">
         {/* decorative ridge glow */}
         <div aria-hidden="true" className="absolute -left-14 -bottom-16 size-56 rounded-full bg-sun/10 blur-2xl" />
-        <InitialsAvatar name={user.name} size={96} className="ring-3 ring-white/40 ring-offset-4 ring-offset-forest" />
+        {session?.avatar ? (
+          <img
+            src={session.avatar}
+            alt={`عکس پروفایل ${user.name}`}
+            className="size-24 rounded-full object-cover ring-3 ring-white/40 ring-offset-4 ring-offset-forest"
+          />
+        ) : (
+          <InitialsAvatar name={user.name} size={96} className="ring-3 ring-white/40 ring-offset-4 ring-offset-forest" />
+        )}
         <div className="flex-1 min-w-[200px]">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-3xl leading-none pt-1.5">{user.name}</h1>
@@ -301,6 +309,11 @@ export function ProfileView() {
             <span>شماره عضویت: {toFa("1024")}</span>
             <span dir="ltr">{toFa(user.phone)}</span>
           </p>
+          {session?.bio ? (
+            <p className="mt-2.5 max-w-md rounded-xl bg-white/10 px-3.5 py-2.5 text-[13px] leading-7 text-white/90">
+              {session.bio}
+            </p>
+          ) : null}
           {/* level progress */}
           <div className="mt-4 max-w-sm">
             <div className="flex items-center justify-between text-xs text-white/70 mb-1.5">
@@ -386,10 +399,15 @@ export function ProfileView() {
                             <Ban className="size-3" />
                             لغو شده
                           </span>
-                        ) : (
+                        ) : (b.status ?? "تاییدشده") === "تاییدشده" ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint text-ok text-[11px] font-bold px-2.5 py-0.5">
                             <BadgeCheck className="size-3" />
                             تاییدشده
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint text-[#8a5f0a] text-[11px] font-bold px-2.5 py-0.5">
+                            <Clock3 className="size-3" />
+                            در حال بررسی
                           </span>
                         )}
                       </div>
@@ -412,14 +430,16 @@ export function ProfileView() {
                     <div className="flex items-center gap-2">
                       {!isCancelled(b) && (
                         <>
-                          <button
-                            onClick={() => setCertFor(b)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-forest/30 bg-forest-tint px-3 h-9 text-sm font-bold text-forest-ink hover:bg-forest hover:text-white hover:border-forest transition-colors"
-                            title="گواهی ثبت‌نام قابل چاپ"
-                          >
-                            <FileBadge className="size-4" />
-                            گواهی
-                          </button>
+                          {(b.status ?? "تاییدشده") === "تاییدشده" && (
+                            <button
+                              onClick={() => setCertFor(b)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-forest/30 bg-forest-tint px-3 h-9 text-sm font-bold text-forest-ink hover:bg-forest hover:text-white hover:border-forest transition-colors"
+                              title="گواهی ثبت‌نام قابل چاپ"
+                            >
+                              <FileBadge className="size-4" />
+                              گواهی
+                            </button>
+                          )}
                           {canSelfCancel(b.program.startISO) ? (
                             <button
                               onClick={() => setCancelTarget(b)}

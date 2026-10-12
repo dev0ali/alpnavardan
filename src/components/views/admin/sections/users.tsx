@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   CalendarDays,
   CheckCircle2,
+  Clock3,
   Eye,
   FileCheck2,
   FileText,
@@ -29,6 +30,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +49,7 @@ import {
 } from "@/components/ui/select";
 import {
   AdminLoading,
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -57,8 +61,8 @@ import { adminApi } from "@/components/admin/api";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useUi } from "@/lib/store";
 import { ROLE_FA, type PanelRole } from "@/lib/roles";
-import { toFa } from "@/lib/fa";
-import { fileToAvatarDataUrl } from "@/lib/avatar";
+import { toFa, faDateParts } from "@/lib/fa";
+import { AvatarCropDialog } from "@/components/admin/avatar-crop-dialog";
 import { cn } from "@/lib/utils";
 
 /**
@@ -97,11 +101,21 @@ interface BookingRow {
   trackingCode: string;
   status: string;
   createdAt: string;
+  /** نام ثبت‌نام‌کننده */
+  fullName: string;
+  /** اعضای همراه ثبت‌نام‌شده */
+  companions: { firstName: string; lastName: string }[];
+  hasVehicle: boolean;
 }
 
 interface UserRow {
   id: string;
   fullName: string;
+  firstName: string;
+  lastName: string;
+  bio: string;
+  teamRole: string;
+  isActive: boolean;
   email: string;
   phone: string;
   role: string;
@@ -119,10 +133,15 @@ interface UserRow {
 
 interface UserForm {
   id: string;
-  fullName: string;
+  firstName: string;
+  lastName: string;
+  bio: string;
+  teamRole: string;
+  isActive: boolean;
   email: string;
   phone: string;
   password: string;
+  confirmPassword: string;
   role: string;
   avatar: string;
   label: string;
@@ -170,30 +189,77 @@ function LabelChip({ label, color, className }: { label: string; color?: string;
 
 const EDITOR_TABS: EditorTabDef[] = [
   { key: "basic", label: "اطلاعات پایه", icon: Info },
-  { key: "profile", label: "پروفایل و لیبل", icon: UserCog },
+  { key: "profile", label: "پروفایل و نقش", icon: UserCog },
   { key: "docs", label: "مدارک", icon: FileCheck2 },
   { key: "bookings", label: "ثبت‌نام‌ها", icon: CalendarDays },
 ];
 
-const formOf = (u: UserRow): UserForm => ({
-  id: u.id,
-  fullName: u.fullName,
-  email: u.email,
-  phone: u.phone,
-  password: "",
-  role: u.role,
-  avatar: u.avatar,
-  label: u.label,
-  labelColor: u.labelColor,
-  docs: u.docs,
-});
+const MIN_NAME_LEN = 2;
+const MIN_PASSWORD_LEN = 8;
+const MAX_BIO_LEN = 300;
+
+/** نام نمایشی از روی فیلدهای جدا — برای ردیف‌های قدیمی بدون نام جدا. */
+const displayNameOf = (u: { fullName?: string; firstName?: string; lastName?: string }) => {
+  const joined = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim().replace(/\s+/g, " ");
+  return joined || u.fullName || "";
+};
+
+const formOf = (u: UserRow): UserForm => {
+  let firstName = u.firstName?.trim() ?? "";
+  let lastName = u.lastName?.trim() ?? "";
+  if (!firstName && !lastName && u.fullName) {
+    const parts = u.fullName.trim().split(/\s+/).filter(Boolean);
+    firstName = parts[0] ?? "";
+    lastName = parts.slice(1).join(" ");
+  }
+  return {
+    id: u.id,
+    firstName,
+    lastName,
+    bio: u.bio ?? "",
+    teamRole: u.teamRole ?? "",
+    isActive: u.isActive !== false,
+    email: u.email,
+    phone: u.phone,
+    password: "",
+    confirmPassword: "",
+    role: u.role,
+    avatar: u.avatar,
+    label: u.label,
+    labelColor: u.labelColor,
+    docs: u.docs,
+  };
+};
 
 /* ── تب ۱: اطلاعات پایه ── */
 function BasicTab({ f, set, isMe }: { f: UserForm; set: <K extends keyof UserForm>(k: K, v: UserForm[K]) => void; isMe: boolean }) {
   return (
-    <SectionCard title="اطلاعات پایه" desc="نام، راه‌های ورود، رمز عبور و سطح دسترسی" icon={Info}>
+    <SectionCard title="اطلاعات پایه" desc="نام، راه‌های ورود، رمز عبور، وضعیت حساب و سطح دسترسی" icon={Info}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label="نام نمایشی" value={f.fullName} onChange={(v) => set("fullName", v)} placeholder="مثلاً سارا محمدی" />
+        <TextField label="نام *" value={f.firstName} onChange={(v) => set("firstName", v)} placeholder="مثلاً سارا" />
+        <TextField label="نام خانوادگی *" value={f.lastName} onChange={(v) => set("lastName", v)} placeholder="مثلاً محمدی" />
+        <TextField label="ایمیل *" value={f.email} onChange={(v) => set("email", v)} placeholder="name@example.com" dir="ltr" className="[&_input]:text-left" />
+        <TextField label="شماره موبایل *" value={f.phone} onChange={(v) => set("phone", v)} placeholder="09123456789" dir="ltr" className="[&_input]:text-left" />
+        <TextField
+          label="رمز عبور جدید"
+          value={f.password}
+          onChange={(v) => set("password", v)}
+          placeholder="خالی بماند = بدون تغییر"
+          hint={`دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه — با ثبت، رمز قبلی جایگزین می‌شود.`}
+          dir="ltr"
+          type="password"
+          className="[&_input]:text-left"
+        />
+        <TextField
+          label="تکرار رمز عبور جدید"
+          value={f.confirmPassword}
+          onChange={(v) => set("confirmPassword", v)}
+          placeholder="تکرار رمز عبور"
+          hint="باید دقیقاً با رمز عبور یکسان باشد."
+          dir="ltr"
+          type="password"
+          className="[&_input]:text-left"
+        />
         <Field label="سطح دسترسی" hint={isMe ? "نقش حساب خودتان قابل تغییر نیست." : ROLE_OPTIONS.find((o) => o.value === f.role)?.hint}>
           <Select value={f.role} onValueChange={(v) => set("role", v)} disabled={isMe}>
             <SelectTrigger className="w-full bg-card">
@@ -211,16 +277,17 @@ function BasicTab({ f, set, isMe }: { f: UserForm; set: <K extends keyof UserFor
             </SelectContent>
           </Select>
         </Field>
-        <TextField label="ایمیل" value={f.email} onChange={(v) => set("email", v)} placeholder="name@example.com" className="[&_input]:text-left" />
-        <TextField label="شماره موبایل" value={f.phone} onChange={(v) => set("phone", v)} placeholder="09123456789" className="[&_input]:text-left" />
-        <TextField
-          label="رمز عبور جدید (اختیاری)"
-          value={f.password}
-          onChange={(v) => set("password", v)}
-          placeholder="خالی بماند = بدون تغییر"
-          hint="حداقل ۶ نویسه — با ثبت، رمز قبلی جایگزین می‌شود."
-          className="[&_input]:text-left"
-        />
+        <Field
+          label="وضعیت حساب"
+          hint={isMe ? "حساب خودتان را نمی‌توانید غیرفعال کنید." : f.isActive ? "حساب فعال است و می‌تواند وارد شود." : "حساب غیرفعال است — ورود و نشست او بسته می‌شود."}
+        >
+          <div className="flex h-10 items-center gap-2.5 rounded-lg border border-line bg-card px-3">
+            <Switch checked={f.isActive} onCheckedChange={(v) => set("isActive", v)} disabled={isMe} aria-label="وضعیت فعال بودن حساب" />
+            <span className={`text-[13px] font-bold ${f.isActive ? "text-ok" : "text-bad"}`}>
+              {f.isActive ? "فعال" : "غیرفعال"}
+            </span>
+          </div>
+        </Field>
       </div>
     </SectionCard>
   );
@@ -236,37 +303,31 @@ function ProfileTab({
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  /** فایل انتخاب‌شده برای برش دایره‌ای — پیش از ثبت، داخل دیالوگ تنظیم می‌شود */
+  const [cropFile, setCropFile] = useState<File | null>(null);
 
-  const pick = async (file: File | undefined) => {
+  const pick = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("فقط فایل تصویری انتخاب کنید.");
       return;
     }
-    setBusy(true);
-    try {
-      set("avatar", await fileToAvatarDataUrl(file));
-      toast.success("پیش‌نمایش عکس آماده شد — با «ذخیره» ثبت می‌شود.");
-    } catch {
-      toast.error("خواندن تصویر ممکن نشد.");
-    } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
+    setCropFile(file);
+    if (fileRef.current) fileRef.current.value = "";
   };
 
   return (
     <div className="space-y-4">
-      <SectionCard title="عکس پروفایل" desc="تصویر مربعی خودکار برش می‌خورد (حداکثر ۲۵۶×۲۵۶)" icon={ImagePlus}>
+      <SectionCard title="عکس پروفایل" desc="تصویر را داخل دایره بکشید و بزرگ‌نمایی کنید — خروجی ۵۱۲×۵۱۲" icon={ImagePlus}>
         <div className="flex flex-wrap items-center gap-4">
           {f.avatar ? (
             <img src={f.avatar} alt="" className="size-20 rounded-full border border-line object-cover" />
           ) : (
             <span className="grid size-20 place-items-center rounded-full bg-forest-tint text-xl font-extrabold text-forest-ink">
-              {f.fullName.trim().charAt(0) || "؟"}
+              {`${f.firstName} ${f.lastName}`.trim().charAt(0) || "؟"}
             </span>
           )}
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => fileRef.current?.click()} disabled={busy}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
             {f.avatar ? "تغییر تصویر" : "افزودن تصویر"}
@@ -278,6 +339,34 @@ function ProfileTab({
             </Button>
           ) : null}
         </div>
+        <AvatarCropDialog
+          file={cropFile}
+          onClose={() => setCropFile(null)}
+          onCropped={(dataUrl) => {
+            set("avatar", dataUrl);
+            toast.success("برش انجام شد — با «ذخیره» ثبت می‌شود.");
+          }}
+        />
+      </SectionCard>
+
+      <SectionCard title="نقش کاربر در گروه" desc="مثل «سرپرست صعود» یا «مربی کوهنوردی» — از بخش قدیمی اعضای گروه منتقل شده است" icon={UserCog}>
+        <TextField label="نقش کاربر" value={f.teamRole} onChange={(v) => set("teamRole", v)} placeholder="مثلاً سرپرست صعودهای فنی" />
+      </SectionCard>
+
+      <SectionCard title="معرفی کوتاه" desc="زیر عکس پروفایل نمایش داده می‌شود — حداکثر ۳۰۰ نویسه" icon={FileText}>
+        <Field label="معرفی کوتاه از خود">
+          <Textarea
+            value={f.bio}
+            onChange={(e) => set("bio", e.target.value.slice(0, MAX_BIO_LEN))}
+            placeholder="مثلاً کوهنورد و عکاس طبیعت؛ پنج سال سابقه صعودهای زمستانی…"
+            rows={3}
+            className="resize-none bg-card"
+            aria-label="معرفی کوتاه"
+          />
+        </Field>
+        <p className="mt-1.5 text-[11px] text-smoke tabular-fa">
+          {toFa(f.bio.trim().length)} از {toFa(MAX_BIO_LEN)} نویسه
+        </p>
       </SectionCard>
 
       <SectionCard title="لیبل کنار نام کاربر" desc="مثل «کوهنورد تازه‌کار» — همراه رنگ پس‌زمینه؛ خالی بماند سطح خودکار نمایش داده می‌شود" icon={Tag}>
@@ -587,40 +676,70 @@ function BookingsTab({ userId }: { userId: string }) {
   }
 
   return (
-    <SectionCard title="برنامه‌های ثبت‌نام‌شده" desc={`${toFa(bookings.length)} ثبت‌نام — تطبیق با ایمیل/موبایل حساب`} icon={CalendarDays}>
+    <SectionCard title="برنامه‌های ثبت‌نام‌شده" desc={`${toFa(bookings.length)} ثبت‌نام — برنامه، تاریخ ثبت‌نام و اعضای همراه`} icon={CalendarDays}>
       <div className="space-y-2">
         {bookings.map((b) => {
           const cancelled = b.status === "لغوشده";
+          const regDate = faDateParts(String(b.createdAt).slice(0, 10));
+          const people = [
+            b.fullName,
+            ...b.companions.map((c) => [c.firstName, c.lastName].filter(Boolean).join(" ")),
+          ].filter(Boolean);
           return (
-            <div key={b.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5", cancelled && "opacity-70")}>
-              {b.programImage ? (
-                <img src={b.programImage} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
-              ) : (
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
-                  <Mountain className="size-4.5" />
-                </span>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-forest-ink">{b.programTitle}</p>
-                <p className="text-[11px] text-smoke">
-                  {b.startDateLabel ? `${b.startDateLabel} · ` : ""}
-                  {toFa(b.guests)} نفر · کد پیگیری {toFa(b.trackingCode)}
-                </p>
+            <div key={b.id} className={cn("rounded-xl border border-line bg-card px-3 py-2.5", cancelled && "opacity-70")}>
+              <div className="flex flex-wrap items-center gap-3">
+                {b.programImage ? (
+                  <img src={b.programImage} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
+                ) : (
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
+                    <Mountain className="size-4.5" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-forest-ink">{b.programTitle}</p>
+                  <p className="text-[11px] text-smoke">
+                    {b.startDateLabel ? `حرکت: ${b.startDateLabel} · ` : ""}
+                    ثبت‌نام: {regDate ? regDate.yearLabel : "—"}
+                  </p>
+                </div>
+                {cancelled ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-smoke">
+                    <Ban className="size-3" />
+                    لغو شده
+                  </span>
+                ) : b.status === "تاییدشده" || !b.status ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2.5 py-0.5 text-[11px] font-bold text-ok">
+                    <BadgeCheck className="size-3" />
+                    تاییدشده
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint px-2.5 py-0.5 text-[11px] font-bold text-[#8a5f0a]">
+                    <Clock3 className="size-3" />
+                    {b.status}
+                  </span>
+                )}
+                <a href={`/programs/${b.programSlug}`} className="text-xs font-bold text-forest-ink hover:underline underline-offset-4">
+                  صفحهٔ برنامه ‹
+                </a>
               </div>
-              {cancelled ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-smoke">
-                  <Ban className="size-3" />
-                  لغو شده
+              <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1 border-t border-line/70 pt-2 text-[11px] leading-6 text-smoke">
+                <span>
+                  <b className="text-forest-ink">ثبت‌نام‌کننده:</b> {b.fullName || "—"}
                 </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2.5 py-0.5 text-[11px] font-bold text-ok">
-                  <BadgeCheck className="size-3" />
-                  {b.status || "تاییدشده"}
+                <span className="min-w-0">
+                  <b className="text-forest-ink">اعضای ثبت‌نام‌شده ({toFa(b.guests)} نفر):</b>{" "}
+                  {people.length > 0 ? people.map((n, i) => (
+                    <span key={i}>
+                      {i > 0 ? "، " : ""}
+                      {n}
+                    </span>
+                  )) : "—"}
                 </span>
-              )}
-              <a href={`/programs/${b.programSlug}`} className="text-xs font-bold text-forest-ink hover:underline underline-offset-4">
-                صفحهٔ برنامه ‹
-              </a>
+                {b.hasVehicle ? (
+                  <span className="font-bold text-forest-ink">وسیله نقلیه دارد</span>
+                ) : null}
+                <span>کد پیگیری {toFa(b.trackingCode)}</span>
+              </div>
             </div>
           );
         })}
@@ -640,19 +759,42 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
     setF((prev) => ({ ...prev, [key]: value }));
 
   const save = async () => {
-    if (f.fullName.trim().length < 3) {
-      toast.error("نام و نام خانوادگی را کامل وارد کنید.");
+    if (f.firstName.trim().length < MIN_NAME_LEN) {
+      toast.error("نام را کامل وارد کنید.");
       return;
     }
-    if (f.password && f.password.length < 6) {
-      toast.error("رمز عبور جدید باید دست‌کم ۶ نویسه باشد.");
+    if (f.lastName.trim().length < MIN_NAME_LEN) {
+      toast.error("نام خانوادگی را کامل وارد کنید.");
       return;
+    }
+    if (!f.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) {
+      toast.error("ایمیل معتبر الزامی است.");
+      return;
+    }
+    if (!/^09\d{9}$/.test(f.phone.trim())) {
+      toast.error("شماره موبایل معتبر الزامی است (۰۹xxxxxxxxx).");
+      return;
+    }
+    if (f.password || f.confirmPassword) {
+      if (f.password.length < MIN_PASSWORD_LEN) {
+        toast.error(`رمز عبور جدید باید دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه باشد.`);
+        return;
+      }
+      if (f.password !== f.confirmPassword) {
+        toast.error("تکرار رمز عبور با رمز عبور یکسان نیست.");
+        return;
+      }
     }
     setBusy(true);
     const out = await adminApi<{
       item: {
         id: string;
         fullName: string;
+        firstName: string;
+        lastName: string;
+        bio: string;
+        teamRole: string;
+        isActive: boolean;
         email: string;
         phone: string;
         role: string;
@@ -665,10 +807,14 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
       method: "PUT",
       body: {
         id: f.id,
-        fullName: f.fullName,
+        firstName: f.firstName.trim(),
+        lastName: f.lastName.trim(),
+        bio: f.bio.trim(),
+        teamRole: f.teamRole.trim(),
+        isActive: f.isActive,
         email: f.email,
         phone: f.phone,
-        ...(f.password ? { password: f.password } : {}),
+        ...(f.password ? { password: f.password, confirmPassword: f.confirmPassword } : {}),
         role: f.role,
         avatar: f.avatar,
         label: f.label,
@@ -683,6 +829,10 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
       useAuth.getState().setUser({
         id: out.item.id,
         fullName: out.item.fullName,
+        firstName: out.item.firstName,
+        lastName: out.item.lastName,
+        bio: out.item.bio,
+        isActive: out.item.isActive,
         email: out.item.email,
         phone: out.item.phone,
         role: out.item.role,
@@ -710,7 +860,7 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
-      title={`ویرایش کاربر: ${f.fullName}`}
+      title={`ویرایش کاربر: ${displayNameOf(f)}`}
       description="اطلاعات کاربر را در تب‌های زیر کامل کنید — همهٔ تغییرها با «ذخیره» ثبت می‌شوند."
       tabs={EDITOR_TABS}
       footer={
@@ -732,16 +882,39 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
 
 /* ── ساخت کاربر جدید (فرم ساده) ── */
 function AddUserDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (v: boolean) => void; onSaved: () => void }) {
-  const [f, setF] = useState({ fullName: "", email: "", phone: "", password: "", role: "editor" as PanelRole });
+  const [f, setF] = useState({ firstName: "", lastName: "", email: "", phone: "", password: "", confirmPassword: "", role: "editor" as PanelRole });
   const [busy, setBusy] = useState(false);
 
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim());
+  const phoneOk = /^09\d{9}$/.test(f.phone.trim());
+  const canSubmit =
+    !busy &&
+    f.firstName.trim().length >= MIN_NAME_LEN &&
+    f.lastName.trim().length >= MIN_NAME_LEN &&
+    emailOk &&
+    phoneOk &&
+    f.password.length >= MIN_PASSWORD_LEN &&
+    f.password === f.confirmPassword;
+
   const add = async () => {
+    if (!canSubmit) return;
     setBusy(true);
-    const res = await adminApi("/api/admin/users", { method: "POST", body: f });
+    const res = await adminApi("/api/admin/users", {
+      method: "POST",
+      body: {
+        firstName: f.firstName.trim(),
+        lastName: f.lastName.trim(),
+        email: f.email.trim(),
+        phone: f.phone.trim(),
+        password: f.password,
+        confirmPassword: f.confirmPassword,
+        role: f.role,
+      },
+    });
     setBusy(false);
     if (!res) return;
-    toast.success(`حساب «${f.fullName.trim()}» ساخته شد.`);
-    setF({ fullName: "", email: "", phone: "", password: "", role: "editor" });
+    toast.success(`حساب «${f.firstName.trim()} ${f.lastName.trim()}» ساخته شد.`);
+    setF({ firstName: "", lastName: "", email: "", phone: "", password: "", confirmPassword: "", role: "editor" });
     onOpenChange(false);
     onSaved();
   };
@@ -754,12 +927,21 @@ function AddUserDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenC
           <DialogDescription>برای همکاران پنلی، نقش «ویرایشگر» یا «مدیر» انتخاب کنید.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <TextField label="نام و نام خانوادگی" value={f.fullName} onChange={(v) => setF((p) => ({ ...p, fullName: v }))} placeholder="مثلاً سارا محمدی" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextField label="ایمیل (اختیاری)" value={f.email} onChange={(v) => setF((p) => ({ ...p, email: v }))} placeholder="name@example.com" className="[&_input]:text-left" />
-            <TextField label="موبایل (اختیاری)" value={f.phone} onChange={(v) => setF((p) => ({ ...p, phone: v }))} placeholder="09123456789" className="[&_input]:text-left" />
+            <TextField label="نام *" value={f.firstName} onChange={(v) => setF((p) => ({ ...p, firstName: v }))} placeholder="مثلاً سارا" />
+            <TextField label="نام خانوادگی *" value={f.lastName} onChange={(v) => setF((p) => ({ ...p, lastName: v }))} placeholder="مثلاً محمدی" />
           </div>
-          <TextField label="رمز عبور (دست‌کم ۶ نویسه)" value={f.password} onChange={(v) => setF((p) => ({ ...p, password: v }))} placeholder="••••••••" className="[&_input]:text-left" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label="ایمیل *" value={f.email} onChange={(v) => setF((p) => ({ ...p, email: v }))} placeholder="name@example.com" dir="ltr" className="[&_input]:text-left" />
+            <TextField label="موبایل *" value={f.phone} onChange={(v) => setF((p) => ({ ...p, phone: v }))} placeholder="09123456789" dir="ltr" className="[&_input]:text-left" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label={`رمز عبور (دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه) *`} value={f.password} onChange={(v) => setF((p) => ({ ...p, password: v }))} placeholder="••••••••" dir="ltr" type="password" className="[&_input]:text-left" />
+            <TextField label="تکرار رمز عبور *" value={f.confirmPassword} onChange={(v) => setF((p) => ({ ...p, confirmPassword: v }))} placeholder="••••••••" dir="ltr" type="password" className="[&_input]:text-left" />
+          </div>
+          {f.confirmPassword && f.password !== f.confirmPassword ? (
+            <p className="text-[11px] font-bold text-bad">تکرار رمز عبور با رمز عبور یکسان نیست.</p>
+          ) : null}
           <Field label="سطح دسترسی">
             <Select value={f.role} onValueChange={(v) => setF((p) => ({ ...p, role: v as PanelRole }))}>
               <SelectTrigger className="w-full bg-card">
@@ -776,7 +958,7 @@ function AddUserDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenC
           </Field>
         </div>
         <DialogFooter className="gap-2 sm:justify-start">
-          <Button onClick={() => void add()} disabled={busy || f.fullName.trim().length < 3 || f.password.length < 6 || (!f.email.trim() && !f.phone.trim())} className="gap-2">
+          <Button onClick={() => void add()} disabled={!canSubmit} className="gap-2">
             {busy ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
             ساخت حساب
           </Button>
@@ -792,6 +974,7 @@ export function UsersSection() {
   const qc = useQueryClient();
   const me = useAuth((s) => s.user);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<UserForm | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -804,16 +987,26 @@ export function UsersSection() {
   const users = items ?? [];
   const needle = q.trim();
   const filtered = useMemo(
-    () => (needle ? users.filter((u) => u.fullName.includes(needle) || u.email.includes(needle) || u.phone.includes(needle)) : users),
+    () => (needle ? users.filter((u) => displayNameOf(u).includes(needle) || u.email.includes(needle) || u.phone.includes(needle)) : users),
     [users, needle]
   );
+  // مدیران همیشه بالا، بعد ویرایشگران، بعد اعضا — ترتیب درون هر گروه مثل قبل (تازه‌ترین اول)
+  const ROLE_ORDER: Record<string, number> = { admin: 0, editor: 1, member: 2 };
+  const sorted = useMemo(
+    () => [...filtered].sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9)),
+    [filtered]
+  );
+  const PAGE_SIZE = 8;
+  const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = sorted.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   const removeUser = async (u: UserRow) => {
     setBusyId(u.id);
     const res = await adminApi(`/api/admin/users?id=${encodeURIComponent(u.id)}`, { method: "DELETE" });
     setBusyId(null);
     if (!res) return;
-    toast.success(`حساب «${u.fullName}» حذف شد.`);
+    toast.success(`حساب «${displayNameOf(u)}» حذف شد.`);
     void qc.invalidateQueries({ queryKey: ["admin-users"] });
   };
 
@@ -829,7 +1022,7 @@ export function UsersSection() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-smoke" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام، ایمیل یا موبایل…" className="h-9 pr-10 text-sm" aria-label="جستجوی کاربر" />
+            <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="جستجوی نام، ایمیل یا موبایل…" className="h-9 pr-10 text-sm" aria-label="جستجوی کاربر" />
           </div>
           <p className="text-sm font-extrabold text-forest-ink">{toFa(users.length)} حساب</p>
           <Button size="sm" className="ms-auto gap-1.5" onClick={() => setAddOpen(true)}>
@@ -849,7 +1042,7 @@ export function UsersSection() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filtered.map((u) => {
+          {pageRows.map((u) => {
             const isMe = me?.id === u.id;
             return (
               <div key={u.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap">
@@ -857,24 +1050,35 @@ export function UsersSection() {
                   <img src={u.avatar} alt="" className="size-11 shrink-0 rounded-full border border-line object-cover" />
                 ) : (
                   <span className="grid size-11 shrink-0 place-items-center rounded-full bg-forest-tint text-sm font-extrabold text-forest-ink">
-                    {u.fullName.trim().charAt(0) || "؟"}
+                    {displayNameOf(u).trim().charAt(0) || "؟"}
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 truncate font-extrabold text-forest-ink">
-                    {u.fullName}
+                    {displayNameOf(u)}
+                    {u.isActive === false ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2.5 py-0.5 text-[11px] font-bold text-bad">
+                        <Ban className="size-3" />
+                        غیرفعال
+                      </span>
+                    ) : null}
                     <span className={roleChip(u.role)}>
                       {u.role === "admin" ? <ShieldCheck className="size-3" /> : null}
                       {roleFa(u.role)}
                     </span>
+                    <span className="text-[10px] font-medium text-smoke">
+                      عضو از {faDateParts(String(u.createdAt).slice(0, 10))?.yearLabel ?? "—"}
+                    </span>
                     {u.label ? <LabelChip label={u.label} color={u.labelColor} /> : null}
                     {isMe ? <span className="rounded-full bg-sun/20 px-2 py-0.5 text-[10px] font-bold text-[#8a5f0a]">شما</span> : null}
                   </p>
-                  <p className="truncate text-xs text-smoke">
+                  {u.teamRole ? (
+                    <p className="mt-0.5 truncate text-xs font-bold text-forest-ink">{u.teamRole}</p>
+                  ) : null}
+                  <p className="mt-1 truncate text-xs text-smoke">
                     {u.email || "—"}
                     {u.phone ? ` · ${u.phone}` : ""}
                     {u.hasPassword ? "" : " · بدون رمز"}
-                    {` · ${toFa(u.docs.length)} مدرک`}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -888,7 +1092,7 @@ export function UsersSection() {
                     ) : (
                       <DeleteButton
                         onConfirm={() => void removeUser(u)}
-                        message={`حساب «${u.fullName}» برای همیشه حذف می‌شود. این عمل قابل بازگشت نیست. مطمئنید؟`}
+                        message={`حساب «${displayNameOf(u)}» برای همیشه حذف می‌شود. این عمل قابل بازگشت نیست. مطمئنید؟`}
                       />
                     )
                   )}
@@ -898,6 +1102,10 @@ export function UsersSection() {
           })}
         </div>
       )}
+
+      <div className="rounded-2xl border border-line bg-card shadow-card">
+        <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="کاربر" onPage={setPage} />
+      </div>
 
       {editing ? (
         <UserEditor

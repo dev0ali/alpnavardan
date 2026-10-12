@@ -31,11 +31,11 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
+#.env*
 !.env.example
 
 # SQLite database — real user data (password hashes, personal info)
-db/*.db
+#db/*.db
 db/*.db-journal
 db/*.db-wal
 db/*.db-shm

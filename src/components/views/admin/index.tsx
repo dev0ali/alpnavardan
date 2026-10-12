@@ -1,6 +1,9 @@
 "use client";
 
 import { Fragment, useState, useSyncExternalStore, type ComponentType } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { adminApi } from "@/components/admin/api";
+import { toFa } from "@/lib/fa";
 import {
   BookOpen,
   FolderOpen,
@@ -19,7 +22,6 @@ import {
   Star,
   Ticket,
   UserCog,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/admin-auth-client";
@@ -30,7 +32,6 @@ import { DashboardSection } from "@/components/views/admin/sections/dashboard";
 import { ProgramsSection } from "@/components/views/admin/sections/programs";
 import { ArticlesSection } from "@/components/views/admin/sections/articles";
 import { ReportsSection } from "@/components/views/admin/sections/reports";
-import { TeamSection } from "@/components/views/admin/sections/team";
 import { BookingsSection } from "@/components/views/admin/sections/bookings";
 import { MessagesSection } from "@/components/views/admin/sections/messages";
 import { CommentsSection } from "@/components/views/admin/sections/comments";
@@ -56,7 +57,6 @@ export type AdminSectionKey =
   | "tracks"
   | "media"
   | "users"
-  | "team"
   | "bookings"
   | "comments"
   | "testimonials"
@@ -73,8 +73,7 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon;
   { key: "peaks", label: "قله‌ها", sub: "بانک اطلاعات قله‌های ایران", icon: MountainSnow, group: "محتوی" },
   { key: "tracks", label: "مسیرها و Trackها", sub: "واردات GPX/KML و مدیریت مسیر", icon: RouteIcon, group: "محتوی" },
   { key: "media", label: "رسانه‌ها", sub: "کتابخانه مرکزی رسانه سایت — پوشه‌ها، تصاویر و دسته‌ها", icon: FolderOpen, group: "محتوی" },
-  { key: "users", label: "کاربران", sub: "حساب‌ها و سطوح دسترسی پنل", icon: UserCog, group: "مدیریت اعضا" },
-  { key: "team", label: "اعضای گروه", sub: "اعضای گروه و سرپرستان", icon: Users, group: "مدیریت اعضا" },
+  { key: "users", label: "کاربران", sub: "حساب‌ها، نقش‌ها و سطوح دسترسی", icon: UserCog, group: "مدیریت اعضا" },
   { key: "bookings", label: "ثبت‌نام‌ها", sub: "ثبت‌نام‌های برنامه‌ها", icon: Ticket, group: "مدیریت اعضا" },
   { key: "comments", label: "دیدگاه‌ها", sub: "بازبینی دیدگاه‌های سایت", icon: MessageSquare, group: "مدیریت اعضا" },
   { key: "testimonials", label: "نظرسنجی‌ها", sub: "نظرات کوهنوردان", icon: Star, group: "مدیریت اعضا" },
@@ -102,11 +101,14 @@ function NavButton({
   active,
   onClick,
   mobile = false,
+  badge,
 }: {
   item: (typeof NAV)[number];
   active: boolean;
   onClick: () => void;
   mobile?: boolean;
+  /** تعداد خوانده‌نشده — دایرهٔ قرمز کنار نام بخش */
+  badge?: number;
 }) {
   const Icon = item.icon;
   return (
@@ -124,6 +126,11 @@ function NavButton({
     >
       <Icon className={mobile ? "size-4" : "size-4.5"} />
       <span className="whitespace-nowrap">{item.label}</span>
+      {badge ? (
+        <span className="ms-auto grid min-w-5 h-5 place-items-center rounded-full bg-bad px-1 text-[10px] font-extrabold text-white tabular-fa" aria-label={`${toFa(badge)} مورد خوانده‌نشده`}>
+          {toFa(badge)}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -140,6 +147,25 @@ export default function AdminView() {
     () => true,
     () => false
   );
+
+  // نشان قرمز ثبت‌نام‌ها/پیام‌های خوانده‌نشده — هر ۱۵ ثانیه به‌روز می‌شود تا
+  // ثبت‌نام/پیام تازه حین باز بودن پنل هم خودش را نشان بدهد
+  const { data: unseen } = useQuery({
+    queryKey: ["admin-unseen"],
+    queryFn: () =>
+      adminApi<{ unseenBookings: number; unseenMessages: number }>("/api/admin/unseen").then((d) => ({
+        unseenBookings: d?.unseenBookings ?? 0,
+        unseenMessages: d?.unseenMessages ?? 0,
+      })),
+    enabled: mounted && !!user && isPanelRole(user.role),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+  });
+  const badgeFor = (key: AdminSectionKey): number | undefined => {
+    if (key === "bookings") return unseen && unseen.unseenBookings > 0 ? unseen.unseenBookings : undefined;
+    if (key === "messages") return unseen && unseen.unseenMessages > 0 ? unseen.unseenMessages : undefined;
+    return undefined;
+  };
 
   if (!mounted) {
     return (
@@ -165,7 +191,6 @@ export default function AdminView() {
     articles: ArticlesSection,
     media: MediaSection,
     home: HomeSection,
-    team: TeamSection,
     users: UsersSection,
     bookings: BookingsSection,
     comments: CommentsSection,
@@ -188,7 +213,7 @@ export default function AdminView() {
                   {item.group}
                 </span>
               )}
-              <NavButton item={item} mobile active={item.key === activeKey} onClick={() => setSection(item.key)} />
+              <NavButton item={item} mobile active={item.key === activeKey} badge={badgeFor(item.key)} onClick={() => setSection(item.key)} />
             </Fragment>
           ))}
         </div>
@@ -230,7 +255,7 @@ export default function AdminView() {
                       — {item.group} —
                     </p>
                   )}
-                  <NavButton item={item} active={item.key === activeKey} onClick={() => setSection(item.key)} />
+                  <NavButton item={item} active={item.key === activeKey} badge={badgeFor(item.key)} onClick={() => setSection(item.key)} />
                 </Fragment>
               ))}
             </nav>

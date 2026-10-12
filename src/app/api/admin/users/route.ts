@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { guardAdmin, auditActor, apiErr, dbError } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { getSessionUser, hashPassword } from "@/lib/auth";
-import { isValidEmail, isValidPhone, normalizeDigits } from "@/lib/fa";
+import { getSessionUser, hashPassword, joinFullName, MAX_BIO_LEN, MIN_PASSWORD_LEN } from "@/lib/auth";
+import { isValidEmail, isValidPhone, normalizeDigits, toFa } from "@/lib/fa";
 import { PANEL_ROLES, type PanelRole } from "@/lib/roles";
 import { defaultDocsFor, normalizeDocs, type UserDoc } from "@/lib/user-docs";
 
@@ -21,11 +21,21 @@ interface BookingRow {
   trackingCode: string;
   status: string;
   createdAt: string;
+  /** نام ثبت‌نام‌کننده */
+  fullName: string;
+  /** اعضای همراه ثبت‌نام‌شده (به‌جز خود ثبت‌نام‌کننده) */
+  companions: { firstName: string; lastName: string }[];
+  hasVehicle: boolean;
 }
 
 const SAFE_SELECT = {
   id: true,
   fullName: true,
+  firstName: true,
+  lastName: true,
+  bio: true,
+  teamRole: true,
+  isActive: true,
   email: true,
   phone: true,
   role: true,
@@ -42,7 +52,8 @@ const SAFE_SELECT = {
 };
 
 type MemberRow = {
-  id: string; fullName: string; email: string; phone: string; role: string;
+  id: string; fullName: string; firstName: string; lastName: string; bio: string; teamRole: string;
+  isActive: boolean; email: string; phone: string; role: string;
   avatar: string; label: string; labelColor: string; docsJson: string;
   plan: string; city: string; experience: string; trackingCode: string;
   createdAt: Date; passwordHash: string;
@@ -51,6 +62,11 @@ type MemberRow = {
 const shape = (m: MemberRow) => ({
   id: m.id,
   fullName: m.fullName,
+  firstName: m.firstName,
+  lastName: m.lastName,
+  bio: m.bio,
+  teamRole: m.teamRole,
+  isActive: m.isActive,
   email: m.email,
   phone: m.phone,
   role: m.role,
@@ -69,13 +85,18 @@ const shape = (m: MemberRow) => ({
 const parseRole = (v: unknown): PanelRole | null =>
   PANEL_ROLES.includes(v as PanelRole) ? (v as PanelRole) : null;
 
-/** ثبت‌نام‌های کاربر — تطبیق با ایمیل یا موبایل ثبت‌شده در ثبت‌نام‌ها. */
+/** ثبت‌نام‌های کاربر — تطبیق با شناسهٔ حساب و در نبودن آن با ایمیل/موبایل. */
 async function bookingsFor(member: MemberRow): Promise<BookingRow[]> {
   const ids = [member.phone, member.email].map((v) => v.trim()).filter(Boolean);
-  if (ids.length === 0) return [];
   const bookings = await db.booking.findMany({
-    where: { OR: ids.flatMap((v) => [{ phone: v }, { email: v }]) },
+    where: {
+      OR: [
+        { memberId: member.id },
+        ...(ids.length > 0 ? ids.flatMap((v) => [{ phone: v }, { email: v }]) : []),
+      ],
+    },
     orderBy: { createdAt: "desc" },
+    distinct: ["id"],
   });
   const programs = await db.program.findMany({
     select: { slug: true, title: true, image: true, startDateLabel: true },
@@ -91,7 +112,24 @@ async function bookingsFor(member: MemberRow): Promise<BookingRow[]> {
     trackingCode: b.trackingCode,
     status: b.status,
     createdAt: b.createdAt.toISOString(),
+    fullName: b.fullName,
+    companions: parseCompanions(b.companionsJson),
+    hasVehicle: b.hasVehicle,
   }));
+}
+
+/** اعضای همراه ذخیره‌شده در JSON — هر خرابی داده → لیست خالی. */
+function parseCompanions(json: string): { firstName: string; lastName: string }[] {
+  try {
+    const raw = JSON.parse(json || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+      .map((c) => ({ firstName: String(c.firstName ?? "").trim(), lastName: String(c.lastName ?? "").trim() }))
+      .filter((c) => c.firstName || c.lastName);
+  } catch {
+    return [];
+  }
 }
 
 /** GET /api/admin/users — فهرست حساب‌ها؛ ?id= → جزئیات یک کاربر با ثبت‌نام‌ها. */
@@ -110,6 +148,31 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ items: members.map(shape), total: members.length });
 }
 
+/** اعتبارسنجی مشترک نام/ایمیل/موبایل — هر دو بخش نام الزامی‌اند. */
+const checkName = (firstName: string, lastName: string): string | null => {
+  if (firstName.trim().length < 2) return "نام را کامل وارد کنید.";
+  if (lastName.trim().length < 2) return "نام خانوادگی را کامل وارد کنید.";
+  return null;
+};
+
+const checkEmail = (email: string): string | null => {
+  if (!email.trim()) return "ایمیل الزامی است.";
+  if (!isValidEmail(email)) return "ایمیل واردشده معتبر نیست.";
+  return null;
+};
+
+const checkPhone = (phone: string): string | null => {
+  if (!phone.trim()) return "شماره موبایل الزامی است.";
+  if (!isValidPhone(phone)) return "شماره موبایل معتبر نیست (۰۹xxxxxxxxx).";
+  return null;
+};
+
+const checkPasswordPair = (password: string, confirm: unknown): string | null => {
+  if (password.length < MIN_PASSWORD_LEN) return `رمز عبور باید دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه باشد.`;
+  if (password !== String(confirm ?? "")) return "تکرار رمز عبور با رمز عبور یکسان نیست.";
+  return null;
+};
+
 /** POST /api/admin/users — ساخت حساب جدید (مدیر، ویرایشگر یا عضو) با رمز. */
 export async function POST(req: NextRequest) {
   const denied = await guardAdmin(req);
@@ -117,26 +180,47 @@ export async function POST(req: NextRequest) {
   const actor = await auditActor(req);
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  const fullName = String(body?.fullName ?? "").trim();
+  const firstName = String(body?.firstName ?? "").trim();
+  const lastName = String(body?.lastName ?? "").trim();
+  const bio = String(body?.bio ?? "").trim().slice(0, MAX_BIO_LEN);
+  const teamRole = String(body?.teamRole ?? "").trim().slice(0, 60);
+  const isActive = body?.isActive === undefined ? true : Boolean(body.isActive);
   const email = String(body?.email ?? "").trim();
   const phone = normalizeDigits(String(body?.phone ?? "")).trim();
   const password = String(body?.password ?? "");
   const role = parseRole(body?.role);
 
-  if (fullName.length < 3) return apiErr("نام و نام خانوادگی را کامل وارد کنید.");
-  if (!email && !phone) return apiErr("ایمیل یا شماره موبایل الزامی است.");
-  if (email && !isValidEmail(email)) return apiErr("ایمیل واردشده معتبر نیست.");
-  if (phone && !isValidPhone(phone)) return apiErr("شماره موبایل معتبر نیست (۰۹xxxxxxxxx).");
-  if (password.length < 6) return apiErr("رمز عبور باید دست‌کم ۶ نویسه باشد.");
+  // سازگاری با کلاینت قدیمی: اگر firstName/lastName نیامده ولی fullName آمده، همان را مبنا بگیر
+  let fn = firstName;
+  let ln = lastName;
+  if ((!fn || !ln) && typeof body?.fullName === "string") {
+    const legacy = String(body.fullName).trim().split(/\s+/).filter(Boolean);
+    if (!fn && legacy.length > 0) fn = legacy[0];
+    if (!ln && legacy.length > 1) ln = legacy.slice(1).join(" ");
+  }
+
+  const nameErr = checkName(fn, ln);
+  if (nameErr) return apiErr(nameErr);
+  const emailErr = checkEmail(email);
+  if (emailErr) return apiErr(emailErr);
+  const phoneErr = checkPhone(phone);
+  if (phoneErr) return apiErr(phoneErr);
+  const pwErr = checkPasswordPair(password, body?.confirmPassword ?? body?.passwordConfirm ?? password);
+  if (pwErr) return apiErr(pwErr);
   if (!role) return apiErr("سطح دسترسی معتبر نیست.");
 
-  const dup = await db.member.findFirst({ where: { OR: [...(email ? [{ email }] : []), ...(phone ? [{ phone }] : [])] } });
+  const dup = await db.member.findFirst({ where: { OR: [{ email }, { phone }] } });
   if (dup) return apiErr("حسابی با این ایمیل/شماره قبلاً ثبت شده است.", 409);
 
   try {
     const member = await db.member.create({
       data: {
-        fullName,
+        fullName: joinFullName(fn, ln),
+        firstName: fn,
+        lastName: ln,
+        bio,
+        teamRole,
+        isActive,
         email,
         phone,
         role,
@@ -151,7 +235,7 @@ export async function POST(req: NextRequest) {
       },
       select: SAFE_SELECT,
     });
-    await logAudit(actor, "create", "کاربر", member.id, `ساخت حساب ${fullName} با نقش ${role}`);
+    await logAudit(actor, "create", "کاربر", member.id, `ساخت حساب ${member.fullName} با نقش ${role}`);
     return NextResponse.json({ ok: true, item: shape(member) });
   } catch (e) {
     return dbError(e, "حسابی با این ایمیل/شماره قبلاً ثبت شده است.");
@@ -175,20 +259,64 @@ export async function PUT(req: NextRequest) {
   const data: Record<string, unknown> = {};
   const changes: string[] = [];
 
-  if (body?.fullName !== undefined) {
-    const fullName = String(body.fullName).trim();
-    if (fullName.length < 3) return apiErr("نام و نام خانوادگی را کامل وارد کنید.");
-    if (fullName !== target.fullName) { data.fullName = fullName; changes.push("نام"); }
+  if (body?.firstName !== undefined || body?.lastName !== undefined || body?.fullName !== undefined) {
+    // سازگاری با کلاینت قدیمی (fullName تکی) — اولویت با فیلدهای جدا
+    let fn = body?.firstName !== undefined ? String(body.firstName).trim() : target.firstName;
+    let ln = body?.lastName !== undefined ? String(body.lastName).trim() : target.lastName;
+    if ((body?.firstName === undefined || body?.lastName === undefined) && typeof body?.fullName === "string") {
+      const legacy = String(body.fullName).trim().split(/\s+/).filter(Boolean);
+      if (body?.firstName === undefined && legacy.length > 0) fn = legacy[0];
+      if (body?.lastName === undefined && legacy.length > 1) ln = legacy.slice(1).join(" ");
+    }
+    // رکوردهای قدیمیِ بدون نام جدا — همان fullName ذخیره‌شده مبناست
+    if (!target.firstName && !target.lastName && !body?.firstName && !body?.lastName && body?.fullName === undefined) {
+      const legacy = target.fullName.trim().split(/\s+/).filter(Boolean);
+      if (legacy.length > 0) fn = fn || legacy[0];
+      if (legacy.length > 1) ln = ln || legacy.slice(1).join(" ");
+    }
+    const nameErr = checkName(fn, ln);
+    if (nameErr) return apiErr(nameErr);
+    const composed = joinFullName(fn, ln);
+    if (fn !== target.firstName || ln !== target.lastName || composed !== target.fullName) {
+      data.firstName = fn;
+      data.lastName = ln;
+      data.fullName = composed;
+      changes.push("نام");
+    }
+  }
+
+  if (body?.bio !== undefined) {
+    const bio = String(body.bio).trim().slice(0, MAX_BIO_LEN);
+    if (bio !== target.bio) { data.bio = bio; changes.push("معرفی کوتاه"); }
+  }
+
+  if (body?.teamRole !== undefined) {
+    const teamRole = String(body.teamRole).trim().slice(0, 60);
+    if (teamRole !== target.teamRole) { data.teamRole = teamRole; changes.push(teamRole ? `نقش «${teamRole}»` : "حذف نقش کاربر"); }
+  }
+
+  if (body?.isActive !== undefined) {
+    const isActive = Boolean(body.isActive);
+    if (isActive !== target.isActive) {
+      if (!isActive) {
+        if (me && me.id === id) return apiErr("نمی‌توانید حساب خودتان را غیرفعال کنید.");
+        if (target.role === "admin") {
+          const activeAdmins = await db.member.count({ where: { role: "admin", isActive: true } });
+          if (activeAdmins <= 1) return apiErr("حداقل یک مدیر فعال باید باقی بماند.");
+        }
+      }
+      data.isActive = isActive;
+      changes.push(isActive ? "فعال‌سازی حساب" : "غیرفعال‌سازی حساب");
+    }
   }
 
   if (body?.email !== undefined) {
     const email = String(body.email).trim();
-    if (email && !isValidEmail(email)) return apiErr("ایمیل واردشده معتبر نیست.");
+    const emailErr = checkEmail(email);
+    if (emailErr) return apiErr(emailErr);
     if (email !== target.email) {
-      if (email) {
-        const dup = await db.member.findFirst({ where: { email, NOT: { id } } });
-        if (dup) return apiErr("ایمیل واردشده متعلق به حساب دیگری است.", 409);
-      }
+      const dup = await db.member.findFirst({ where: { email, NOT: { id } } });
+      if (dup) return apiErr("ایمیل واردشده متعلق به حساب دیگری است.", 409);
       data.email = email;
       changes.push("ایمیل");
     }
@@ -196,12 +324,11 @@ export async function PUT(req: NextRequest) {
 
   if (body?.phone !== undefined) {
     const phone = normalizeDigits(String(body.phone)).trim();
-    if (phone && !isValidPhone(phone)) return apiErr("شماره موبایل معتبر نیست (۰۹xxxxxxxxx).");
+    const phoneErr = checkPhone(phone);
+    if (phoneErr) return apiErr(phoneErr);
     if (phone !== target.phone) {
-      if (phone) {
-        const dup = await db.member.findFirst({ where: { phone, NOT: { id } } });
-        if (dup) return apiErr("شماره موبایل متعلق به حساب دیگری است.", 409);
-      }
+      const dup = await db.member.findFirst({ where: { phone, NOT: { id } } });
+      if (dup) return apiErr("شماره موبایل متعلق به حساب دیگری است.", 409);
       data.phone = phone;
       changes.push("موبایل");
     }
@@ -223,7 +350,8 @@ export async function PUT(req: NextRequest) {
   if (body?.password !== undefined) {
     const password = String(body.password);
     if (password.length > 0) {
-      if (password.length < 6) return apiErr("رمز عبور باید دست‌کم ۶ نویسه باشد.");
+      const pwErr = checkPasswordPair(password, body?.confirmPassword ?? body?.passwordConfirm ?? password);
+      if (pwErr) return apiErr(pwErr);
       data.passwordHash = hashPassword(password);
       changes.push("بازنشانی رمز");
     }

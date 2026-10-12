@@ -32,6 +32,9 @@ export async function guard(req: NextRequest): Promise<NextResponse | null> {
   if (!user || !isPanelRole(user.role)) {
     return NextResponse.json({ ok: false, error: "دسترسی غیرمجاز" }, { status: 401 });
   }
+  if (user.isActive === false) {
+    return NextResponse.json({ ok: false, error: "حساب کاربری شما غیرفعال شده است." }, { status: 403 });
+  }
   return null;
 }
 
@@ -40,6 +43,9 @@ export async function guardAdmin(req: NextRequest): Promise<NextResponse | null>
   const user = await getSessionUser(req);
   if (!user || !isPanelRole(user.role)) {
     return NextResponse.json({ ok: false, error: "دسترسی غیرمجاز" }, { status: 401 });
+  }
+  if (user.isActive === false) {
+    return NextResponse.json({ ok: false, error: "حساب کاربری شما غیرفعال شده است." }, { status: 403 });
   }
   if (user.role !== "admin") {
     return NextResponse.json(

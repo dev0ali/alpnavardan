@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
-import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck, BookOpen, Leaf, Award, Users2, Loader2, MapPin, Phone, Mail, Clock3, Instagram, Send, MessageCircle, Globe } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
@@ -11,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { InitialsAvatar } from "@/components/site/ui-bits";
 import { SectionHeaderlessHero } from "./view-helpers";
 import { RichHtml } from "@/components/site/rich-html";
 import { toFa, isValidEmail, normalizeDigits } from "@/lib/fa";
@@ -34,15 +32,6 @@ const VALUES = [
   { Icon: Leaf, title: "احترام به طبیعت", text: "اثر پا از خود به جا نمی‌گذاریم." },
 ];
 
-const TEAM_FALLBACK = [
-  { id: "f1", name: "سید آرمین دریاباری", role: "سرپرست ارشد گروه", bio: "", image: "" },
-  { id: "f2", name: "الهام الیاسی", role: "سرپرست بخش بانوان گروه، عضو دائم گروه", bio: "", image: "" },
-  { id: "f3", name: "شیوا خیراندیش", role: "عضو دائم گروه، مسئول تولید محتوا", bio: "", image: "" },
-  { id: "f4", name: "دانا فرجی", role: "عضو دائم گروه، مسئول تدارکات و لجستیک", bio: "", image: "" },
-  { id: "f5", name: "اروین", role: "نماینده گروه در فدراسیون", bio: "", image: "" },
-  { id: "f6", name: "علیرضا", role: "عضو دائم گروه، ادمین سایت", bio: "", image: "" },
-];
-
 /** Social links from تنظیمات سایت — empty entries dropped. */
 function socialLinks(s: SiteSettings): { Icon: typeof Instagram; label: string; href: string }[] {
   const links = [
@@ -58,12 +47,6 @@ function socialLinks(s: SiteSettings): { Icon: typeof Instagram; label: string; 
 
 export function AboutView() {
   const settings = useSettings();
-  // اعضای تیم — admin-managed via /api/team (falls back to a local list)
-  const { data: teamData } = useQuery({
-    queryKey: ["team"],
-    queryFn: () => fetch("/api/team").then((r) => r.json() as Promise<{ items: { id: string; name: string; role: string; bio: string; image: string }[] }>),
-  });
-  const team = teamData?.items?.length ? teamData.items : TEAM_FALLBACK;
   return (
     <div className="animate-in-fa">
       <SectionHeaderlessHero title={`درباره ${settings.clubName}`} subtitle="پانزده سال هم‌قدم، از پای کوه تا قله." imageKey="aboutHero" />
@@ -150,25 +133,6 @@ export function AboutView() {
 
       </>
       )}
-
-      {/* Team — اعضای گروه */}
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-14">
-        <h2 className="text-[26px] md:text-[32px] text-forest-ink mb-7 text-center">اعضای گروه</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-          {team.map((m) => (
-            <div key={m.id} className="bg-card rounded-2xl border border-line py-7 px-4 text-center shadow-card">
-              {m.image ? (
-                <Image src={m.image} alt={m.name} width={84} height={84} className="size-[84px] rounded-full object-cover mx-auto ring-4 ring-forest-tint" />
-              ) : (
-                <InitialsAvatar name={m.name} size={84} ring />
-              )}
-              <h3 className="font-bold mt-4">{m.name}</h3>
-              <p className="text-sm text-forest-ink mt-1">{m.role}</p>
-              {m.bio && <p className="text-[12.5px] text-smoke mt-2 leading-6 line-clamp-3">{m.bio}</p>}
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

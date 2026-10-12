@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -35,10 +35,13 @@ export function TabbedEditorDialog({
 }) {
   const [internal, setInternal] = useState(tabs[0]?.key ?? "");
   const active = tabs.some((t) => t.key === internal) ? internal : (tabs[0]?.key ?? "");
-  // باز شدن هر بار ادیتور روی تب نخست
-  const [lastOpen, setLastOpen] = useState(false);
-  if (open && !lastOpen) setInternal(tabs[0]?.key ?? "");
-  if (open !== lastOpen) setLastOpen(open);
+  // باز شدن هر بار ادیتور روی تب نخست — در افکت (نه حین رندر) تا React 19
+  // خطای «state update on unmounted/not-yet-mounted component» ندهد.
+  const [lastOpen, setLastOpen] = useState(open);
+  useEffect(() => {
+    if (open && !lastOpen) setInternal(tabs[0]?.key ?? "");
+    if (open !== lastOpen) setLastOpen(open);
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

@@ -11,6 +11,14 @@ import { persist } from "zustand/middleware";
 export interface SessionUser {
   id: string;
   fullName: string;
+  /** نام — جداگانه و الزامی (بخش «کاربران» پنل) */
+  firstName: string;
+  /** نام خانوادگی — جداگانه و الزامی */
+  lastName: string;
+  /** معرفی کوتاه — زیر عکس پروفایل */
+  bio: string;
+  /** حساب فعال است یا توسط مدیر غیرفعال شده */
+  isActive: boolean;
   email: string;
   phone: string;
   role: string;

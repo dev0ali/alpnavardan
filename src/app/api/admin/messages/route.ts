@@ -12,6 +12,21 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ items, total: items.length });
 }
 
+/** POST /api/admin/messages — mark all unseen messages as seen (called when the section opens). */
+export async function POST(req: NextRequest) {
+  const denied = await guard(req);
+  if (denied) return denied;
+  try {
+    const { count } = await db.contactMessage.updateMany({
+      where: { seenByAdmin: false },
+      data: { seenByAdmin: true },
+    });
+    return NextResponse.json({ ok: true, marked: count });
+  } catch (e) {
+    return dbError(e);
+  }
+}
+
 /** DELETE /api/admin/messages?id= */
 export async function DELETE(req: NextRequest) {
   const denied = await guard(req);

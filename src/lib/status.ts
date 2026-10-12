@@ -25,10 +25,13 @@ export function isProgramEnded(p: Pick<Program, "startISO">): boolean {
  * Effective status: past-date programs are always «پایان یافته» regardless of
  * the stored status — registration is closed for them.
  * استثنا: برنامهٔ لغوشده لغو می‌ماند حتی اگر تاریخش گذشته باشد (لغو اولویت دارد).
+ * بازگشت: «پایان یافته» فقط برای تاریخ گذشته معنا دارد — اگر تاریخ برنامه به
+ * آینده برده شود، وضعیت به «به‌زودی» برمی‌گردد (مدیر می‌تواند دستی عوضش کند).
  */
 export function effectiveStatus<T extends Pick<Program, "startISO" | "status">>(p: T): string {
   if (p.status === PROGRAM_CANCELLED) return PROGRAM_CANCELLED;
   if (isProgramEnded(p)) return "پایان یافته";
+  if (p.status === "پایان یافته") return "به‌زودی";
   return p.status;
 }
 

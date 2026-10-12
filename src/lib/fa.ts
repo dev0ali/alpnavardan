@@ -7,6 +7,13 @@ export function toFa(input: number | string): string {
   return String(input).replace(/\d/g, (d) => FA_DIGITS[Number(d)]);
 }
 
+/** Convert Persian/Arabic digits back to Latin («۰۴:۳۰» → "04:30"). */
+export function toEnDigits(input: string): string {
+  return input
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
 /** 8500000 -> «۸٬۵۰۰٬۰۰۰» with U+066C thousands separator. */
 export function faNumber(n: number): string {
   const rounded = Math.round(n);
@@ -14,8 +21,9 @@ export function faNumber(n: number): string {
   return toFa(grouped);
 }
 
-/** 8500000 -> «۸٬۵۰۰٬۰۰۰ تومان». */
+/** 8500000 -> «۸٬۵۰۰٬۰۰۰ تومان» — هزینهٔ صفر/ثبت‌نشده «رایگان» نمایش داده می‌شود. */
 export function faPrice(n: number): string {
+  if (!n) return "رایگان";
   return `${faNumber(n)} تومان`;
 }
 
@@ -64,13 +72,13 @@ export function difficultyColor(d: string) {
   return DIFFICULTY_COLORS[d] ?? DIFFICULTY_COLORS["متوسط"];
 }
 
-/** Program status → badge classes. */
+/** Program status → badge classes. بج روی تصویر کارت هم می‌نشیند — پلیت سفید مات تا متن همیشه خوانا بماند. */
 export const STATUS_COLORS: Record<string, string> = {
   "در حال ثبت‌نام": "bg-ok-tint text-ok",
   "تکمیل ظرفیت": "bg-bad-tint text-bad",
   "در حال اجرا": "bg-lake-tint text-lake",
   "به‌زودی": "bg-sand text-smoke",
-  "پایان یافته": "bg-ink/8 text-smoke border border-line",
+  "پایان یافته": "bg-white/90 text-smoke border border-line",
   "لغو شده": "bg-bad-tint text-bad border border-bad/30",
 };
 
@@ -226,7 +234,8 @@ export const FA_WEEKDAYS_SHORT = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
  * avoids UTC/timezone drift on date-only strings.
  */
 export function isoToJalali(iso: string): { jy: number; jm: number; jd: number } | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  // پسوند ساعت اختیاری است («YYYY-MM-DD» یا «YYYY-MM-DDTHH:mm») — بخش تاریخ مبناست
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(iso.trim());
   if (!m) return null;
   const [jy, jm, jd] = gregorianToJalali(Number(m[1]), Number(m[2]), Number(m[3]));
   return { jy, jm, jd };

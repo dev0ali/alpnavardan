@@ -654,6 +654,33 @@ export function RichTextEditor({
   /** موقعیت قابِ دستگیره‌ها نسبت به سطح ادیتور */
   const [imgOverlay, setImgOverlay] = useState({ left: 0, top: 0, w: 0, h: 0 });
   const editorWrapRef = useRef<HTMLDivElement | null>(null);
+  /** نگهبان چسبندگی تولبارها + وضعیت شناور بودن (برای سایه) */
+  const stickSentinelRef = useRef<HTMLDivElement | null>(null);
+  const [barsStuck, setBarsStuck] = useState(false);
+
+  /* سایهٔ حالت شناور — وقتی نگهبان از محدودهٔ اسکرول بیرون رفت یعنی
+     تولبارها چسبیده‌اند؛ فقط در مرز تغییر می‌کند (هزینهٔ رندر ندارد) */
+  useEffect(() => {
+    const sentinel = stickSentinelRef.current;
+    if (!sentinel) return;
+    let p: HTMLElement | null = sentinel.parentElement;
+    let scroller: HTMLElement | null = null;
+    while (p) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight + 1) {
+        scroller = p;
+        break;
+      }
+      p = p.parentElement;
+    }
+    if (!scroller) return;
+    const io = new IntersectionObserver(([entry]) => setBarsStuck(!entry.isIntersecting), {
+      root: scroller,
+      threshold: 0,
+    });
+    io.observe(sentinel);
+    return () => io.disconnect();
+  }, []);
 
   /* ── تاریخچهٔ Undo/Redo داخلی ──
      execCommand("undo") تغییرهای مستقیم DOM (درج جدول/باکس/گام با Range) را
@@ -1391,7 +1418,14 @@ export function RichTextEditor({
     }
   };
 
-  const onInput = () => {
+  const onInput = (e?: React.FormEvent) => {
+    // حالت تایپ فارسی (IME) — وسط ترکیب دست نزن
+    if ((e?.nativeEvent as InputEvent | undefined)?.isComposing) {
+      emit();
+      scheduleHistory();
+      return;
+    }
+    persianizeDigitsAtCaret();
     emit();
     scheduleHistory();
     // اگر کرسر داخل گام‌هاست، شماره‌ها را سرِجایش بیاور (پس از حذف/جابه‌جایی)
@@ -1401,6 +1435,57 @@ export function RichTextEditor({
       ref.current
     ) as HTMLOListElement | null;
     if (ol) renumberAndEmit(ol);
+  };
+
+  /* ── ارقام فارسی حین تایپ — هر رشتهٔ [0-9٠-٩] در گرهٔ متنی کرسر به
+     ارقام فارسی تبدیل می‌شود، مگر اینکه متنِ اطراف لاتین باشد (HTML5 ،V8 ،
+     لینک‌ها و…)؛ در آن صورت لاتین می‌ماند. جایگزینی هم‌طول است پس کرسر
+     به‌هم نمی‌ریزد. حالت کد HTML عمداً مستثنی است (کد باید لاتین بماند). */
+  const persianizeDigitsAtCaret = () => {
+    const el = ref.current;
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0 || !sel.isCollapsed) return;
+    const node = sel.anchorNode;
+    if (!node || node.nodeType !== Node.TEXT_NODE || !el.contains(node)) return;
+    if ((node as Text).parentElement?.closest("a")) return; // نشانی لینک — لاتین می‌ماند
+    const text = node.textContent ?? "";
+    if (!/[0-9٠-٩]/.test(text)) return;
+    const isFa = (ch: string) => /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(ch);
+    const isLa = (ch: string) => /[A-Za-z]/.test(ch);
+    const isSpace = (ch: string) => ch === " " || ch === " " || ch === "\n" || ch === "\t";
+    const out = text.replace(/[0-9٠-٩]+/g, (run, offset: number, full: string) => {
+      // چسبیده به حرف لاتین (HTML5 ،V8) — بخشی از توکن لاتین است، دست نزن
+      const adjL = offset > 0 ? full[offset - 1] : "";
+      const adjR = offset + run.length < full.length ? full[offset + run.length] : "";
+      if ((adjL && isLa(adjL)) || (adjR && isLa(adjR))) return run;
+      let l = "";
+      for (let i = offset - 1; i >= 0; i--) {
+        if (!isSpace(full[i])) { l = full[i]; break; }
+      }
+      let r = "";
+      for (let i = offset + run.length; i < full.length; i++) {
+        if (!isSpace(full[i])) { r = full[i]; break; }
+      }
+      const faSide = (l && isFa(l)) || (r && isFa(r));
+      const laSide = (l && isLa(l)) || (r && isLa(r));
+      if (laSide && !faSide) return run; // بافت لاتین — دست نزن
+      return run.replace(/[0-9٠-٩]/g, (d) => {
+        const n = d >= "0" && d <= "9" ? Number(d) : d.charCodeAt(0) - 0x0660;
+        return String.fromCharCode(0x06f0 + n);
+      });
+    });
+    if (out !== text) {
+      // ذخیره و بازیابی صریح کرسر — تغییر data حین رویداد input ممکن است
+      // کرسر را جابه‌جا کند و ارقام بعدی جای اشتباه درج شوند (به‌هم‌ریختگی
+      // ترتیب). جایگزینی هم‌طول است پس آفست معتبر می‌ماند.
+      const off = sel.anchorOffset;
+      node.textContent = out;
+      try {
+        sel.setBaseAndExtent(node, off, node, off);
+      } catch {
+        /* نادیده — کرسر همان‌جایی می‌ماند که مرورگر گذاشته */
+      }
+    }
   };
 
   /* ── جدول: افزودن/کم‌کردن سطر و ستون (حداکثر ۵×۵) ── */
@@ -1666,7 +1751,20 @@ export function RichTextEditor({
   }, [mode, resetHistory]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-card shadow-card" dir="rtl">
+    // overflow-clip (نه hidden) تا گوشه‌های گرد حفظ شود ولی تولبارهای
+    // sticky بتوانند به اسکرولرِ بدنهٔ دیالوگ بچسبند
+    <div className="overflow-clip rounded-xl border border-line bg-card shadow-card" dir="rtl">
+      {/* نگهبان چسبندگی — خروجش از دید یعنی تولبارها شناور شده‌اند (سایه می‌گیرند) */}
+      <div ref={stickSentinelRef} aria-hidden="true" className="h-px" />
+      {/* بستهٔ چسبان تولبارها — اصلی و ثانویه‌ها (جدول/تصویر/گالری) یکجا در
+          بالای محدودهٔ قابل مشاهده می‌مانند تا روی هم نیفتند و ثانویه پشت
+          اصلی پنهان نشود؛ پس‌زمینهٔ مات تا متنِ زیر، غیرطبیعی دیده نشود */}
+      <div
+        className={cn(
+          "sticky top-0 z-30 bg-card",
+          barsStuck && "shadow-[0_8px_18px_-10px_rgb(0_0_0/0.35)]"
+        )}
+      >
       {/* نوار ابزار */}
       <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-sand/70 px-2 py-1.5">
         {/* حالت ویرایش — نمایشی / کد HTML (گوشه راست) */}
@@ -2102,6 +2200,7 @@ export function RichTextEditor({
           </button>
         </div>
       ) : null}
+      </div>
 
       {/* لینک popover */}
       <div className="px-2">

@@ -6,10 +6,11 @@ import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 
 /**
- * Live countdown to a program departure (ISO date — climb start is assumed
- * 08:00 Tehran). Renders placeholder boxes on the server, ticks every second
- * once mounted. `variant="boxes"` = segmented cards; `variant="inline"` = one
- * compact line for chips/sticky bars.
+ * Live countdown to a program departure. `iso` is «YYYY-MM-DD» (legacy rows —
+ * departure assumed 08:00 Tehran) or «YYYY-MM-DDTHH:mm» (real departure time
+ * from the admin form). Renders placeholder boxes on the server, ticks every
+ * second once mounted. `variant="boxes"` = segmented cards; `variant="inline"`
+ * = one compact line for chips/sticky bars.
  */
 
 const empty = { days: 0, hours: 0, mins: 0, secs: 0 };
@@ -52,7 +53,11 @@ export function Countdown({
     return () => clearInterval(t);
   }, [mounted]);
 
-  const target = new Date(`${iso}T08:00:00+03:30`).getTime();
+  // ساعت اعزام واقعی از ISO («…THH:mm») — ردیف‌های قدیمی فقط تاریخ‌اند → فرض ۰۸:۰۰ تهران
+  const [isoDate, isoTime] = iso.trim().split("T");
+  const departureClock =
+    isoTime && /^\d{2}:\d{2}/.test(isoTime) ? `${isoTime.slice(0, 5)}:00` : "08:00:00";
+  const target = new Date(`${isoDate}T${departureClock}+03:30`).getTime();
   const past = target - (mounted ? now : 0) <= 0;
 
   if (variant === "inline") {

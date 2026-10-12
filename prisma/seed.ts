@@ -127,7 +127,6 @@ async function main() {
         includes: JSON.stringify(["حمل‌ونقل تهران–رینه رفت‌وبرگشت", "اقامت در بارگاه‌ها", "وعده‌های غذایی طبق جدول", "سرپرست فنی فدراسیون", "بیمه ورزشی", "تجهیزات جمعی (طناب، دولاک)"]),
         excludes: JSON.stringify(["تجهیزات شخصی", "ناهار روز آخر", "هزینه‌های شخصی و انعام قاطرها"]),
         guide: JSON.stringify({ name: "مهرداد کاظمی", role: "سرپرست فنی — ۱۸ سال سابقه", initials: "م‌ک" }),
-        featured: true,
       },
       {
         slug: "alamkuh-hakal",
@@ -180,7 +179,6 @@ async function main() {
         includes: JSON.stringify(["حمل‌ونقل تهران–رودبارک", "اقامت پناهگاه", "وعده‌ها طبق جدول", "سرپرست یخچالی", "بیمه ورزشی"]),
         excludes: JSON.stringify(["تجهیزات شخصی", "هزینه‌های شخصی"]),
         guide: JSON.stringify({ name: "مهدی رضایی", role: "سرپرست یخچال و برف — مدرس فدراسیون", initials: "م‌ر" }),
-        featured: true,
       },
       {
         slug: "training-camp-tehran",
@@ -231,7 +229,6 @@ async function main() {
         includes: JSON.stringify(["حمل‌ونقل درون‌شهری", "چادر و تجهیزات کمپ", "وعده‌ها طبق جدول", "مربی کوهنوردی", "بیمه ورزشی", "جزوه آموزشی"]),
         excludes: JSON.stringify(["کفش و کوله شخصی", "هزینه‌های شخصی"]),
         guide: JSON.stringify({ name: "سارا محمدی", role: "مسئول آموزش — مدرس درجه ۲ فدراسیون", initials: "س‌م" }),
-        featured: true,
       },
       {
         slug: "sabalan-northeast",
@@ -284,7 +281,6 @@ async function main() {
         includes: JSON.stringify(["حمل‌ونقل داخل اردبیل", "اقامتگاه سرعین", "وعده‌ها طبق جدول", "سرپرست", "بیمه ورزشی", "ورودی آب‌درمانی"]),
         excludes: JSON.stringify(["حمل‌ونقل تا اردبیل", "تجهیزات شخصی", "هزینه‌های شخصی"]),
         guide: JSON.stringify({ name: "آرش مرادی", role: "سرپرست طبیعت‌گردی", initials: "آ‌م" }),
-        featured: false,
       },
       {
         slug: "tochal-night",
@@ -331,7 +327,6 @@ async function main() {
         includes: JSON.stringify(["سرپرست و هماهنگی", "بیمه ورزشی", "صبحانه کوهستانی"]),
         excludes: JSON.stringify(["حمل‌ونقل درون‌شهری", "تجهیزات شخصی"]),
         guide: JSON.stringify({ name: "نگار احمدی", role: "مربی کوهنوردی", initials: "ن‌ا" }),
-        featured: false,
       },
       {
         slug: "zagros-spring",
@@ -382,7 +377,6 @@ async function main() {
         includes: JSON.stringify(["حمل‌ونقل داخل لرستان", "اقامت بوم‌گردی", "وعده‌ها طبق جدول", "راهنمای محلی", "بیمه مسافرتی", "قایق‌سواری"]),
         excludes: JSON.stringify(["حمل‌ونقل تا خرم‌آباد", "هزینه‌های شخصی"]),
         guide: JSON.stringify({ name: "آرش مرادی", role: "سرپرست طبیعت‌گردی", initials: "آ‌م" }),
-        featured: false,
       },
     ],
   });
@@ -833,8 +827,6 @@ async function main() {
     ],
   });
 
-  await seedTeam();
-
   const counts = {
     programs: await db.program.count(),
     peaks: await db.peak.count(),
@@ -842,24 +834,8 @@ async function main() {
     reports: await db.report.count(),
     gallery: await db.galleryImage.count(),
     testimonials: await db.testimonial.count(),
-    team: await db.teamMember.count(),
   };
   console.log("Seed complete:", counts);
-}
-
-/** اعضای گروه (درخواست کاربر) — در صورت خالی‌بودن جدول، درج می‌شود. */
-async function seedTeam() {
-  if ((await db.teamMember.count()) > 0) return;
-  await db.teamMember.createMany({
-    data: [
-      { name: "سید آرمین دریاباری", role: "سرپرست ارشد گروه", bio: "سرپرست و راهنمای رسمی گروه کوهنوردی آلپ نوردان تهران؛ مدرس فدراسیون با سال‌ها تجربه صعودهای بلند ایران.", sortOrder: 1 },
-      { name: "الهام الیاسی", role: "سرپرست بخش بانوان گروه، عضو دائم گروه", bio: "سرپرست بخش بانوان و همراه همیشگی برنامه‌های گروه؛ مسئول هماهنگی و پشتیبانی کوهنوردان بانو.", sortOrder: 2 },
-      { name: "شیوا خیراندیش", role: "عضو دائم گروه، مسئول تولید محتوا", bio: "مسئول تولید محتوای سایت و شبکه‌های گروه؛ راوی گزارش سفرها و عکاس برنامه‌ها.", sortOrder: 3 },
-      { name: "دانا فرجی", role: "عضو دائم گروه، مسئول تدارکات و لجستیک", bio: "مسئول تدارکات و لجستیک سفرها؛ برنامه‌ریزی خوراک، حمل‌ونقل و اقامت برنامه‌های گروه.", sortOrder: 4 },
-      { name: "اروین", role: "نماینده گروه در فدراسیون", bio: "نماینده رسمی گروه در فدراسیون کوهنوردی و ورزش‌های صعودی؛ پیگیر مجوزها و هماهنگی‌های رسمی.", sortOrder: 5 },
-      { name: "علیرضا", role: "عضو دائم گروه، ادمین سایت", bio: "ادمین سایت و زیرساخت دیجیتال گروه؛ پشتیبانی فنی سامانه‌های ثبت‌نام و محتوا.", sortOrder: 6 },
-    ],
-  });
 }
 
 main()

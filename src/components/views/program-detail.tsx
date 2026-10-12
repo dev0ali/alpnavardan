@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import Image from "next/image";
 import {
   CalendarDays, Clock3, Mountain, MapPin, Users, Check, Minus, X, Star, History,
-  Share2, Send, MessageCircle, Link2, FileCheck2, Copy, Landmark,
+  Share2, Send, MessageCircle, Link2, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
   Loader2, CircleCheck, BadgeCheck, Printer, PackageCheck,
   Sunrise, Sunset, TriangleAlert, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Snowflake, Undo2,
 } from "lucide-react";
@@ -15,8 +15,18 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Breadcrumb, DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
 import { AppLink as Link } from "@/components/site/app-link";
@@ -25,9 +35,12 @@ import { ProgramCard, ProgramMiniCard } from "@/components/site/cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
 import { Countdown } from "@/components/site/countdown";
-import { faNumber, faPrice, toFa, isValidPhone, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
+import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
 import { canRegister, isProgramEnded } from "@/lib/status";
 import { useUi } from "@/lib/store";
+import { useAuth } from "@/lib/admin-auth-client";
+import { useSettings } from "@/lib/use-settings";
+import { staticPageSlug } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import type { Program, Report } from "@/lib/types";
 
@@ -336,8 +349,16 @@ function DetailHero({ program: p }: { program: Program }) {
 /* Sticky info bar (audit: 5 zones, collapses on mobile to price + CTA) */
 function StickyInfoBar({ program: p }: { program: Program }) {
   const [open, setOpen] = useState(false);
+  const { user, openLogin } = useUi();
   const remaining = p.capacity - p.booked;
   const ended = isProgramEnded(p);
+  const tryOpen = () => {
+    if (!user) {
+      openLogin("login");
+      return;
+    }
+    setOpen(true);
+  };
   return (
     <>
       <div className="sticky top-16 lg:top-20 z-40 bg-background/95 backdrop-blur border-b border-line shadow-card print:hidden">
@@ -370,7 +391,7 @@ function StickyInfoBar({ program: p }: { program: Program }) {
               پایان یافته
             </span>
           ) : (
-            <Button variant="amber" className="shrink-0" onClick={() => setOpen(true)} disabled={remaining <= 0}>
+            <Button variant="amber" className="shrink-0" onClick={tryOpen} disabled={remaining <= 0}>
               {remaining > 0 ? "ثبت‌نام در برنامه" : "تکمیل ظرفیت"}
             </Button>
           )}
@@ -495,58 +516,65 @@ function Main({ program: p }: { program: Program }) {
       {/* وضعیت هوا و هشدار ایمنی — live Open-Meteo advisory */}
       <WeatherAdvisory peakName={p.peakName} />
 
-      {/* برنامه روزشمار — timeline markers on the RIGHT */}
-      <section aria-labelledby="itinerary">
-        <h2 id="itinerary" className="text-2xl text-forest-ink mb-5">برنامه روزشمار</h2>
-        <ol className="relative border-r-2 border-forest/25 pr-6 space-y-6">
-          {p.itinerary.map((d) => (
-            <li key={d.day} className="relative">
-              <span className="absolute -right-[37px] top-0 size-8 rounded-full bg-forest text-white grid place-items-center text-sm font-bold shadow-card">
-                {toFa(d.day)}
-              </span>
-              <div className="bg-card rounded-xl border border-line p-5 shadow-card">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold text-[15.5px] text-ink leading-7">{d.title}</h3>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-forest-tint text-forest-ink px-2.5 py-0.5 text-xs font-bold">
-                    <Mountain className="size-3.5" />
-                    {faNumber(d.alt)} متر
-                  </span>
+      {/* روزشمار برنامه — فقط وقتی حداقل یک روز محتوا دارد رندر می‌شود — timeline markers on the RIGHT */}
+      {p.itinerary.some((d) => d.title.trim() || d.desc.trim()) && (
+        <section aria-labelledby="itinerary">
+          <h2 id="itinerary" className="text-2xl text-forest-ink mb-5">روزشمار برنامه</h2>
+          <ol className="relative border-r-2 border-forest/25 pr-6 space-y-6">
+            {p.itinerary.map((d) => (
+              <li key={d.day} className="relative">
+                <span className="absolute -right-[37px] top-0 size-8 rounded-full bg-forest text-white grid place-items-center text-sm font-bold shadow-card">
+                  {toFa(d.day)}
+                </span>
+                <div className="bg-card rounded-xl border border-line p-5 shadow-card">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-bold text-[15.5px] text-ink leading-7">{d.title}</h3>
+                    {/* ارتفاع صفر/ثبت‌نشده نمایش داده نمی‌شود */}
+                    {Number(d.alt) > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-forest-tint text-forest-ink px-2.5 py-0.5 text-xs font-bold">
+                        <Mountain className="size-3.5" />
+                        {faNumber(d.alt)} متر
+                      </span>
+                    )}
+                  </div>
+                  {d.desc.trim() && <p className="text-sm text-smoke leading-7 mt-2">{d.desc}</p>}
                 </div>
-                <p className="text-sm text-smoke leading-7 mt-2">{d.desc}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
-      {/* جدول اقامت و وعده‌ها */}
-      <section aria-labelledby="meals">
-        <h2 id="meals" className="text-2xl text-forest-ink mb-4">جدول اقامت و وعده‌ها</h2>
-        <div className="rounded-2xl border border-line bg-card overflow-hidden overflow-x-auto scrollbar-slim">
-          <table className="w-full min-w-[520px] text-right text-sm">
-            <thead>
-              <tr className="bg-forest-tint text-forest-ink">
-                <th className="py-3 px-4 font-bold">روز</th>
-                <th className="py-3 px-4 font-bold">اقامت</th>
-                <th className="py-3 px-4 font-bold">صبحانه</th>
-                <th className="py-3 px-4 font-bold">ناهار</th>
-                <th className="py-3 px-4 font-bold">شام</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.meals.map((m, i) => (
-                <tr key={m.day} className={cn("border-t border-line", i % 2 === 1 && "bg-cream/60")}>
-                  <td className="py-3 px-4 font-bold text-forest-ink">روز {toFa(m.day)}</td>
-                  <td className="py-3 px-4">{m.stay}</td>
-                  <td className="py-3 px-4">{m.breakfast ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
-                  <td className="py-3 px-4">{m.lunch ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
-                  <td className="py-3 px-4">{m.dinner ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+      {/* جدول اقامت و وعده‌ها — فقط وقتی حداقل یک اقامتگاه پر شده باشد رندر می‌شود */}
+      {p.meals.some((m) => m.stay.trim()) && (
+        <section aria-labelledby="meals">
+          <h2 id="meals" className="text-2xl text-forest-ink mb-4">جدول اقامت و وعده‌ها</h2>
+          <div className="rounded-2xl border border-line bg-card overflow-hidden overflow-x-auto scrollbar-slim">
+            <table className="w-full min-w-[520px] text-right text-sm">
+              <thead>
+                <tr className="bg-forest-tint text-forest-ink">
+                  <th className="py-3 px-4 font-bold">روز</th>
+                  <th className="py-3 px-4 font-bold">اقامت</th>
+                  <th className="py-3 px-4 font-bold">صبحانه</th>
+                  <th className="py-3 px-4 font-bold">ناهار</th>
+                  <th className="py-3 px-4 font-bold">شام</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {p.meals.map((m, i) => (
+                  <tr key={m.day} className={cn("border-t border-line", i % 2 === 1 && "bg-cream/60")}>
+                    <td className="py-3 px-4 font-bold text-forest-ink">روز {toFa(m.day)}</td>
+                    <td className="py-3 px-4">{m.stay}</td>
+                    <td className="py-3 px-4">{m.breakfast ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+                    <td className="py-3 px-4">{m.lunch ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+                    <td className="py-3 px-4">{m.dinner ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* لوازم مورد نیاز — فهرست ایستا (بدون تیک و چک‌باکس) */}
       <section aria-labelledby="gear">
@@ -567,31 +595,56 @@ function Main({ program: p }: { program: Program }) {
         </section>
       )}
 
-      {/* اعضا و سرپرست */}
-      <section aria-labelledby="crew">
-        <h2 id="crew" className="text-2xl text-forest-ink mb-4">اعضا و سرپرست</h2>
-        <div className="bg-card rounded-2xl border border-line p-5 flex flex-wrap items-center gap-5">
-          <div className="flex items-center gap-3">
-            <InitialsAvatar name={p.guide.name} size={56} ring />
-            <div>
-              <div className="text-[13px] text-smoke">سرپرست برنامه</div>
-              <div className="font-bold">{p.guide.name}</div>
-              <div className="text-xs text-forest-ink mt-0.5">{p.guide.role}</div>
-            </div>
+      {/* سرپرست و مسئولین — از لیست اعضای گروه؛ بخش فقط وقتی سرپرست/مسئولی ثبت شده رندر می‌شود */}
+      {(p.guide.name.trim() || (p.guide.crew?.length ?? 0) > 0) && (
+        <section aria-labelledby="crew">
+          <h2 id="crew" className="text-2xl text-forest-ink mb-4">سرپرست و مسئولین</h2>
+          <div className="bg-card rounded-2xl border border-line p-5 flex flex-wrap items-center gap-6">
+            {p.guide.name.trim() && (
+              <div className="flex items-center gap-3">
+                {p.guide.avatar ? (
+                  <img
+                    src={p.guide.avatar}
+                    alt={p.guide.name}
+                    className="size-14 rounded-full object-cover ring-3 ring-forest/30 ring-offset-2 ring-offset-cream"
+                  />
+                ) : (
+                  <InitialsAvatar name={p.guide.name} size={56} ring />
+                )}
+                <div>
+                  <div className="font-bold">{p.guide.name}</div>
+                  {/* لیبل پروفایل — زیر نام */}
+                  <div className="text-[12px] text-forest-ink mt-0.5">{p.guide.role?.trim() || "سرپرست برنامه"}</div>
+                </div>
+              </div>
+            )}
+            {(p.guide.crew?.length ?? 0) > 0 && (
+              <>
+                <span className="w-px h-10 bg-line hidden sm:block" />
+                <div className="flex flex-wrap items-center gap-4">
+                  {p.guide.crew!.map((c) => (
+                    <div key={c.id || c.name} className="flex items-center gap-2.5">
+                      {c.avatar ? (
+                        <img
+                          src={c.avatar}
+                          alt={c.name}
+                          className="size-11 rounded-full object-cover ring-2 ring-white"
+                        />
+                      ) : (
+                        <InitialsAvatar name={c.name} size={44} className="ring-2 ring-white" />
+                      )}
+                      <div>
+                        <div className="text-sm font-bold">{c.name}</div>
+                        <div className="text-[12px] text-forest-ink mt-0.5">{c.label?.trim() || "مسئول برنامه"}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
-          <span className="w-px h-10 bg-line hidden sm:block" />
-          <div className="flex items-center">
-            {["علی رضایی", "مریم کوثری", "حسین امیری", "زهرا نادری", "رضا شریفی", "نازنین فراهانی", "امید کریمی"].map((n, i) => (
-              <span key={n} className={cn(i > 0 && "-mr-3")} title={n}>
-                <InitialsAvatar name={n} size={40} className="ring-2 ring-white" />
-              </span>
-            ))}
-            <span className="-mr-3 size-10 rounded-full bg-sand text-forest-ink text-[13px] font-bold grid place-items-center ring-2 ring-white">
-              +{toFa(7)}
-            </span>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* سوالات متداول */}
       <section aria-labelledby="faq">
@@ -608,14 +661,14 @@ function Main({ program: p }: { program: Program }) {
         </Accordion>
       </section>
 
-      {/* هزینه‌ها — D4: managed in admin as «هزینه‌ها»، نمایش دو ستونه */}
+      {/* توصیه‌ها و خط قرمزها — D4: managed in admin، نمایش دو ستونه (سبز/قرمز) */}
       <section aria-labelledby="costs">
-        <h2 id="costs" className="text-2xl text-forest-ink mb-4">هزینه‌ها</h2>
+        <h2 id="costs" className="text-2xl text-forest-ink mb-4">توصیه‌ها و خط قرمزها</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-xl border border-ok/30 bg-ok-tint p-5">
             <h3 className="font-bold text-ok flex items-center gap-2 mb-3">
               <CircleCheck className="size-5" />
-              شامل هزینه
+              توصیه‌ها
             </h3>
             <ul className="space-y-2">
               {p.includes.map((it) => (
@@ -629,7 +682,7 @@ function Main({ program: p }: { program: Program }) {
           <div className="rounded-xl border border-bad/30 bg-bad-tint p-5">
             <h3 className="font-bold text-bad flex items-center gap-2 mb-3">
               <X className="size-5" />
-              شامل هزینه نمی‌شود
+              خط قرمزها
             </h3>
             <ul className="space-y-2">
               {p.excludes.map((it) => (
@@ -649,6 +702,7 @@ function Main({ program: p }: { program: Program }) {
 function Sidebar({ program: p, similar }: { program: Program; similar: Program[] }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { user, openLogin } = useUi();
   const filled = p.capacity > 0 ? Math.round((p.booked / p.capacity) * 100) : 0;
   const remaining = p.capacity - p.booked;
   const ended = isProgramEnded(p);
@@ -720,7 +774,7 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
             تاریخ این برنامه گذشته و ثبت‌نام آن بسته شده است.
           </div>
         ) : (
-          <Button variant="amber" className="w-full h-12 mt-5 text-base" onClick={() => setOpen(true)} disabled={remaining <= 0}>
+          <Button variant="amber" className="w-full h-12 mt-5 text-base" onClick={() => { if (!user) { openLogin("login"); return; } setOpen(true); }} disabled={remaining <= 0}>
             {remaining > 0 ? "ثبت‌نام در برنامه" : "تکمیل ظرفیت"}
           </Button>
         )}
@@ -861,18 +915,55 @@ const PAY_PHONE_DISPLAY = "۰۹۱۶۲۷۹۴۵۴";
 const PAY_TG = "https://t.me/+98916279454";
 const PAY_WA = "https://wa.me/98916279454";
 
+type Companion = { firstName: string; lastName: string };
+
 function BookingModal({ program: p, open, onOpenChange }: { program: Program; open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [name, setName] = useState("");
+  const sessionUser = useAuth((s) => s.user);
+  const { openLogin } = useUi();
+  const settings = useSettings();
+  /** نشانی صفحهٔ قوانین گروه — لینک داخل جملهٔ تاییدیهٔ نهایی */
+  const rulesHref = `/${staticPageSlug(settings, "terms")}`;
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [guests, setGuests] = useState(1);
+  const [companions, setCompanions] = useState<Companion[]>([]);
+  const [hasVehicle, setHasVehicle] = useState(false);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [copiedCard, setCopiedCard] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const remaining = p.capacity - p.booked;
   const ended = isProgramEnded(p);
+  const guests = 1 + companions.length;
+  /** سقف ثبت‌نام در دیالوگ: ۸ نفر یا ظرفیت باقی‌مانده — هر کدام کمتر */
+  const maxPeople = Math.max(1, Math.min(8, remaining));
+  const atCap = guests >= maxPeople;
+  /** سطح دشواری بالا → جعبهٔ هشدار پیش از ثبت‌نام */
+  const isHard = p.difficulty === "دشوار" || p.difficulty === "فنی";
+  /** ایمیل حساب داخل باکس و قفل (فقط وقتی حساب ایمیل دارد) */
+  const emailLocked = Boolean(sessionUser?.email?.trim());
+
+  // پیش‌پرکردن فیلدها از حساب واردشده هنگام باز شدن دیالوگ
+  // (فیلدهای خالی — نام/نام خانوادگی قفل نیستند و ویرایش‌پذیرند)
+  useEffect(() => {
+    if (!open) return;
+    const u = sessionUser;
+    if (!u) return;
+    const full = (u.fullName || "").trim().split(/\s+/).filter(Boolean);
+    setFirstName((v) => v || u.firstName || full[0] || "");
+    setLastName((v) => v || u.lastName || full.slice(1).join(" ") || "");
+    setPhone((v) => v || u.phone || "");
+    setEmail((v) => v || u.email || "");
+  }, [open, sessionUser]);
+
+  const addCompanion = () =>
+    setCompanions((list) => (1 + list.length >= maxPeople ? list : [...list, { firstName: "", lastName: "" }]));
+  const setCompanion = (i: number, patch: Partial<Companion>) =>
+    setCompanions((list) => list.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const removeCompanion = (i: number) => setCompanions((list) => list.filter((_, j) => j !== i));
 
   const copyCard = async () => {
     try {
@@ -885,13 +976,26 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
     }
   };
 
-  const submit = async () => {
-    if (ended) {
-      toast.error("ثبت‌نام این برنامه پایان یافته است.");
-      return;
+  /** اعتبارسنجی فرم — پیام فارسی اولین خطا. */
+  const validate = (): string | null => {
+    if (ended) return "ثبت‌نام این برنامه پایان یافته است.";
+    if (firstName.trim().length < 2 || lastName.trim().length < 2) {
+      return "نام و نام خانوادگی ثبت‌نام‌کننده الزامی است.";
     }
-    if (!name.trim() || !isValidPhone(phone)) {
-      toast.error("نام و شماره موبایل معتبر (۰۹xxxxxxxxx) الزامی است.");
+    if (!isValidPhone(phone)) return "شماره موبایل معتبر (۰۹xxxxxxxxx) الزامی است.";
+    if (!isValidEmail(email)) return "ایمیل معتبر الزامی است.";
+    if (companions.some((c) => c.firstName.trim().length < 2 || c.lastName.trim().length < 2)) {
+      return "نام و نام خانوادگی همهٔ همراهان الزامی است.";
+    }
+    if (guests > remaining) return `ظرفیت باقی‌ماندهٔ این برنامه ${toFa(remaining)} نفر است.`;
+    return null;
+  };
+
+  /** دکمهٔ ثبت‌نام → تاییدیهٔ قوانین گروه → ارسال نهایی. */
+  const submit = async () => {
+    const err = validate();
+    if (err) {
+      toast.error(err);
       return;
     }
     setLoading(true);
@@ -899,14 +1003,30 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
       const res = await fetch("/api/booking", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ programSlug: p.slug, fullName: name, phone: normalizeDigits(phone), email, guests, note }),
+        body: JSON.stringify({
+          programSlug: p.slug,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          phone: normalizeDigits(phone),
+          email: email.trim(),
+          companions: companions.map((c) => ({ firstName: c.firstName.trim(), lastName: c.lastName.trim() })),
+          hasVehicle,
+          note,
+        }),
       });
-      const data = await res.json();
-      if (data.ok) {
+      if (res.status === 401) {
+        // نشست معتبر نیست — دیالوگ ثبت‌نام بسته و منوی ورود/ثبت‌نام باز می‌شود
+        onOpenChange(false);
+        openLogin("login");
+        toast.error("برای ثبت‌نام ابتدا وارد حساب خود شوید.");
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; trackingCode?: string; message?: string; error?: string } | null;
+      if (data?.ok && data.trackingCode) {
         setDone(data.trackingCode);
-        toast.success(data.message);
+        toast.success(data.message ?? "ثبت‌نام شما با موفقیت انجام شد.");
       } else {
-        toast.error(data.error ?? "ثبت‌نام انجام نشد.");
+        toast.error(data?.error ?? "ثبت‌نام انجام نشد.");
       }
     } catch {
       toast.error("ارتباط با سرور برقرار نشد.");
@@ -916,6 +1036,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) setTimeout(() => setDone(null), 300); }}>
       <DialogContent dir="rtl" className="sm:max-w-[460px] bg-cream rounded-2xl max-h-[88vh] overflow-y-auto scrollbar-slim">
         {done ? (
@@ -1005,9 +1126,15 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="bk-name">نام و نام خانوادگی</Label>
-                <Input id="bk-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً سارا محمدی" className="h-11" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="bk-first">نام</Label>
+                  <Input id="bk-first" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="مثلاً سارا" className="h-11" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="bk-last">نام خانوادگی</Label>
+                  <Input id="bk-last" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="مثلاً محمدی" className="h-11" />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -1015,23 +1142,88 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
                   <Input id="bk-phone" inputMode="numeric" dir="ltr" className="text-left h-11" value={toFa(phone)} onChange={(e) => setPhone(e.target.value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))))} placeholder="۰۹۱۲…" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="bk-guests">تعداد نفرات</Label>
-                  <Select dir="rtl" value={String(guests)} onValueChange={(v) => setGuests(Number(v))}>
-                    <SelectTrigger id="bk-guests" className="h-11 bg-card">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Array.from({ length: Math.min(6, Math.max(1, remaining)) }).map((_, i) => (
-                        <SelectItem key={i} value={String(i + 1)}>{toFa(i + 1)} نفر</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="bk-email" className="flex items-center gap-1.5">
+                    ایمیل
+                    {emailLocked ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-smoke">
+                        <Lock className="size-3" />
+                        قفل
+                      </span>
+                    ) : null}
+                  </Label>
+                  <Input
+                    id="bk-email"
+                    type="email"
+                    dir="ltr"
+                    className="text-left h-11"
+                    value={email}
+                    readOnly={emailLocked}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                  />
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="bk-email">ایمیل (اختیاری)</Label>
-                <Input id="bk-email" type="email" dir="ltr" className="text-left h-11" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+
+              {/* اعضای همراه — به‌جای «تعداد نفرات»؛ سقف ۸ نفر */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>اعضای همراه</Label>
+                  <span className="text-[11px] font-bold text-smoke tabular-fa">
+                    {toFa(guests)} نفر از {toFa(maxPeople)}
+                  </span>
+                </div>
+                {companions.map((c, i) => (
+                  <div key={i} className="flex items-center gap-2 rounded-xl border border-line bg-card px-2.5 py-2">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-forest-tint text-[11px] font-bold text-forest-ink tabular-fa">
+                      {toFa(i + 2)}
+                    </span>
+                    <Input
+                      value={c.firstName}
+                      onChange={(e) => setCompanion(i, { firstName: e.target.value })}
+                      placeholder="نام"
+                      aria-label={`نام همراه ${toFa(i + 2)}`}
+                      className="h-9 flex-1 min-w-0"
+                    />
+                    <Input
+                      value={c.lastName}
+                      onChange={(e) => setCompanion(i, { lastName: e.target.value })}
+                      placeholder="نام خانوادگی"
+                      aria-label={`نام خانوادگی همراه ${toFa(i + 2)}`}
+                      className="h-9 flex-1 min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeCompanion(i)}
+                      aria-label={`حذف همراه ${toFa(i + 2)}`}
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-bad/80 transition-colors hover:bg-bad-tint hover:text-bad"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full h-10 border-dashed gap-2"
+                  onClick={addCompanion}
+                  disabled={atCap}
+                >
+                  <Plus className="size-4" />
+                  افزودن نفر جدید
+                </Button>
+                {atCap ? (
+                  <p className="text-center text-[11px] text-smoke">به سقف ثبت‌نام ({toFa(maxPeople)} نفر) رسیدید.</p>
+                ) : null}
               </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-forest-tint p-3.5">
+                <span className="flex items-center gap-2 text-sm font-bold text-forest-ink">
+                  <Car className="size-4" />
+                  آیا وسیله نقلیه به همراه می‌آورید؟
+                </span>
+                <Switch checked={hasVehicle} onCheckedChange={setHasVehicle} aria-label="وسیله نقلیه" />
+              </div>
+
               <div className="space-y-1.5">
                 <Label htmlFor="bk-note">توضیحات (اختیاری)</Label>
                 <Textarea id="bk-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="هر نکته‌ای که سرپرست باید بداند…" className="h-20" />
@@ -1040,7 +1232,29 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
                 <span className="text-smoke">مبلغ قابل پرداخت ({toFa(guests)} نفر)</span>
                 <b className="text-forest-ink">{faPrice(p.priceMember * guests)}</b>
               </div>
-              <Button className="w-full h-12 bg-forest hover:bg-forest-deep text-base" onClick={submit} disabled={loading}>
+
+              {isHard ? (
+                <div className="flex items-start gap-2.5 rounded-xl border border-bad/40 bg-bad/10 p-3.5">
+                  <TriangleAlert className="mt-0.5 size-5 shrink-0 text-bad" />
+                  <p className="text-[12.5px] leading-6 text-ink/85">
+                    <b className="text-bad">هشدار — این برنامه {p.difficulty} است:</b>{" "}
+                    نیازمند آمادگی جسمانی بالا و تجربه در کوهپیمایی می‌باشد؛ پیش از ثبت‌نام سطح آمادگی خود را بسنجید.
+                  </p>
+                </div>
+              ) : null}
+
+              <Button
+                className="w-full h-12 bg-forest hover:bg-forest-deep text-base"
+                onClick={() => {
+                  const err = validate();
+                  if (err) {
+                    toast.error(err);
+                    return;
+                  }
+                  setConfirmOpen(true);
+                }}
+                disabled={loading}
+              >
                 {loading ? <Loader2 className="size-5 animate-spin" /> : "تایید و ثبت‌نام"}
               </Button>
               <p className="text-[11px] text-smoke text-center leading-5">
@@ -1051,6 +1265,40 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
         )}
       </DialogContent>
     </Dialog>
+
+    {/* تاییدیهٔ قوانین گروه — پیش از ثبت‌نام نهایی */}
+    <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <AlertDialogContent dir="rtl" className="rounded-2xl">
+        <AlertDialogHeader>
+          <AlertDialogTitle>پذیرش قوانین گروه</AlertDialogTitle>
+          <AlertDialogDescription className="text-sm leading-7">
+            ثبت‌نام شما به معنی پذیرفتن{" "}
+            <a
+              href={rulesHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-forest-ink underline underline-offset-4 hover:text-forest-ink-strong"
+            >
+              قوانین گروه
+            </a>{" "}
+            است. آیا می‌پذیرید؟
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>خیر</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              setConfirmOpen(false);
+              void submit();
+            }}
+            className="bg-forest hover:bg-forest-deep"
+          >
+            بله، می‌پذیرم
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
 

@@ -13,17 +13,29 @@ import { todayISO } from "@/lib/status";
 
 const ACTIVE_STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی"];
 
-/** Flip every past-date active program to «پایان یافته». Returns affected count. */
+/**
+ * Sweep two-way: برنامه‌های گذشته‌تاریخ فعال → «پایان یافته»؛ برنامه‌های
+ * «پایان یافته»ای که تاریخشان دستی به آینده برده شده → «به‌زودی» تا ویرایش
+ * تاریخ، برنامه را برای همیشه مرده نگذارد. Returns affected count.
+ */
 export async function sweepExpiredPrograms(): Promise<number> {
   try {
-    const res = await db.program.updateMany({
+    const today = todayISO();
+    const expired = await db.program.updateMany({
       where: {
-        startISO: { lt: todayISO() },
+        startISO: { lt: today },
         status: { in: ACTIVE_STATUSES },
       },
       data: { status: "پایان یافته" },
     });
-    return res.count;
+    const revived = await db.program.updateMany({
+      where: {
+        startISO: { gte: today },
+        status: "پایان یافته",
+      },
+      data: { status: "به‌زودی" },
+    });
+    return expired.count + revived.count;
   } catch {
     // never break a read path because of the sweep
     return 0;

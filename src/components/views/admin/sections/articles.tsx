@@ -78,8 +78,6 @@ import { PAGE_SEEDS } from "@/lib/static-pages";
 import { RESERVED_TOP_SLUGS, staticPageSlug, type SiteSettings } from "@/lib/site-settings";
 import { refreshSettings } from "@/lib/use-settings";
 
-const KINDS = ["مقاله", "صفحه"] as const;
-
 const DEFAULT_CATEGORY = "عمومی";
 
 /** صفحات ایستای سایت — ویرایش محتوا و نشانی از تب «صفحات» (در Settings ذخیره می‌شود) */
@@ -536,7 +534,6 @@ function ArticleEditor({
   const [f, setF] = useState<ArticleForm>(form);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [catMode, setCatMode] = useState<"pick" | "new">("pick");
   const authorLock = useAuthorFromSession();
 
   const set = <K extends keyof ArticleForm>(key: K, value: ArticleForm[K]) =>
@@ -701,79 +698,30 @@ function ArticleEditor({
                   </Button>
                 </div>
               </Field>
-              <SelectField label="نوع محتوا" value={f.kind} onChange={(v) => set("kind", v)} options={KINDS} />
-              {/* دسته‌بندی — از لیست (قابل مدیریت) یا جدید */}
-              <Field label="دسته‌بندی">
-                {catMode === "pick" ? (
-                  <div className="flex gap-2">
-                    <Select value={f.category || undefined} onValueChange={(v) => set("category", v)} dir="rtl">
-                      <SelectTrigger aria-label="دسته‌بندی محتوا" className="w-full">
-                        <SelectValue placeholder="انتخاب دسته" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {categories.map((c) => (
-                          <SelectItem key={c.name} value={c.name}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0 gap-1.5"
-                      onClick={() => {
-                        setCatMode("new");
-                        set("category", "");
-                      }}
-                    >
-                      <Plus className="size-4" />
-                      جدید
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      title="مدیریت دسته‌بندی‌ها"
-                      aria-label="مدیریت دسته‌بندی‌ها"
-                      className="shrink-0"
-                      onClick={onManageCategories}
-                    >
-                      <Tags className="size-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <Input
-                      value={f.category}
-                      onChange={(e) => set("category", e.target.value)}
-                      placeholder="نام دستهٔ جدید"
-                      autoFocus
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0"
-                      onClick={() => setCatMode("pick")}
-                    >
-                      لیست
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      title="مدیریت دسته‌بندی‌ها"
-                      aria-label="مدیریت دسته‌بندی‌ها"
-                      className="shrink-0"
-                      onClick={onManageCategories}
-                    >
-                      <Tags className="size-4" />
-                    </Button>
-                  </div>
-                )}
-              </Field>
+              {/* دسته‌بندی — فقط از لیست مدیریت‌شده (عین گزارش سفر و برنامه‌ها) */}
+              <div className="flex items-start gap-2">
+                <SelectField
+                  label="دسته‌بندی"
+                  value={f.category}
+                  onChange={(v) => set("category", v)}
+                  options={categories.map((c) => c.name)}
+                  className="flex-1"
+                />
+                <div className="pt-[26px]">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 gap-1.5"
+                    title="مدیریت دسته‌بندی‌ها"
+                    aria-label="مدیریت دسته‌بندی‌ها"
+                    onClick={onManageCategories}
+                  >
+                    <Tags className="size-4" />
+                    دسته‌بندی
+                  </Button>
+                </div>
+              </div>
               <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
               <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
             </div>
@@ -985,7 +933,7 @@ export function ArticlesSection() {
   const [form, setForm] = useState<ArticleForm>(() => emptyForm("مقاله"));
   const [catMgrOpen, setCatMgrOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [pageSize, setPageSize] = useState<number>(15);
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
 

@@ -3,20 +3,21 @@ import { db } from "@/lib/db";
 import { effectiveStatus } from "@/lib/status";
 import { sweepExpiredPrograms } from "@/lib/sweep";
 import { applyGuideLabels } from "@/lib/guide-label";
+import { applyTrackAltitudes } from "@/lib/track-altitude";
 
 export const dynamic = "force-dynamic";
 
-const hydrate = (r: Record<string, string>) => ({
+const hydrate = (r: Record<string, unknown>) => ({
   ...r,
   // D6: past-date programs are automatically «پایان یافته» → registration closed
   status: effectiveStatus(r as unknown as { startISO: string; status: string }),
-  itinerary: JSON.parse(r.itinerary),
-  meals: JSON.parse(r.meals),
-  gear: JSON.parse(r.gear),
-  faq: JSON.parse(r.faq),
-  includes: JSON.parse(r.includes),
-  excludes: JSON.parse(r.excludes),
-  guide: JSON.parse(r.guide),
+  itinerary: JSON.parse(String(r.itinerary)),
+  meals: JSON.parse(String(r.meals)),
+  gear: JSON.parse(String(r.gear)),
+  faq: JSON.parse(String(r.faq)),
+  includes: JSON.parse(String(r.includes)),
+  excludes: JSON.parse(String(r.excludes)),
+  guide: JSON.parse(String(r.guide)),
 });
 
 /** GET /api/programs — filtered, sorted, paginated program list. */
@@ -76,7 +77,8 @@ export async function GET(req: NextRequest) {
 
 
   return NextResponse.json({
-    items: await applyGuideLabels(rows.map(hydrate)),
+    // ارتفاع صفر → از حداکثر ارتفاع ترک مسیر لینک‌شده
+    items: await applyTrackAltitudes(await applyGuideLabels(rows.map(hydrate))),
     total,
     page,
     pageSize,

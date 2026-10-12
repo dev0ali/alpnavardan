@@ -22,6 +22,12 @@ import { defaultDocsFor } from "@/lib/user-docs";
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 روز
 
+/** حداقل طول رمز عبور حساب‌ها — ساخت و بازنشانی رمز در همه مسیرها. */
+export const MIN_PASSWORD_LEN = 8;
+
+/** حداکثر طول معرفی کوتاه کاربر (زیر عکس پروفایل). */
+export const MAX_BIO_LEN = 300;
+
 /** Secret امضای نشست — فقط از environment، مستقل از ADMIN_PASSWORD، بدون fallback. */
 const SESSION_SECRET = (() => {
   const secret = process.env.AUTH_SECRET?.trim() ?? "";
@@ -47,6 +53,14 @@ export interface SessionPayload {
 export interface SessionUser {
   id: string;
   fullName: string;
+  /** نام — جداگانه و الزامی (بخش «کاربران» پنل) */
+  firstName: string;
+  /** نام خانوادگی — جداگانه و الزامی */
+  lastName: string;
+  /** معرفی کوتاه — زیر عکس پروفایل */
+  bio: string;
+  /** حساب فعال است یا توسط مدیر غیرفعال شده */
+  isActive: boolean;
   email: string;
   phone: string;
   role: string;
@@ -56,6 +70,24 @@ export interface SessionUser {
   label: string;
   /** رنگ پس‌زمینهٔ برچسب (hex؛ خالی = پیش‌فرض) */
   labelColor: string;
+}
+
+/* ── Name helpers (نام/نام‌خانوادگی جدا، fullName سازگار) ── */
+
+/** ترکیب نام و نام خانوادگی به نام نمایشی — سازگاری با رکوردهای قدیمی. */
+export function joinFullName(firstName: string, lastName: string): string {
+  return `${firstName.trim()} ${lastName.trim()}`.trim().replace(/\s+/g, " ");
+}
+
+/**
+ * شکستن نام نمایشی به [نام، نام‌خانوادگی] برای مهاجرت رکوردهای قدیمی:
+ * واژهٔ اول = نام، بقیه = نام خانوادگی.
+ */
+export function splitFullName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
 }
 
 /* ── Password hashing (scrypt) ── */
@@ -152,15 +184,23 @@ export function readSession(req: NextRequest): SessionPayload | null {
 /**
  * کاربر نشست فعلی — نقش همیشه از دیتابیس خوانده می‌شود تا تغییر سطح دسترسی
  * (بخش کاربران) بی‌درنگ اثر کند، نه پس از انقضای توکن.
+ * حساب غیرفعال (isActive=false) نشست معتبری ندارد → null (خروج اجباری بی‌درنگ).
  */
 export async function getSessionUser(req: NextRequest): Promise<SessionUser | null> {
   const session = readSession(req);
   if (!session) return null;
   const member = await db.member.findUnique({ where: { id: session.uid } });
   if (!member) return null;
+  if (member.isActive === false) return null;
+  const firstName = member.firstName?.trim() || splitFullName(member.fullName).firstName;
+  const lastName = member.lastName?.trim() || splitFullName(member.fullName).lastName;
   return {
     id: member.id,
     fullName: member.fullName,
+    firstName,
+    lastName,
+    bio: member.bio ?? "",
+    isActive: member.isActive,
     email: member.email,
     phone: member.phone,
     role: member.role,
@@ -213,9 +253,14 @@ export function ensureAdminUser(): Promise<{ id: string }> {
           "[auth] ADMIN_PASSWORD is required to create the initial admin account — set it in the environment (no default password exists)."
         );
       }
+      const { firstName, lastName } = splitFullName(ADMIN_MANAGER_NAME);
       const created = await db.member.create({
         data: {
           fullName: ADMIN_MANAGER_NAME,
+          firstName,
+          lastName,
+          bio: "",
+          isActive: true,
           email: ADMIN_EMAIL,
           nationalId: "",
           birthLabel: "",

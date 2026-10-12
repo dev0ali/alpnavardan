@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { findMemberByIdentifier, hashPassword, sessionCookieFor } from "@/lib/auth";
+import { findMemberByIdentifier, hashPassword, joinFullName, MIN_PASSWORD_LEN, sessionCookieFor, splitFullName } from "@/lib/auth";
 import { defaultDocsFor } from "@/lib/user-docs";
-import { isValidEmail, isValidPhone, normalizeDigits } from "@/lib/fa";
+import { isValidEmail, isValidPhone, normalizeDigits, toFa } from "@/lib/fa";
+import { getClientIp } from "@/lib/client-ip";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/auth/register — ثبت‌نام واقعی از مودال ورود/ثبت‌نام سایت.
  * {name, identifier: phone|email, email?, password} → حساب role=member + نشست.
+ * ضد اسپم ساخت حساب: سقف ۱۰ ثبت‌نام در ساعت برای هر IP.
  */
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as
@@ -19,6 +22,14 @@ export async function POST(req: NextRequest) {
   const rawId = normalizeDigits(String(body?.identifier ?? "")).trim();
   const email = String(body?.email ?? "").trim();
   const password = String(body?.password ?? "");
+
+  const rl = rateLimit(`register:${getClientIp(req)}`, 10, 60 * 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { ok: false, error: `ثبت‌نام‌های زیاد؛ ${rl.retryAfterSec} ثانیه دیگر دوباره تلاش کنید.` },
+      { status: 429 }
+    );
+  }
 
   const isPhone = isValidPhone(rawId);
   const isEmail = isValidEmail(rawId);
@@ -36,8 +47,8 @@ export async function POST(req: NextRequest) {
   if (isPhone && finalEmail && !isValidEmail(finalEmail)) {
     return NextResponse.json({ ok: false, error: "ایمیل واردشده معتبر نیست." }, { status: 400 });
   }
-  if (password.length < 6) {
-    return NextResponse.json({ ok: false, error: "رمز عبور باید دست‌کم ۶ نویسه باشد." }, { status: 400 });
+  if (password.length < MIN_PASSWORD_LEN) {
+    return NextResponse.json({ ok: false, error: `رمز عبور باید دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه باشد.` }, { status: 400 });
   }
 
   const existing = await findMemberByIdentifier(rawId);
@@ -55,9 +66,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const { firstName, lastName } = splitFullName(fullName);
+
   const member = await db.member.create({
     data: {
-      fullName,
+      fullName: lastName ? joinFullName(firstName, lastName) : fullName,
+      firstName,
+      lastName,
+      bio: "",
+      isActive: true,
       nationalId: "",
       birthLabel: "",
       phone: isPhone ? rawId : "",
@@ -75,6 +92,10 @@ export async function POST(req: NextRequest) {
   const user = {
     id: member.id,
     fullName: member.fullName,
+    firstName: member.firstName,
+    lastName: member.lastName,
+    bio: member.bio,
+    isActive: member.isActive,
     email: member.email,
     phone: member.phone,
     role: member.role,

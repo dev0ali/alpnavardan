@@ -2,20 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { effectiveStatus } from "@/lib/status";
 import { applyGuideLabels } from "@/lib/guide-label";
+import { applyTrackAltitudes } from "@/lib/track-altitude";
 
 export const dynamic = "force-dynamic";
 
-const hydrate = (r: Record<string, string>) => ({
+const hydrate = (r: Record<string, unknown>) => ({
   ...r,
   // D6: past-date programs are automatically «پایان یافته»
   status: effectiveStatus(r as unknown as { startISO: string; status: string }),
-  itinerary: JSON.parse(r.itinerary),
-  meals: JSON.parse(r.meals),
-  gear: JSON.parse(r.gear),
-  faq: JSON.parse(r.faq),
-  includes: JSON.parse(r.includes),
-  excludes: JSON.parse(r.excludes),
-  guide: JSON.parse(r.guide),
+  itinerary: JSON.parse(String(r.itinerary)),
+  meals: JSON.parse(String(r.meals)),
+  gear: JSON.parse(String(r.gear)),
+  faq: JSON.parse(String(r.faq)),
+  includes: JSON.parse(String(r.includes)),
+  excludes: JSON.parse(String(r.excludes)),
+  guide: JSON.parse(String(r.guide)),
 });
 
 /** GET /api/programs/[slug] — single program + similar programs. */
@@ -33,9 +34,8 @@ export async function GET(
     take: 2,
     orderBy: { createdAt: "desc" },
   });
-  const [programHydrated, ...similar] = await applyGuideLabels([
-    hydrate(program),
-    ...similarRows.map(hydrate),
-  ]);
+  const [programHydrated, ...similar] = await applyTrackAltitudes(
+    await applyGuideLabels([hydrate(program), ...similarRows.map(hydrate)])
+  );
   return NextResponse.json({ program: programHydrated, similar });
 }

@@ -17,7 +17,6 @@ export async function GET(req: NextRequest) {
     articles,
     reports,
     gallery,
-    team,
     bookings,
     members,
     messages,
@@ -27,7 +26,6 @@ export async function GET(req: NextRequest) {
     db.article.count(),
     db.report.count(),
     db.galleryImage.count(),
-    db.teamMember.count(),
     db.booking.count(),
     db.member.count(),
     db.contactMessage.count(),
@@ -41,7 +39,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    counts: { programs, articles, reports, gallery, team, bookings, members, messages, comments },
+    counts: { programs, articles, reports, gallery, bookings, members, messages, comments },
     latestBookings,
     latestMessages,
   });

@@ -47,8 +47,6 @@ const DB_TARGETS: [table: string, column: string][] = [
   ["GalleryImage", "url"],
   ["GalleryImage", "caption"],
   ["GalleryImage", "description"],
-  ["TeamMember", "image"],
-  ["TeamMember", "bio"],
   ["Setting", "value"],
   ["Member", "avatar"],
   ["Member", "docsJson"],

@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import {
   AdminLoading,
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -546,6 +547,7 @@ function PeakEditor({
 
 export function PeaksSection() {
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<PeakForm>(emptyForm);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -561,6 +563,10 @@ export function PeaksSection() {
     () => (needle ? peaks.filter((p) => p.name.includes(needle)) : peaks),
     [peaks, needle]
   );
+  const PAGE_SIZE = 8;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   const remove = async (p: PeakRow) => {
     setDeleting(p.id);
@@ -581,7 +587,7 @@ export function PeaksSection() {
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Input
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => { setQ(e.target.value); setPage(0); }}
               placeholder="جستجوی نام قله…"
               className="h-9 text-sm"
               aria-label="جستجوی قله"
@@ -620,7 +626,7 @@ export function PeaksSection() {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map((p) => (
+          {pageRows.map((p) => (
             <div
               key={p.id}
               className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap"
@@ -681,6 +687,10 @@ export function PeaksSection() {
           ))}
         </div>
       )}
+
+      <div className="rounded-2xl border border-line bg-card shadow-card">
+        <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="قله" onPage={setPage} />
+      </div>
 
       {editorOpen ? (
         <PeakEditor

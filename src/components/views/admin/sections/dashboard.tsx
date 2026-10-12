@@ -11,7 +11,6 @@ import {
   Mountain,
   Newspaper,
   Ticket,
-  Users,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -46,7 +45,6 @@ interface StatsData {
     articles: number;
     reports: number;
     gallery: number;
-    team: number;
     bookings: number;
     members: number;
     messages: number;
@@ -62,7 +60,6 @@ const STAT_META: { key: keyof StatsData["counts"]; label: string; icon: Componen
   { key: "articles", label: "مقالات و صفحات", icon: Newspaper, go: "articles" },
   { key: "reports", label: "گزارش سفرها", icon: BookOpen, go: "reports" },
   { key: "gallery", label: "تصاویر رسانه‌ها", icon: Images, go: "media" },
-  { key: "team", label: "اعضای گروه", icon: Users, go: "team" },
   { key: "messages", label: "پیام‌ها", icon: Inbox, go: "messages" },
   { key: "comments", label: "دیدگاه‌ها", icon: MessageSquare, go: "comments" },
 ];
@@ -75,7 +72,13 @@ function faIso(iso: string): string {
 
 function StatusBadge({ status }: { status: string }) {
   const cls =
-    status === "لغوشده" ? "bg-bad-tint text-bad" : status === "تاییدشده" ? "bg-ok-tint text-ok" : "bg-sand text-smoke";
+    status === "لغوشده"
+      ? "bg-bad-tint text-bad"
+      : status === "تاییدشده"
+        ? "bg-ok-tint text-ok"
+        : status === "در حال بررسی"
+          ? "bg-sun-tint text-[#8a5f0a]"
+          : "bg-sand text-smoke";
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${cls}`}>{status}</span>;
 }
 

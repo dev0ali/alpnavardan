@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Backpack,
   BedDouble,
+  Ban,
   CalendarClock,
   ChevronDown,
   ChevronUp,
@@ -12,6 +13,7 @@ import {
   Coins,
   Image as ImageIcon,
   Info,
+  Lightbulb,
   Loader2,
   Mountain,
   Pencil,
@@ -29,6 +31,7 @@ import { SHARED_CATEGORY_DEFAULTS } from "@/lib/category-registry";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -38,6 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  AdminPager,
   DeleteButton,
   EmptyHint,
   Field,
@@ -48,17 +52,17 @@ import {
   SectionCard,
   TextField,
   AdminLoading,
-  LockedAuthorFields,
-  useAuthorFromSession,
 } from "@/components/admin/admin-ui";
 import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
+import { PresetLibraryButton, type FaqDraft } from "@/components/admin/preset-library";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { TrackLinkSelect } from "@/components/views/admin/sections/tracks";
 import { adminApi } from "@/components/admin/api";
 import { legacyToHtml } from "@/lib/legacy-content";
-import { faDateParts, faPrice, statusColor, toFa } from "@/lib/fa";
+import { faDateParts, faPrice, statusColor, toEnDigits, toFa } from "@/lib/fa";
+import { cn } from "@/lib/utils";
 import type { FaqItem, GearGroup, GuideInfo, ItineraryDay, MealRow } from "@/lib/types";
 import { PROVINCES as PROVINCE_LIST } from "@/lib/provinces";
 
@@ -68,20 +72,10 @@ const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const
 /* هر ۳۱ استان کشور — منبع مشترک در lib/provinces */
 const PROVINCES = PROVINCE_LIST;
 const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته", "لغو شده"] as const;
-const DEPARTURE_TIMES = [
-  "۰۴:۰۰",
-  "۰۴:۳۰",
-  "۰۵:۰۰",
-  "۰۵:۳۰",
-  "۰۶:۰۰",
-  "۰۶:۳۰",
-  "۰۷:۰۰",
-  "۰۷:۳۰",
-  "۰۸:۰۰",
-  "۱۴:۰۰",
-  "۱۷:۰۰",
-  "۲۰:۰۰",
-] as const;
+
+/** سمت پیش‌فرض سرپرست و مسئولین — هنگام انتخاب عضو پر می‌شود و قابل ویرایش است */
+const GUIDE_ROLE_DEFAULT = "سرپرست برنامه";
+const CREW_ROLE_DEFAULT = "مسئول برنامه";
 
 interface ProgramRow {
   id: string;
@@ -154,8 +148,16 @@ interface ProgramForm {
   faq: FaqItem[];
   includes: string[];
   excludes: string[];
-  guideName: string;
+  /** سرپرست برنامه — شناسهٔ عضو گروه از لیست اعضا؛ خالی = هنوز انتخاب نشده */
+  guideId: string;
+  /** سمت سرپرست در این برنامه — پیش‌فرض «سرپرست برنامه»، قابل ویرایش */
   guideRole: string;
+  /** نام سرپرستِ ثبت‌شدهٔ قبلی (دادهٔ قدیمی) — برای پیش‌انتخاب و نمایش تا وقتی عضو متناظر انتخاب شود */
+  guideLegacyName: string;
+  /** مسئولین دوم تا چهارم — شناسهٔ اعضای گروه */
+  crewIds: string[];
+  /** سمت هر مسئول در این برنامه — هم‌موقعیت با crewIds، پیش‌فرض «مسئول برنامه» */
+  crewRoles: string[];
   trackSlug: string;
 }
 
@@ -177,7 +179,7 @@ function emptyForm(): ProgramForm {
     regDeadlineLabel: "",
     regDeadlineISO: "",
     capacity: 12,
-    departureTime: "۰۵:۰۰",
+    departureTime: "",
     priceMember: 0,
     priceGuest: 0,
     maxAlt: 0,
@@ -192,8 +194,11 @@ function emptyForm(): ProgramForm {
     faq: [],
     includes: [],
     excludes: [],
-    guideName: "",
-    guideRole: "",
+    guideId: "",
+    guideRole: GUIDE_ROLE_DEFAULT,
+    guideLegacyName: "",
+    crewIds: [],
+    crewRoles: [CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT],
     trackSlug: "",
   };
 }
@@ -209,7 +214,8 @@ function toForm(p: ProgramRow): ProgramForm {
     category: p.category,
     difficulty: p.difficulty,
     status: p.status,
-    startISO: p.startISO,
+    // ساعت حرکت قدیمی (فیلد جدا) به فیلد ساعت کنار تاریخ شروع منتقل می‌شود
+    startISO: withLegacyDepartureTime(p.startISO, p.departureTime),
     endISO: p.endISO ?? "",
     durationDays: p.durationDays,
     nights: p.nights,
@@ -233,8 +239,11 @@ function toForm(p: ProgramRow): ProgramForm {
     faq: Array.isArray(p.faq) ? p.faq : [],
     includes: Array.isArray(p.includes) ? p.includes : [],
     excludes: Array.isArray(p.excludes) ? p.excludes : [],
-    guideName: p.guide?.name ?? "",
-    guideRole: p.guide?.role ?? "",
+    guideId: "",
+    guideRole: p.guide?.role?.trim() || GUIDE_ROLE_DEFAULT,
+    guideLegacyName: p.guide?.name ?? "",
+    crewIds: (p.guide?.crew ?? []).map((c) => c.id).filter(Boolean),
+    crewRoles: [0, 1, 2].map((i) => p.guide?.crew?.[i]?.label?.trim() || CREW_ROLE_DEFAULT),
     trackSlug: p.trackSlug ?? "",
   };
 }
@@ -253,6 +262,30 @@ function addDaysIso(iso: string, days: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** تفاضل روزِ تقویمی بین تاریخ شروع و بازگشت (فقط بخش تاریخ، بدون ساعت) — null یعنی یکی از تاریخ‌ها نامعتبر است. */
+function calendarDayDiff(startISO: string, endISO: string): number | null {
+  const s = startISO.slice(0, 10);
+  const e = endISO.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return null;
+  const ms = new Date(`${e}T00:00:00`).getTime() - new Date(`${s}T00:00:00`).getTime();
+  if (Number.isNaN(ms)) return null;
+  return Math.round(ms / 86400000);
+}
+
+/** ساعت حرکت نمایشی (ارقام فارسی) از بخش ساعتِ startISO — «2027-07-09T04:30» → «۰۴:۳۰» */
+function departureTimeFromIso(iso: string): string {
+  const t = (iso ?? "").split("T")[1]?.slice(0, 5) ?? "";
+  return /^\d{2}:\d{2}$/.test(t) ? toFa(t) : "";
+}
+
+/** ردیف‌های قدیمی «ساعت حرکت» جدا ذخیره می‌شد — اگر startISO ساعت ندارد، ساعت قدیمی (ارقام فارسی) به آن منتقل می‌شود. */
+function withLegacyDepartureTime(startISO: string, departureTime?: string): string {
+  const iso = startISO ?? "";
+  if (!iso || iso.includes("T")) return iso;
+  const t = toEnDigits((departureTime ?? "").trim()).slice(0, 5);
+  return /^\d{2}:\d{2}$/.test(t) ? `${iso}T${t}` : iso;
+}
+
 /** Generic editable string list (هزینه‌های شامل / شامل نمی‌شود). */
 function StringListEditor({
   title,
@@ -261,6 +294,7 @@ function StringListEditor({
   onChange,
   placeholder,
   addLabel,
+  library,
 }: {
   title: string;
   icon: ComponentType<{ className?: string }>;
@@ -268,9 +302,11 @@ function StringListEditor({
   onChange: (next: string[]) => void;
   placeholder: string;
   addLabel: string;
+  /** دکمهٔ «الگوهای آماده» کنار تیتر — کتابخانهٔ الگوهای همین بخش */
+  library?: ReactNode;
 }) {
   return (
-    <SectionCard title={title} icon={icon}>
+    <SectionCard title={title} icon={icon} action={library}>
       <div className="space-y-2">
         {items.map((it, i) => (
           <div key={i} className="flex items-center gap-2">
@@ -319,8 +355,36 @@ function ProgramEditor({
 }) {
   const [f, setF] = useState<ProgramForm>(form);
   const [busy, setBusy] = useState(false);
-  const authorLock = useAuthorFromSession();
   const [pickerOpen, setPickerOpen] = useState(false);
+  /* اعضای گروه — سرپرست و مسئولین برنامه از همین لیست انتخاب می‌شوند */
+  const { data: membersData } = useQuery({
+    queryKey: ["admin-members", "program-crew"],
+    queryFn: () =>
+      adminApi<{ items: { id: string; fullName: string; avatar: string }[] }>("/api/admin/users"),
+  });
+  interface MemberOption {
+    id: string;
+    name: string;
+    avatar: string;
+  }
+  const memberOptions: MemberOption[] = (membersData?.items ?? [])
+    .filter((m) => m.fullName?.trim())
+    .map((m) => ({ id: m.id, name: m.fullName, avatar: m.avatar ?? "" }));
+  const memberById = new Map(memberOptions.map((m) => [m.id, m]));
+  /* دادهٔ قدیمی: سرپرستِ ثبت‌شده فقط نام دارد — با ورود لیست اعضا، عضوِ هم‌نام خودکار پیش‌انتخاب می‌شود */
+  useEffect(() => {
+    if (memberOptions.length === 0) return;
+    setF((prev) => {
+      let guideId = prev.guideId;
+      if (!guideId && prev.guideLegacyName) {
+        guideId = memberOptions.find((m) => m.name === prev.guideLegacyName)?.id ?? "";
+      }
+      const crewIds = prev.crewIds.filter((id) => memberById.has(id));
+      if (guideId === prev.guideId && crewIds.length === prev.crewIds.length) return prev;
+      return { ...prev, guideId, crewIds };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberOptions.length]);
   /* دسته‌های مدیریت‌شده — همان رجیستری یکپارچه‌ای که گزارش‌ها و صفحهٔ عمومی از آن می‌خوانند */
   const { data: catRows } = useQuery({
     queryKey: ["admin-categories", "programs"],
@@ -343,6 +407,13 @@ function ProgramEditor({
 
   const set = <K extends keyof ProgramForm>(key: K, value: ProgramForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
+
+  /** مدت (روز) و شب‌مانی از تفاضل تاریخ بازگشت و شروع خودکار پر می‌شود — فیلدها همچنان قابل اصلاح دستی‌اند. */
+  const autoFillDuration = (startISO: string, endISO: string) => {
+    const diff = calendarDayDiff(startISO, endISO);
+    if (diff === null) return;
+    setF((prev) => ({ ...prev, durationDays: diff + 1, nights: diff }));
+  };
 
   const moveRow = (i: number, dir: -1 | 1, key: "itinerary" | "meals") => {
     setF((prev) => {
@@ -391,6 +462,43 @@ function ProgramEditor({
       toast.error("ظرفیت باید حداقل ۱ نفر باشد.");
       return;
     }
+    // روزشمار برنامه — برای برنامه‌های بیش از یک‌روزه الزامی است
+    const hasItineraryContent = f.itinerary.some((d) => d.title.trim() || d.desc.trim());
+    if (f.durationDays > 1 && !hasItineraryContent) {
+      toast.error("برای برنامه‌های بیش از یک‌روزه، پر کردن «روزشمار برنامه» الزامی است.");
+      return;
+    }
+    // اقامت و وعده‌ها — برای برنامه‌های بیش از یک‌روزه الزامی است
+    const hasStay = f.meals.some((m) => m.stay.trim());
+    if (f.durationDays > 1 && !hasStay) {
+      toast.error("برای برنامه‌های بیش از یک‌روزه، پر کردن «اقامت و وعده‌ها» الزامی است.");
+      return;
+    }
+    // تجهیزات — همیشه الزامی است (حداقل یک گروه با حداقل یک قلم پرشده)
+    const hasGear = f.gear.some((g) => g.group.trim() && g.items.some((it) => it.trim()));
+    if (!hasGear) {
+      toast.error("پر کردن «تجهیزات» الزامی است — حداقل یک گروه با حداقل یک قلم.");
+      return;
+    }
+    // خلاصه — حداقل ۳۰ کاراکتر
+    if (f.summary.trim().length < 30) {
+      toast.error("خلاصه باید حداقل ۳۰ کاراکتر باشد.");
+      return;
+    }
+    // سرپرست — الزامی است و باید از لیست اعضای گروه انتخاب شده باشد
+    // (فقط اگر لیست اعضا به هر دلیل بارگذاری نشد، نامِ ثبت‌شدهٔ قبلی پذیرفته می‌شود)
+    if (!memberById.get(f.guideId) && (memberOptions.length > 0 || !f.guideLegacyName.trim())) {
+      toast.error("انتخاب سرپرست برنامه از لیست اعضای گروه الزامی است.");
+      return;
+    }
+    // مسئولین — هر عضو حداکثر یک‌بار (تکراری‌ها در ذخیره صرف‌نظر می‌شوند)
+    {
+      const unique = [...new Set(f.crewIds.filter(Boolean))];
+      if (unique.length !== f.crewIds.filter(Boolean).length) {
+        toast.error("هر عضو فقط یک‌بار قابل انتخاب است — انتخاب‌های تکراری را حذف کنید.");
+        return;
+      }
+    }
     if (!f.regDeadlineLabel.trim()) {
       toast.error("مهلت ثبت‌نام الزامی است.");
       return;
@@ -408,10 +516,27 @@ function ProgramEditor({
     const payload = {
       ...f,
       id: f.id ?? undefined,
+      // ساعت حرکت از فیلد ساعت کنار تاریخ شروع می‌آید (فهرست پایین فرم حذف شد) — همان در صفحهٔ عمومی نمایش داده می‌شود
+      departureTime: departureTimeFromIso(f.startISO),
+      // سرپرست از لیست اعضای گروه + سمت قابل ویرایش هر نفر در همین برنامه؛
+      // مسئولین (نفر دوم به بعد) با آواتار و سمت ذخیره می‌شوند
       guide: {
-        name: authorLock.name,
-        role: authorLock.role,
-        initials: initialsFrom(authorLock.name),
+        name: memberById.get(f.guideId)?.name ?? f.guideLegacyName ?? "",
+        role: f.guideRole.trim() || GUIDE_ROLE_DEFAULT,
+        initials: initialsFrom(memberById.get(f.guideId)?.name ?? f.guideLegacyName ?? ""),
+        avatar: memberById.get(f.guideId)?.avatar ?? "",
+        crew: [...new Set(f.crewIds)]
+          .filter((id) => id && id !== f.guideId)
+          .map((id) => {
+            const idx = f.crewIds.indexOf(id);
+            return {
+              id,
+              name: memberById.get(id)?.name ?? "",
+              avatar: memberById.get(id)?.avatar ?? "",
+              label: (f.crewRoles[idx] ?? "").trim() || CREW_ROLE_DEFAULT,
+            };
+          })
+          .filter((c) => c.name),
       },
       startDateLabel: faDateParts(f.startISO)?.yearLabel ?? "",
       // تاریخ بازگشت الزامی است و برچسب آن از همان ساخته می‌شود
@@ -444,6 +569,10 @@ function ProgramEditor({
   const renderTab = (activeKey: string) => {
     if (activeKey === "schedule") {
       /* ── تب ۲: تاریخ و ظرفیت ── */
+      const diff = calendarDayDiff(f.startISO, f.endISO);
+      const calcDays = diff === null ? f.durationDays : diff + 1;
+      const calcNights = diff === null ? f.nights : diff;
+      const manualOverride = diff !== null && (f.durationDays !== calcDays || f.nights !== calcNights);
       return (
         <SectionCard title="تاریخ و ظرفیت" desc="تاریخ شمسی حرکت، مدت سفر و ظرفیت ثبت‌نام" icon={CalendarClock}>
           <div className="space-y-3">
@@ -451,20 +580,25 @@ function ProgramEditor({
               label="تاریخ شروع سفر"
               withTime
               value={f.startISO}
-              onChange={(iso) => set("startISO", iso)}
-              hint="تاریخ شمسی الزامی است؛ ساعت حرکت اختیاری است و می‌توانید در همان ردیف یا از فهرست پایین تنظیم کنید."
+              onChange={(iso) => {
+                set("startISO", iso);
+                autoFillDuration(iso, f.endISO);
+              }}
+              hint="تاریخ شمسی الزامی است — ساعت حرکت را در همان ردیف تنظیم کنید."
             />
             <JalaliDateField
               label="تاریخ بازگشت"
               value={f.endISO}
-              onChange={(iso) => set("endISO", iso)}
-              hint="تاریخ بازگشت شمسی الزامی است — نباید قبل از تاریخ اعزام باشد."
+              onChange={(iso) => {
+                set("endISO", iso);
+                autoFillDuration(f.startISO, iso);
+              }}
+              hint="تاریخ بازگشت شمسی الزامی است — مدت (روز) و شب‌مانی از تفاضل همین تاریخ با تاریخ شروع خودکار پر می‌شود."
             />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <NumField label="مدت (روز)" value={f.durationDays} onChange={(v) => set("durationDays", v)} />
               <NumField label="شب‌مانی" value={f.nights} onChange={(v) => set("nights", v)} />
               <NumField label="ظرفیت (نفر)" value={f.capacity} onChange={(v) => set("capacity", v)} />
-              <SelectField label="ساعت حرکت" value={f.departureTime} onChange={(v) => set("departureTime", v)} options={DEPARTURE_TIMES} />
             </div>
             <JalaliDateField
               label="مهلت ثبت‌نام"
@@ -476,14 +610,17 @@ function ProgramEditor({
               }}
               hint="روز و ساعت پایان ثبت‌نام را از تقویم شمسی انتخاب کنید — همین تاریخ در صفحه برنامه نمایش داده می‌شود."
             />
-            {f.durationDays > 0 ? (
+            {calcDays > 0 ? (
               <p className="rounded-lg bg-forest-tint px-3 py-2 text-[11px] font-bold leading-5 text-forest-ink">
-                مدت سفر: {toFa(f.durationDays)} روز و {toFa(f.nights)} شب
+                مدت سفر: {toFa(calcDays)} روز و {toFa(calcNights)} شب
                 {endActual
                   ? ` — بازگشت: ${endActual.yearLabel}`
                   : endPreview
                     ? ` — تاریخ پایان (تخمینی): ${endPreview.yearLabel}`
                     : ""}
+                {manualOverride
+                  ? ` — مقدار دستی فیلدها: ${toFa(f.durationDays)} روز و ${toFa(f.nights)} شب`
+                  : ""}
               </p>
             ) : null}
           </div>
@@ -512,7 +649,7 @@ function ProgramEditor({
 
           <SectionCard title="خلاصه و معرفی" desc="متنی که در کارت برنامه و ابتدای صفحه جزئیات دیده می‌شود" icon={Mountain}>
             <div className="space-y-3">
-              <Field label="خلاصه (یک تا دو جمله)">
+              <Field label="خلاصه (یک تا دو جمله)" hint="الزامی — حداقل ۳۰ کاراکتر؛ در کارت برنامه و ابتدای صفحه جزئیات دیده می‌شود.">
                 <Input value={f.summary} onChange={(e) => set("summary", e.target.value)} placeholder="صعود قله ۵۶۱۰ متری با…" />
               </Field>
               <Field label="معرفی کامل" hint="می‌توانید متن را قالب‌بندی کنید (تیتر، لیست، جدول، تصویر…)">
@@ -533,7 +670,7 @@ function ProgramEditor({
     if (activeKey === "route") {
       /* ── تب ۴: روزشمار و مسیر ── */
       return (
-        <SectionCard title="مسیر روزشمار" desc="برنامه روزبه‌روز صعود — ترتیب روزها با فلش‌ها قابل جابه‌جایی است" icon={Route}>
+        <SectionCard title="روزشمار برنامه" desc="برنامه روزبه‌روز سفر — ترتیب روزها با فلش‌ها قابل جابه‌جایی است (برای برنامه‌های بیش از یک‌روزه الزامی است)" icon={Route}>
           <div className="space-y-2.5">
             <div className="space-y-1.5">
               <TrackLinkSelect value={f.trackSlug} onChange={(v) => set("trackSlug", v)} />
@@ -744,11 +881,10 @@ function ProgramEditor({
       /* ── تب ۶: هزینه و سوالات ── */
       return (
         <div className="space-y-4">
-          <SectionCard title="قیمت و ارتفاع" desc="هزینه اعضا و مهمان‌ها، نقطه اوج و امتیاز" icon={Coins}>
+          <SectionCard title="هزینه برنامه" desc="هزینه اعضا و مهمان‌ها و امتیاز برنامه" icon={Coins}>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <NumField label="هزینه عضو (تومان)" value={f.priceMember} onChange={(v) => set("priceMember", v)} hint={f.priceMember > 0 ? faPrice(f.priceMember) : undefined} />
-              <NumField label="هزینه مهمان (تومان)" value={f.priceGuest} onChange={(v) => set("priceGuest", v)} />
-              <NumField label="بالاترین ارتفاع (متر)" value={f.maxAlt} onChange={(v) => set("maxAlt", v)} />
+              <NumField label="هزینه عضو (تومان)" value={f.priceMember} onChange={(v) => set("priceMember", v)} hint={faPrice(f.priceMember)} />
+              <NumField label="هزینه مهمان (تومان)" value={f.priceGuest} onChange={(v) => set("priceGuest", v)} hint={faPrice(f.priceGuest)} />
               <NumField label="امتیاز (۰ تا ۵)" value={f.rating} onChange={(v) => set("rating", v)} />
               <NumField label="تعداد دیدگاه‌ها" value={f.reviewsCount} onChange={(v) => set("reviewsCount", v)} />
             </div>
@@ -756,24 +892,74 @@ function ProgramEditor({
 
           <div className="grid gap-4 lg:grid-cols-2">
             <StringListEditor
-              title="شامل هزینه"
-              icon={Coins}
+              title="توصیه‌ها"
+              icon={Lightbulb}
               items={f.includes}
               onChange={(v) => set("includes", v)}
-              placeholder="مثلاً وسیله نقلیه رفت و برگشت"
+              placeholder="مثلاً استفاده از باتوم و پوشاک لایه‌ای"
               addLabel="افزودن ردیف"
+              library={
+                <PresetLibraryButton
+                  section="includes"
+                  currentItems={f.includes}
+                  onApply={(items) => {
+                    const fresh = (items as string[]).filter((it) => it.trim() && !f.includes.includes(it));
+                    if (fresh.length === 0) {
+                      toast.info("همهٔ ردیف‌های این الگو از قبل در لیست هست.");
+                      return;
+                    }
+                    set("includes", [...f.includes, ...fresh]);
+                    toast.success(`${toFa(fresh.length)} ردیف از الگو اضافه شد — با «ذخیره» ثبت می‌شود.`);
+                  }}
+                />
+              }
             />
             <StringListEditor
-              title="هزینه‌ها — شامل نمی‌شود"
-              icon={X}
+              title="خط قرمزها"
+              icon={Ban}
               items={f.excludes}
               onChange={(v) => set("excludes", v)}
-              placeholder="مثلاً اجاره کوله و باتوم"
+              placeholder="مثلاً ترک گروه بدون اطلاع سرپرست"
               addLabel="افزودن ردیف"
+              library={
+                <PresetLibraryButton
+                  section="excludes"
+                  currentItems={f.excludes}
+                  onApply={(items) => {
+                    const fresh = (items as string[]).filter((it) => it.trim() && !f.excludes.includes(it));
+                    if (fresh.length === 0) {
+                      toast.info("همهٔ ردیف‌های این الگو از قبل در لیست هست.");
+                      return;
+                    }
+                    set("excludes", [...f.excludes, ...fresh]);
+                    toast.success(`${toFa(fresh.length)} ردیف از الگو اضافه شد — با «ذخیره» ثبت می‌شود.`);
+                  }}
+                />
+              }
             />
           </div>
 
-          <SectionCard title="سوالات متداول" desc="پرسش و پاسخ‌های پرتکرار این برنامه" icon={CircleHelp}>
+          <SectionCard
+            title="سوالات متداول"
+            desc="پرسش و پاسخ‌های پرتکرار این برنامه"
+            icon={CircleHelp}
+            action={
+              <PresetLibraryButton
+                section="faq"
+                currentItems={f.faq}
+                onApply={(items) => {
+                  const known = new Set(f.faq.map((r) => r.q.trim()));
+                  const fresh = (items as FaqDraft[]).filter((r) => r.q.trim() && !known.has(r.q.trim()));
+                  if (fresh.length === 0) {
+                    toast.info("همهٔ پرسش‌های این الگو از قبل در لیست هست.");
+                    return;
+                  }
+                  set("faq", [...f.faq, ...fresh.map((r) => ({ q: r.q, a: r.a }))]);
+                  toast.success(`${toFa(fresh.length)} پرسش از الگو اضافه شد — با «ذخیره» ثبت می‌شود.`);
+                }}
+              />
+            }
+          >
             <div className="space-y-2.5">
               {f.faq.map((row, i) => (
                 <RowShell key={i}>
@@ -804,18 +990,123 @@ function ProgramEditor({
             </div>
           </SectionCard>
 
-          <SectionCard title="سرپرست برنامه" desc="نام و نقش سرپرست — از حساب کاربر واردشده قفل می‌شود" icon={UserRound}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <LockedAuthorFields
-                author={authorLock.name}
-                authorRole={authorLock.role}
-                nameLabel="نام سرپرست (از حساب کاربری شما)"
-                roleLabel="نقش سرپرست (خودکار)"
-              />
+          <SectionCard title="سرپرست و مسئولین" desc="سرپرست الزامی است؛ مسئولین (نفر دوم تا چهارم) به‌ترتیب و بعد از سرپرست فعال می‌شوند" icon={UserRound}>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {(
+                [
+                  { key: "guide", label: "سرپرست برنامه", value: f.guideId },
+                  { key: "crew0", label: "مسئول دوم", value: f.crewIds[0] ?? "" },
+                  { key: "crew1", label: "مسئول سوم", value: f.crewIds[1] ?? "" },
+                  { key: "crew2", label: "مسئول چهارم", value: f.crewIds[2] ?? "" },
+                ] as const
+              ).map((slot) => {
+                const sel = memberById.get(slot.value);
+                const crewIndex = slot.key === "crew0" ? 0 : slot.key === "crew1" ? 1 : slot.key === "crew2" ? 2 : -1;
+                // قفل زنجیره‌ای: مسئول دوم بعد از سرپرست، سوم بعد از دوم و…
+                const locked =
+                  crewIndex === 0 ? !f.guideId : crewIndex === 1 ? !f.crewIds[0] : crewIndex === 2 ? !f.crewIds[1] : false;
+                // هر عضو فقط یک‌بار در کل کادر — گزینه‌های انتخاب‌شده در اسلات‌های دیگر غیرفعال‌اند
+                const usedElsewhere = new Set<string>(
+                  [
+                    ...(crewIndex === -1 ? [] : [f.guideId]),
+                    ...f.crewIds.filter((_, i) => i !== crewIndex),
+                  ].filter(Boolean)
+                );
+                const placeholder = locked
+                  ? crewIndex === 0
+                    ? "ابتدا سرپرست را انتخاب کنید"
+                    : `ابتدا ${crewIndex === 1 ? "مسئول دوم" : "مسئول سوم"} را انتخاب کنید`
+                  : "از لیست اعضا…";
+                // سمت هر نفر در همین برنامه — با انتخاب عضو، پیش‌فرض می‌نشیند و قابل ویرایش است
+                const isGuideSlot = crewIndex === -1;
+                const roleDefault = isGuideSlot ? GUIDE_ROLE_DEFAULT : CREW_ROLE_DEFAULT;
+                const roleValue = isGuideSlot ? f.guideRole : (f.crewRoles[crewIndex] ?? CREW_ROLE_DEFAULT);
+                const setRole = (v: string) => {
+                  if (isGuideSlot) set("guideRole", v);
+                  else {
+                    setF((prev) => {
+                      const roles = [...prev.crewRoles];
+                      while (roles.length < 3) roles.push(CREW_ROLE_DEFAULT);
+                      roles[crewIndex] = v;
+                      return { ...prev, crewRoles: roles };
+                    });
+                  }
+                };
+                return (
+                  <Field key={slot.key} label={slot.label}>
+                    <div className="flex items-center gap-2">
+                      {sel ? (
+                        sel.avatar ? (
+                          <img src={sel.avatar} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
+                        ) : (
+                          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-[11px] font-bold text-white">
+                            {initialsFrom(sel.name)}
+                          </span>
+                        )
+                      ) : (
+                        <span className={cn("grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-line", locked ? "text-smoke/50" : "text-smoke")}>
+                          <UserRound className="size-4" />
+                        </span>
+                      )}
+                      <Select
+                        dir="rtl"
+                        value={slot.value || "__none__"}
+                        disabled={locked}
+                        onValueChange={(v) => {
+                          const id = v === "__none__" ? "" : v;
+                          if (crewIndex === -1) {
+                            setF((prev) => ({
+                              ...prev,
+                              guideId: id,
+                              guideRole: id && id !== prev.guideId ? GUIDE_ROLE_DEFAULT : prev.guideRole,
+                            }));
+                          } else {
+                            setF((prev) => {
+                              const ids = [...prev.crewIds];
+                              while (ids.length < 3) ids.push("");
+                              const prevId = ids[crewIndex] ?? "";
+                              ids[crewIndex] = id;
+                              // پاک‌کردن یک حلقه، حلقه‌های بعدی را هم خالی می‌کند تا زنجیره بی‌شکاف بماند
+                              if (!id) for (let k = crewIndex + 1; k < ids.length; k++) ids[k] = "";
+                              const roles = [...prev.crewRoles];
+                              while (roles.length < 3) roles.push(CREW_ROLE_DEFAULT);
+                              if (id && id !== prevId) roles[crewIndex] = CREW_ROLE_DEFAULT;
+                              return { ...prev, crewIds: ids, crewRoles: roles };
+                            });
+                          }
+                        }}
+                      >
+                        <SelectTrigger className={cn("h-10 flex-1 bg-card", locked && "opacity-60")}>
+                          <SelectValue placeholder={placeholder} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-64">
+                          {slot.key !== "guide" && <SelectItem value="__none__">— بدون انتخاب —</SelectItem>}
+                          {memberOptions.map((m) => (
+                            <SelectItem
+                              key={m.id}
+                              value={m.id}
+                              disabled={m.id !== slot.value && usedElsewhere.has(m.id)}
+                            >
+                              {m.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Input
+                      value={roleValue}
+                      onChange={(e) => setRole(e.target.value)}
+                      placeholder={roleDefault}
+                      aria-label={`سمت ${slot.label} در این برنامه`}
+                      title={`سمت ${slot.label} در این برنامه — قابل ویرایش`}
+                      disabled={locked || !slot.value}
+                      maxLength={60}
+                      className="mt-2 h-9 text-xs"
+                    />
+                  </Field>
+                );
+              })}
             </div>
-            {authorLock.name.trim() ? (
-              <p className="mt-2 text-[11px] text-smoke">حروف اول نمایشی: «{initialsFrom(authorLock.name)}»</p>
-            ) : null}
           </SectionCard>
         </div>
       );
@@ -826,7 +1117,7 @@ function ProgramEditor({
       <SectionCard title="اطلاعات پایه" desc="نام، مقصد و دسته‌بندی برنامه" icon={Info}>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="عنوان برنامه" value={f.title} onChange={(v) => set("title", v)} placeholder="صعود قله دماوند — جنوبی" className="sm:col-span-2" />
-          <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="damavand-south" hint="لاتین و بدون فاصله — یکتا" />
+          <TextField label="اسلاگ (نشانی)" value={f.slug} onChange={(v) => set("slug", v)} placeholder="damavand-south" hint="لاتین و بدون فاصله — یکتا" dir="ltr" />
           <SelectField label="استان" value={f.province} onChange={(v) => set("province", v)} options={provinceOptions} />
           <TextField label="شهر / منطقه" value={f.cityRegion} onChange={(v) => set("cityRegion", v)} placeholder="مثلاً کلاردشت" />
           <div className="flex items-start gap-2">
@@ -884,6 +1175,7 @@ function ProgramEditor({
 export function ProgramsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ProgramForm>(emptyForm);
+  const [page, setPage] = useState(0);
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-programs"],
@@ -907,6 +1199,11 @@ export function ProgramsSection() {
   };
 
   if (isPending || !items) return <AdminLoading />;
+
+  const PAGE_SIZE = 15;
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
@@ -939,7 +1236,7 @@ export function ProgramsSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((p) => (
+              {pageRows.map((p) => (
                 <TableRow key={p.id} className="border-line">
                   <TableCell>
                     <p className="font-bold text-forest-ink">{p.title}</p>
@@ -986,6 +1283,7 @@ export function ProgramsSection() {
           </Table>
         </div>
       )}
+      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="برنامه" onPage={setPage} />
 
       {editorOpen ? (
         <ProgramEditor

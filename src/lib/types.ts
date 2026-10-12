@@ -25,10 +25,25 @@ export interface FaqItem {
   a: string;
 }
 
-export interface GuideInfo {
+/** مسئول برنامه — نفر دوم به بعد («مسئولین» در کنار سرپرست) */
+export interface CrewMember {
+  id: string;
   name: string;
-  role: string;
+  avatar: string;
+  /** برچسب پروفایل عضو — در زمان خواندن از پنل کاربران به‌روز می‌شود */
+  label?: string;
+}
+
+export interface GuideInfo {
+  /** نام سرپرست برنامه */
+  name: string;
+  /** نقش سرپرست — از رابط کاربری حذف شده؛ فقط برای سازگاری داده‌های قدیمی */
+  role?: string;
   initials: string;
+  /** تصویر پروفایل سرپرست (اگر عضو گروه تصویر داشته باشد) */
+  avatar?: string;
+  /** مسئولین دوم تا چهارم — از لیست اعضای گروه */
+  crew?: CrewMember[];
 }
 
 export interface Program {

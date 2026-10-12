@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getSessionUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { getSessionUser, hashPassword, verifyPassword, MIN_PASSWORD_LEN } from "@/lib/auth";
+import { toFa } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +19,8 @@ export async function POST(req: NextRequest) {
   const current = String(body?.current ?? "");
   const next = String(body?.next ?? "");
 
-  if (next.length < 6) {
-    return NextResponse.json({ ok: false, error: "رمز عبور جدید باید دست‌کم ۶ نویسه باشد." }, { status: 400 });
+  if (next.length < MIN_PASSWORD_LEN) {
+    return NextResponse.json({ ok: false, error: `رمز عبور جدید باید دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه باشد.` }, { status: 400 });
   }
 
   const member = await db.member.findUnique({ where: { id: session.id } });
