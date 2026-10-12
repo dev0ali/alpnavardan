@@ -199,6 +199,21 @@ model OtpChallenge {
   @@index([identifierKey, createdAt])
 }
 
+/** چالش بازیابی رمز عبور — کد ۸ رقمی ایمیلی با عمر ۱۵ دقیقه؛ فقط هش HMAC ذخیره می‌شود. */
+model PasswordResetChallenge {
+  id            String    @id @default(cuid())
+  /** ایمیل lowercase و trimشده */
+  emailKey      String
+  /** HMAC-SHA256(code, AUTH_SECRET) — بازگشت‌پذیر نیست */
+  codeHash      String
+  attempts      Int       @default(0)
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([emailKey, createdAt])
+}
+
 model Member {
   id           String   @id @default(cuid())
   fullName     String

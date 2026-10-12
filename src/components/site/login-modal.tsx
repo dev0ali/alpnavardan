@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useUi, type LoginMode } from "@/lib/store";
 import { useAuth, type SessionUser } from "@/lib/admin-auth-client";
+import { CaptchaBox, type CaptchaValue } from "@/components/site/captcha-box";
 import { toast } from "sonner";
 import { toFa, isValidPhone, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
@@ -50,7 +51,7 @@ export function LoginModal() {
   const { loginOpen, loginMode, closeLogin, setLoginMode } = useUi();
   const settings = useSettings();
   const [way, setWay] = useState<LoginWay>("password");
-  const [step, setStep] = useState<"entry" | "otp">("entry");
+  const [step, setStep] = useState<"entry" | "otp" | "forgot" | "forgot-code">("entry");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -58,6 +59,15 @@ export function LoginModal() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [otpInfo, setOtpInfo] = useState<{ delivered?: string; expiresInSec?: number } | null>(null);
+  // کپچا — وقتی سرور دروازه بگذارد (تلاش‌های مکرر) نمایش داده می‌شود
+  const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const [showCaptcha, setShowCaptcha] = useState(false);
+  // فراموشی رمز عبور — ایمیل + کد ۸ رقمی + رمز تازه
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotTtl, setForgotTtl] = useState<number | null>(null);
+  const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
 
   const reset = () => {
     setStep("entry");
@@ -65,6 +75,12 @@ export function LoginModal() {
     setPassword("");
     setLoading(false);
     setOtpInfo(null);
+    setCaptcha(null);
+    setShowCaptcha(false);
+    setForgotEmail("");
+    setForgotTtl(null);
+    setNewPass("");
+    setConfirmPass("");
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -85,6 +101,23 @@ export function LoginModal() {
     );
   };
 
+  /** دروازهٔ کپچا/بن سرور — true یعنی پاسخ مصرف شد و نباید ادامه داد. */
+  const handleGate = (data: { captchaRequired?: boolean; banned?: boolean; error?: string } | null): boolean => {
+    if (!data) return false;
+    if (data.banned) {
+      toast.error(data.error ?? "دسترسی شما موقتاً محدود شده است.");
+      return true;
+    }
+    if (data.captchaRequired) {
+      setShowCaptcha(true);
+      setCaptchaKey((k) => k + 1);
+      setCaptcha(null);
+      toast.info(data.error ?? "برای ادامه، کد امنیتی تصویری را وارد کنید.");
+      return true;
+    }
+    return false;
+  };
+
   /** ورود با رمز عبور — POST /api/auth/login */
   const loginWithPassword = async () => {
     const id = normalizeDigits(identifier).trim();
@@ -101,11 +134,11 @@ export function LoginModal() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: id, password }),
+        body: JSON.stringify({ identifier: id, password, ...(captcha?.answer ? { captcha } : {}) }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean } | null;
       if (!res.ok || !data?.ok) {
-        toast.error(data?.error ?? "ورود ناموفق بود.");
+        if (!handleGate(data)) toast.error(data?.error ?? "ورود ناموفق بود.");
         return;
       }
       applyAuth(data);
@@ -155,13 +188,13 @@ export function LoginModal() {
       const res = await fetch("/api/auth/otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: id }),
+        body: JSON.stringify({ identifier: id, ...(captcha?.answer ? { captcha } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; delivered?: string; expiresInSec?: number }
+        | { ok?: boolean; error?: string; delivered?: string; expiresInSec?: number; captchaRequired?: boolean; banned?: boolean }
         | null;
       if (!res.ok || !data?.ok) {
-        toast.error(data?.error ?? "ارسال کد ناموفق بود.");
+        if (!handleGate(data)) toast.error(data?.error ?? "ارسال کد ناموفق بود.");
         return;
       }
       setOtpInfo({ delivered: data.delivered, expiresInSec: data.expiresInSec });
@@ -209,9 +242,9 @@ export function LoginModal() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ identifier: id, code: normalizeDigits(code) }),
         });
-        const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
+        const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean } | null;
         if (!res.ok || !data?.ok) {
-          toast.error(data?.error ?? "ورود ناموفق بود.");
+          if (!handleGate(data)) toast.error(data?.error ?? "ورود ناموفق بود.");
           return;
         }
         applyAuth(data);
@@ -224,7 +257,78 @@ export function LoginModal() {
     }
   };
 
-  const modeTitle = loginMode === "login" ? `ورود به ${settings.clubName}` : `ثبت‌نام در ${settings.clubName}`;
+  /** فراموشی رمز — مرحلهٔ ۱: ارسال کد ۸ رقمی به ایمیل */
+  const forgotSend = async () => {
+    const mail = normalizeDigits(forgotEmail).trim().toLowerCase();
+    if (!isValidEmail(mail)) {
+      toast.error("ایمیل معتبر وارد کنید.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/password/forgot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: mail, ...(captcha?.answer ? { captcha } : {}) }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string; expiresInSec?: number; captchaRequired?: boolean; banned?: boolean } | null;
+      if (!res.ok || !data?.ok) {
+        if (!handleGate(data)) toast.error(data?.error ?? "ارسال کد ناموفق بود.");
+        return;
+      }
+      setForgotTtl(data.expiresInSec ?? 900);
+      setStep("forgot-code");
+      toast.success(data.message ?? "کد بازیابی ارسال شد.");
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /** فراموشی رمز — مرحلهٔ ۲: کد + رمز تازه → ورود خودکار */
+  const forgotReset = async () => {
+    const mail = normalizeDigits(forgotEmail).trim().toLowerCase();
+    if (normalizeDigits(code).length !== 8) {
+      toast.error("کد ۸ رقمی را کامل وارد کنید.");
+      return;
+    }
+    if (newPass.length < 8) {
+      toast.error("رمز عبور جدید باید دست‌کم ۸ نویسه باشد.");
+      return;
+    }
+    if (newPass !== confirmPass) {
+      toast.error("تکرار رمز عبور با رمز عبور یکسان نیست.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/password/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: mail, code: normalizeDigits(code), newPassword: newPass }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; banned?: boolean } | null;
+      if (!res.ok || !data?.ok) {
+        if (!handleGate(data)) toast.error(data?.error ?? "بازیابی رمز ناموفق بود.");
+        return;
+      }
+      applyAuth(data);
+      handleOpenChange(false);
+      toast.success("رمز عبور شما تعیین شد؛ خوش آمدید!");
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const isForgot = step === "forgot" || step === "forgot-code";
+  const modeTitle = isForgot
+    ? "بازیابی رمز عبور"
+    : loginMode === "login"
+      ? `ورود به ${settings.clubName}`
+      : `ثبت‌نام در ${settings.clubName}`;
   const idKind = kindOf(normalizeDigits(identifier).trim());
   const isRegister = loginMode === "register";
   const useOtpStep = step === "otp" && (isRegister || way === "otp");
@@ -240,15 +344,19 @@ export function LoginModal() {
             </DialogTitle>
           </div>
           <DialogDescription className="text-sm leading-7 text-smoke">
-            {useOtpStep
-              ? isRegister
-                ? `کد نمایشی ۴ رقمی را وارد کنید تا ثبت‌نام ${toFa(normalizeDigits(identifier).trim())} تکمیل شود.`
-                : `کد ۶ رقمی ساخته‌شده برای ${toFa(normalizeDigits(identifier).trim())} را وارد کنید.`
-              : isRegister
-                ? "اطلاعات خود را وارد کنید؛ حساب واقعی با رمز عبور برای شما ساخته می‌شود."
-                : way === "password"
-                  ? "با ایمیل/شماره موبایل و رمز عبور حساب خود وارد شوید."
-                  : "شماره موبایل یا ایمیل خود را وارد کنید تا کد یک‌بارمصرف ساخته شود."}
+            {isForgot
+              ? step === "forgot"
+                ? "ایمیل حساب خود را وارد کنید تا کد ۸ رقمی بازیابی (اعتبار ۱۵ دقیقه) ارسال شود."
+                : `کد ۸ رقمی ارسال‌شده به ${toFa(normalizeDigits(forgotEmail).trim())} را وارد و رمز تازه تعیین کنید.`
+              : useOtpStep
+                ? isRegister
+                  ? `کد نمایشی ۴ رقمی را وارد کنید تا ثبت‌نام ${toFa(normalizeDigits(identifier).trim())} تکمیل شود.`
+                  : `کد ۶ رقمی ساخته‌شده برای ${toFa(normalizeDigits(identifier).trim())} را وارد کنید.`
+                : isRegister
+                  ? "اطلاعات خود را وارد کنید؛ حساب واقعی با رمز عبور برای شما ساخته می‌شود."
+                  : way === "password"
+                    ? "با ایمیل/شماره موبایل و رمز عبور حساب خود وارد شوید."
+                    : "شماره موبایل یا ایمیل خود را وارد کنید تا کد یک‌بارمصرف ساخته شود."}
           </DialogDescription>
         </DialogHeader>
 
@@ -290,6 +398,115 @@ export function LoginModal() {
                 {loading ? "در حال بررسی…" : isRegister ? "تکمیل ثبت‌نام" : "ورود"}
               </Button>
             </div>
+          </div>
+        ) : isForgot ? (
+          /* ── بازیابی رمز عبور ── */
+          <div className="space-y-4">
+            {step === "forgot" ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="auth-forgot-email" className="text-right block">
+                    ایمیل حساب
+                  </Label>
+                  <div className="relative">
+                    <Mail className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-smoke" />
+                    <Input
+                      id="auth-forgot-email"
+                      type="email"
+                      dir="ltr"
+                      className="pr-10 text-left h-12"
+                      placeholder="you@example.com"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && void forgotSend()}
+                      autoComplete="email"
+                    />
+                  </div>
+                </div>
+                {showCaptcha ? <CaptchaBox onChange={setCaptcha} resetKey={captchaKey} /> : null}
+                <Button
+                  className="w-full h-12 bg-forest hover:bg-forest-deep text-base"
+                  onClick={() => void forgotSend()}
+                  disabled={loading}
+                >
+                  {loading ? "در حال ارسال…" : "ارسال کد بازیابی"}
+                  {!loading && <ArrowLeft className="size-4" />}
+                </Button>
+                <Button variant="outline" className="w-full h-11" onClick={() => { setStep("entry"); setShowCaptcha(false); setCaptcha(null); }}>
+                  <ArrowRight className="size-4" />
+                  بازگشت به ورود
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="flex justify-center" dir="ltr">
+                  <InputOTP maxLength={8} value={code} onChange={setCode} dir="ltr">
+                    <InputOTPGroup>
+                      {Array.from({ length: 8 }, (_, i) => (
+                        <InputOTPSlot key={i} index={i} className="h-11 w-9 text-base" />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+                <p className="flex items-center justify-center gap-1.5 text-xs text-smoke text-center">
+                  <ShieldCheck className="size-4 text-ok shrink-0" />
+                  اعتبار کد {toFa(Math.max(1, Math.ceil((forgotTtl ?? 900) / 60)))} دقیقه است.
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="auth-new-pass" className="text-right block">
+                    رمز عبور جدید (دست‌کم ۸ نویسه)
+                  </Label>
+                  <div className="relative">
+                    <KeyRound className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-smoke" />
+                    <Input
+                      id="auth-new-pass"
+                      type="password"
+                      dir="ltr"
+                      className="pr-10 text-left h-12"
+                      placeholder="••••••••"
+                      value={newPass}
+                      onChange={(e) => setNewPass(e.target.value)}
+                      autoComplete="new-password"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="auth-confirm-pass" className="text-right block">
+                    تکرار رمز عبور جدید
+                  </Label>
+                  <div className="relative">
+                    <KeyRound className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-smoke" />
+                    <Input
+                      id="auth-confirm-pass"
+                      type="password"
+                      dir="ltr"
+                      className="pr-10 text-left h-12"
+                      placeholder="••••••••"
+                      value={confirmPass}
+                      onChange={(e) => setConfirmPass(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && void forgotReset()}
+                      autoComplete="new-password"
+                    />
+                  </div>
+                </div>
+                <Button
+                  className="w-full h-12 bg-forest hover:bg-forest-deep text-base"
+                  onClick={() => void forgotReset()}
+                  disabled={loading}
+                >
+                  {loading ? "در حال بررسی…" : "تعیین رمز و ورود"}
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" className="flex-1 h-11" onClick={() => { setStep("forgot"); setCode(""); }}>
+                    <ArrowRight className="size-4" />
+                    ویرایش ایمیل
+                  </Button>
+                  <Button variant="outline" className="flex-1 h-11" onClick={() => void forgotSend()} disabled={loading}>
+                    ارسال دوباره کد
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -411,6 +628,8 @@ export function LoginModal() {
               {!loading && <ArrowLeft className="size-4" />}
             </Button>
 
+            {!isRegister && showCaptcha ? <CaptchaBox onChange={setCaptcha} resetKey={captchaKey} /> : null}
+
             {/* Register entry sits below the login form (B5) */}
             <div className="rounded-xl bg-card border border-line p-3 text-center">
               {isRegister ? (
@@ -421,10 +640,17 @@ export function LoginModal() {
                   </button>
                 </p>
               ) : (
-                <p className="text-[13px] text-smoke">
+                <p className="text-[13px] leading-7 text-smoke">
                   حساب ندارید؟{" "}
                   <button onClick={() => setLoginMode("register")} className="font-bold text-forest-ink hover:underline underline-offset-4">
                     ثبت‌نام کنید
+                  </button>
+                  <span className="mx-2 text-line">·</span>
+                  <button
+                    onClick={() => { setStep("forgot"); setShowCaptcha(false); setCaptcha(null); setCode(""); }}
+                    className="font-bold text-forest-ink hover:underline underline-offset-4"
+                  >
+                    فراموشی رمز عبور
                   </button>
                 </p>
               )}

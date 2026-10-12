@@ -68,7 +68,7 @@ export function Field({
   children,
   className = "",
 }: {
-  label: string;
+  label: ReactNode;
   hint?: ReactNode;
   children: ReactNode;
   className?: string;
