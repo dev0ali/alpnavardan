@@ -29,6 +29,8 @@ export interface SiteSettings {
   seoDescription: string;
   domain: string;
   articleHeader: string;
+  /** گزارش پین‌شدهٔ صفحهٔ گزارش‌ها — اسلاگ تک‌گزارشی که ابتدای فهرست می‌آید */
+  reportHeader: string;
   pageAbout: string;
   pageTerms: string;
   pagePrivacy: string;
@@ -66,6 +68,8 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   domain: "alpnavardan.ir",
   // مقالهٔ هدر صفحهٔ مقالات — اسلاگ تک‌مقاله‌ای که بالای فهرست و بزرگ رندر می‌شود
   articleHeader: "",
+  // گزارش پین‌شدهٔ صفحهٔ گزارش سفرها — ابتدای فهرست می‌آید
+  reportHeader: "",
   // محتوای صفحات ایستا — ادیتور پنل ادمین؛ خالی = محتوای پیش‌فرض کامپوننت
   pageAbout: "",
   pageTerms: "",

@@ -11,13 +11,19 @@ export const dynamic = "force-dynamic";
  * دسترسی در سطح پنل (مدیر + ویرایشگر) — مثل خود بخش برنامه‌ها.
  */
 
-export type PresetSection = "includes" | "excludes" | "faq";
+export type PresetSection = "includes" | "excludes" | "faq" | "gear";
 
-const SECTIONS: PresetSection[] = ["includes", "excludes", "faq"];
+const SECTIONS: PresetSection[] = ["includes", "excludes", "faq", "gear"];
 
 export interface FaqPresetRow {
   q: string;
   a: string;
+}
+
+/** ردیف الگوی تجهیزات — گروه‌بندی {group, items[]} */
+export interface GearPresetRow {
+  group: string;
+  items: string[];
 }
 
 const parseItems = (value: unknown): unknown[] => {
@@ -33,7 +39,7 @@ const parseItems = (value: unknown): unknown[] => {
 };
 
 /** نرمال‌سازی آیتم‌ها: خالی‌ها حذف، طول‌ها بریده، سقف تعداد. */
-function normalizeItems(section: PresetSection, raw: unknown): string[] | FaqPresetRow[] | null {
+function normalizeItems(section: PresetSection, raw: unknown): string[] | FaqPresetRow[] | GearPresetRow[] | null {
   const list = parseItems(raw);
   if (section === "faq") {
     const rows = list
@@ -41,6 +47,20 @@ function normalizeItems(section: PresetSection, raw: unknown): string[] | FaqPre
       .map((r) => ({ q: String(r.q ?? "").trim().slice(0, 200), a: String(r.a ?? "").trim().slice(0, 2000) }))
       .filter((r) => r.q.length > 0)
       .slice(0, 50);
+    return rows.length > 0 ? rows : null;
+  }
+  if (section === "gear") {
+    const rows = list
+      .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
+      .map((r) => ({
+        group: String(r.group ?? "").trim().slice(0, 60),
+        items: (Array.isArray(r.items) ? r.items : [])
+          .map((v) => String(v ?? "").trim().slice(0, 300))
+          .filter((v) => v.length > 0)
+          .slice(0, 60),
+      }))
+      .filter((r) => r.group.length > 0 && r.items.length > 0)
+      .slice(0, 30);
     return rows.length > 0 ? rows : null;
   }
   const rows = list

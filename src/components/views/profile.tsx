@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Fragment } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BadgeCheck, Clock3, FileCheck2, FileBadge, RefreshCcw, LogIn, CalendarDays, Mountain, Trophy, Sprout, Award, Crown, QrCode, Medal, Heart, Backpack, Footprints, UserRound, CalendarX2, Ban, BookOpen, ScrollText, Phone, Tag } from "lucide-react";
+import { BadgeCheck, Clock3, ChevronDown, ChevronRight, ChevronLeft, FileCheck2, RefreshCcw, LogIn, CalendarDays, Mountain, Trophy, Sprout, Award, Crown, Medal, Heart, Backpack, Footprints, UserRound, CalendarX2, Ban, BookOpen, ScrollText, Tag, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -13,10 +13,9 @@ import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
 import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
 import { AccountSettings } from "@/components/site/account-settings";
 import { MemberDocs } from "@/components/site/member-docs";
-import { TrackingQr } from "@/components/site/qr-code";
-import { SummitCertificateDialog, CertificateDocument, type CertBooking } from "@/components/site/certificate";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
+import { useSettings } from "@/lib/use-settings";
 import { useWishlist } from "@/lib/wishlist";
 import { useGear } from "@/lib/gear";
 import { useReading } from "@/lib/reading";
@@ -31,8 +30,15 @@ interface MyBooking {
   trackingCode: string;
   createdAt: string;
   fullName: string;
+  /** موبایل و ایمیل ثبت‌شده در فرم ثبت‌نام */
+  phone: string;
+  email: string;
   status?: string;
   cancelledAt?: string | null;
+  /** اعضای همراه (JSON) — مثل پنل ادمین، فقط نمایشی */
+  companionsJson: string;
+  hasVehicle: boolean;
+  note: string;
   program: {
     slug: string;
     title: string;
@@ -52,14 +58,27 @@ interface MyBooking {
 
 const isCancelled = (b: MyBooking) => b.status === "لغوشده";
 
-/** Self-service لغو closes 7 days before departure — then it's «تماس با گروه». */
-const CANCEL_CUTOFF_DAYS = 7;
-function canSelfCancel(startISO?: string): boolean {
-  if (!startISO) return true;
-  const start = new Date(startISO).getTime();
-  if (!Number.isFinite(start)) return true;
-  return start - Date.now() > CANCEL_CUTOFF_DAYS * 86_400_000;
+/** لیبل وضعیت زمانی ثبت‌نام — روزهای مانده تا شروع، در حال اجرا، پایان‌یافته یا انصراف. */
+function startCountdown(b: MyBooking): { text: string; tone: "info" | "ok" | "muted" } {
+  if (isCancelled(b)) return { text: "انصراف از برنامه", tone: "muted" };
+  const status = b.program?.status;
+  if (status === "پایان یافته" || status === "لغو شده") return { text: status, tone: "muted" };
+  const start = new Date(b.program?.startISO ?? "").getTime();
+  if (Number.isFinite(start)) {
+    const days = Math.ceil((start - Date.now()) / 86_400_000);
+    if (days > 0) return { text: `${toFa(days)} روز تا شروع برنامه`, tone: "info" };
+    const duration = Math.max(1, b.program?.durationDays ?? 1);
+    if (Date.now() > start + duration * 86_400_000) return { text: "پایان یافته", tone: "muted" };
+    return { text: "در حال اجرا", tone: "ok" };
+  }
+  return { text: status || "—", tone: "muted" };
 }
+
+const COUNTDOWN_TONE: Record<"info" | "ok" | "muted", string> = {
+  info: "border-lake/30 bg-lake-tint text-lake",
+  ok: "border-ok/30 bg-ok-tint text-ok",
+  muted: "border-line bg-sand text-smoke",
+};
 
 
 /* ── سطوح عضویت — gamification ladder based on registered climbs ── */
@@ -188,6 +207,7 @@ function AchievementsBoard({ bookingsCount }: { bookingsCount: number }) {
 export function ProfileView() {
   const { user, openLogin } = useUi();
   const session = useAuth((s) => s.user);
+  const settings = useSettings();
   const qc = useQueryClient();
 
   // همگام‌سازی نشست با سرور در هر باز شدن پروفایل — ادیت برچسب/نقش از پنل ادمین
@@ -212,13 +232,63 @@ export function ProfileView() {
   });
   const { data: programsData } = useQuery({ queryKey: ["programs", "mine"], queryFn: () => fetch("/api/programs?pageSize=3").then((r) => r.json() as Promise<{ items: Program[] }>) });
   const { data: reportsData } = useQuery({ queryKey: ["reports", "mine"], queryFn: () => fetch("/api/reports?limit=2").then((r) => r.json() as Promise<{ items: Report[] }>) });
-  const [notif, setNotif] = useState(true);
-  const [sms, setSms] = useState(false);
-  const [certFor, setCertFor] = useState<MyBooking | null>(null);
+  const [notif, setNotif] = useState(session?.notifyNewProgram ?? false);
+  const [notifSms, setNotifSms] = useState(session?.notifyNewProgramSms ?? true);
+  const [sms, setSms] = useState(session?.notifyReminder ?? true);
+  const [savingPref, setSavingPref] = useState(false);
+  const [openDetails, setOpenDetails] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const BOOKINGS_PAGE_SIZE = 15;
+
+  // همگام‌سازی سوییچ‌ها وقتی نشست تازه می‌رسد (رفرش خودکار از سرور)
+  useEffect(() => {
+    if (!session) return;
+    setNotif(session.notifyNewProgram ?? false);
+    setNotifSms(session.notifyNewProgramSms ?? true);
+    setSms(session.notifyReminder ?? true);
+  }, [session?.id, session?.notifyNewProgram, session?.notifyNewProgramSms, session?.notifyReminder]);
+
+  /** ذخیرهٔ ترجیح اطلاع‌رسانی با بازگشت خوش‌بینانه */
+  const savePref = async (patch: { notifyNewProgram?: boolean; notifyNewProgramSms?: boolean; notifyReminder?: boolean }, rollback: () => void) => {
+    setSavingPref(true);
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: import("@/lib/admin-auth-client").SessionUser; error?: string } | null;
+      if (!res.ok || !data?.ok || !data.user) {
+        rollback();
+        toast.error(data?.error ?? "ذخیره تنظیم انجام نشد.");
+        return;
+      }
+      useAuth.getState().setUser(data.user);
+    } catch {
+      rollback();
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setSavingPref(false);
+    }
+  };
+
+  /** اعضای ثبت‌نام یک رزرو — همان دادهٔ پنل ادمین، فقط نمایشی */
+  const bookingPeople = (b: MyBooking): string[] => {
+    try {
+      const raw = JSON.parse(b.companionsJson || "[]");
+      const comps = (Array.isArray(raw) ? raw : [])
+        .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+        .map((c) => [String(c.firstName ?? "").trim(), String(c.lastName ?? "").trim()].filter(Boolean).join(" "))
+        .filter(Boolean);
+      return [b.fullName, ...comps].filter(Boolean);
+    } catch {
+      return [b.fullName].filter(Boolean);
+    }
+  };
   const [cancelTarget, setCancelTarget] = useState<MyBooking | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
-  /** لغو ثبت‌نام — frees the seats server-side and refreshes every count. */
+  /** انصراف از برنامه — frees the seats server-side and refreshes every count. */
   const doCancel = async () => {
     if (!cancelTarget || !user) return;
     setCancelling(true);
@@ -226,13 +296,13 @@ export function ProfileView() {
       const res = await fetch("/api/booking/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trackingCode: cancelTarget.trackingCode, phone: user.phone }),
+        body: JSON.stringify({ trackingCode: cancelTarget.trackingCode }),
       });
       const data = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
       if (!res.ok) {
-        toast.error(data?.error ?? "لغو ثبت‌نام ممکن نشد.");
+        toast.error(data?.error ?? "انصراف ممکن نشد.");
       } else {
-        toast.success(data?.message ?? "ثبت‌نام لغو شد.");
+        toast.success("انصراف شما ثبت شد؛ ظرفیت برنامه آزاد شد.");
         void qc.invalidateQueries({ queryKey: ["bookings"] });
         void qc.invalidateQueries({ queryKey: ["programs"] });
         setCancelTarget(null);
@@ -247,6 +317,13 @@ export function ProfileView() {
   const realBookings = bookingsData?.items ?? [];
   // Cancelled registrations don't count toward levels, stats or achievements.
   const confirmedBookings = realBookings.filter((b) => (b.status ?? "تاییدشده") === "تاییدشده");
+  // صفحه‌بندی تب ثبت‌نام‌ها — ۱۵ مورد در هر صفحه
+  const bookingsPageCount = Math.max(1, Math.ceil(realBookings.length / BOOKINGS_PAGE_SIZE));
+  const bookingsSafePage = Math.min(page, bookingsPageCount - 1);
+  const bookingsPageRows = realBookings.slice(
+    bookingsSafePage * BOOKINGS_PAGE_SIZE,
+    bookingsSafePage * BOOKINGS_PAGE_SIZE + BOOKINGS_PAGE_SIZE
+  );
   const activePrograms = confirmedBookings.filter((b) => b.program && b.program.status !== "به‌زودی").length;
   const level = levelFor(confirmedBookings.length);
   const LevelIcon = level.current.Icon;
@@ -353,9 +430,10 @@ export function ProfileView() {
       <Tabs defaultValue="programs" dir="rtl" className="mt-8">
         <TabsList className="bg-card border border-line h-auto p-1.5 rounded-xl flex-wrap justify-start gap-1">
           {[
-            ["programs", "برنامه‌های من"],
+            ["programs", "ثبت‌نام‌ها"],
             ["reports", "گزارش‌های من"],
             ["docs", "مدارک"],
+            ["notifs", "اعلانات"],
             ["settings", "تنظیمات"],
           ].map(([v, label]) => (
             <TabsTrigger
@@ -373,12 +451,12 @@ export function ProfileView() {
             <>
               <p className="text-xs text-ok flex items-center gap-1.5">
                 <BadgeCheck className="size-4" />
-                ثبت‌نام‌های واقعی شما با این شماره موبایل ({toFa(realBookings.length)} مورد)
+                ثبت‌نام‌های حساب شما ({toFa(realBookings.length)} مورد)
               </p>
-              {realBookings.map((b) =>
+              {bookingsPageRows.map((b) =>
                 b.program ? (
+                  <Fragment key={b.id}>
                   <div
-                    key={b.id}
                     className={cn(
                       "bg-card rounded-xl border p-4 flex flex-wrap items-center gap-4 transition-colors",
                       isCancelled(b) ? "border-line bg-card/60" : "border-line hover:border-forest/30"
@@ -393,11 +471,19 @@ export function ProfileView() {
                     </div>
                     <div className="flex-1 min-w-[220px]">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className={cn("font-bold text-[15px]", isCancelled(b) && "text-smoke")}>{b.program.title}</h3>
+                        <h3 className={cn("font-bold text-[15px]", isCancelled(b) && "text-smoke")}>
+                          <a
+                            href={`/programs/${b.program.slug}`}
+                            title="مشاهدهٔ برنامه"
+                            className={cn("transition-colors", !isCancelled(b) && "hover:text-forest hover:underline underline-offset-4")}
+                          >
+                            {b.program.title}
+                          </a>
+                        </h3>
                         {isCancelled(b) ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-sand text-smoke text-[11px] font-bold px-2.5 py-0.5">
                             <Ban className="size-3" />
-                            لغو شده
+                            انصراف از برنامه
                           </span>
                         ) : (b.status ?? "تاییدشده") === "تاییدشده" ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint text-ok text-[11px] font-bold px-2.5 py-0.5">
@@ -420,61 +506,140 @@ export function ProfileView() {
                         <span>کد پیگیری: {toFa(b.trackingCode)}</span>
                       </p>
                     </div>
-                    <span
-                      className="hidden sm:grid place-items-center cursor-help"
-                      title="کد QR پیگیری — در ورودی گروه اسکن می‌شود"
-                    >
-                      <TrackingQr value={b.trackingCode} size={56} />
-                      <span className="sr-only">کد QR پیگیری {toFa(b.trackingCode)}</span>
-                    </span>
                     <div className="flex items-center gap-2">
+                      {(() => {
+                        const cd = startCountdown(b);
+                        return (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-3 h-9 text-xs font-bold whitespace-nowrap",
+                              COUNTDOWN_TONE[cd.tone]
+                            )}
+                          >
+                            <CalendarDays className="size-4" />
+                            {cd.text}
+                          </span>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        onClick={() => setOpenDetails((v) => (v === b.id ? null : b.id))}
+                        aria-expanded={openDetails === b.id}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 h-9 text-sm font-medium text-smoke hover:text-forest-ink hover:border-forest/40 transition-colors"
+                        title="مشاهدهٔ اعضای ثبت‌نام‌شده و جزئیات"
+                      >
+                        <Users className="size-4" />
+                        اعضا و جزئیات
+                        <ChevronDown className={cn("size-3.5 transition-transform", openDetails === b.id && "rotate-180")} />
+                      </button>
                       {!isCancelled(b) && (
-                        <>
-                          {(b.status ?? "تاییدشده") === "تاییدشده" && (
-                            <button
-                              onClick={() => setCertFor(b)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-forest/30 bg-forest-tint px-3 h-9 text-sm font-bold text-forest-ink hover:bg-forest hover:text-white hover:border-forest transition-colors"
-                              title="گواهی ثبت‌نام قابل چاپ"
-                            >
-                              <FileBadge className="size-4" />
-                              گواهی
-                            </button>
-                          )}
-                          {canSelfCancel(b.program.startISO) ? (
-                            <button
-                              onClick={() => setCancelTarget(b)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 h-9 text-sm font-medium text-smoke hover:text-bad hover:border-bad/40 hover:bg-bad-tint transition-colors"
-                              title="لغو ثبت‌نام و آزادسازی ظرفیت"
-                            >
-                              <CalendarX2 className="size-4" />
-                              لغو
-                            </button>
-                          ) : (
-                            <a
-                              href="tel:+982188776655"
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-sun/60 bg-sun-tint px-3 h-9 text-sm font-bold text-[#8a5f0a] hover:bg-sun/20 transition-colors"
-                              title={`کمتر از ${toFa(CANCEL_CUTOFF_DAYS)} روز تا آغاز برنامه — لغو فقط تلفنی`}
-                            >
-                              <Phone className="size-4" />
-                              تماس با گروه
-                            </a>
-                          )}
-                        </>
+                        <button
+                          onClick={() => setCancelTarget(b)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 h-9 text-sm font-medium text-smoke hover:text-bad hover:border-bad/40 hover:bg-bad-tint transition-colors"
+                          title="انصراف از برنامه و آزادسازی ظرفیت"
+                        >
+                          <CalendarX2 className="size-4" />
+                          انصراف از برنامه
+                        </button>
                       )}
-                      <a href={`/programs/${b.program.slug}`} className="text-sm font-bold text-forest-ink hover:underline underline-offset-4">
-                        جزئیات ‹
-                      </a>
                     </div>
                   </div>
+                  {openDetails === b.id ? (
+                    <div className="-mt-1 mb-1 rounded-xl border border-line bg-sand/50 px-4 py-3 text-[12px] leading-7 text-smoke">
+                      <p>
+                        <b className="text-forest-ink">ثبت‌نام‌کننده:</b> {b.fullName || "—"}
+                      </p>
+                      <div>
+                        <b className="text-forest-ink">اعضای ثبت‌نام‌شده ({toFa(b.guests)} نفر):</b>
+                        {(() => {
+                          const people = bookingPeople(b);
+                          return people.length > 0 ? (
+                            <ul className="mt-1 space-y-1">
+                              {people.map((name, i) => (
+                                <li key={i} className="flex items-center gap-2">
+                                  <span className="tabular-fa text-forest-ink font-bold">{toFa(i + 1)}.</span>
+                                  <span>{name}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <span> —</span>
+                          );
+                        })()}
+                      </div>
+                      <p className="flex flex-wrap gap-x-4">
+                        <span>
+                          <b className="text-forest-ink">موبایل ثبت‌شده:</b>{" "}
+                          <span dir="ltr" className="tabular-fa">{toFa(b.phone) || "—"}</span>
+                        </span>
+                        <span>
+                          <b className="text-forest-ink">ایمیل ثبت‌شده:</b>{" "}
+                          <span dir="ltr">{b.email || "—"}</span>
+                        </span>
+                      </p>
+                      <p>
+                        <b className="text-forest-ink">وسیله نقلیه:</b> {b.hasVehicle ? "به همراه دارد" : "ندارد"}
+                      </p>
+                      {b.note ? (
+                        <p>
+                          <b className="text-forest-ink">توضیحات:</b> {b.note}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  </Fragment>
                 ) : null
               )}
+              {bookingsPageCount > 1 ? (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={bookingsSafePage === 0}
+                    onClick={() => setPage(bookingsSafePage - 1)}
+                    className="gap-1"
+                  >
+                    <ChevronRight className="size-4" />
+                    قبلی
+                  </Button>
+                  {Array.from({ length: bookingsPageCount }).map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setPage(i)}
+                      aria-label={`صفحهٔ ${toFa(i + 1)}`}
+                      className={`grid size-9 place-items-center rounded-lg text-sm font-bold transition-colors ${
+                        i === bookingsSafePage ? "bg-forest text-white" : "border border-line text-smoke hover:border-forest hover:text-forest-ink"
+                      }`}
+                    >
+                      {toFa(i + 1)}
+                    </button>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={bookingsSafePage >= bookingsPageCount - 1}
+                    onClick={() => setPage(bookingsSafePage + 1)}
+                    className="gap-1"
+                  >
+                    بعدی
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                </div>
+              ) : null}
             </>
           ) : (
             <>
               {(programsData?.items ?? []).map((p) => (
                 <div key={p.id} className="bg-card rounded-xl border border-line p-4 flex flex-wrap items-center gap-4">
                   <div className="flex-1 min-w-[220px]">
-                    <h3 className="font-bold text-[15px]">{p.title}</h3>
+                    <h3 className="font-bold text-[15px]">
+                      <a href={`/programs/${p.slug}`} title="مشاهدهٔ برنامه" className="hover:text-forest hover:underline underline-offset-4 transition-colors">
+                        {p.title}
+                      </a>
+                    </h3>
                     <p className="text-xs text-smoke mt-1 flex flex-wrap gap-x-3">
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays className="size-3.5" />
@@ -492,12 +657,9 @@ export function ProfileView() {
                   )}>
                     {p.status}
                   </span>
-                  <a href={`/programs/${p.slug}`} className="text-sm font-bold text-forest-ink hover:underline underline-offset-4">
-                    جزئیات ‹
-                  </a>
                 </div>
               ))}
-              <p className="text-xs text-smoke">هنوز ثبت‌نامی با این شماره ثبت نشده؛ موارد بالا پیشنهادهای فعال است. با ثبت‌نام در یک برنامه، اینجا نمایش داده می‌شود.</p>
+              <p className="text-xs text-smoke">هنوز با این حساب ثبت‌نامی نشده؛ موارد بالا پیشنهادهای فعال است. با ثبت‌نام در یک برنامه، اینجا نمایش داده می‌شود.</p>
             </>
           )}
         </TabsContent>
@@ -521,46 +683,76 @@ export function ProfileView() {
           <MemberDocs />
         </TabsContent>
 
-        <TabsContent value="settings" className="mt-6">
-          <h2 className="text-lg font-bold text-forest-ink mb-3">تنظیمات حساب</h2>
-          <AccountSettings />
-          <div className="bg-card rounded-xl border border-line divide-y divide-line max-w-xl mt-6">
+        <TabsContent value="notifs" className="mt-6">
+          <h2 className="text-lg font-bold text-forest-ink mb-3">اعلانات</h2>
+          <div className="bg-card rounded-xl border border-line divide-y divide-line">
             <div className="p-4 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-[15px]">اطلاع‌رسانی برنامه‌های جدید</h3>
-                <p className="text-xs text-smoke mt-0.5">دریافت ایمیل هنگام انتشار برنامه‌های تازه</p>
+                <h3 className="font-bold text-[15px]">اطلاع‌رسانی برنامه‌های جدید (پیامک)</h3>
+                <p className="text-xs text-smoke mt-0.5">دریافت پیامک هنگام انتشار برنامه‌های تازه (پیش‌فرض: فعال)</p>
               </div>
-              <Switch checked={notif} onCheckedChange={setNotif} />
+              <Switch
+                checked={notifSms}
+                disabled={savingPref}
+                onCheckedChange={(v) => {
+                  const prev = notifSms;
+                  setNotifSms(v);
+                  void savePref({ notifyNewProgramSms: v }, () => setNotifSms(prev));
+                }}
+              />
+            </div>
+            <div className="p-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-[15px]">اطلاع‌رسانی برنامه‌های جدید (ایمیل)</h3>
+                <p className="text-xs text-smoke mt-0.5">دریافت ایمیل هنگام انتشار برنامه‌های تازه (پیش‌فرض: غیرفعال)</p>
+              </div>
+              <Switch
+                checked={notif}
+                disabled={savingPref}
+                onCheckedChange={(v) => {
+                  const prev = notif;
+                  setNotif(v);
+                  void savePref({ notifyNewProgram: v }, () => setNotif(prev));
+                }}
+              />
             </div>
             <div className="p-4 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-[15px]">پیامک یادآوری</h3>
-                <p className="text-xs text-smoke mt-0.5">یادآوری ۴۸ ساعت پیش از آغاز برنامه‌ها</p>
+                <p className="text-xs text-smoke mt-0.5">یادآوری ۸ ساعت پیش از آغاز برنامه‌هایی که در آن‌ها ثبت‌نام کرده‌اید (پیش‌فرض: فعال)</p>
               </div>
-              <Switch checked={sms} onCheckedChange={setSms} />
+              <Switch
+                checked={sms}
+                disabled={savingPref}
+                onCheckedChange={(v) => {
+                  const prev = sms;
+                  setSms(v);
+                  void savePref({ notifyReminder: v }, () => setSms(prev));
+                }}
+              />
             </div>
           </div>
         </TabsContent>
+
+        <TabsContent value="settings" className="mt-6">
+          <h2 className="text-lg font-bold text-forest-ink mb-3">تنظیمات حساب</h2>
+          <AccountSettings />
+        </TabsContent>
       </Tabs>
 
-      <SummitCertificateDialog open={!!certFor} onOpenChange={(v) => !v && setCertFor(null)} booking={certFor as CertBooking | null} />
-
-      {/* لغو ثبت‌نام — confirmation guard before freeing the seats */}
+      {/* انصراف از برنامه — confirmation guard before freeing the seats */}
       <AlertDialog open={!!cancelTarget} onOpenChange={(v) => !v && setCancelTarget(null)} dir="rtl">
         <AlertDialogContent className="sm:max-w-[420px]">
           <AlertDialogHeader className="text-right">
             <AlertDialogTitle className="text-forest-ink flex items-center gap-2">
               <CalendarX2 className="size-5 text-bad" />
-              لغو ثبت‌نام در «{cancelTarget?.program?.title}»؟
+              انصراف از «{cancelTarget?.program?.title}»؟
             </AlertDialogTitle>
             <AlertDialogDescription className="leading-7">
-              با لغو، {cancelTarget ? toFa(cancelTarget.guests) : ""} نفرِ جایگاه شما برای سایر کوهنوردان آزاد می‌شود
-              و این ثبت‌نام دیگر در فهرست صعودهای شما شمرده نمی‌شود.
-              {cancelTarget && (
-                <span className="block mt-2 text-xs text-smoke">
-                  کد پیگیری: {toFa(cancelTarget.trackingCode)} · {cancelTarget.program?.startDateLabel}
-                </span>
-              )}
+              آیا از انصراف از این برنامه اطمینان دارید؟
+              <span className="block mt-2">
+                لطفا با سرپرست گروه ({toFa(settings.phone)}) تماس حاصل فرمایید و عدم حضور خود را اعلام نمایید.
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:flex-row-reverse sm:justify-start">
@@ -572,7 +764,7 @@ export function ProfileView() {
               disabled={cancelling}
               className="bg-bad text-white hover:bg-bad/90 focus-visible:ring-bad/40"
             >
-              {cancelling ? "در حال لغو…" : "بله، لغو کن"}
+              {cancelling ? "در حال انصراف…" : "بله، انصراف می‌دهم"}
             </AlertDialogAction>
             <AlertDialogCancel disabled={cancelling} className="mt-0 sm:mt-0">
               انصراف
@@ -581,14 +773,6 @@ export function ProfileView() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Print-only certificate copy — lives OUTSIDE the scrollable/transformed
-          dialog so Chrome prints it complete from the top of the page. Hidden
-          on screen, promoted to the only visible element via @media print. */}
-      {certFor && (
-        <div className="cert-print-copy hidden" aria-hidden="true">
-          <CertificateDocument booking={certFor as CertBooking} />
-        </div>
-      )}
     </div>
   );
 }

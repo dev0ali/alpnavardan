@@ -28,6 +28,16 @@ export interface SessionUser {
   label: string;
   /** رنگ پس‌زمینهٔ برچسب (hex؛ خالی = پیش‌فرض) */
   labelColor: string;
+  /** موبایل با کد پیامکی تأیید شده */
+  phoneVerified: boolean;
+  /** ایمیل با کد تأیید شده */
+  emailVerified: boolean;
+  /** اطلاع‌رسانی برنامه‌های جدید (پیش‌فرض غیرفعال) */
+  notifyNewProgram: boolean;
+  /** پیامک اطلاع‌رسانی برنامه‌های جدید (پیش‌فرض فعال) */
+  notifyNewProgramSms: boolean;
+  /** پیامک یادآوری ۸ ساعت پیش از برنامه (پیش‌فرض فعال) */
+  notifyReminder: boolean;
 }
 
 interface AuthState {

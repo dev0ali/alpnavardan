@@ -4,6 +4,8 @@ import { type ComponentType } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
+  Car,
+  Check,
   Images,
   Inbox,
   LayoutDashboard,
@@ -11,6 +13,7 @@ import {
   Mountain,
   Newspaper,
   Ticket,
+  X,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,11 +24,13 @@ import { faDateParts, toFa } from "@/lib/fa";
 interface AdminBooking {
   id: string;
   programSlug: string;
+  programTitle: string;
   fullName: string;
   phone: string;
   guests: number;
   trackingCode: string;
   status: string;
+  hasVehicle: boolean;
   createdAt: string;
 }
 
@@ -134,7 +139,7 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
         </div>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-5">
         {/* Latest bookings */}
         <Card className="overflow-hidden rounded-2xl border-line shadow-card">
           <CardHeader className="pb-2">
@@ -151,22 +156,55 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
                 <Table>
                   <TableHeader>
                     <TableRow className="border-line hover:bg-transparent">
-                      <TableHead className="text-right">کد پیگیری</TableHead>
-                      <TableHead className="text-right">نام</TableHead>
                       <TableHead className="text-right">برنامه</TableHead>
+                      <TableHead className="text-right">نام</TableHead>
                       <TableHead className="text-right">نفرات</TableHead>
                       <TableHead className="text-right">وضعیت</TableHead>
+                      <TableHead className="text-right">تاریخ ثبت</TableHead>
+                      <TableHead className="w-10 px-2 text-center" title="وسیله نقلیه">
+                        <Car className="mx-auto size-4 text-smoke" aria-label="وسیله نقلیه" />
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {data.latestBookings.map((b) => (
                       <TableRow key={b.id} className="border-line">
-                        <TableCell className="whitespace-nowrap font-bold tabular-fa">{toFa(b.trackingCode)}</TableCell>
-                        <TableCell className="whitespace-nowrap">{b.fullName}</TableCell>
-                        <TableCell className="max-w-40 truncate text-xs text-smoke">{b.programSlug}</TableCell>
-                        <TableCell>{toFa(b.guests)}</TableCell>
+                        <TableCell>
+                          <p className="text-[13px] font-bold leading-6 text-forest-ink">
+                            <a
+                              href={`/programs/${b.programSlug}`}
+                              title="مشاهدهٔ برنامه"
+                              className="transition-colors hover:text-forest hover:underline underline-offset-4"
+                            >
+                              {b.programTitle}
+                            </a>
+                          </p>
+                          <p className="text-[11px] leading-5 text-smoke">
+                            <a
+                              href={`/programs/${b.programSlug}`}
+                              title="مشاهدهٔ برنامه"
+                              className="transition-colors hover:text-forest-ink hover:underline underline-offset-4"
+                              dir="auto"
+                            >
+                              /{b.programSlug}
+                            </a>
+                            <span className="tabular-fa"> · کد {toFa(b.trackingCode)}</span>
+                          </p>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-[13px] font-bold text-forest-ink">{b.fullName}</TableCell>
+                        <TableCell className="tabular-fa text-[13px]">{toFa(b.guests)}</TableCell>
                         <TableCell>
                           <StatusBadge status={b.status} />
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-smoke">
+                          {faDateParts(String(b.createdAt).slice(0, 10))?.yearLabel ?? "—"}
+                        </TableCell>
+                        <TableCell className="px-2 text-center">
+                          {b.hasVehicle ? (
+                            <Check className="mx-auto size-4 text-ok" aria-label="وسیله نقلیه به همراه دارد" />
+                          ) : (
+                            <X className="mx-auto size-4 text-bad" aria-label="بدون وسیله نقلیه" />
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

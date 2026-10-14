@@ -83,6 +83,8 @@ export interface Program {
   guide: GuideInfo;
   departureTime?: string;
   trackSlug?: string;
+  /** وضعیت انتشار — خاموش = پیش‌نویس */
+  published?: boolean;
 }
 
 export interface ProgramListResponse {
@@ -137,6 +139,8 @@ export interface Article {
   publishedISO: string;
   views: number;
   tags: string[];
+  /** وضعیت انتشار — خاموش = پیش‌نویس */
+  published?: boolean;
 }
 
 export interface ReportStats {
@@ -175,6 +179,8 @@ export interface Report {
   cityRegion?: string;
   trackSlug?: string;
   likes: number;
+  /** وضعیت انتشار — خاموش = پیش‌نویس */
+  published?: boolean;
 }
 
 export interface CommentItem {

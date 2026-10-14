@@ -3,7 +3,7 @@ import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
 import { getSessionUser, joinFullName } from "@/lib/auth";
 import { isValidPhone, isValidEmail, normalizeDigits } from "@/lib/fa";
-import { isProgramEnded, PROGRAM_CANCELLED } from "@/lib/status";
+import { hasDeparturePassed, isProgramEnded, PROGRAM_CANCELLED } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "برنامه یافت نشد." }, { status: 404 });
   }
   // D6: past-date programs are ended — registration closed server-side too
-  if (isProgramEnded(program)) {
+  if (isProgramEnded(program) || hasDeparturePassed(program.startISO)) {
     return NextResponse.json(
       { error: "مهلت ثبت‌نام این برنامه پایان یافته است." },
       { status: 409 }
@@ -101,6 +101,14 @@ export async function POST(req: NextRequest) {
       { error: "این برنامه لغو شده است و امکان ثبت‌نام وجود ندارد." },
       { status: 409 }
     );
+  }
+  // برنامهٔ منتشرنشده (پیش‌نویس) — ثبت‌نام بسته است
+  if (program.published === false) {
+    return NextResponse.json({ error: "ثبت‌نام این برنامه هنوز باز نشده است." }, { status: 409 });
+  }
+  // وضعیت دستی یا خودکار «تکمیل ظرفیت» — ثبت‌نام بسته است
+  if (program.status === "تکمیل ظرفیت" || program.capacity - program.booked <= 0) {
+    return NextResponse.json({ error: "ظرفیت این برنامه تکمیل است." }, { status: 409 });
   }
   if (program.capacity - program.booked < guests) {
     return NextResponse.json({ error: "ظرفیت باقی‌مانده کافی نیست." }, { status: 409 });
@@ -124,7 +132,13 @@ export async function POST(req: NextRequest) {
   });
   await db.program.update({
     where: { slug: programSlug },
-    data: { booked: { increment: guests } },
+    data: {
+      booked: { increment: guests },
+      // تکمیل خودکار ظرفیت: با پر شدن آخرین جا، وضعیت به «تکمیل ظرفیت» می‌رود
+      ...(program.status === "در حال ثبت‌نام" && program.booked + guests >= program.capacity
+        ? { status: "تکمیل ظرفیت" }
+        : {}),
+    },
   });
 
   return NextResponse.json({

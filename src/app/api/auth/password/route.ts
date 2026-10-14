@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/auth/password — تغییر/تنظیم رمز عبور از پنل کاربری.
- * {current?, next} — اگر حساب رمز دارد، «current» الزامی است.
+ * {next} — فقط رمز تازه؛ نشست معتبر، خودش احراز هویت است.
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionUser(req);
@@ -15,8 +15,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "ابتدا وارد حساب خود شوید." }, { status: 401 });
   }
 
-  const body = (await req.json().catch(() => null)) as { current?: string; next?: string } | null;
-  const current = String(body?.current ?? "");
+  const body = (await req.json().catch(() => null)) as { next?: string } | null;
   const next = String(body?.next ?? "");
 
   if (next.length < MIN_PASSWORD_LEN) {
@@ -29,9 +28,6 @@ export async function POST(req: NextRequest) {
   }
 
   if (member.passwordHash) {
-    if (!current || !verifyPassword(current, member.passwordHash)) {
-      return NextResponse.json({ ok: false, error: "رمز عبور فعلی درست نیست." }, { status: 403 });
-    }
     if (verifyPassword(next, member.passwordHash)) {
       return NextResponse.json({ ok: false, error: "رمز جدید نباید با رمز فعلی یکسان باشد." }, { status: 400 });
     }

@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   const page = Math.max(1, Number(sp.get("page") ?? 1) || 1);
   const pageSize = Math.min(24, Math.max(1, Number(sp.get("pageSize") ?? 6) || 6));
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = { published: true };
   if (q) {
     where.OR = [
       { title: { contains: q } },

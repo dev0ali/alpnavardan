@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Copy,
   FileCode2,
   FileText,
   Image as ImageIcon,
@@ -14,6 +15,7 @@ import {
   Newspaper,
   Pencil,
   Pin,
+  PinOff,
   Plus,
   Search,
   Tag,
@@ -24,9 +26,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,6 +60,7 @@ import {
   DeleteButton,
   EmptyHint,
   Field,
+  MiniIconBtn,
   NumField,
   SelectField,
   SectionCard,
@@ -116,6 +119,8 @@ interface ArticleRow {
   views: number;
   tags: string[];
   kind: string;
+  /** وضعیت انتشار — خاموش = پیش‌نویس */
+  published: boolean;
 }
 
 interface ArticleForm {
@@ -133,6 +138,8 @@ interface ArticleForm {
   publishedISO: string;
   tags: string; // comma separated in the input
   kind: string;
+  /** وضعیت انتشار — پیش‌فرض روشن (منتشرشده) */
+  published: boolean;
 }
 
 /** تاریخ امروز به صورت ISO (پیش‌فرض زمان انتشار مقالهٔ جدید) */
@@ -189,6 +196,7 @@ function emptyForm(kind: string): ArticleForm {
     publishedISO: todayISO(),
     tags: "",
     kind,
+    published: true,
   };
 }
 
@@ -222,6 +230,7 @@ function toForm(a: ArticleRow): ArticleForm {
     publishedISO: a.publishedISO,
     tags: Array.isArray(a.tags) ? a.tags.join(", ") : "",
     kind: a.kind,
+    published: a.published ?? true,
   };
 }
 
@@ -534,6 +543,9 @@ function ArticleEditor({
   const [f, setF] = useState<ArticleForm>(form);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  /** تأییدیهٔ انتشار یک‌بار صادر شده — جلوگیری از حلقهٔ بازشدن مجدد دیالوگ */
+  const publishArmed = useRef(false);
   const authorLock = useAuthorFromSession();
 
   const set = <K extends keyof ArticleForm>(key: K, value: ArticleForm[K]) =>
@@ -544,6 +556,11 @@ function ArticleEditor({
   const save = async () => {
     if (!f.title.trim() || !f.slug.trim()) {
       toast.error("عنوان و اسلاگ مقاله الزامی است.");
+      return;
+    }
+    // انتشار در اولین ایجاد — تأییدیهٔ نهایی پس از اعتبارسنجی، پیش از ذخیره
+    if (f.isNew && f.published && !publishArmed.current) {
+      setConfirmPublish(true);
       return;
     }
     setBusy(true);
@@ -563,6 +580,7 @@ function ArticleEditor({
       publishedLabel: faDateParts(f.publishedISO)?.yearLabel ?? "",
       tags: tagList,
       kind: f.kind,
+      published: f.published,
     };
     const res = await adminApi("/api/admin/articles", { method: f.isNew ? "POST" : "PUT", body: payload });
     setBusy(false);
@@ -724,6 +742,13 @@ function ArticleEditor({
               </div>
               <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
               <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
+                <div>
+                  <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
+                  <p className="text-[11px] leading-4 text-smoke">خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود و امکان پین‌شدن ندارد.</p>
+                </div>
+                <Switch checked={f.published} onCheckedChange={(v) => set("published", v)} aria-label="وضعیت انتشار" />
+              </div>
             </div>
           </SectionCard>
         );
@@ -763,6 +788,28 @@ function ArticleEditor({
         }}
         title="انتخاب کاور محتوا"
       />
+
+      <AlertDialog open={confirmPublish} onOpenChange={setConfirmPublish}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-forest-ink">انتشار محتوا؟</AlertDialogTitle>
+            <AlertDialogDescription>آیا از انتشار این محتوا اطمینان دارید؟</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                publishArmed.current = true;
+                setConfirmPublish(false);
+                void save();
+              }}
+            >
+              بله، منتشر کن
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -925,7 +972,7 @@ function PagesSection() {
 
 /* ── List section ── */
 
-const PAGE_SIZES = [10, 15, 20] as const;
+const PAGE_SIZE = 15;
 
 export function ArticlesSection() {
   const [section, setSection] = useState<"articles" | "pages">("articles");
@@ -933,7 +980,6 @@ export function ArticlesSection() {
   const [form, setForm] = useState<ArticleForm>(() => emptyForm("مقاله"));
   const [catMgrOpen, setCatMgrOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [pageSize, setPageSize] = useState<number>(15);
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
 
@@ -963,6 +1009,19 @@ export function ArticlesSection() {
     setEditorOpen(true);
   };
 
+  /** کلون — رونوشت با عنوان «(کپی)»، بدون انتشار و بدون اسلاگ (پس از باز کردن و ذخیره ساخته می‌شود) */
+  const openClone = (a: ArticleRow) => {
+    const base = toForm(a);
+    setForm({
+      ...base,
+      slug: "",
+      isNew: true,
+      title: `${a.title} (کپی)`,
+      published: false,
+    });
+    setEditorOpen(true);
+  };
+
   const remove = async (a: ArticleRow) => {
     const res = await adminApi(`/api/admin/articles?id=${encodeURIComponent(a.slug)}`, { method: "DELETE" });
     if (!res) return;
@@ -971,10 +1030,23 @@ export function ArticlesSection() {
   };
 
   /** مقالهٔ پین‌شده — فقط یک مقاله می‌تواند پین باشد؛ انتخاب در Settings ذخیره می‌شود */
-  const setHeader = async (slug: string) => {
-    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { articleHeader: slug } });
+  const setHeader = async (a: ArticleRow) => {
+    // مقالهٔ منتشرنشده امکان پین‌شدن ندارد
+    if (a.published === false) {
+      toast.error("مقالهٔ منتشرنشده را نمی‌توان پین کرد — ابتدا آن را منتشر کنید.");
+      return;
+    }
+    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { articleHeader: a.slug } });
     if (!res) return;
     toast.success("وضعیت پین مقاله به‌روزرسانی شد.");
+    void qc.invalidateQueries({ queryKey: ["admin-settings"] });
+  };
+
+  /** برداشتن پین مقاله */
+  const clearHeader = async () => {
+    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { articleHeader: "" } });
+    if (!res) return;
+    toast.success("پین مقاله برداشته شد.");
     void qc.invalidateQueries({ queryKey: ["admin-settings"] });
   };
 
@@ -989,9 +1061,9 @@ export function ArticlesSection() {
       ),
     [items, needle]
   );
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const pageRows = filtered.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  const pageRows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   if (isPending || !items) return <AdminLoading />;
 
@@ -1048,26 +1120,6 @@ export function ArticlesSection() {
                   className="h-9 w-52 pr-9 text-xs"
                 />
               </div>
-              {/* تعداد در صفحه */}
-              <Select
-                value={String(pageSize)}
-                onValueChange={(v) => {
-                  setPageSize(Number(v));
-                  setPage(0);
-                }}
-                dir="rtl"
-              >
-                <SelectTrigger size="sm" aria-label="تعداد در هر صفحه" className="h-9 w-36 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PAGE_SIZES.map((n) => (
-                    <SelectItem key={n} value={String(n)} className="text-xs">
-                      {toFa(n)} مقاله در صفحه
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setCatMgrOpen(true)}>
                 <Tags className="size-4" />
                 دسته‌بندی‌ها
@@ -1090,30 +1142,33 @@ export function ArticlesSection() {
               <Table>
                 <TableHeader>
                   <TableRow className="border-line bg-sand/50 hover:bg-transparent">
-                    <TableHead className="text-right">پین کردن</TableHead>
+                    <TableHead className="w-10 px-2 text-center" title="پین کردن">
+                      <Pin className="mx-auto size-4 text-smoke" aria-label="پین کردن" />
+                    </TableHead>
                     <TableHead className="text-right">عنوان</TableHead>
                     <TableHead className="text-right">دسته</TableHead>
                     <TableHead className="text-right">بازدید</TableHead>
                     <TableHead className="text-right">انتشار</TableHead>
-                    <TableHead className="text-right">عملیات</TableHead>
+                    <TableHead className="text-center">عملیات</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {pageRows.map((a) => (
                     <TableRow key={a.slug} className="border-line">
-                      <TableCell>
+                      <TableCell className="px-2 text-center">
                         <input
                           type="radio"
                           name="article-header"
                           checked={headerSlug === a.slug}
-                          onChange={() => void setHeader(a.slug)}
-                          title="پین کردن این مقاله"
+                          disabled={a.published === false}
+                          onChange={() => void setHeader(a)}
+                          title={a.published === false ? "مقالهٔ منتشرنشده امکان پین‌شدن ندارد" : "پین کردن این مقاله"}
                           aria-label={`پین کردن «${a.title}»`}
-                          className="size-4 cursor-pointer accent-forest"
+                          className="size-4 cursor-pointer accent-forest disabled:cursor-not-allowed disabled:opacity-40"
                         />
                       </TableCell>
                       <TableCell>
-                        <p className="font-bold text-forest-ink">
+                        <p className="text-[13px] font-bold leading-6 text-forest-ink">
                           {a.title}
                           {headerSlug === a.slug ? (
                             <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
@@ -1121,18 +1176,24 @@ export function ArticlesSection() {
                               پین شده
                             </span>
                           ) : null}
+                          {a.published === false ? (
+                            <span className="mr-2 inline-flex items-center rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
+                              پیش‌نویس
+                            </span>
+                          ) : null}
                         </p>
                         <p className="text-[11px] text-smoke">/{a.slug}</p>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-xs">{a.category}</TableCell>
-                      <TableCell className="tabular-fa">{toFa(a.views)}</TableCell>
+                      <TableCell className="tabular-fa text-[11px] text-smoke">{toFa(a.views)}</TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-smoke">{a.publishedLabel || toFa(a.publishedISO)}</TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEdit(a)}>
-                            <Pencil className="size-3.5" />
-                            ویرایش
-                          </Button>
+                        <div className="flex items-center justify-center gap-0.5">
+                          <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => openEdit(a)} />
+                          <MiniIconBtn icon={Copy} title="کلون (کپی) محتوا" onClick={() => openClone(a)} />
+                          {headerSlug === a.slug ? (
+                            <MiniIconBtn icon={PinOff} tone="danger" title="حذف پین" onClick={() => void clearHeader()} />
+                          ) : null}
                           <DeleteButton onConfirm={() => void remove(a)} message={`«${a.title}» برای همیشه حذف می‌شود. مطمئنید؟`} />
                         </div>
                       </TableCell>

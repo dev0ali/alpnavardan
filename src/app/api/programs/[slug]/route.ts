@@ -26,11 +26,11 @@ export async function GET(
 ) {
   const { slug } = await params;
   const program = await db.program.findUnique({ where: { slug } });
-  if (!program) {
+  if (!program || program.published === false) {
     return NextResponse.json({ error: "برنامه یافت نشد" }, { status: 404 });
   }
   const similarRows = await db.program.findMany({
-    where: { slug: { not: slug }, OR: [{ province: program.province }, { difficulty: program.difficulty }] },
+    where: { slug: { not: slug }, published: true, OR: [{ province: program.province }, { difficulty: program.difficulty }] },
     take: 2,
     orderBy: { createdAt: "desc" },
   });

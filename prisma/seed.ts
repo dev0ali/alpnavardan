@@ -1,7 +1,10 @@
 /**
  * Seed — همراه کوه
  * All Persian copy per hamrah-kooh-figma-spec.md (STEP 2 + audit addendum).
- * Run: bun prisma/seed.ts
+ *
+ * ⚠️ این اسکریپت اول کل دیتابیس را پاک می‌کند (deleteMany)! قفل ایمنی: بدون
+ * متغیر ALLOW_DB_WIPE=1 اجرا نمی‌شود تا اجرای تصادفی، دادهٔ واقعی را نابود نکند.
+ * Run: ALLOW_DB_WIPE=1 bun prisma/seed.ts  (PowerShell: $env:ALLOW_DB_WIPE=1; bun prisma/seed.ts)
  */
 import { PrismaClient } from "@prisma/client";
 
@@ -56,6 +59,27 @@ const IMG = {
 };
 
 async function main() {
+  // ⛔ قفل ایمنی: اجرای تصادفی seed نباید دادهٔ واقعی را نابود کند.
+  // برای wipe عمدی: ALLOW_DB_WIPE=1
+  if (process.env.ALLOW_DB_WIPE !== "1") {
+    let members = "?";
+    let bookings = "?";
+    let programs = "?";
+    try {
+      [members, bookings, programs] = (await Promise.all([
+        db.member.count(),
+        db.booking.count(),
+        db.program.count(),
+      ])).map(String);
+    } catch {
+      /* DB unreachable — still refuse */
+    }
+    console.error(
+      `⛔ seed.ts متوقف شد: این اسکریپت اول کل دیتابیس را پاک می‌کند (الان: ${members} کاربر، ${bookings} ثبت‌نام، ${programs} برنامه).`
+    );
+    console.error(`برای اجرای عمدی و آگاهانه: ALLOW_DB_WIPE=1 bun prisma/seed.ts`);
+    process.exit(1);
+  }
   // wipe
   await db.comment.deleteMany();
   await db.booking.deleteMany();

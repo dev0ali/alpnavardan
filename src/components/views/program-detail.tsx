@@ -8,7 +8,7 @@ import {
   CalendarDays, Clock3, Mountain, MapPin, Users, Check, Minus, X, Star, History,
   Share2, Send, MessageCircle, Link2, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
   Loader2, CircleCheck, BadgeCheck, Printer, PackageCheck,
-  Sunrise, Sunset, TriangleAlert, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Snowflake, Undo2,
+  Sunrise, Sunset, TriangleAlert, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Snowflake, Undo2, BellRing, Tag,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Progress } from "@/components/ui/progress";
@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Breadcrumb, DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
 import { AppLink as Link } from "@/components/site/app-link";
 import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
@@ -36,7 +37,7 @@ import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
 import { Countdown } from "@/components/site/countdown";
 import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
-import { canRegister, isProgramEnded } from "@/lib/status";
+import { canRegister, hasDeparturePassed, isProgramEnded } from "@/lib/status";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useSettings } from "@/lib/use-settings";
@@ -313,8 +314,8 @@ function DetailHero({ program: p }: { program: Program }) {
             مدت: {toFa(p.durationDays)} روز
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
-            <Mountain className="size-3.5 text-[#1e3a63]" />
-            ارتفاع: {faNumber(p.maxAlt)} متر
+            <Tag className="size-3.5 text-[#1e3a63]" />
+            دسته‌بندی: {p.category}
           </span>
         </div>
         <h1 className="font-display text-white text-[30px] md:text-[44px] leading-snug">{p.title}</h1>
@@ -323,16 +324,23 @@ function DetailHero({ program: p }: { program: Program }) {
             <MapPin className="size-4 text-sun" />
             {[p.province, p.cityRegion || p.peakName].filter(Boolean).join(" · ")}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <CalendarDays className="size-4 text-sun" />
-            {p.startDateLabel} تا {p.endDateLabel}
-          </span>
+          {p.status === "به‌زودی" || p.status === "لغو شده" || p.status === "پایان یافته" ? (
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="size-4 text-sun" />
+              {p.status === "به‌زودی" ? "زمان برگزاری به‌زودی اعلام می‌شود" : p.status === "لغو شده" ? "این برنامه لغو شده است" : "این برنامه پایان یافته است"}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="size-4 text-sun" />
+              {p.startDateLabel} تا {p.endDateLabel}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <Users className="size-4 text-sun" />
             ظرفیت {toFa(p.capacity)} نفر
           </span>
         </p>
-        {!faDateParts(p.startISO)?.past && (
+        {!faDateParts(p.startISO)?.past && p.status !== "به‌زودی" && p.status !== "لغو شده" && p.status !== "پایان یافته" && p.startISO && (
           <div className="mt-4">
             <Countdown
               iso={p.startISO}
@@ -346,12 +354,95 @@ function DetailHero({ program: p }: { program: Program }) {
   );
 }
 
+/* ── درخواست اطلاع از شروع ثبت‌نام (فقط وضعیت «به‌زودی») ── */
+function NotifyWhenOpen({ program: p, compact = false }: { program: Program; compact?: boolean }) {
+  const sessionUser = useAuth((s) => s.user);
+  const { openLogin } = useUi();
+  const [subscribed, setSubscribed] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // وضعیت فعلی درخواست کاربر برای این برنامه
+  useEffect(() => {
+    if (!sessionUser) {
+      setSubscribed(false);
+      return;
+    }
+    let alive = true;
+    fetch(`/api/program-notify?slug=${encodeURIComponent(p.slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d?.ok) setSubscribed(Boolean(d.subscribed));
+      })
+      .catch(() => {
+        /* آفلاین — مقدار پیش‌فرض */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sessionUser?.id, p.slug]);
+
+  const toggle = async (next: boolean) => {
+    if (!sessionUser) {
+      openLogin("login");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/program-notify", {
+        method: next ? "POST" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ programSlug: p.slug }),
+      });
+      if (res.status === 401) {
+        openLogin("login");
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (data?.ok) {
+        setSubscribed(next);
+        toast.success(next ? "ثبت شد؛ به‌محض شروع ثبت‌نام به شما اطلاع می‌دهیم." : "درخواست اطلاع‌رسانی لغو شد.");
+      } else {
+        toast.error(data?.error ?? "ثبت درخواست انجام نشد.");
+      }
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div id="notify-when-open" className={cn("rounded-xl border border-sun/40 bg-sun-tint/60", compact ? "p-3" : "mt-5 p-3.5")}>
+      <p className="text-[13px] font-bold text-ink leading-6 flex items-start gap-2">
+        <BellRing className="size-4 text-sun-deep mt-0.5 shrink-0" aria-hidden="true" />
+        ثبت‌نام این برنامه هنوز شروع نشده است؛ به‌محض شروع ثبت‌نام به شما اطلاع داده خواهد شد.
+      </p>
+      <label className="mt-3 flex items-center gap-2.5 cursor-pointer select-none">
+        <Checkbox
+          checked={subscribed}
+          disabled={loading}
+          onCheckedChange={(v) => void toggle(v === true)}
+          aria-label="می‌خواهم از شروع ثبت‌نام مطلع شوم"
+        />
+        <span className="text-[13px] font-medium text-ink/90">می‌خواهم از شروع ثبت‌نام مطلع شوم</span>
+      </label>
+    </div>
+  );
+}
+
 /* Sticky info bar (audit: 5 zones, collapses on mobile to price + CTA) */
 function StickyInfoBar({ program: p }: { program: Program }) {
   const [open, setOpen] = useState(false);
   const { user, openLogin } = useUi();
   const remaining = p.capacity - p.booked;
-  const ended = isProgramEnded(p);
+  const ended = isProgramEnded(p) || hasDeparturePassed(p.startISO);
+  const running = !isProgramEnded(p) && p.status === "در حال اجرا";
+  const upcoming = p.status === "به‌زودی";
+  const isCancelledBar = p.status === "لغو شده";
+  const isFinishedBar = p.status === "پایان یافته";
+  const noScheduleBar = upcoming || isCancelledBar || isFinishedBar;
+  const isFullBar = remaining <= 0 || p.status === "تکمیل ظرفیت";
+  const hidePriceBar = p.status === "لغو شده" || p.status === "به‌زودی";
   const tryOpen = () => {
     if (!user) {
       openLogin("login");
@@ -364,11 +455,15 @@ function StickyInfoBar({ program: p }: { program: Program }) {
       <div className="sticky top-16 lg:top-20 z-40 bg-background/95 backdrop-blur border-b border-line shadow-card print:hidden">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6 h-16 flex items-center gap-4 justify-between">
           <div className="hidden md:flex items-center gap-6 text-sm">
-            <span className="inline-flex items-center gap-2">
-              <CalendarDays className="size-4 text-forest-ink" />
-              <b>{p.startDateLabel}</b>
-            </span>
-            <span className="w-px h-6 bg-line" />
+            {!noScheduleBar && (
+              <>
+                <span className="inline-flex items-center gap-2">
+                  <CalendarDays className="size-4 text-forest-ink" />
+                  <b>{p.startDateLabel}</b>
+                </span>
+                <span className="w-px h-6 bg-line" />
+              </>
+            )}
             <span className="inline-flex items-center gap-2">
               <Clock3 className="size-4 text-forest-ink" />
               {toFa(p.durationDays)} روز / {toFa(p.nights)} شب
@@ -379,20 +474,45 @@ function StickyInfoBar({ program: p }: { program: Program }) {
               <DifficultyBadge difficulty={p.difficulty} />
             </span>
             <span className="w-px h-6 bg-line" />
-            <span className="text-forest-ink font-extrabold">{faPrice(p.priceMember)}</span>
-            <span className="w-px h-6 bg-line" />
-            <span className={cn("text-[13px] font-bold", remaining > 3 ? "text-ok" : "text-bad")}>
-              {remaining > 0 ? `${toFa(remaining)} جای باقی‌مانده` : "تکمیل ظرفیت"}
-            </span>
+            <span className="text-forest-ink font-extrabold">{hidePriceBar ? "—" : faPrice(p.priceMember)}</span>
+            {!noScheduleBar && !isFullBar && (
+              <>
+                <span className="w-px h-6 bg-line" />
+                <span className={cn("text-[13px] font-bold", remaining > 3 ? "text-ok" : "text-bad")}>
+                  {remaining > 0 ? `${toFa(remaining)} جای باقی‌مانده` : "تکمیل ظرفیت"}
+                </span>
+              </>
+            )}
           </div>
-          <span className="md:hidden font-extrabold text-forest-ink text-lg">{faPrice(p.priceMember)}</span>
-          {ended ? (
+          <span className="md:hidden font-extrabold text-forest-ink text-lg">{hidePriceBar ? "—" : faPrice(p.priceMember)}</span>
+          {upcoming ? (
+            <Button
+              variant="amber"
+              className="shrink-0 gap-1.5"
+              onClick={() => document.getElementById("notify-when-open")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            >
+              <BellRing className="size-4" />
+              اطلاع از شروع ثبت‌نام
+            </Button>
+          ) : isCancelledBar ? (
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-bad-tint text-bad font-bold h-10 px-4 text-sm border border-bad/30">
+              لغو شده
+            </span>
+          ) : isFinishedBar ? (
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink/8 text-smoke font-bold h-10 px-4 text-sm border border-line">
               پایان یافته
             </span>
+          ) : isFullBar ? (
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-bad-tint text-bad font-bold h-10 px-4 text-sm border border-bad/30">
+              تکمیل ظرفیت
+            </span>
+          ) : ended ? (
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink/8 text-smoke font-bold h-10 px-4 text-sm border border-line">
+              {running ? "در حال اجرا" : "پایان یافته"}
+            </span>
           ) : (
-            <Button variant="amber" className="shrink-0" onClick={tryOpen} disabled={remaining <= 0}>
-              {remaining > 0 ? "ثبت‌نام در برنامه" : "تکمیل ظرفیت"}
+            <Button variant="amber" className="shrink-0" onClick={tryOpen} disabled={isFullBar}>
+              {isFullBar ? "تکمیل ظرفیت" : "ثبت‌نام در برنامه"}
             </Button>
           )}
         </div>
@@ -405,8 +525,8 @@ function StickyInfoBar({ program: p }: { program: Program }) {
 /**
  * مسیر GPS و پروفایل ارتفاع برنامه — the ONLY GPS section of the page.
  * Renders the real GPX/KML Track uploaded from the admin panel via TrackView
- * (map + elevation profile computed from the SAME track). 404/unpublished →
- * silent skip; the Main column shows the dashed placeholder instead.
+ * (map + elevation profile computed from the SAME track). 404/unpublished or
+ * missing track → renders nothing (no placeholder).
  */
 function RealTrackSection({ trackSlug }: { trackSlug: string }) {
   const { data, isError } = useQuery({
@@ -582,18 +702,8 @@ function Main({ program: p }: { program: Program }) {
         <GearChecklist groups={p.gear} />
       </section>
 
-      {/* مسیر GPS و پروفایل ارتفاع — تنها Track واقعی بارگذاری‌شده (GPX/KML)؛ بدون محتوای ساختگی */}
-      {p.trackSlug ? (
-        <RealTrackSection trackSlug={p.trackSlug} />
-      ) : (
-        <section aria-labelledby="route">
-          <h2 id="route" className="text-2xl text-forest-ink mb-4">مسیر GPS و پروفایل ارتفاع برنامه</h2>
-          <div className="rounded-2xl border-2 border-dashed border-line bg-card/50 p-8 text-center">
-            <MapPin className="size-7 text-smoke/70 mx-auto" aria-hidden="true" />
-            <p className="text-smoke text-sm leading-7 mt-2.5">مسیر GPS برای این برنامه هنوز بارگذاری نشده است</p>
-          </div>
-        </section>
-      )}
+      {/* مسیر GPS و پروفایل ارتفاع — فقط وقتی ترک مسیر اضافه شده باشد؛ در غیر این صورت هیچ‌چیز (حتی جای خالی) نمایش داده نمی‌شود */}
+      {p.trackSlug ? <RealTrackSection trackSlug={p.trackSlug} /> : null}
 
       {/* سرپرست و مسئولین — از لیست اعضای گروه؛ بخش فقط وقتی سرپرست/مسئولی ثبت شده رندر می‌شود */}
       {(p.guide.name.trim() || (p.guide.crew?.length ?? 0) > 0) && (
@@ -705,7 +815,14 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
   const { user, openLogin } = useUi();
   const filled = p.capacity > 0 ? Math.round((p.booked / p.capacity) * 100) : 0;
   const remaining = p.capacity - p.booked;
-  const ended = isProgramEnded(p);
+  const ended = isProgramEnded(p) || hasDeparturePassed(p.startISO);
+  const running = !isProgramEnded(p) && p.status === "در حال اجرا";
+  const upcoming = p.status === "به‌زودی";
+  const isCancelled = p.status === "لغو شده";
+  const isFinished = p.status === "پایان یافته";
+  const noSchedule = upcoming || isCancelled || isFinished;
+  const isFull = !noSchedule && (remaining <= 0 || p.status === "تکمیل ظرفیت");
+  const hidePrice = p.status === "لغو شده" || p.status === "به‌زودی";
 
   const pageUrl = typeof window !== "undefined" ? window.location.href : "";
   const shareText = `${p.title} | گروه کوهنوردی آلپ نوردان تهران`;
@@ -751,59 +868,79 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
         <div className="mt-3.5 space-y-2.5 text-[15px]">
           <div className="flex items-center justify-between">
             <span className="text-smoke">اعضای گروه</span>
-            <span className="font-extrabold text-forest-ink">{faPrice(p.priceMember)}</span>
+            <span className="font-extrabold text-forest-ink">{hidePrice ? "—" : faPrice(p.priceMember)}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-smoke">مهمان</span>
-            <span className="font-medium text-ink/80">{faPrice(p.priceGuest)}</span>
+            <span className="font-medium text-ink/80">{hidePrice ? "—" : faPrice(p.priceGuest)}</span>
           </div>
         </div>
 
-        <div className="mt-4">
-          <div className="flex items-center justify-between text-[13px] mb-2">
-            <span className="text-smoke">ظرفیت: {toFa(p.booked)} از {toFa(p.capacity)} تکمیل شده</span>
-            <span className={cn("font-bold", remaining <= 3 ? "text-bad" : "text-forest-ink")}>
-              {remaining > 0 ? `${toFa(remaining)} جای مانده` : "تکمیل"}
-            </span>
+        {!noSchedule && !isFull && (
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-[13px] mb-2">
+              <span className="text-smoke">ظرفیت: {toFa(p.booked)} از {toFa(p.capacity)} تکمیل شده</span>
+              <span className={cn("font-bold", remaining <= 3 ? "text-bad" : "text-forest-ink")}>
+                {remaining > 0 ? `${toFa(remaining)} جای مانده` : "تکمیل"}
+              </span>
+            </div>
+            <Progress value={filled} className="h-2 bg-sand [&>div]:bg-sun" aria-label={`ظرفیت تکمیل‌شده ${toFa(filled)} درصد`} />
           </div>
-          <Progress value={filled} className="h-2 bg-sand [&>div]:bg-sun" aria-label={`ظرفیت تکمیل‌شده ${toFa(filled)} درصد`} />
-        </div>
+        )}
 
-        {ended ? (
+        {upcoming ? (
+          <NotifyWhenOpen program={p} />
+        ) : isCancelled ? (
+          <div className="mt-5 rounded-xl bg-bad-tint border border-bad/30 p-3.5 text-center text-sm font-bold text-bad">
+            این برنامه لغو شده است و ثبت‌نام آن انجام نمی‌شود.
+          </div>
+        ) : isFinished ? (
           <div className="mt-5 rounded-xl bg-ink/5 border border-line p-3.5 text-center text-sm font-bold text-smoke">
-            تاریخ این برنامه گذشته و ثبت‌نام آن بسته شده است.
+            این برنامه پایان یافته است.
+          </div>
+        ) : isFull ? (
+          <div className="mt-5 rounded-xl bg-bad-tint border border-bad/30 p-3.5 text-center text-sm font-bold text-bad">
+            ظرفیت این برنامه تکمیل است.
+          </div>
+        ) : ended ? (
+          <div className="mt-5 rounded-xl bg-ink/5 border border-line p-3.5 text-center text-sm font-bold text-smoke">
+            {running ? "این برنامه در حال اجراست و ثبت‌نام آن بسته شده است." : "تاریخ این برنامه گذشته و ثبت‌نام آن بسته شده است."}
           </div>
         ) : (
-          <Button variant="amber" className="w-full h-12 mt-5 text-base" onClick={() => { if (!user) { openLogin("login"); return; } setOpen(true); }} disabled={remaining <= 0}>
-            {remaining > 0 ? "ثبت‌نام در برنامه" : "تکمیل ظرفیت"}
+          <Button variant="amber" className="w-full h-12 mt-5 text-base" onClick={() => { if (!user) { openLogin("login"); return; } setOpen(true); }}>
+            ثبت‌نام در برنامه
           </Button>
         )}
-        <p className="text-xs text-smoke text-center mt-3 flex items-center justify-center gap-1.5">
-          <Clock3 className="size-3.5" />
-          مهلت ثبت‌نام: {p.regDeadlineLabel}
-        </p>
+        {!noSchedule && (
+          <p className="text-xs text-smoke text-center mt-3 flex items-center justify-center gap-1.5">
+            <Clock3 className="size-3.5" />
+            مهلت ثبت‌نام: {p.regDeadlineLabel}
+          </p>
+        )}
 
-        {/* 8-d — تاریخ اعزام + بازگشت (وقتی endISO ثبت شده باشد) در کارت رزرو */}
-        <div className="mt-3 space-y-2">
-          <div className="rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
-            <span className="text-smoke inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3.5 text-forest-ink" />
-              اعزام
-            </span>
-            <b className="text-forest-ink">{faWeekdayDate(p.startISO.slice(0, 10))}</b>
-          </div>
-          {p.endISO && faWeekdayDate(p.endISO) && (
+        {/* 8-d — تاریخ اعزام + بازگشت (فقط وضعیت‌های زمان‌دار) */}
+        {!noSchedule && (
+          <div className="mt-3 space-y-2">
             <div className="rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
               <span className="text-smoke inline-flex items-center gap-1.5">
-                <Undo2 className="size-3.5 text-forest-ink" />
-                بازگشت
+                <CalendarDays className="size-3.5 text-forest-ink" />
+                اعزام
               </span>
-              <b className="text-forest-ink">{faWeekdayDate(p.endISO)}</b>
+              <b className="text-forest-ink">{faWeekdayDate(p.startISO.slice(0, 10))}</b>
             </div>
-          )}
-        </div>
+            {p.endISO && faWeekdayDate(p.endISO) && (
+              <div className="rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
+                <span className="text-smoke inline-flex items-center gap-1.5">
+                  <Undo2 className="size-3.5 text-forest-ink" />
+                  بازگشت
+                </span>
+                <b className="text-forest-ink">{faWeekdayDate(p.endISO)}</b>
+              </div>
+            )}
+          </div>
+        )}
 
-        {p.departureTime && (
+        {!noSchedule && p.departureTime && (
           <div className="mt-3 rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
             <span className="text-smoke inline-flex items-center gap-1.5">
               <Clock3 className="size-3.5 text-forest-ink" />
@@ -936,7 +1073,8 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const remaining = p.capacity - p.booked;
-  const ended = isProgramEnded(p);
+  const ended = isProgramEnded(p) || hasDeparturePassed(p.startISO);
+  const isFullModal = remaining <= 0 || p.status === "تکمیل ظرفیت";
   const guests = 1 + companions.length;
   /** سقف ثبت‌نام در دیالوگ: ۸ نفر یا ظرفیت باقی‌مانده — هر کدام کمتر */
   const maxPeople = Math.max(1, Math.min(8, remaining));
@@ -979,6 +1117,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
   /** اعتبارسنجی فرم — پیام فارسی اولین خطا. */
   const validate = (): string | null => {
     if (ended) return "ثبت‌نام این برنامه پایان یافته است.";
+    if (isFullModal) return "ظرفیت این برنامه تکمیل است.";
     if (firstName.trim().length < 2 || lastName.trim().length < 2) {
       return "نام و نام خانوادگی ثبت‌نام‌کننده الزامی است.";
     }

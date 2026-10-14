@@ -6,7 +6,10 @@ import type { ManagedCategory } from "@/lib/category-registry";
 
 export const dynamic = "force-dynamic";
 
-const hydrate = (a: Record<string, string>) => ({ ...a, tags: JSON.parse(a.tags) });
+const hydrate = (a: Record<string, unknown>): Record<string, unknown> & { tags: unknown } => ({
+  ...a,
+  tags: JSON.parse(String(a.tags)),
+});
 
 /** GET /api/articles — list with tab filter + popular sidebar + header article + category tabs. */
 export async function GET(req: NextRequest) {
@@ -14,7 +17,7 @@ export async function GET(req: NextRequest) {
   const tab = sp.get("tab") ?? "همه";
   const limit = sp.get("limit");
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = { published: true };
   if (tab !== "همه") {
     where.OR = [{ category: tab }, { level: tab }];
   }
@@ -28,9 +31,9 @@ export async function GET(req: NextRequest) {
       orderBy: [{ publishedISO: "desc" }],
       ...(limit ? { take: Number(limit) } : {}),
     }),
-    db.article.findMany({ orderBy: { views: "desc" }, take: 5 }),
+    db.article.findMany({ where: { published: true }, orderBy: { views: "desc" }, take: 5 }),
     readArticleRegistry(),
-    db.article.findMany({ distinct: ["category"], select: { category: true } }),
+    db.article.findMany({ where: { published: true }, distinct: ["category"], select: { category: true } }),
   ]);
 
   const items = rows.map(hydrate);

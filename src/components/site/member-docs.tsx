@@ -126,7 +126,7 @@ export function MemberDocs() {
   }
 
   return (
-    <div className="space-y-3 max-w-2xl">
+    <div className="space-y-3">
       {docs.map((d) => {
         const cur = pending[d.id];
         return (

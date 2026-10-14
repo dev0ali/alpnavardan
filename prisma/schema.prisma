@@ -42,7 +42,10 @@ model Program {
   excludes         String
   guide            String
   departureTime    String   @default("")
+  returnTime       String   @default("")
   trackSlug        String   @default("")
+  /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
+  published        Boolean  @default(true)
   createdAt        DateTime @default(now())
 }
 
@@ -95,6 +98,8 @@ model Article {
   views          Int
   tags           String
   kind           String   @default("مقاله")
+  /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
+  published      Boolean  @default(true)
 }
 
 model Report {
@@ -119,6 +124,8 @@ model Report {
   cityRegion    String   @default("")
   likes         Int
   trackSlug     String   @default("")
+  /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
+  published     Boolean  @default(true)
 }
 
 model Comment {
@@ -180,7 +187,23 @@ model Booking {
   createdAt    DateTime  @default(now())
   /** ادمین بخش ثبت‌نام‌ها را بعد از این ثبت‌نام باز کرده (نشان قرمز سایدبار) */
   seenByAdmin  Boolean   @default(false)
+  /** یادآوری ۸ ساعته ارسال شده (جلوگیری از تکرار در اجراهای بعدی کرون) */
+  reminderSentAt DateTime?
 
+  @@index([memberId])
+}
+
+/** درخواست اطلاع‌رسانی شروع ثبت‌نام — کاربر در حالت «به‌زودی» انتخاب می‌کند */
+model ProgramNotifyRequest {
+  id          String    @id @default(cuid())
+  programSlug String
+  memberId    String
+  createdAt   DateTime  @default(now())
+  /** زمان ارسال اطلاع‌رسانی — null یعنی هنوز ارسال نشده (ضد تکرار) */
+  notifiedAt  DateTime?
+
+  @@unique([programSlug, memberId])
+  @@index([programSlug])
   @@index([memberId])
 }
 
@@ -197,6 +220,23 @@ model OtpChallenge {
   createdAt     DateTime  @default(now())
 
   @@index([identifierKey, createdAt])
+}
+
+/** چالش تأیید موبایل/ایمیل در تنظیمات حساب — کد ۶ رقمی با عمر ۱۰ دقیقه. */
+model VerifyChallenge {
+  id            String    @id @default(cuid())
+  /** "phone" | "email" */
+  kind          String
+  /** موبایل نرمال‌شده یا ایمیل lowercase */
+  targetKey     String
+  /** HMAC-SHA256(code, AUTH_SECRET) — بازگشت‌پذیر نیست */
+  codeHash      String
+  attempts      Int       @default(0)
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([kind, targetKey, createdAt])
 }
 
 /** چالش بازیابی رمز عبور — کد ۸ رقمی ایمیلی با عمر ۱۵ دقیقه؛ فقط هش HMAC ذخیره می‌شود. */
@@ -248,6 +288,16 @@ model Member {
   labelColor   String   @default("")
   /** مدارک کاربر — [{id,name,url,ext,dateLabel}] */
   docsJson     String   @default("[]")
+  /** موبایل با کد پیامکی تأیید شده (قفل پس از تأیید) */
+  phoneVerified Boolean @default(false)
+  /** ایمیل با کد تأیید شده */
+  emailVerified Boolean @default(false)
+  /** اطلاع‌رسانی برنامه‌های جدید — پیش‌فرض غیرفعال */
+  notifyNewProgram Boolean @default(false)
+  /** پیامک اطلاع‌رسانی برنامه‌های جدید — پیش‌فرض فعال */
+  notifyNewProgramSms Boolean @default(true)
+  /** پیامک یادآوری ۸ ساعت پیش از برنامه — پیش‌فرض فعال */
+  notifyReminder Boolean @default(true)
 }
 
 model ContactMessage {

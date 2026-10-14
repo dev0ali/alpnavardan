@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Pin } from "lucide-react";
 import { ReportCard } from "@/components/site/cards";
 import { SectionHeaderlessHero } from "./view-helpers";
 import { EmptyState, GridSkeleton, PaginationRTL } from "@/components/site/ui-bits";
@@ -20,8 +21,18 @@ export function ReportsListView() {
   const [page, setPage] = useState(1);
   const { data, isLoading } = useQuery({
     queryKey: ["reports", "list"],
-    queryFn: () => fetch("/api/reports").then((r) => r.json() as Promise<{ items: Report[] }>),
+    queryFn: () =>
+      fetch("/api/reports").then((r) => r.json() as Promise<{ items: Report[]; headerSlug?: string }>),
   });
+
+  const headerSlug = data?.headerSlug ?? "";
+  const orderedItems = useMemo(() => {
+    const items = data?.items ?? [];
+    // گزارش پین‌شده — همیشه ابتدای فهرست
+    if (!headerSlug) return items;
+    const header = items.find((r) => r.slug === headerSlug);
+    return header ? [header, ...items.filter((r) => r.slug !== headerSlug)] : items;
+  }, [data?.items, headerSlug]);
 
   /** تب‌ها = دسته‌های مدیریت‌شدهٔ پنل (رجیستری یکپارچه) با آیکون هر دسته */
   const { data: catData } = useQuery({
@@ -29,7 +40,7 @@ export function ReportsListView() {
     queryFn: () => fetch("/api/categories/reports").then((r) => r.json() as Promise<CategoryResp>),
   });
 
-  const filtered = (data?.items ?? []).filter((r) => tab === "همه" || (r.type ?? "کوهنوردی") === tab);
+  const filtered = orderedItems.filter((r) => tab === "همه" || (r.type ?? "کوهنوردی") === tab);
 
   /* صفحه‌بندی شماره‌دار دقیقاً مثل /programs — هر صفحه ۶ گزارش */
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -43,7 +54,7 @@ export function ReportsListView() {
 
   const options: FilterChipOption[] = useMemo(() => {
     const managed = (catData?.categories ?? []).map((c) => ({ value: c.name, Icon: iconFor(c.icon) }));
-    const usedTypes = new Set((data?.items ?? []).map((r) => r.type ?? "کوهنوردی"));
+    const usedTypes = new Set(orderedItems.map((r) => r.type ?? "کوهنوردی"));
     // دسته‌های واقعی خارج از رجیستری هم بدون آیکون نشان داده شوند
     const extra = [...usedTypes].filter((t) => !managed.some((m) => m.value === t));
     return [{ value: "همه" }, ...managed, ...extra.filter(Boolean).map((value) => ({ value, Icon: undefined }))];
@@ -74,9 +85,23 @@ export function ReportsListView() {
             <EmptyState title="گزارشی در این دسته نیست" text="به‌زودی نخستین گزارش‌های این بخش منتشر می‌شود." />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {paged.map((r) => (
-                <ReportCard key={r.id} report={r} />
-              ))}
+              {paged.map((r) =>
+                r.slug === headerSlug ? (
+                  /* نشان پین — گوشهٔ راست‌بالای کارت پین‌شده (عین مقالات) */
+                  <div key={r.slug} className="relative">
+                    <ReportCard report={r} />
+                    <span
+                      className="absolute -top-2.5 right-4 z-10 grid size-7 place-items-center rounded-full bg-sun text-ink-on-sun shadow-card"
+                      title="گزارش پین‌شده"
+                      aria-label="گزارش پین‌شده"
+                    >
+                      <Pin className="size-3.5" />
+                    </span>
+                  </div>
+                ) : (
+                  <ReportCard key={r.slug} report={r} />
+                )
+              )}
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Backpack,
@@ -11,6 +11,7 @@ import {
   ChevronUp,
   CircleHelp,
   Coins,
+  Copy,
   Image as ImageIcon,
   Info,
   Lightbulb,
@@ -19,6 +20,7 @@ import {
   Pencil,
   Plus,
   Route,
+  Search,
   TriangleAlert,
   UserRound,
   UtensilsCrossed,
@@ -26,6 +28,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { CategoryManagerButton, type ManagedCategoryRow } from "@/components/admin/categories-admin";
 import { SHARED_CATEGORY_DEFAULTS } from "@/lib/category-registry";
 import { Input } from "@/components/ui/input";
@@ -56,7 +68,7 @@ import {
 import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
-import { PresetLibraryButton, type FaqDraft } from "@/components/admin/preset-library";
+import { PresetLibraryButton, type FaqDraft, type GearDraft } from "@/components/admin/preset-library";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { TrackLinkSelect } from "@/components/views/admin/sections/tracks";
 import { adminApi } from "@/components/admin/api";
@@ -112,7 +124,10 @@ interface ProgramRow {
   excludes: string[];
   guide: GuideInfo;
   departureTime?: string;
+  returnTime?: string;
   trackSlug?: string;
+  /** وضعیت انتشار — خاموش = پیش‌نویس */
+  published: boolean;
 }
 
 interface ProgramForm {
@@ -134,6 +149,8 @@ interface ProgramForm {
   regDeadlineISO: string;
   capacity: number;
   departureTime: string;
+  /** ساعت بازشدن (از فیلد ساعت کنار تاریخ بازگشت می‌آید) */
+  returnTime: string;
   priceMember: number;
   priceGuest: number;
   maxAlt: number;
@@ -159,6 +176,8 @@ interface ProgramForm {
   /** سمت هر مسئول در این برنامه — هم‌موقعیت با crewIds، پیش‌فرض «مسئول برنامه» */
   crewRoles: string[];
   trackSlug: string;
+  /** وضعیت انتشار — پیش‌فرض روشن (منتشرشده) */
+  published: boolean;
 }
 
 function emptyForm(): ProgramForm {
@@ -180,6 +199,7 @@ function emptyForm(): ProgramForm {
     regDeadlineISO: "",
     capacity: 12,
     departureTime: "",
+    returnTime: "",
     priceMember: 0,
     priceGuest: 0,
     maxAlt: 0,
@@ -200,6 +220,7 @@ function emptyForm(): ProgramForm {
     crewIds: [],
     crewRoles: [CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT],
     trackSlug: "",
+    published: true,
   };
 }
 
@@ -216,7 +237,7 @@ function toForm(p: ProgramRow): ProgramForm {
     status: p.status,
     // ساعت حرکت قدیمی (فیلد جدا) به فیلد ساعت کنار تاریخ شروع منتقل می‌شود
     startISO: withLegacyDepartureTime(p.startISO, p.departureTime),
-    endISO: p.endISO ?? "",
+    endISO: withLegacyDepartureTime(p.endISO ?? "", p.returnTime),
     durationDays: p.durationDays,
     nights: p.nights,
     regDeadlineLabel: p.regDeadlineLabel,
@@ -224,6 +245,7 @@ function toForm(p: ProgramRow): ProgramForm {
     regDeadlineISO: "",
     capacity: p.capacity,
     departureTime: p.departureTime ?? "",
+    returnTime: p.returnTime ?? "",
     priceMember: p.priceMember,
     priceGuest: p.priceGuest,
     maxAlt: p.maxAlt,
@@ -245,6 +267,7 @@ function toForm(p: ProgramRow): ProgramForm {
     crewIds: (p.guide?.crew ?? []).map((c) => c.id).filter(Boolean),
     crewRoles: [0, 1, 2].map((i) => p.guide?.crew?.[i]?.label?.trim() || CREW_ROLE_DEFAULT),
     trackSlug: p.trackSlug ?? "",
+    published: p.published ?? true,
   };
 }
 
@@ -356,6 +379,10 @@ function ProgramEditor({
   const [f, setF] = useState<ProgramForm>(form);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  /** تأییدیهٔ انتشار یک‌بار صادر شده — جلوگیری از حلقهٔ بازشدن مجدد دیالوگ */
+  const publishArmed = useRef(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   /* اعضای گروه — سرپرست و مسئولین برنامه از همین لیست انتخاب می‌شوند */
   const { data: membersData } = useQuery({
     queryKey: ["admin-members", "program-crew"],
@@ -442,11 +469,13 @@ function ProgramEditor({
       toast.error("شهر / منطقه الزامی است.");
       return;
     }
-    if (!f.startISO.split("T")[0]) {
+    const isSoon = f.status === "به‌زودی";
+    const isNoSchedule = f.status === "به‌زودی" || f.status === "لغو شده" || f.status === "پایان یافته";
+    if (!isNoSchedule && !f.startISO.split("T")[0]) {
       toast.error("تاریخ شروع سفر الزامی است (ساعت اختیاری است).");
       return;
     }
-    if (!f.endISO.trim()) {
+    if (!isNoSchedule && !f.endISO.trim()) {
       toast.error("تاریخ بازگشت الزامی است.");
       return;
     }
@@ -499,7 +528,7 @@ function ProgramEditor({
         return;
       }
     }
-    if (!f.regDeadlineLabel.trim()) {
+    if (!isNoSchedule && !f.regDeadlineLabel.trim()) {
       toast.error("مهلت ثبت‌نام الزامی است.");
       return;
     }
@@ -512,12 +541,24 @@ function ProgramEditor({
       toast.error("تاریخ بازگشت نمی‌تواند قبل از تاریخ اعزام باشد.");
       return;
     }
+    // انتشار در اولین ایجاد — تأییدیهٔ نهایی پس از همهٔ اعتبارسنجی‌ها، پیش از ذخیره
+    if (!f.id && f.published && !publishArmed.current) {
+      setConfirmPublish(true);
+      return;
+    }
     setBusy(true);
+    const noScheduleSave = f.status === "به‌زودی" || f.status === "لغو شده" || f.status === "پایان یافته";
     const payload = {
       ...f,
       id: f.id ?? undefined,
+      // وضعیت‌های بدون زمان‌بندی (به‌زودی/لغو شده/پایان یافته): تاریخ‌ها و مهلت ثبت‌نام ذخیره نمی‌شوند
+      startISO: noScheduleSave ? "" : f.startISO,
+      endISO: noScheduleSave ? "" : f.endISO,
+      regDeadlineISO: noScheduleSave ? "" : f.regDeadlineISO,
+      regDeadlineLabel: noScheduleSave ? "" : f.regDeadlineLabel,
       // ساعت حرکت از فیلد ساعت کنار تاریخ شروع می‌آید (فهرست پایین فرم حذف شد) — همان در صفحهٔ عمومی نمایش داده می‌شود
-      departureTime: departureTimeFromIso(f.startISO),
+      departureTime: noScheduleSave ? "" : departureTimeFromIso(f.startISO),
+      returnTime: noScheduleSave ? "" : departureTimeFromIso(f.endISO),
       // سرپرست از لیست اعضای گروه + سمت قابل ویرایش هر نفر در همین برنامه؛
       // مسئولین (نفر دوم به بعد) با آواتار و سمت ذخیره می‌شوند
       guide: {
@@ -538,9 +579,9 @@ function ProgramEditor({
           })
           .filter((c) => c.name),
       },
-      startDateLabel: faDateParts(f.startISO)?.yearLabel ?? "",
-      // تاریخ بازگشت الزامی است و برچسب آن از همان ساخته می‌شود
-      endDateLabel: (f.endISO ? faDateParts(f.endISO)?.yearLabel : endPreview?.yearLabel) ?? "",
+      startDateLabel: noScheduleSave ? "" : (faDateParts(f.startISO)?.yearLabel ?? ""),
+      // تاریخ بازگشت فقط برای وضعیت‌های زمان‌دار؛ در غیر این صورت خالی
+      endDateLabel: noScheduleSave ? "" : ((f.endISO ? faDateParts(f.endISO)?.yearLabel : endPreview?.yearLabel) ?? ""),
     };
     const res = await adminApi("/api/admin/programs", { method: f.id ? "PUT" : "POST", body: payload });
     if (!res) {
@@ -569,6 +610,7 @@ function ProgramEditor({
   const renderTab = (activeKey: string) => {
     if (activeKey === "schedule") {
       /* ── تب ۲: تاریخ و ظرفیت ── */
+      const noSchedule = f.status === "به‌زودی" || f.status === "لغو شده" || f.status === "پایان یافته";
       const diff = calendarDayDiff(f.startISO, f.endISO);
       const calcDays = diff === null ? f.durationDays : diff + 1;
       const calcNights = diff === null ? f.nights : diff;
@@ -576,24 +618,32 @@ function ProgramEditor({
       return (
         <SectionCard title="تاریخ و ظرفیت" desc="تاریخ شمسی حرکت، مدت سفر و ظرفیت ثبت‌نام" icon={CalendarClock}>
           <div className="space-y-3">
+            {noSchedule && (
+              <p className="rounded-lg bg-sand px-3 py-2 text-[11px] font-bold leading-5 text-smoke">
+                در وضعیت «{f.status}» تاریخ رفت/برگشت و مهلت ثبت‌نام حذف و قفل می‌شود — ثبت‌نام بسته است و در صفحهٔ برنامه توضیح مربوطه نمایش داده می‌شود.
+              </p>
+            )}
             <JalaliDateField
               label="تاریخ شروع سفر"
               withTime
-              value={f.startISO}
+              disabled={noSchedule}
+              value={noSchedule ? "" : f.startISO}
               onChange={(iso) => {
                 set("startISO", iso);
                 autoFillDuration(iso, f.endISO);
               }}
-              hint="تاریخ شمسی الزامی است — ساعت حرکت را در همان ردیف تنظیم کنید."
+              hint={noSchedule ? "در این وضعیت تاریخ شروع حذف و قفل است." : "تاریخ شمسی الزامی است — ساعت حرکت را در همان ردیف تنظیم کنید."}
             />
             <JalaliDateField
               label="تاریخ بازگشت"
-              value={f.endISO}
+              value={noSchedule ? "" : f.endISO}
+              withTime
+              disabled={noSchedule}
               onChange={(iso) => {
                 set("endISO", iso);
                 autoFillDuration(f.startISO, iso);
               }}
-              hint="تاریخ بازگشت شمسی الزامی است — مدت (روز) و شب‌مانی از تفاضل همین تاریخ با تاریخ شروع خودکار پر می‌شود."
+              hint={noSchedule ? "در این وضعیت تاریخ بازگشت حذف و قفل است." : "تاریخ بازگشت شمسی الزامی است — ساعت بازگشت را در همان ردیف تنظیم کنید — مدت (روز) و شب‌مانی از تفاضل همین تاریخ با تاریخ شروع خودکار پر می‌شود."}
             />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <NumField label="مدت (روز)" value={f.durationDays} onChange={(v) => set("durationDays", v)} />
@@ -603,12 +653,13 @@ function ProgramEditor({
             <JalaliDateField
               label="مهلت ثبت‌نام"
               withTime
-              value={f.regDeadlineISO}
+              disabled={noSchedule}
+              value={noSchedule ? "" : f.regDeadlineISO}
               onChange={(iso) => {
                 set("regDeadlineISO", iso);
                 set("regDeadlineLabel", faDateParts(iso)?.yearLabel ?? "");
               }}
-              hint="روز و ساعت پایان ثبت‌نام را از تقویم شمسی انتخاب کنید — همین تاریخ در صفحه برنامه نمایش داده می‌شود."
+              hint={noSchedule ? "در این وضعیت مهلت ثبت‌نام حذف و قفل است — ثبت‌نام بسته است." : "روز و ساعت پایان ثبت‌نام را از تقویم شمسی انتخاب کنید — همین تاریخ در صفحه برنامه نمایش داده می‌شود."}
             />
             {calcDays > 0 ? (
               <p className="rounded-lg bg-forest-tint px-3 py-2 text-[11px] font-bold leading-5 text-forest-ink">
@@ -804,7 +855,52 @@ function ProgramEditor({
           </SectionCard>
 
           {/* تجهیزات */}
-          <SectionCard title="تجهیزات" desc="گروه‌بندی فهرست تجهیزات مورد نیاز" icon={Backpack}>
+          <SectionCard
+            title="تجهیزات"
+            desc="گروه‌بندی فهرست تجهیزات مورد نیاز"
+            icon={Backpack}
+            action={
+              <PresetLibraryButton
+                section="gear"
+                currentItems={f.gear}
+                onApply={(items) => {
+                  const incoming = (items as GearDraft[]).filter((g) => g.group.trim() && g.items.some((it) => it.trim()));
+                  if (incoming.length === 0) {
+                    toast.info("الگوی انتخاب‌شده گروه معتبری ندارد.");
+                    return;
+                  }
+                  const merged = f.gear.map((g) => ({ ...g, items: [...g.items] }));
+                  let addedGroups = 0;
+                  let addedItems = 0;
+                  for (const inc of incoming) {
+                    const name = inc.group.trim();
+                    const freshItems = inc.items.map((it) => it.trim()).filter(Boolean);
+                    const existing = merged.find((g) => g.group.trim() === name);
+                    if (!existing) {
+                      merged.push({ group: name, items: freshItems });
+                      addedGroups += 1;
+                      addedItems += freshItems.length;
+                      continue;
+                    }
+                    for (const it of freshItems) {
+                      if (!existing.items.includes(it)) {
+                        existing.items.push(it);
+                        addedItems += 1;
+                      }
+                    }
+                  }
+                  if (addedGroups === 0 && addedItems === 0) {
+                    toast.info("همهٔ گروه‌ها و اقلام این الگو از قبل در لیست هست.");
+                    return;
+                  }
+                  set("gear", merged);
+                  toast.success(
+                    `الگو اعمال شد${addedGroups > 0 ? ` — ${toFa(addedGroups)} گروه جدید` : ""}${addedItems > 0 ? `، ${toFa(addedItems)} قلم` : ""} — با «ذخیره» ثبت می‌شود.`
+                  );
+                }}
+              />
+            }
+          >
             <div className="space-y-3">
               {f.gear.map((g, gi) => (
                 <RowShell key={gi}>
@@ -1127,7 +1223,31 @@ function ProgramEditor({
             </div>
           </div>
           <SelectField label="سطح دشواری" value={f.difficulty} onChange={(v) => set("difficulty", v)} options={DIFFICULTIES} />
-          <SelectField label="وضعیت" value={f.status} onChange={(v) => set("status", v)} options={STATUSES} />
+          <SelectField
+            label="وضعیت"
+            value={f.status}
+            onChange={(v) => {
+              // لغو برنامه اثر جدی دارد (لغو ثبت‌نام‌ها + پیامک) — حتماً تأیید گرفته شود
+              if (v === "لغو شده" && f.status !== "لغو شده") {
+                setConfirmCancel(true);
+                return;
+              }
+              // «به‌زودی / لغو شده / پایان یافته» = بدون زمان‌بندی؛ تاریخ‌ها و مهلت ثبت‌نام پاک و قفل می‌شوند
+              if (v === "به‌زودی" || v === "لغو شده" || v === "پایان یافته") {
+                setF((prev) => ({ ...prev, status: v, startISO: "", endISO: "", departureTime: "", returnTime: "", regDeadlineISO: "", regDeadlineLabel: "" }));
+              } else {
+                set("status", v);
+              }
+            }}
+            options={STATUSES}
+          />
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
+            <div>
+              <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
+              <p className="text-[11px] leading-4 text-smoke">خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود.</p>
+            </div>
+            <Switch checked={f.published} onCheckedChange={(v) => set("published", v)} aria-label="وضعیت انتشار" />
+          </div>
         </div>
       </SectionCard>
     );
@@ -1166,6 +1286,52 @@ function ProgramEditor({
         }}
         title="انتخاب تصویر برنامه"
       />
+
+      <AlertDialog open={confirmPublish} onOpenChange={setConfirmPublish}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-forest-ink">انتشار برنامه؟</AlertDialogTitle>
+            <AlertDialogDescription>آیا از انتشار این محتوا اطمینان دارید؟</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                publishArmed.current = true;
+                setConfirmPublish(false);
+                void save();
+              }}
+            >
+              بله، منتشر کن
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-forest-ink">لغو برنامه؟</AlertDialogTitle>
+            <AlertDialogDescription>
+              آیا از لغو برنامه اطمینان دارید؟ با ذخیره، همهٔ ثبت‌نام‌های فعال این برنامه لغو و برای ثبت‌نام‌کنندگان پیامک ارسال می‌شود.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-bad text-white hover:bg-bad/90 focus-visible:ring-bad/40"
+              onClick={(e) => {
+                e.preventDefault();
+                setConfirmCancel(false);
+                setF((prev) => ({ ...prev, status: "لغو شده", startISO: "", endISO: "", departureTime: "", returnTime: "", regDeadlineISO: "", regDeadlineLabel: "" }));
+              }}
+            >
+              بله، لغو کن
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -1175,6 +1341,7 @@ function ProgramEditor({
 export function ProgramsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ProgramForm>(emptyForm);
+  const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
 
   const { data: items, isPending, refetch } = useQuery({
@@ -1190,6 +1357,21 @@ export function ProgramsSection() {
     setForm(toForm(p));
     setEditorOpen(true);
   };
+  /** کلون — رونوشت با عنوان «(کپی)»، بدون انتشار و بدون اسلاگ؛ ظرفیت/امتیاز صفر می‌شود */
+  const openClone = (p: ProgramRow) => {
+    const base = toForm(p);
+    setForm({
+      ...base,
+      id: null,
+      slug: "",
+      title: `${p.title} (کپی)`,
+      published: false,
+      trackSlug: "",
+      rating: 0,
+      reviewsCount: 0,
+    });
+    setEditorOpen(true);
+  };
 
   const remove = async (p: ProgramRow) => {
     const res = await adminApi(`/api/admin/programs?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
@@ -1198,20 +1380,46 @@ export function ProgramsSection() {
     void refetch();
   };
 
+  /* جستجو + صفحه‌بندی سمت کلاینت — عین بخش مقالات (هوک‌ها همیشه قبل از return زودهنگام) */
+  const needle = query.trim();
+  const filtered = useMemo(
+    () =>
+      (items ?? []).filter((p) =>
+        !needle
+          ? true
+          : [p.title, p.slug, p.peakName, p.category].some((v) => String(v).includes(needle))
+      ),
+    [items, needle]
+  );
+
   if (isPending || !items) return <AdminLoading />;
 
   const PAGE_SIZE = 15;
-  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
+  const pageRows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
         <p className="text-sm font-extrabold text-forest-ink">
-          {toFa(items.length)} برنامه ثبت شده
+          {toFa(filtered.length)} برنامه ثبت شده
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* جستجو */}
+          <div className="relative">
+            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-smoke" />
+            <Input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
+              placeholder="جستجوی عنوان، نشانی یا دسته…"
+              aria-label="جستجوی برنامه‌ها"
+              className="h-9 w-52 pr-9 text-xs"
+            />
+          </div>
           <CategoryManagerButton kind="programs" label="دسته‌بندی" />
           <Button size="sm" className="gap-1.5" onClick={openNew}>
             <Plus className="size-4" />
@@ -1222,6 +1430,8 @@ export function ProgramsSection() {
 
       {items.length === 0 ? (
         <EmptyHint icon={Mountain} title="هنوز برنامه‌ای ثبت نشده است." desc="با دکمه «برنامه جدید» اولین برنامه صعود را بسازید." />
+      ) : filtered.length === 0 ? (
+        <EmptyHint icon={Mountain} title="برنامه‌ای با این جستجو یافت نشد." desc="عبارت دیگری را امتحان کنید." />
       ) : (
         <div className="scrollbar-slim overflow-x-auto">
           <Table>
@@ -1239,10 +1449,15 @@ export function ProgramsSection() {
               {pageRows.map((p) => (
                 <TableRow key={p.id} className="border-line">
                   <TableCell>
-                    <p className="font-bold text-forest-ink">{p.title}</p>
+                    <p className="text-[13px] font-bold leading-6 text-forest-ink">{p.title}</p>
                     <p className="text-[11px] text-smoke">
                       {p.peakName}
                     </p>
+                    {p.published === false && (
+                      <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
+                        پیش‌نویس
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <span
@@ -1266,11 +1481,9 @@ export function ProgramsSection() {
                     <span className="text-smoke"> / {toFa(p.capacity)}</span>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => openEdit(p)}>
-                        <Pencil className="size-3.5" />
-                        ویرایش
-                      </Button>
+                    <div className="flex items-center justify-end gap-0.5">
+                      <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => openEdit(p)} />
+                      <MiniIconBtn icon={Copy} title="کلون (کپی) برنامه" onClick={() => openClone(p)} />
                       <DeleteButton
                         onConfirm={() => void remove(p)}
                         message={`برنامه «${p.title}» برای همیشه حذف می‌شود. مطمئنید؟`}
@@ -1283,7 +1496,7 @@ export function ProgramsSection() {
           </Table>
         </div>
       )}
-      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="برنامه" onPage={setPage} />
+      <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="برنامه" onPage={setPage} />
 
       {editorOpen ? (
         <ProgramEditor

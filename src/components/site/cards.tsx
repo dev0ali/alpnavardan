@@ -111,10 +111,12 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
             <Clock3 className="size-4 text-forest-ink" />
             {toFa(program.durationDays)} روز / {toFa(program.nights)} شب
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Mountain className="size-4 text-forest-ink" />
-            {faNumber(program.maxAlt)} متر
-          </span>
+          {program.category === "کوهنوردی" && (
+            <span className="inline-flex items-center gap-1.5">
+              <Mountain className="size-4 text-forest-ink" />
+              {faNumber(program.maxAlt)} متر
+            </span>
+          )}
         </div>
 
         <div className={cn("flex items-center gap-1.5 mt-3", sm && "hidden")}>
@@ -126,8 +128,14 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
 
         <div className={cn("mt-auto pt-4", sm && "pt-2")}>
           <div className={cn("flex items-baseline justify-between gap-2", sm && "flex-col items-start gap-0.5")}>
-            <span className="text-forest-ink font-extrabold text-[15px]">{faPrice(program.priceMember)}</span>
-            {!sm && <span className="text-xs text-smoke">مهمان: {faPrice(program.priceGuest)}</span>}
+            <span className="text-forest-ink font-extrabold text-[15px]">
+              {program.status === "لغو شده" || program.status === "به‌زودی" ? "—" : faPrice(program.priceMember)}
+            </span>
+            {!sm && (
+              <span className="text-xs text-smoke">
+                مهمان: {program.status === "لغو شده" || program.status === "به‌زودی" ? "—" : faPrice(program.priceGuest)}
+              </span>
+            )}
           </div>
           <span className="sr-only">هزینه برای اعضای گروه</span>
           <Link href={`/programs/${program.slug}`} className="block mt-3">
@@ -312,7 +320,9 @@ export function ProgramMiniCard({ program }: { program: Program }) {
       </div>
       <div className="min-w-0 flex-1">
         <h4 className="text-[13px] font-bold text-ink leading-6 line-clamp-2 group-hover:text-forest-ink transition-colors">{program.title}</h4>
-        <span className="text-xs text-forest-ink font-bold mt-1 block">{faPrice(program.priceMember)}</span>
+        <span className="text-xs text-forest-ink font-bold mt-1 block">
+          {program.status === "لغو شده" || program.status === "به‌زودی" ? "—" : faPrice(program.priceMember)}
+        </span>
       </div>
     </Link>
   );

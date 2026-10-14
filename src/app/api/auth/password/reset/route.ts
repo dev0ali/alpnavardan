@@ -95,6 +95,11 @@ export async function POST(req: NextRequest) {
     hasPassword: true,
     label: updated.label,
     labelColor: updated.labelColor,
+    phoneVerified: updated.phoneVerified,
+    emailVerified: updated.emailVerified,
+    notifyNewProgram: updated.notifyNewProgram,
+      notifyNewProgramSms: updated.notifyNewProgramSms,
+    notifyReminder: updated.notifyReminder,
   };
   const res = NextResponse.json({ ok: true, user, isPanel: isPanelRole(updated.role) });
   res.cookies.set(sessionCookieFor(updated));

@@ -22,6 +22,7 @@ const SPEC: FieldSpec = {
   province: "string",
   cityRegion: "string",
   trackSlug: "string",
+  published: "bool",
 };
 
 const transformOut = (row: Record<string, unknown>) => ({
@@ -52,6 +53,7 @@ const handlers = crudHandlers({
     content: "",
     stats: JSON.stringify({ startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" }),
     images: "[]",
+    published: true,
   },
   transformOut,
   validate: (data) =>

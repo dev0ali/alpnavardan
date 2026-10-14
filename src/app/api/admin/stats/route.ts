@@ -37,10 +37,13 @@ export async function GET(req: NextRequest) {
     db.contactMessage.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
   ]);
 
+  const programRows = await db.program.findMany({ select: { slug: true, title: true } });
+  const titleOf = new Map(programRows.map((p) => [p.slug, p.title]));
+
   return NextResponse.json({
     ok: true,
     counts: { programs, articles, reports, gallery, bookings, members, messages, comments },
-    latestBookings,
+    latestBookings: latestBookings.map((b) => ({ ...b, programTitle: titleOf.get(b.programSlug) ?? b.programSlug })),
     latestMessages,
   });
 }

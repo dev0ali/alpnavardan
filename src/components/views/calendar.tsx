@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { CalendarDays, ChevronLeft, ChevronRight, Users, Mountain, ArrowLeft, MapPin, Tent, Flag, Undo2, CheckCircle2 } from "lucide-react";
@@ -24,7 +24,7 @@ import {
   todayJalali,
 } from "@/lib/fa";
 import { navigate } from "@/hooks/use-hash-route";
-import { isProgramCancelled, isProgramEnded } from "@/lib/status";
+import { departureMs, isProgramCancelled, isProgramEnded } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import type { Program } from "@/lib/types";
 
@@ -181,14 +181,34 @@ export function CalendarView() {
     return m;
   }, [programs]);
 
-  // Nearest upcoming departure (drives hero strip + initial month)
+  // ساعت «اکنون» — هر ۳۰ ثانیه به‌روز می‌شود تا نزدیک‌ترین اعزامِ گذشته
+  // (حتی همان‌روزِ بعد از ساعت اعزام) خودکار به برنامهٔ بعدی برود؛
+  // بدون نیاز به «اتمام برنامه» دستی. روی سرور null می‌ماند تا هایدریشن نپرد.
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const t = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Nearest upcoming departure (drives hero strip + initial month) —
+  // ساعت‌محور (همان مبنای Countdown): اعزامِ امروزِ بعد از ساعت حرکت گذشته است.
   const next = useMemo(() => {
-    const upcoming = programs
-      .map((p) => ({ p, d: faDateParts(p.startISO) }))
-      .filter((x) => x.d && !x.d.past)
-      .sort((a, b) => a.p.startISO.localeCompare(b.p.startISO));
-    return upcoming[0] ?? null;
-  }, [programs]);
+    const withDeparture = programs
+      .map((p) => ({ p, t: departureMs(p.startISO), d: faDateParts(p.startISO) }))
+      .filter((x) => x.d && x.t !== null);
+    if (nowMs !== null) {
+      const upcoming = withDeparture
+        .filter((x) => x.t! > nowMs && x.p.status !== "پایان یافته")
+        .sort((a, b) => a.t! - b.t!);
+      if (upcoming.length > 0) return { p: upcoming[0].p, d: upcoming[0].d };
+      return null;
+    }
+    const upcoming = withDeparture
+      .filter((x) => !x.d!.past && x.p.status !== "پایان یافته")
+      .sort((a, b) => a.t! - b.t!);
+    return upcoming.length > 0 ? { p: upcoming[0].p, d: upcoming[0].d } : null;
+  }, [programs, nowMs]);
 
   const today = todayJalali();
   // Displayed month — user choice wins; before any navigation it follows the

@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
+import { db } from "@/lib/db";
 import { crudHandlers, guard, parseJson, type FieldSpec } from "@/lib/admin-helpers";
 import { sweepExpiredPrograms } from "@/lib/sweep";
+import { notifyProgramRegistrationOpened } from "@/lib/program-notify";
+import { cancelProgramBookings, isCancelTransition } from "@/lib/program-cancel";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +41,9 @@ const SPEC: FieldSpec = {
   excludes: "json",
   guide: "json",
   departureTime: "string",
+  returnTime: "string",
   trackSlug: "string",
+  published: "bool",
 };
 
 const transformOut = (row: Record<string, unknown>) => ({
@@ -68,6 +73,7 @@ const handlers = crudHandlers({
     rating: 0,
     reviewsCount: 0,
     departureTime: "",
+    returnTime: "",
     startDateLabel: "",
     endDateLabel: "",
     regDeadlineLabel: "",
@@ -88,6 +94,7 @@ const handlers = crudHandlers({
     includes: "[]",
     excludes: "[]",
     guide: JSON.stringify({ name: "", role: "", initials: "" }),
+    published: true,
   },
   transformOut,
   validate: (data) =>
@@ -96,6 +103,23 @@ const handlers = crudHandlers({
       : null,
   duplicateMsg: "اسلاگ تکراری است — برای این برنامه نشانی دیگری انتخاب کنید.",
 });
+
+/**
+ * وقتی ذخیرهٔ ادمین موفق بود و وضعیت برنامه «در حال ثبت‌نام» شد، به کاربرانی که
+ * در حالت «به‌زودی» درخواست اطلاع‌رسانی داده‌اند خبر بده (best-effort — هرگز
+ * ذخیره را خراب نمی‌کند).
+ */
+async function maybeNotifyOpened(body: Record<string, unknown> | null, res: Response): Promise<void> {
+  try {
+    if (!res.ok || !body) return;
+    if (String(body.status ?? "") !== "در حال ثبت‌نام") return;
+    const slug = String(body.slug ?? "").trim();
+    if (!slug) return;
+    await notifyProgramRegistrationOpened(slug);
+  } catch {
+    /* ignore — اطلاع‌رسانی نباید ذخیرهٔ ادمین را متوقف کند */
+  }
+}
 
 export async function GET(req: NextRequest) {
   const denied = await guard(req);
@@ -108,13 +132,34 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const denied = await guard(req);
   if (denied) return denied;
-  return handlers.POST(req);
+  const body = (await req.clone().json().catch(() => null)) as Record<string, unknown> | null;
+  const res = await handlers.POST(req);
+  await maybeNotifyOpened(body, res);
+  return res;
 }
 
 export async function PUT(req: NextRequest) {
   const denied = await guard(req);
   if (denied) return denied;
-  return handlers.PUT(req);
+  const body = (await req.clone().json().catch(() => null)) as Record<string, unknown> | null;
+  // وضعیت قبلی — پیش از به‌روزرسانی، برای تشخیص گذار به «لغو شده»
+  const id = String(body?.id ?? "").trim();
+  const prev = id
+    ? await db.program.findUnique({ where: { id }, select: { status: true } }).catch(() => null)
+    : null;
+  const res = await handlers.PUT(req);
+  await maybeNotifyOpened(body, res);
+  try {
+    if (res.ok && isCancelTransition(prev?.status, String(body?.status ?? ""))) {
+      const slug = String(body?.slug ?? "").trim();
+      const title = String(body?.title ?? "").trim();
+      const result = await cancelProgramBookings(slug, title);
+      console.log(`[program-cancel] ${slug}:`, result);
+    }
+  } catch {
+    /* ignore — لغو دسته‌جمعی نباید ذخیرهٔ ادمین را متوقف کند */
+  }
+  return res;
 }
 
 export async function DELETE(req: NextRequest) {

@@ -18,6 +18,7 @@ const SPEC: FieldSpec = {
   publishedISO: "string",
   tags: "json",
   kind: "string",
+  published: "bool",
 };
 
 const transformOut = (row: Record<string, unknown>) => ({
@@ -47,6 +48,7 @@ const handlers = crudHandlers({
     author: "",
     authorRole: "",
     tags: "[]",
+    published: true,
   },
   transformOut,
   validate: (data) =>

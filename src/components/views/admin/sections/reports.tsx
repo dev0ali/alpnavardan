@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   CalendarDays,
   Coins,
+  Copy,
   FileText,
   Image as ImageIcon,
   Images,
@@ -13,13 +14,27 @@ import {
   Loader2,
   Newspaper,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
+  Search,
   TriangleAlert,
   Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { CategoryManagerButton, type ManagedCategoryRow } from "@/components/admin/categories-admin";
 import { SHARED_CATEGORY_DEFAULTS } from "@/lib/category-registry";
 import { Input } from "@/components/ui/input";
@@ -38,6 +53,7 @@ import {
   DeleteButton,
   EmptyHint,
   Field,
+  MiniIconBtn,
   SelectField,
   SectionCard,
   TextField,
@@ -104,6 +120,8 @@ interface ReportRow {
   type: string;
   trackSlug?: string;
   likes: number;
+  /** وضعیت انتشار — خاموش = پیش‌نویس */
+  published: boolean;
 }
 
 interface ReportForm {
@@ -125,6 +143,8 @@ interface ReportForm {
   images: string[];
   type: string;
   trackSlug: string;
+  /** وضعیت انتشار — پیش‌فرض روشن (منتشرشده) */
+  published: boolean;
 }
 
 function emptyForm(): ReportForm {
@@ -147,6 +167,7 @@ function emptyForm(): ReportForm {
     images: [],
     type: "کوهنوردی",
     trackSlug: "",
+    published: true,
   };
 }
 
@@ -224,6 +245,7 @@ function toForm(r: ReportRow): ReportForm {
     images: Array.isArray(r.images) ? r.images : [],
     type: r.type,
     trackSlug: r.trackSlug ?? "",
+    published: r.published ?? true,
   };
 }
 
@@ -249,6 +271,9 @@ function ReportEditor({
   const [busy, setBusy] = useState(false);
   const [coverPicker, setCoverPicker] = useState(false);
   const [galleryPicker, setGalleryPicker] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  /** تأییدیهٔ انتشار یک‌بار صادر شده — جلوگیری از حلقهٔ بازشدن مجدد دیالوگ */
+  const publishArmed = useRef(false);
   const authorLock = useAuthorFromSession();
   // فهرست قله‌ها برای استخراج خودکار نام قله در اسلاگ پیشنهادی
   const { data: peaksData } = useQuery({
@@ -291,6 +316,11 @@ function ReportEditor({
     // 8-d — ترک مسیر فقط برای دستهٔ «کوهنوردی» (پیش‌فرض) الزامی است
     if (f.type === "کوهنوردی" && !f.trackSlug.trim()) {
       toast.error("برای دستهٔ کوهنوردی، انتخاب ترک مسیر الزامی است.");
+      return;
+    }
+    // انتشار در اولین ایجاد — تأییدیهٔ نهایی پس از همهٔ اعتبارسنجی‌ها، پیش از ذخیره
+    if (!f.id && f.published && !publishArmed.current) {
+      setConfirmPublish(true);
       return;
     }
     setBusy(true);
@@ -495,6 +525,13 @@ function ReportEditor({
                 </div>
               </div>
               <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
+                <div>
+                  <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
+                  <p className="text-[11px] leading-4 text-smoke">خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود.</p>
+                </div>
+                <Switch checked={f.published} onCheckedChange={(v) => set("published", v)} aria-label="وضعیت انتشار" />
+              </div>
             </div>
           </SectionCard>
         );
@@ -545,6 +582,28 @@ function ReportEditor({
         }}
         title="افزودن تصاویر به گزارش"
       />
+
+      <AlertDialog open={confirmPublish} onOpenChange={setConfirmPublish}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-forest-ink">انتشار گزارش؟</AlertDialogTitle>
+            <AlertDialogDescription>آیا از انتشار این محتوا اطمینان دارید؟</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                publishArmed.current = true;
+                setConfirmPublish(false);
+                void save();
+              }}
+            >
+              بله، منتشر کن
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -552,12 +611,20 @@ function ReportEditor({
 export function ReportsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ReportForm>(emptyForm);
+  const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
+  const qc = useQueryClient();
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-reports"],
     queryFn: () => adminApi<{ items: ReportRow[] }>("/api/admin/reports").then((d) => d?.items ?? []),
   });
+
+  const { data: settingsData } = useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: () => adminApi<{ settings: { reportHeader?: string } }>("/api/admin/settings").then((d) => d?.settings ?? {}),
+  });
+  const headerSlug = settingsData?.reportHeader ?? "";
 
   const remove = async (r: ReportRow) => {
     const res = await adminApi(`/api/admin/reports?id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
@@ -566,18 +633,79 @@ export function ReportsSection() {
     void refetch();
   };
 
+  /** گزارش پین‌شده — فقط یک گزارش می‌تواند پین باشد؛ انتخاب در Settings ذخیره می‌شود */
+  const setHeader = async (r: ReportRow) => {
+    // گزارش منتشرنشده امکان پین‌شدن ندارد
+    if (r.published === false) {
+      toast.error("گزارش منتشرنشده را نمی‌توان پین کرد — ابتدا آن را منتشر کنید.");
+      return;
+    }
+    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { reportHeader: r.slug } });
+    if (!res) return;
+    toast.success("وضعیت پین گزارش به‌روزرسانی شد.");
+    void qc.invalidateQueries({ queryKey: ["admin-settings"] });
+  };
+
+  /** برداشتن پین گزارش */
+  const clearHeader = async () => {
+    const res = await adminApi("/api/admin/settings", { method: "PUT", body: { reportHeader: "" } });
+    if (!res) return;
+    toast.success("پین گزارش برداشته شد.");
+    void qc.invalidateQueries({ queryKey: ["admin-settings"] });
+  };
+
+  /** کلون — رونوشت با عنوان «(کپی)»، بدون انتشار و بدون اسلاگ (پس از باز کردن و ذخیره ساخته می‌شود) */
+  const openClone = (r: ReportRow) => {
+    const base = toForm(r);
+    setForm({
+      ...base,
+      id: null,
+      slug: "",
+      title: `${r.title} (کپی)`,
+      published: false,
+      trackSlug: "",
+    });
+    setEditorOpen(true);
+  };
+
+  /* جستجو + صفحه‌بندی سمت کلاینت — عین بخش مقالات (هوک‌ها همیشه قبل از return زودهنگام) */
+  const needle = query.trim();
+  const filtered = useMemo(
+    () =>
+      (items ?? []).filter((r) =>
+        !needle
+          ? true
+          : [r.title, r.slug, r.type, r.programTitle].some((v) => String(v).includes(needle))
+      ),
+    [items, needle]
+  );
+
   if (isPending || !items) return <AdminLoading />;
 
   const PAGE_SIZE = 15;
-  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const pageRows = items.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
+  const pageRows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
-        <p className="text-sm font-extrabold text-forest-ink">{toFa(items.length)} گزارش ثبت شده</p>
-        <div className="flex items-center gap-2">
+        <p className="text-sm font-extrabold text-forest-ink">{toFa(filtered.length)} گزارش ثبت شده</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* جستجو */}
+          <div className="relative">
+            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-smoke" />
+            <Input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
+              placeholder="جستجوی عنوان، نشانی یا دسته…"
+              aria-label="جستجوی گزارش‌ها"
+              className="h-9 w-52 pr-9 text-xs"
+            />
+          </div>
           <CategoryManagerButton kind="reports" label="دسته‌بندی" />
           <Button size="sm" className="gap-1.5" onClick={() => { setForm(emptyForm()); setEditorOpen(true); }}>
             <Plus className="size-4" />
@@ -588,24 +716,54 @@ export function ReportsSection() {
 
       {items.length === 0 ? (
         <EmptyHint icon={BookOpen} title="هنوز گزارشی ثبت نشده است." desc="اولین روایت سفر را منتشر کنید." />
+      ) : filtered.length === 0 ? (
+        <EmptyHint icon={BookOpen} title="گزارشی با این جستجو یافت نشد." desc="عبارت دیگری را امتحان کنید." />
       ) : (
         <div className="scrollbar-slim overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="border-line bg-sand/50 hover:bg-transparent">
+                <TableHead className="w-10 px-2 text-center" title="پین کردن">
+                  <Pin className="mx-auto size-4 text-smoke" aria-label="پین کردن" />
+                </TableHead>
                 <TableHead className="text-right">عنوان</TableHead>
                 <TableHead className="text-right">دسته‌بندی</TableHead>
                 <TableHead className="text-right">تاریخ انتشار</TableHead>
                 <TableHead className="text-right">پسندها</TableHead>
-                <TableHead className="text-right">عملیات</TableHead>
+                <TableHead className="text-center">عملیات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.map((r) => (
                 <TableRow key={r.id} className="border-line">
+                  <TableCell className="px-2 text-center">
+                    <input
+                      type="radio"
+                      name="report-header"
+                      checked={headerSlug === r.slug}
+                      disabled={r.published === false}
+                      onChange={() => void setHeader(r)}
+                      title={r.published === false ? "گزارش منتشرنشده امکان پین‌شدن ندارد" : "پین کردن این گزارش"}
+                      aria-label={`پین کردن «${r.title}»`}
+                      className="size-4 cursor-pointer accent-forest disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                  </TableCell>
                   <TableCell>
-                    <p className="font-bold text-forest-ink">{r.title}</p>
+                    <p className="text-[13px] font-bold leading-6 text-forest-ink">
+                      {r.title}
+                      {headerSlug === r.slug ? (
+                        <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
+                          <Pin className="size-3" />
+                          پین شده
+                        </span>
+                      ) : null}
+                    </p>
                     <p className="text-[11px] text-smoke">/{r.slug}</p>
+                    {r.published === false && (
+                      <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
+                        پیش‌نویس
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <span
@@ -617,13 +775,14 @@ export function ReportsSection() {
                     </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-smoke">{r.dateLabel || toFa(r.dateISO)}</TableCell>
-                  <TableCell className="tabular-fa">{toFa(r.likes)}</TableCell>
+                  <TableCell className="tabular-fa text-[11px] text-smoke">{toFa(r.likes)}</TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setForm(toForm(r)); setEditorOpen(true); }}>
-                        <Pencil className="size-3.5" />
-                        ویرایش
-                      </Button>
+                    <div className="flex items-center justify-center gap-0.5">
+                      <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => { setForm(toForm(r)); setEditorOpen(true); }} />
+                      <MiniIconBtn icon={Copy} title="کلون (کپی) گزارش" onClick={() => openClone(r)} />
+                      {headerSlug === r.slug ? (
+                        <MiniIconBtn icon={PinOff} tone="danger" title="حذف پین" onClick={() => void clearHeader()} />
+                      ) : null}
                       <DeleteButton onConfirm={() => void remove(r)} message={`گزارش «${r.title}» برای همیشه حذف می‌شود. مطمئنید؟`} />
                     </div>
                   </TableCell>
@@ -633,7 +792,7 @@ export function ReportsSection() {
           </Table>
         </div>
       )}
-      <AdminPager page={safePage} pageCount={pageCount} total={items.length} unit="گزارش" onPage={setPage} />
+      <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="گزارش" onPage={setPage} />
 
       {editorOpen ? (
         <ReportEditor

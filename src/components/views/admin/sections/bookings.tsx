@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ticket, Eye, Plus, Trash2, Car, Clock3, BadgeCheck, Ban } from "lucide-react";
+import { Ticket, Plus, Trash2, Car, Clock3, BadgeCheck, Ban, Pencil, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AdminLoading, AdminPager, DeleteButton, EmptyHint } from "@/components/admin/admin-ui";
+import { AdminLoading, AdminPager, DeleteButton, EmptyHint, MiniIconBtn } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
@@ -350,44 +350,69 @@ export function BookingsSection() {
           <Table>
             <TableHeader>
               <TableRow className="border-line bg-sand/50 hover:bg-transparent">
-                <TableHead className="text-right">کد پیگیری</TableHead>
+                <TableHead className="text-right">برنامه</TableHead>
                 <TableHead className="text-right">نام</TableHead>
                 <TableHead className="text-right">نفرات</TableHead>
                 <TableHead className="text-right">وضعیت</TableHead>
                 <TableHead className="text-right">تاریخ ثبت</TableHead>
-                <TableHead className="text-right">جزئیات</TableHead>
-                <TableHead className="text-right">حذف</TableHead>
+                <TableHead className="w-10 px-2 text-center" title="وسیله نقلیه">
+                  <Car className="mx-auto size-4 text-smoke" aria-label="وسیله نقلیه" />
+                </TableHead>
+                <TableHead className="text-center">عملیات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.map((b) => (
                 <TableRow key={b.id} className="border-line">
-                  <TableCell className="whitespace-nowrap tabular-fa font-bold">{toFa(b.trackingCode)}</TableCell>
-                  <TableCell className="whitespace-nowrap font-bold text-forest-ink">{b.fullName}</TableCell>
-                  <TableCell className="tabular-fa">{toFa(b.guests)}</TableCell>
+                  <TableCell>
+                    <p className="text-[13px] font-bold leading-6 text-forest-ink">
+                      <a
+                        href={`/programs/${b.programSlug}`}
+                        title="مشاهدهٔ برنامه"
+                        className="transition-colors hover:text-forest hover:underline underline-offset-4"
+                      >
+                        {b.programTitle}
+                      </a>
+                    </p>
+                    <p className="text-[11px] leading-5 text-smoke">
+                      <a
+                        href={`/programs/${b.programSlug}`}
+                        title="مشاهدهٔ برنامه"
+                        className="transition-colors hover:text-forest-ink hover:underline underline-offset-4"
+                        dir="auto"
+                      >
+                        /{b.programSlug}
+                      </a>
+                      <span className="tabular-fa"> · کد {toFa(b.trackingCode)}</span>
+                    </p>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-[13px] font-bold text-forest-ink">{b.fullName}</TableCell>
+                  <TableCell className="tabular-fa text-[13px]">{toFa(b.guests)}</TableCell>
                   <TableCell>
                     <StatusSelect booking={b} onDone={() => void refetch()} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-smoke">
                     {faDateParts(String(b.createdAt).slice(0, 10))?.yearLabel ?? "—"}
                   </TableCell>
-                  <TableCell>
-                    <button
-                      type="button"
-                      onClick={() => setDetailsFor(b)}
-                      aria-label={`جزئیات رزرو ${toFa(b.trackingCode)}`}
-                      title="مشاهده و ویرایش جزئیات"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[11px] font-bold text-forest-ink transition-colors hover:border-forest/40 hover:bg-forest-tint"
-                    >
-                      <Eye className="size-3.5" />
-                      جزئیات
-                    </button>
+                  <TableCell className="px-2 text-center">
+                    {b.hasVehicle ? (
+                      <Check className="mx-auto size-4 text-ok" aria-label="وسیله نقلیه به همراه دارد" />
+                    ) : (
+                      <X className="mx-auto size-4 text-bad" aria-label="بدون وسیله نقلیه" />
+                    )}
                   </TableCell>
                   <TableCell>
-                    <DeleteButton
-                      onConfirm={() => void remove(b)}
-                      message={`رزرو ${toFa(b.trackingCode)} (${b.fullName}) حذف شود؟ ظرفیت بازگردانده نمی‌شود.`}
-                    />
+                    <div className="flex items-center justify-center gap-0.5">
+                      <MiniIconBtn
+                        icon={Pencil}
+                        title="مشاهده و ویرایش جزئیات"
+                        onClick={() => setDetailsFor(b)}
+                      />
+                      <DeleteButton
+                        onConfirm={() => void remove(b)}
+                        message={`رزرو ${toFa(b.trackingCode)} (${b.fullName}) حذف شود؟ ظرفیت بازگردانده نمی‌شود.`}
+                      />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
