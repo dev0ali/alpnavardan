@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { parseJson } from "@/lib/admin-helpers";
 import type { TrackPoint, TrackWaypoint } from "@/lib/gpx";
+import type { ParkingLocation } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,10 @@ export async function GET(
       pointsCount: track.pointsCount,
       points: parseJson<TrackPoint[]>(track.pointsJson, []),
       waypoints: parseJson<TrackWaypoint[]>(track.waypointsJson, []),
+      parkingLocation: (() => {
+        const pk = parseJson<ParkingLocation | null>(track.parkingLocationJson, null);
+        return pk && typeof pk.lat === "number" && typeof pk.lng === "number" ? pk : null;
+      })(),
       fileUrl: track.fileUrl,
       fileType: track.fileType,
       originalName: track.originalName,

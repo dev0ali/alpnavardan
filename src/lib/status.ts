@@ -12,6 +12,16 @@ export function todayISO(): string {
 /** وضعیت لغو برنامه — بر هر منطق تاریخ‌محور اولویت دارد. */
 export const PROGRAM_CANCELLED = "لغو شده";
 
+/**
+ * ساعت حرکت نامشخص — «در گروه اعلام می‌شود».
+ * در ستون departureTime دیتابیس به‌همین مقدار ذخیره می‌شود تا بدون مایگریشن
+ * ماندگار بماند؛ تاریخ شروع (روز) همچنان ذخیره و در تقویم/شمارش استفاده می‌شود.
+ */
+export const DEPARTURE_TIME_TBD = "TBD";
+
+/** وضعیت‌هایی که در فهرست «برنامه‌های پیش‌رو» نمایش داده می‌شوند (لغوشده و پایان‌یافته حذف). */
+export const UPCOMING_STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی"];
+
 export function isProgramCancelled(p: Pick<Program, "status">): boolean {
   return p.status === PROGRAM_CANCELLED;
 }
@@ -66,14 +76,15 @@ export function canRegister(
 
 /**
  * ساعت اعزام واقعی به میلی‌ثانیه (Tehran +03:30) — منطق واحد با Countdown.
- * «YYYY-MM-DD» (ردیف‌های قدیمی) → فرض ۰۸:۰۰ تهران؛ «YYYY-MM-DDTHH:mm» → همان ساعت.
+ * «YYYY-MM-DD» (بدون ساعت — برنامه‌های «اعلام در گروه» و ردیف‌های قدیمی) → فرض ۰۰:۰۰ تهران؛
+ * «YYYY-MM-DDTHH:mm» → همان ساعت.
  * خروجی null یعنی تاریخ نامعتبر و نباید «نزدیک‌ترین اعزام» شود.
  */
 export function departureMs(iso: string): number | null {
   if (!iso) return null;
   const [isoDate, isoTime] = iso.trim().split("T");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate ?? "")) return null;
-  const clock = isoTime && /^\d{2}:\d{2}/.test(isoTime) ? `${isoTime.slice(0, 5)}:00` : "08:00:00";
+  const clock = isoTime && /^\d{2}:\d{2}/.test(isoTime) ? `${isoTime.slice(0, 5)}:00` : "00:00:00";
   const t = new Date(`${isoDate}T${clock}+03:30`).getTime();
   return Number.isFinite(t) ? t : null;
 }
@@ -106,10 +117,13 @@ export function tripEndDayISO(startISO: string, endISO?: string, durationDays?: 
   return addDaysISO(start, Math.max(1, durationDays || 1) - 1);
 }
 
-/** پایان سفر به میلی‌ثانیه — انتهای آخرین روز (۲۳:۵۹:۵۹ تهران). */
+/** پایان سفر به میلی‌ثانیه — ساعت بازگشتِ واردشده؛ اگر ساعت ندارد، پیش‌فرض ۱۹:۰۰ روز بازگشت.
+ * همین مبنا وضعیت «در حال اجرا» و گذار خودکار به «پایان یافته» را تعیین می‌کند. */
 export function tripEndMs(startISO: string, endISO?: string, durationDays?: number): number | null {
   const day = tripEndDayISO(startISO, endISO, durationDays);
   if (!day) return null;
-  const t = new Date(`${day}T23:59:59+03:30`).getTime();
-  return Number.isFinite(t) ? t : null;
+  const t = (endISO ?? "").split("T")[1]?.slice(0, 5) ?? "";
+  const clock = /^\d{2}:\d{2}$/.test(t) ? `${t}:00` : "19:00:00";
+  const ms = new Date(`${day}T${clock}+03:30`).getTime();
+  return Number.isFinite(ms) ? ms : null;
 }

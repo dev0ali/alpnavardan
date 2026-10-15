@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Lock, Mail, MessageSquareText, RotateCcw, Save, Send, ShieldCheck } from "lucide-react";
+import { Loader2, Lock, Mail, MessageSquareText, RotateCcw, Send, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -106,7 +106,18 @@ function SecretField({
   );
 }
 
-export function MessagingSettingsTab() {
+export interface MessagingTabApi {
+  save: () => Promise<void>;
+  reset: () => void;
+}
+
+export function MessagingSettingsTab({
+  apiRef,
+  onStatus,
+}: {
+  apiRef?: React.MutableRefObject<MessagingTabApi | null>;
+  onStatus?: (s: { isDirty: boolean; saving: boolean }) => void;
+}) {
   const queryClient = useQueryClient();
   const { data, isPending, dataUpdatedAt, refetch } = useQuery({
     queryKey: ["admin-messaging"],
@@ -126,10 +137,18 @@ export function MessagingSettingsTab() {
       </div>
     );
   }
-  return <MessagingEditor key={dataUpdatedAt} initial={data} />;
+  return <MessagingEditor key={dataUpdatedAt} initial={data} apiRef={apiRef} onStatus={onStatus} />;
 }
 
-function MessagingEditor({ initial }: { initial: MessagingData }) {
+function MessagingEditor({
+  initial,
+  apiRef,
+  onStatus,
+}: {
+  initial: MessagingData;
+  apiRef?: React.MutableRefObject<MessagingTabApi | null>;
+  onStatus?: (s: { isDirty: boolean; saving: boolean }) => void;
+}) {
   const queryClient = useQueryClient();
   const [loaded, setLoaded] = useState(initial);
   const [smtp, setSmtp] = useState<SmtpForm>(initial.smtp);
@@ -190,6 +209,26 @@ function MessagingEditor({ initial }: { initial: MessagingData }) {
     }
     setSaving(false);
   };
+
+  // نوار ذخیرهٔ بیرونی (SettingsEditor) این تب را ذخیره می‌کند —
+  // نوار داخلی حذف شده تا دو دکمهٔ موازی وجود نداشته باشد.
+  useEffect(() => {
+    onStatus?.({ isDirty, saving });
+  }, [isDirty, saving, onStatus]);
+
+  useEffect(() => {
+    if (apiRef) apiRef.current = { save, reset };
+    return () => {
+      if (apiRef) apiRef.current = null;
+    };
+  });
+
+  useEffect(() => {
+    return () => {
+      onStatus?.({ isDirty: false, saving: false });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sendTest = async (channel: "email" | "sms") => {
     const to = (channel === "email" ? testMailTo : testSmsTo).trim();
@@ -268,26 +307,6 @@ function MessagingEditor({ initial }: { initial: MessagingData }) {
           </Button>
         </div>
       </SectionCard>
-
-      {/* sticky save bar */}
-      <div className="sticky bottom-4 z-20">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-card backdrop-blur">
-          <p className="flex items-center gap-1.5 text-xs text-smoke">
-            <Lock className="size-3.5" />
-            {isDirty ? "تغییرات ذخیره‌نشده دارید." : "همهٔ تغییرات ذخیره شده‌اند."}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={!isDirty || saving} onClick={reset}>
-              <RotateCcw className="size-4" />
-              انصراف
-            </Button>
-            <Button size="sm" className="bg-forest hover:bg-forest-deep" disabled={!isDirty || saving} onClick={() => void save()}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-              {saving ? "در حال ذخیره…" : "ذخیره تغییرات"}
-            </Button>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

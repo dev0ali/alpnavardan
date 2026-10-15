@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { effectiveStatus } from "@/lib/status";
+import { effectiveStatus, UPCOMING_STATUSES } from "@/lib/status";
+import { getSettings } from "@/lib/settings";
+import { parsePinnedPrograms } from "@/lib/site-settings";
 import { sweepExpiredPrograms } from "@/lib/sweep";
 import { applyGuideLabels } from "@/lib/guide-label";
 import { applyTrackAltitudes } from "@/lib/track-altitude";
 
 export const dynamic = "force-dynamic";
 
-const hydrate = (r: Record<string, unknown>) => ({
+const hydrate = <T extends Record<string, unknown>>(r: T) => ({
   ...r,
   // D6: past-date programs are automatically «پایان یافته» → registration closed
   status: effectiveStatus(r as unknown as { startISO: string; status: string }),
@@ -33,6 +35,8 @@ export async function GET(req: NextRequest) {
   const limitParam = sp.get("limit");
   const page = Math.max(1, Number(sp.get("page") ?? 1) || 1);
   const pageSize = Math.min(24, Math.max(1, Number(sp.get("pageSize") ?? 6) || 6));
+  // scope=upcoming → فقط برنامه‌های پیش‌رو (لغوشده/پایان‌یافته حذف)؛ در غیر این صورت همه
+  const scope = sp.get("scope") ?? "";
 
   const where: Record<string, unknown> = { published: true };
   if (q) {
@@ -65,23 +69,41 @@ export async function GET(req: NextRequest) {
           ? { priceMember: "desc" as const }
           : { createdAt: "desc" as const };
 
-  const [total, rows] = await Promise.all([
-    db.program.count({ where }),
+  const [settings, rows] = await Promise.all([
+    getSettings(),
     db.program.findMany({
       where,
       orderBy: [orderBy],
-      skip: limitParam ? 0 : (page - 1) * pageSize,
-      take: limitParam ? Number(limitParam) : pageSize,
     }),
   ]);
+  const pinnedSlugs = parsePinnedPrograms(settings.pinnedPrograms);
+  const rank = new Map(pinnedSlugs.map((s, i) => [s, i]));
 
+  let items = rows.map((r) => ({
+    ...hydrate(r),
+    pinned: rank.has(r.slug),
+  }));
+  // فیلتر پیش‌رو — روی وضعیت مؤثر (زمان‌محور) اعمال می‌شود، نه مقدار خام دیتابیس
+  if (scope === "upcoming") {
+    items = items.filter((p) => UPCOMING_STATUSES.includes(p.status));
+  }
+  // پین‌شده‌ها اول (به‌ترتیب انتخاب ادمین) — مرتب‌سازی پایدار، ترتیب قبلی بقیه حفظ می‌شود
+  if (pinnedSlugs.length > 0) {
+    items = [...items].sort(
+      (a, b) => (rank.has(a.slug) ? rank.get(a.slug)! : Infinity) - (rank.has(b.slug) ? rank.get(b.slug)! : Infinity)
+    );
+  }
+
+  const total = items.length;
+  const paged = limitParam ? items.slice(0, Number(limitParam)) : items.slice((page - 1) * pageSize, page * pageSize);
 
   return NextResponse.json({
     // ارتفاع صفر → از حداکثر ارتفاع ترک مسیر لینک‌شده
-    items: await applyTrackAltitudes(await applyGuideLabels(rows.map(hydrate))),
+    items: await applyTrackAltitudes(await applyGuideLabels(paged)),
     total,
     page,
     pageSize,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    pinnedSlugs,
   });
 }

@@ -37,7 +37,7 @@ import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
 import { Countdown } from "@/components/site/countdown";
 import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
-import { canRegister, hasDeparturePassed, isProgramEnded } from "@/lib/status";
+import { canRegister, hasDeparturePassed, isProgramEnded, DEPARTURE_TIME_TBD } from "@/lib/status";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useSettings } from "@/lib/use-settings";
@@ -48,6 +48,20 @@ import type { Program, Report } from "@/lib/types";
 interface DetailPayload {
   program: Program;
   similar: Program[];
+}
+
+/** برچسب شب‌های اقامت در جدول عمومی (هم‌خوان با پنل ادمین) */
+const NIGHT_LABELS_FA = ["شب اول", "شب دوم", "شب سوم", "شب چهارم", "شب پنجم", "شب ششم", "شب هفتم", "شب هشتم"];
+function nightLabelFa(i: number): string {
+  return NIGHT_LABELS_FA[i] ?? `شب ${toFa(i + 1)}`;
+}
+/** نمایش سازگار داده‌های قدیمی (سوییچ‌های صبحانه/ناهار/شام) در ستون خدمات */
+function legacyMealServices(m: { breakfast?: boolean; lunch?: boolean; dinner?: boolean }): string {
+  const parts: string[] = [];
+  if (m.breakfast) parts.push("صبحانه");
+  if (m.lunch) parts.push("ناهار");
+  if (m.dinner) parts.push("شام");
+  return parts.join("، ");
 }
 
 /* ── گزارش‌های سفرهای مرتبط (B4) — matched by peak name ── */
@@ -666,28 +680,24 @@ function Main({ program: p }: { program: Program }) {
       )}
 
       {/* جدول اقامت و وعده‌ها — فقط وقتی حداقل یک اقامتگاه پر شده باشد رندر می‌شود */}
-      {p.meals.some((m) => m.stay.trim()) && (
+      {p.meals.some((m) => m.stay.trim() || (m.services ?? "").trim()) && (
         <section aria-labelledby="meals">
           <h2 id="meals" className="text-2xl text-forest-ink mb-4">جدول اقامت و وعده‌ها</h2>
           <div className="rounded-2xl border border-line bg-card overflow-hidden overflow-x-auto scrollbar-slim">
             <table className="w-full min-w-[520px] text-right text-sm">
               <thead>
                 <tr className="bg-forest-tint text-forest-ink">
-                  <th className="py-3 px-4 font-bold">روز</th>
+                  <th className="py-3 px-4 font-bold">شب</th>
                   <th className="py-3 px-4 font-bold">اقامت</th>
-                  <th className="py-3 px-4 font-bold">صبحانه</th>
-                  <th className="py-3 px-4 font-bold">ناهار</th>
-                  <th className="py-3 px-4 font-bold">شام</th>
+                  <th className="py-3 px-4 font-bold">خدمات و برنامه‌ها</th>
                 </tr>
               </thead>
               <tbody>
                 {p.meals.map((m, i) => (
                   <tr key={m.day} className={cn("border-t border-line", i % 2 === 1 && "bg-cream/60")}>
-                    <td className="py-3 px-4 font-bold text-forest-ink">روز {toFa(m.day)}</td>
+                    <td className="py-3 px-4 font-bold whitespace-nowrap text-forest-ink">{nightLabelFa(i)}</td>
                     <td className="py-3 px-4">{m.stay}</td>
-                    <td className="py-3 px-4">{m.breakfast ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
-                    <td className="py-3 px-4">{m.lunch ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
-                    <td className="py-3 px-4">{m.dinner ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-line" />}</td>
+                    <td className="py-3 px-4">{(m.services ?? "").trim() || legacyMealServices(m)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -821,6 +831,8 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
   const isCancelled = p.status === "لغو شده";
   const isFinished = p.status === "پایان یافته";
   const noSchedule = upcoming || isCancelled || isFinished;
+  // تاریخ‌ها: پایان‌یافته هم اعزام/بازگشت/ساعت را نشان می‌دهد (تاریخ‌ها حفظ می‌شوند)؛ فقط به‌زودی و لغوشده پنهان‌اند
+  const showSchedule = !upcoming && !isCancelled;
   const isFull = !noSchedule && (remaining <= 0 || p.status === "تکمیل ظرفیت");
   const hidePrice = p.status === "لغو شده" || p.status === "به‌زودی";
 
@@ -911,15 +923,15 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
             ثبت‌نام در برنامه
           </Button>
         )}
-        {!noSchedule && (
+        {showSchedule && !!p.regDeadlineLabel && (
           <p className="text-xs text-smoke text-center mt-3 flex items-center justify-center gap-1.5">
             <Clock3 className="size-3.5" />
             مهلت ثبت‌نام: {p.regDeadlineLabel}
           </p>
         )}
 
-        {/* 8-d — تاریخ اعزام + بازگشت (فقط وضعیت‌های زمان‌دار) */}
-        {!noSchedule && (
+        {/* 8-d — تاریخ اعزام + بازگشت (به‌زودی و لغوشده پنهان‌اند؛ پایان‌یافته نشان داده می‌شود) */}
+        {showSchedule && !!p.startISO && !!faWeekdayDate(p.startISO.slice(0, 10)) && (
           <div className="mt-3 space-y-2">
             <div className="rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
               <span className="text-smoke inline-flex items-center gap-1.5">
@@ -940,7 +952,15 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
           </div>
         )}
 
-        {!noSchedule && p.departureTime && (
+        {showSchedule && p.departureTime === DEPARTURE_TIME_TBD ? (
+          <div className="mt-3 rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
+            <span className="text-smoke inline-flex items-center gap-1.5">
+              <Clock3 className="size-3.5 text-forest-ink" />
+              ساعت حرکت
+            </span>
+            <b className="text-forest-ink">در گروه اعلام می‌شود</b>
+          </div>
+        ) : showSchedule && p.departureTime ? (
           <div className="mt-3 rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
             <span className="text-smoke inline-flex items-center gap-1.5">
               <Clock3 className="size-3.5 text-forest-ink" />
@@ -948,7 +968,7 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
             </span>
             <b className="text-forest-ink tabular-fa">{p.departureTime}</b>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* امتیاز به این برنامه — auth-gated interactive rating */}

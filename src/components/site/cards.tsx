@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
-import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Flower2, Sun, Wind, Snowflake } from "lucide-react";
+import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Flower2, Sun, Wind, Snowflake, Pin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { faNumber, faPrice, toFa, isoToJalali, seasonOfJalaliMonth, type FaSeasonTone } from "@/lib/fa";
 import { useWishlist } from "@/lib/wishlist";
@@ -78,7 +78,18 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
         <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 items-start">
           <DifficultyBadge difficulty={program.difficulty} className="shadow-sm" />
         </div>
-        <StatusBadge status={program.status} className="absolute top-2.5 right-2.5 shadow-sm" />
+        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+          {program.pinned ? (
+            <span
+              className="grid size-6 place-items-center rounded-full bg-sun text-ink-on-sun shadow-sm"
+              title="برنامهٔ پین‌شده"
+              aria-label="برنامهٔ پین‌شده"
+            >
+              <Pin className="size-3.5" />
+            </span>
+          ) : null}
+          <StatusBadge status={program.status} className="shadow-sm" />
+        </div>
         {!sm && <WishlistButton slug={program.slug} />}
       </Link>
 

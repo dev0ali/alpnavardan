@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Maximize, Minimize, Minus, Plus, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -187,6 +187,8 @@ interface TrackMapViewProps {
   /** admin click-to-add mode (crosshair cursor + snap callback) */
   addMode?: boolean;
   onTrackClick?: (info: TrackMapClickInfo) => void;
+  /** free map click (no snap to track) — used e.g. for picking a parking spot */
+  onMapClick?: (info: { lat: number; lng: number }) => void;
   onWaypointClick?: (index: number) => void;
   selectedWaypoint?: number | null;
   className?: string;
@@ -208,6 +210,7 @@ export function TrackMapView({
   showWaypointLabels = false,
   addMode = false,
   onTrackClick,
+  onMapClick,
   onWaypointClick,
   selectedWaypoint = null,
   className,
@@ -216,11 +219,26 @@ export function TrackMapView({
   const layerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [userView, setUserView] = useState<{ z: number; lat: number; lng: number } | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const zoomAccum = useRef(0);
   const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const lastAddRef = useRef(0);
+  const touchRef = useRef<{
+    startDist: number;
+    startZ: number;
+    startMidX: number;
+    startMidY: number;
+    prevTransform: string;
+  } | null>(null);
 
-  /* measure the container (fixed-height box, width from layout) */
+  /* fullscreen state sync (ESC / F11 / button) */
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -233,6 +251,16 @@ export function TrackMapView({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  const toggleFullscreen = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
 
   /* render vertices — sampled, keeping the index map back to `points` */
   const sampled = useMemo(() => {
@@ -292,6 +320,85 @@ export function TrackMapView({
     }
     return { z, tlx, tly, xs, ys, d };
   }, [view, size, sampled]);
+
+  /* smooth pinch-to-zoom on touch devices.
+   * While pinching we scale the tile layer via CSS transform; on release we
+   * commit the nearest integer zoom level (keeps the map fast and simple). */
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+
+    const commit = (r: number, curMidX: number, curMidY: number) => {
+      const t = touchRef.current;
+      if (!t || !view || !proj || size.w === 0) return;
+      const targetZ = Math.min(MAX_Z, Math.max(MIN_Z, t.startZ + Math.round(Math.log2(r))));
+      zoomAt(curMidX, curMidY, targetZ - view.z);
+    };
+
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const a = e.touches[0];
+        const b = e.touches[1];
+        touchRef.current = {
+          startDist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+          startZ: view?.z ?? MIN_Z,
+          startMidX: (a.clientX + b.clientX) / 2,
+          startMidY: (a.clientY + b.clientY) / 2,
+          prevTransform: layerRef.current?.style.transform || "",
+        };
+      }
+    };
+
+    const onMove = (e: TouchEvent) => {
+      const t = touchRef.current;
+      if (!t || e.touches.length !== 2) return;
+      e.preventDefault();
+      const a = e.touches[0];
+      const b = e.touches[1];
+      const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const r = dist / t.startDist;
+      if (!Number.isFinite(r) || r <= 0) return;
+      const curMidX = (a.clientX + b.clientX) / 2;
+      const curMidY = (a.clientY + b.clientY) / 2;
+      // scale around the start-midpoint and pan so the midpoint follows fingers
+      const tx = curMidX - r * t.startMidX;
+      const ty = curMidY - r * t.startMidY;
+      if (layerRef.current) {
+        layerRef.current.style.transform = `${t.prevTransform} translate(${tx}px, ${ty}px) scale(${r})`;
+      }
+    };
+
+    const onEnd = (e: TouchEvent) => {
+      const t = touchRef.current;
+      if (!t) return;
+      if (e.touches.length < 2) {
+        const changed = e.changedTouches[0];
+        // use the last known midpoint of the two fingers
+        const a = e.touches[0] || changed;
+        const b = e.changedTouches[1] || changed;
+        const curMidX = (a.clientX + b.clientX) / 2;
+        const curMidY = (a.clientY + b.clientY) / 2;
+        const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        const r = dist / t.startDist;
+        if (Number.isFinite(r) && r > 0) {
+          commit(r, curMidX, curMidY);
+        }
+        if (layerRef.current) layerRef.current.style.transform = t.prevTransform;
+        touchRef.current = null;
+      }
+    };
+
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd, { passive: true });
+    el.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, [view?.z, proj, size.w, size.h]);
 
   /* tile list — memoized on (zoom, quantized origin) so pans between tile
    * boundaries do not rebuild it; positions come from the exact origin. */
@@ -432,9 +539,16 @@ export function TrackMapView({
       }
       return;
     }
-    // plain click (no drag) — let waypoint markers win, then add-mode / hover
-    const onMarker = (e.target as HTMLElement | null)?.closest?.("[data-wp]");
-    if (onMarker) return;
+    // plain click (no drag) — let controls/markers win, then free map click / add-mode / hover
+    const target = e.target as HTMLElement | null;
+    if (target?.closest?.("[data-wp], [data-map-control]")) return;
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (rect && proj && !addMode && onMapClick) {
+      const wx = e.clientX - rect.left + proj.tlx;
+      const wy = e.clientY - rect.top + proj.tly;
+      onMapClick({ lat: clampLat(worldYToLat(wy, proj.z)), lng: worldXToLng(wx, proj.z) });
+      return;
+    }
     const hit = nearestSampled(e.clientX, e.clientY);
     if (!hit) return;
     if (addMode && onTrackClick) {
@@ -487,9 +601,10 @@ export function TrackMapView({
     <div
       ref={wrapRef}
       dir="ltr"
-      style={{ height }}
+      style={{ height: isFullscreen ? "100%" : height }}
       className={cn(
         "relative touch-none select-none overflow-hidden rounded-xl border border-line bg-[var(--map-land-1,#e9edde)]",
+        isFullscreen && "h-full w-full rounded-none border-0",
         addMode ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing",
         className
       )}
@@ -638,8 +753,19 @@ export function TrackMapView({
         ) : null}
       </div>
 
+      {/* fullscreen toggle */}
+      <button
+        type="button"
+        data-map-control
+        onClick={toggleFullscreen}
+        aria-label={isFullscreen ? "خروج از حالت تمام‌صفحه" : "تمام‌صفحه کردن نقشه"}
+        className="absolute left-2 top-2 z-20 flex size-8 items-center justify-center rounded-lg border border-line bg-card text-forest-ink shadow-card transition-colors hover:bg-forest-tint"
+      >
+        {isFullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
+      </button>
+
       {/* zoom controls */}
-      <div className="absolute right-2 top-2 z-20 flex flex-col overflow-hidden rounded-lg border border-line bg-card shadow-card">
+      <div data-map-control className="absolute right-2 top-2 z-20 flex flex-col overflow-hidden rounded-lg border border-line bg-card shadow-card">
         <button type="button" onClick={() => zoomCenter(1)} aria-label="بزرگ‌نمایی نقشه" className="flex size-8 items-center justify-center text-forest-ink transition-colors hover:bg-forest-tint">
           <Plus className="size-4" />
         </button>
@@ -649,7 +775,7 @@ export function TrackMapView({
         </button>
         <span className="h-px bg-line" />
         <button type="button" onClick={refit} aria-label="نمایش کل مسیر" className="flex size-8 items-center justify-center text-forest-ink transition-colors hover:bg-forest-tint">
-          <Maximize className="size-4" />
+          <Target className="size-4" />
         </button>
       </div>
 
@@ -662,6 +788,7 @@ export function TrackMapView({
 
       {/* attribution (OSM tile policy) */}
       <a
+        data-map-control
         href="https://www.openstreetmap.org/copyright"
         target="_blank"
         rel="noreferrer"

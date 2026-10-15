@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 import { Field } from "@/components/admin/admin-ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +27,8 @@ export function JalaliDateField({
   hint,
   withTime = false,
   disabled = false,
+  timeDisabled = false,
+  timeAddon,
 }: {
   label: string;
   value: string;
@@ -34,6 +36,10 @@ export function JalaliDateField({
   hint?: string;
   withTime?: boolean;
   disabled?: boolean;
+  /** فقط ورودی ساعت قفل می‌شود (تاریخ همچنان قابل انتخاب است) */
+  timeDisabled?: boolean;
+  /** عنصر دلخواه کنار ورودی ساعت (مثل سوییچ «اعلام در گروه») — فقط وقتی withTime */
+  timeAddon?: ReactNode;
 }) {
   const { date, time } = splitIso(value || "");
   const j = useMemo(() => isoToJalali(date), [date]);
@@ -108,15 +114,19 @@ export function JalaliDateField({
           </SelectContent>
         </Select>
         {withTime && (
-          <input
-            type="time"
-            dir="ltr"
-            value={time}
-            disabled={disabled}
-            onChange={(e) => setTime(e.target.value)}
-            aria-label="ساعت"
-            className="h-10 rounded-md border border-line bg-card px-2 text-left text-sm tabular-nums disabled:cursor-not-allowed disabled:opacity-60"
-          />
+          <>
+            <input
+              type="time"
+              dir="ltr"
+              value={time}
+              disabled={disabled || timeDisabled}
+              onChange={(e) => setTime(e.target.value)}
+              aria-label="ساعت"
+              title={timeDisabled ? "ساعت حرکت در گروه اعلام می‌شود" : undefined}
+              className="h-10 rounded-md border border-line bg-card px-2 text-left text-sm tabular-nums disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            {timeAddon}
+          </>
         )}
       </div>
       {preview && (

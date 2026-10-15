@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { AdminLoading, Field } from "@/components/admin/admin-ui";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "@/components/admin/api";
-import { MessagingSettingsTab } from "@/components/admin/messaging-settings";
+import { MessagingSettingsTab, type MessagingTabApi } from "@/components/admin/messaging-settings";
 import { refreshSettings } from "@/lib/use-settings";
 import { SITE_SETTING_KEYS, type SiteSettings } from "@/lib/site-settings";
 
@@ -171,6 +171,16 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
   const [draft, setDraft] = useState<SiteSettings>(initial);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<TabKey>("identity");
+  // تب «ایمیل و SMS» فرم و API جدا دارد (PUT /api/admin/messaging) —
+  // نوار ذخیرهٔ بیرونیِ همین فایل آن را ذخیره می‌کند تا دو دکمه موازی نباشد.
+  const msgApiRef = useRef<MessagingTabApi | null>(null);
+  const [msgDirty, setMsgDirty] = useState(false);
+  const [msgSaving, setMsgSaving] = useState(false);
+  const isMessaging = tab === "messaging";
+  const handleMsgStatus = useCallback(({ isDirty: d, saving: s }: { isDirty: boolean; saving: boolean }) => {
+    setMsgDirty((prev) => (prev === d ? prev : d));
+    setMsgSaving((prev) => (prev === s ? prev : s));
+  }, []);
 
   /** Dirty tracking — any keystroke away from the loaded snapshot. */
   const isDirty = JSON.stringify(loaded) !== JSON.stringify(draft);
@@ -215,7 +225,7 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
               این مقادیر در هدر، فوتر، صفحهٔ تماس، مودال ورود و متادیتای سایت استفاده می‌شوند.
             </p>
           </div>
-          {isDirty && (
+          {(isDirty || msgDirty) && (
             <span className="rounded-full bg-sun-tint px-3 py-1 text-[11px] font-bold text-sun-deep">تغییرات ذخیره‌نشده</span>
           )}
         </div>
@@ -356,26 +366,41 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
 
             {/* ── ایمیل و SMS ── */}
             <TabsContent value="messaging" className="mt-0">
-              <MessagingSettingsTab />
+              <MessagingSettingsTab apiRef={msgApiRef} onStatus={handleMsgStatus} />
             </TabsContent>
           </div>
         </Tabs>
       </div>
 
-      {/* sticky save bar */}
+      {/* sticky save bar — روی تب «ایمیل و SMS» همین نوار، تنظیمات پیام‌رسانی را ذخیره می‌کند */}
       <div className="sticky bottom-4 z-20">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-card backdrop-blur">
           <p className="text-xs text-smoke">
-            {isDirty ? "تغییرات ذخیره‌نشده دارید." : "همهٔ تغییرات ذخیره شده‌اند."}
+            {(isMessaging ? msgDirty : isDirty)
+              ? "تغییرات ذخیره‌نشده دارید."
+              : "همهٔ تغییرات ذخیره شده‌اند."}
+            {isMessaging && isDirty && (
+              <span className="mr-1 text-sun-deep">(تب‌های دیگر هم تغییر ذخیره‌نشده دارند.)</span>
+            )}
           </p>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={!isDirty || saving} onClick={reset}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={(isMessaging ? !msgDirty || msgSaving : !isDirty || saving)}
+              onClick={() => (isMessaging ? msgApiRef.current?.reset() : reset())}
+            >
               <RotateCcw className="size-4" />
               انصراف
             </Button>
-            <Button size="sm" className="bg-forest hover:bg-forest-deep" disabled={!isDirty || saving} onClick={() => void save()}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-              {saving ? "در حال ذخیره…" : "ذخیره تغییرات"}
+            <Button
+              size="sm"
+              className="bg-forest hover:bg-forest-deep"
+              disabled={(isMessaging ? !msgDirty || msgSaving : !isDirty || saving)}
+              onClick={() => void (isMessaging ? msgApiRef.current?.save() : save())}
+            >
+              {(isMessaging ? msgSaving : saving) ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              {(isMessaging ? msgSaving : saving) ? "در حال ذخیره…" : "ذخیره تغییرات"}
             </Button>
           </div>
         </div>

@@ -350,6 +350,8 @@ model Track {
   pointsCount    Int      @default(0)
   pointsJson     String
   waypointsJson  String   @default("[]")
+  /** مختصات محل پارک خودرو برای ناوبری (lat/lng/name/ele) — پیش‌فرض خالی */
+  parkingLocationJson String @default("{}")
   originalName   String   @default("")
   fileType       String   @default("")
   fileUrl        String   @default("")

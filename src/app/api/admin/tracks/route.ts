@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { guard, apiErr, dbError, parseJson } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
 import { computeStats, parseTrackFile, simplify, type TrackPoint, type TrackWaypoint } from "@/lib/gpx";
+import type { ParkingLocation } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +16,17 @@ type Row = Record<string, unknown>;
 
 /** Row → API shape without the heavy JSON payloads (stats + links only). */
 function stripHeavy(row: Row): Row {
-  const { pointsJson: _p, waypointsJson: _w, ...rest } = row;
+  const { pointsJson: _p, waypointsJson: _w, parkingLocationJson: _pk, ...rest } = row;
   return rest;
 }
 
 function withWaypoints(row: Row): Row {
-  return { ...stripHeavy(row), waypoints: parseJson<TrackWaypoint[]>(row.waypointsJson, []) };
+  const pk = parseJson<ParkingLocation | null>(row.parkingLocationJson, null);
+  return {
+    ...stripHeavy(row),
+    waypoints: parseJson<TrackWaypoint[]>(row.waypointsJson, []),
+    parkingLocation: pk && typeof pk.lat === "number" && typeof pk.lng === "number" ? pk : null,
+  };
 }
 
 function clamp(n: number, lo: number, hi: number): number {
@@ -71,7 +77,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const rows = await db.track.findMany({ orderBy: { createdAt: "desc" } });
-    return NextResponse.json({ items: rows.map(stripHeavy), total: rows.length });
+    return NextResponse.json({
+      items: rows.map((row) => ({
+        ...stripHeavy(row),
+        hasParkingLocation: (row.parkingLocationJson ?? "{}") !== "{}",
+      })),
+      total: rows.length,
+    });
   } catch (e) {
     return dbError(e);
   }
@@ -206,6 +218,41 @@ export async function PUT(req: NextRequest) {
     const v = Number(body.elevationFromStart);
     data.elevationFromStart = Number.isFinite(v) ? Math.round(v) : 0;
   }
+  // Client sends the edited vertex array (trimmed/extended/repaired in the
+  // map tab) — sanitize, recompute the base stats from the new geometry and
+  // store simplified. Manually-tuned summit fields are left untouched.
+  if ("points" in body) {
+    const raw = Array.isArray(body.points) ? body.points : [];
+    const clean: TrackPoint[] = [];
+    for (const p of raw) {
+      const q = p as Record<string, unknown>;
+      if (!q || typeof q !== "object") continue;
+      const lat = Number(q.lat);
+      const lng = Number(q.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+      const pt: TrackPoint = { lat, lng };
+      const ele = Number(q.ele);
+      if (q.ele !== undefined && q.ele !== null && q.ele !== "" && Number.isFinite(ele)) {
+        pt.ele = Math.round(ele * 10) / 10;
+      }
+      if (typeof q.t === "string" && q.t) pt.t = q.t.slice(0, 32);
+      clean.push(pt);
+    }
+    if (clean.length < 2) return apiErr("مسیر باید حداقل ۲ نقطه داشته باشد.");
+    const stats = computeStats(clean);
+    Object.assign(data, {
+      pointsJson: JSON.stringify(simplify(clean)),
+      distanceKm: stats.distanceKm,
+      minElevation: stats.minElevation,
+      maxElevation: stats.maxElevation,
+      elevationGain: stats.elevationGain,
+      elevationLoss: stats.elevationLoss,
+      startElevation: stats.startElevation,
+      endElevation: stats.endElevation,
+      durationMin: stats.durationMin,
+      pointsCount: stats.pointsCount,
+    });
+  }
   // Client sends the full waypoint array — server stringifies.
   if ("waypoints" in body) {
     const wps = Array.isArray(body.waypoints) ? body.waypoints : [];
@@ -225,6 +272,26 @@ export async function PUT(req: NextRequest) {
         return out;
       })
     );
+  }
+  // Client sends/updates parking location (lat/lng + optional name/ele).
+  if ("parkingLocation" in body) {
+    const raw = body.parkingLocation;
+    if (raw === null) {
+      data.parkingLocationJson = "{}";
+    } else if (raw && typeof raw === "object") {
+      const q = raw as Record<string, unknown>;
+      const lat = Number(q.lat);
+      const lng = Number(q.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        return apiErr("مختصات محل پارک خودرو نامعتبر است.");
+      }
+      const pk: Record<string, unknown> = { lat, lng };
+      const name = String(q.name ?? "").trim();
+      if (name) pk.name = name.slice(0, 60);
+      const ele = Number(q.ele);
+      if (q.ele !== undefined && q.ele !== null && Number.isFinite(ele)) pk.ele = Math.round(ele);
+      data.parkingLocationJson = JSON.stringify(pk);
+    }
   }
 
   if (Object.keys(data).length === 0) return apiErr("تغییری برای ذخیره ارسال نشده است.");

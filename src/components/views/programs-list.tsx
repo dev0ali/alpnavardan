@@ -23,6 +23,13 @@ import type { ProgramListResponse } from "@/lib/types";
 const DIFFICULTIES = ["همه سطوح", "آسان", "متوسط", "دشوار", "فنی"];
 const PROVINCES = ["همه استان‌ها", "تهران", "مازندران", "اردبیل", "همدان", "کرمان", "لرستان", "چهارمحال و بختیاری"];
 
+/** نمای فهرست — پیش‌فرض «پیش‌رو» (لغوشده/پایان‌یافته حذف)، «همه» = بدون فیلتر وضعیت */
+const SCOPES = [
+  { label: "برنامه‌های پیش‌رو", value: "upcoming" },
+  { label: "همه برنامه‌ها", value: "all" },
+] as const;
+type ScopeValue = (typeof SCOPES)[number]["value"];
+
 interface CategoryResp {
   categories: { name: string; icon: string; count: number }[];
 }
@@ -32,6 +39,7 @@ export function ProgramsListView() {
   const [category, setCategory] = useState("همه");
   const [difficulty, setDifficulty] = useState("همه سطوح");
   const [province, setProvince] = useState("همه استان‌ها");
+  const [scope, setScope] = useState<ScopeValue>("upcoming");
   const [page, setPage] = useState(1);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -52,11 +60,12 @@ export function ProgramsListView() {
     if (category !== "همه") p.set("category", category);
     if (difficulty !== "همه سطوح") p.set("difficulty", difficulty);
     if (province !== "همه استان‌ها") p.set("province", province);
+    p.set("scope", scope);
     p.set("sort", "newest");
     p.set("page", String(page));
     p.set("pageSize", "6");
     return p.toString();
-  }, [q, category, difficulty, province, page]);
+  }, [q, category, difficulty, province, scope, page]);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["programs", params],
@@ -73,12 +82,25 @@ export function ProgramsListView() {
     setCategory("همه");
     setDifficulty("همه سطوح");
     setProvince("همه استان‌ها");
+    setScope("upcoming");
     setQ("");
     setPage(1);
   };
 
+  const scopeLabel = SCOPES.find((s) => s.value === scope)?.label ?? SCOPES[0].label;
+
   const filtersBody = (
-    <div className="space-y-3">
+    <div className="flex flex-wrap items-center gap-2">
+      <FilterChipRow
+        value={scopeLabel}
+        options={SCOPES.map((s) => ({ value: s.label }))}
+        onChange={(v) => {
+          setScope((SCOPES.find((s) => s.label === v)?.value ?? "upcoming") as ScopeValue);
+          setPage(1);
+        }}
+        label="نوع نمایش"
+      />
+      <span className="hidden h-7 w-px bg-line lg:block" aria-hidden="true" />
       <FilterChipRow
         value={category}
         options={catOptions}
@@ -88,9 +110,9 @@ export function ProgramsListView() {
         }}
         label="دسته‌بندی برنامه‌ها"
       />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid w-full grid-cols-2 gap-2 lg:ms-auto lg:flex lg:w-auto">
         <Select dir="rtl" value={difficulty} onValueChange={(v) => { setDifficulty(v); setPage(1); }}>
-          <SelectTrigger className="h-11 w-full bg-card dark:bg-card" aria-label="درجه سختی">
+          <SelectTrigger className="h-10 w-full rounded-full bg-card px-4 dark:bg-card lg:w-36" aria-label="درجه سختی">
             <SelectValue placeholder="سختی" />
           </SelectTrigger>
           <SelectContent>
@@ -101,7 +123,7 @@ export function ProgramsListView() {
         </Select>
 
         <Select dir="rtl" value={province} onValueChange={(v) => { setProvince(v); setPage(1); }}>
-          <SelectTrigger className="h-11 w-full bg-card dark:bg-card" aria-label="استان">
+          <SelectTrigger className="h-10 w-full rounded-full bg-card px-4 dark:bg-card lg:w-44" aria-label="استان">
             <SelectValue placeholder="استان" />
           </SelectTrigger>
           <SelectContent>

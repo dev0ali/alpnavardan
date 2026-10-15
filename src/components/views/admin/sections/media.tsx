@@ -586,7 +586,7 @@ function FolderManagerDialog({
         <div
           className={cn(
             "rounded-xl border border-line bg-card p-2.5 shadow-card",
-            depth > 0 && "bg-white/70"
+            depth > 0 && "bg-white/70 dark:bg-white/5"
           )}
           style={depth > 0 ? { marginInlineStart: `${depth * 1.25}rem` } : undefined}
         >

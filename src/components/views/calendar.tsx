@@ -74,12 +74,20 @@ const isEndedProgram = (p: Program): boolean =>
 export function CalendarView() {
   const { data, isLoading } = useQuery({
     queryKey: ["programs", "calendar"],
-    queryFn: () => fetch("/api/programs?pageSize=24").then((r) => r.json() as Promise<{ items: Program[] }>),
+    queryFn: () => fetch("/api/programs?limit=200").then((r) => r.json() as Promise<{ items: Program[] }>),
   });
-  // برنامه‌های لغوشده هرگز وارد تقویم نمی‌شوند — اولویت لغو بر تاریخ، حتی اگر
-  // تاریخ اعزام فرا رسیده یا گذشته باشد.
+  // فقط برنامه‌های تاریخ‌دار وارد تقویم می‌شوند:
+  // - لغوشده هرگز (اولویت لغو بر تاریخ، حتی اگر تاریخ اعزام فرا رسیده یا گذشته باشد)
+  // - «به‌زودی» هرگز (تاریخش قطعی نیست)
+  // - پایان‌یافته (دستی یا خودکار بعد از ساعت بازگشت) می‌ماند تا تاریخچهٔ ماه‌های قبل دیده شود
   const programs = useMemo(
-    () => (data?.items ?? []).filter((p) => !isProgramCancelled(p)),
+    () =>
+      (data?.items ?? []).filter(
+        (p) =>
+          !isProgramCancelled(p) &&
+          p.status !== "به‌زودی" &&
+          /^\d{4}-\d{2}-\d{2}/.test((p.startISO ?? "").slice(0, 10)),
+      ),
     [data],
   );
 
@@ -444,15 +452,26 @@ export function CalendarView() {
                       {/* 8-d — نشان اعزام/بازگشت (گوشهٔ چپِ خانه؛ در موبایل فقط آیکن) */}
                       {(startsTrip || endsTrip) && (
                         <div className="absolute top-1 left-1 z-10 flex flex-col items-start gap-0.5">
-                          {startsTrip && (
-                            <span
-                              title="اعزام"
-                              className="inline-flex items-center gap-0.5 rounded-full border border-sun/50 bg-white/85 px-1 text-[9.5px] font-bold leading-[15px] text-sun-deep shadow-sm"
-                            >
-                              <Flag aria-hidden="true" className="size-2.5 shrink-0 sm:size-3" />
-                              <span className="hidden sm:inline">اعزام</span>
-                            </span>
-                          )}
+                          <div className="flex items-center gap-0.5">
+                            {startsTrip && (
+                              <span
+                                title="اعزام"
+                                className="inline-flex items-center gap-0.5 rounded-full border border-sun/50 bg-white/85 px-1 text-[9.5px] font-bold leading-[15px] text-sun-deep shadow-sm"
+                              >
+                                <Flag aria-hidden="true" className="size-2.5 shrink-0 sm:size-3" />
+                                <span className="hidden sm:inline">اعزام</span>
+                              </span>
+                            )}
+                            {(startsTrip ?? []).some((p) => p.status === "تکمیل ظرفیت") && (
+                              <span
+                                title="تکمیل ظرفیت"
+                                className="inline-flex items-center gap-0.5 rounded-full border border-bad/40 bg-white/85 px-1 text-[9.5px] font-bold leading-[15px] text-bad shadow-sm"
+                              >
+                                <Users aria-hidden="true" className="size-2.5 shrink-0 sm:size-3" />
+                                <span className="hidden sm:inline">تکمیل ظرفیت</span>
+                              </span>
+                            )}
+                          </div>
                           {endsTrip && (
                             <span
                               title="بازگشت"
@@ -536,7 +555,7 @@ export function CalendarView() {
             </AnimatePresence>
           )}
 
-          {/* legend */}
+          {/* legend — فقط راهنمای درجه سختی و نوع فعالیت؛ بقیه نشان‌ها فقط داخل خانه‌های تقویم‌اند */}
           <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 md:px-6 py-3.5 text-xs text-smoke">
             {[
               { label: "آسان", dot: "bg-ok" },
@@ -549,30 +568,6 @@ export function CalendarView() {
                 {l.label}
               </span>
             ))}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block size-2.5 rounded-full border border-dashed border-smoke" />
-              تکمیل ظرفیت
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 aria-hidden="true" className="size-3.5 text-smoke" />
-              اتمام برنامه
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-sun/70" />
-              امروز
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-3 rounded-sm bg-ok-tint border border-ok/30" />
-              بازهٔ سفر (از حرکت تا بازگشت)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Flag aria-hidden="true" className="size-3.5 text-sun-deep" />
-              اعزام
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Undo2 aria-hidden="true" className="size-3.5 text-forest-ink" />
-              بازگشت
-            </span>
             <span className="inline-flex items-center gap-1.5">
               <Mountain className="size-3.5" />
               کوهنوردی

@@ -31,6 +31,8 @@ export interface SiteSettings {
   articleHeader: string;
   /** گزارش پین‌شدهٔ صفحهٔ گزارش‌ها — اسلاگ تک‌گزارشی که ابتدای فهرست می‌آید */
   reportHeader: string;
+  /** برنامه‌های پین‌شده — آرایهٔ JSON اسلاگ‌ها (حداکثر ۳) که ابتدای فهرست برنامه‌ها می‌آیند */
+  pinnedPrograms: string;
   pageAbout: string;
   pageTerms: string;
   pagePrivacy: string;
@@ -70,6 +72,8 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   articleHeader: "",
   // گزارش پین‌شدهٔ صفحهٔ گزارش سفرها — ابتدای فهرست می‌آید
   reportHeader: "",
+  // برنامه‌های پین‌شده — حداکثر ۳ اسلاگ (آرایهٔ JSON)؛ ابتدای فهرست برنامه‌ها + نشان پین روی کارت
+  pinnedPrograms: "[]",
   // محتوای صفحات ایستا — ادیتور پنل ادمین؛ خالی = محتوای پیش‌فرض کامپوننت
   pageAbout: "",
   pageTerms: "",
@@ -82,6 +86,20 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
 
 /** Keys the admin UI may write (guards against arbitrary row injection). */
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTINGS_DEFAULTS) as (keyof SiteSettings)[];
+
+/** حداکثر برنامه‌های پین‌شدنی */
+export const MAX_PINNED_PROGRAMS = 3;
+
+/** Parse the pinned-programs setting (JSON slug array, capped) — tolerant of bad data. */
+export function parsePinnedPrograms(raw: string | undefined | null): string[] {
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(v)) return [];
+    return v.filter((s): s is string => typeof s === "string" && s.length > 0).slice(0, MAX_PINNED_PROGRAMS);
+  } catch {
+    return [];
+  }
+}
 
 /** مسیرهای رزروشدهٔ سطح اول سایت — اسلاگ صفحات ایستا نباید با آن‌ها تداخل کند (هماهنگ با روتینگ page.tsx نگه داشته شود) */
 export const RESERVED_TOP_SLUGS = [

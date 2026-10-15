@@ -10,9 +10,12 @@ export interface ItineraryDay {
 export interface MealRow {
   day: number;
   stay: string;
-  breakfast: boolean;
-  lunch: boolean;
-  dinner: boolean;
+  /** خدمات و برنامه‌های شب — جایگزین سوییچ‌های صبحانه/ناهار/شام */
+  services: string;
+  /** سازگاری با داده‌های قدیمی (فقط خواندن) */
+  breakfast?: boolean;
+  lunch?: boolean;
+  dinner?: boolean;
 }
 
 export interface GearGroup {
@@ -85,6 +88,8 @@ export interface Program {
   trackSlug?: string;
   /** وضعیت انتشار — خاموش = پیش‌نویس */
   published?: boolean;
+  /** پین‌شده — ابتدای فهرست + نشان پین روی کارت (حداکثر ۳ برنامه) */
+  pinned?: boolean;
 }
 
 export interface ProgramListResponse {
@@ -93,6 +98,8 @@ export interface ProgramListResponse {
   page: number;
   pageSize: number;
   totalPages: number;
+  /** اسلاگ برنامه‌های پین‌شده (به‌ترتیب نمایش) */
+  pinnedSlugs?: string[];
 }
 
 export interface Waypoint {
@@ -228,4 +235,12 @@ export interface ContentBlock {
   type: "p" | "h" | "quote" | "list";
   text?: string;
   items?: string[];
+}
+
+/** مختصات محل پارک خودرو برای ناوبری در نشان/بلد/گوگل‌مپ */
+export interface ParkingLocation {
+  lat: number;
+  lng: number;
+  name?: string;
+  ele?: number;
 }

@@ -7,8 +7,8 @@ import { departureMs } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 /**
- * Live countdown to a program departure. `iso` is «YYYY-MM-DD» (legacy rows —
- * departure assumed 08:00 Tehran) or «YYYY-MM-DDTHH:mm» (real departure time
+ * Live countdown to a program departure. `iso` is «YYYY-MM-DD» (rows without a
+ * time — departure assumed 00:00 Tehran) or «YYYY-MM-DDTHH:mm» (real departure time
  * from the admin form). Renders placeholder boxes on the server, ticks every
  * second once mounted. `variant="boxes"` = segmented cards; `variant="inline"`
  * = one compact line for chips/sticky bars.
@@ -54,7 +54,7 @@ export function Countdown({
     return () => clearInterval(t);
   }, [mounted]);
 
-  // ساعت اعزام واقعی — منطق واحد در lib/status (ردیف‌های قدیمی → فرض ۰۸:۰۰ تهران)
+  // ساعت اعزام واقعی — منطق واحد در lib/status (بدون ساعت → فرض ۰۰:۰۰ تهران)
   const target = departureMs(iso) ?? 0;
   const past = target - (mounted ? now : 0) <= 0;
 
