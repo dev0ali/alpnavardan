@@ -32,21 +32,21 @@ export function AvatarCropDialog({
   onCropped: (dataUrl: string) => void;
 }) {
   const open = Boolean(file);
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [loadedImg, setLoadedImg] = useState<HTMLImageElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
 
+  // تصویرِ فعال فقط وقتی فایلی باز است دیده می‌شود — مشتق در رندر (نه setState در افکت)
+  const img = file ? loadedImg : null;
+
   // بارگذاری تصویر انتخاب‌شده — با تغییر فایل، زوم و جابه‌جایی ریست می‌شود
   useEffect(() => {
-    if (!file) {
-      setImg(null);
-      return;
-    }
+    if (!file) return;
     const url = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
-      setImg(image);
+      setLoadedImg(image);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
     };

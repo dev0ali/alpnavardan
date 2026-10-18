@@ -17,6 +17,11 @@ import {
   Mountain,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  DEFAULT_WEATHER_CONFIG,
+  sanitizeWeatherConfig,
+  type HomeConfig,
+} from "@/lib/home-config";
 
 /**
  * «پنجرهٔ صعود هفته» — live weather band on the home page.
@@ -44,16 +49,21 @@ interface WeatherItem {
   tempFa: string;
   windFa: string;
   advisory?: { level: "good" | "caution" | "danger"; title: string; text: string };
-  source?: "open-meteo" | "mock";
+  source?: "open-meteo" | "openweathermap" | "meteosource" | "mock";
 }
-
-const PEAKS = ["دماوند", "علم‌کوه", "سبلان", "توچال"];
 
 const ADVISORY_META = {
   good: { label: "پنجرهٔ مناسب", chip: "bg-ok-tint text-ok", ring: "hover:ring-ok/40" },
   caution: { label: "احتیاط", chip: "bg-warn-tint text-warn", ring: "hover:ring-warn/40" },
   danger: { label: "خطر", chip: "bg-bad-tint text-bad", ring: "hover:ring-bad/40" },
 } as const;
+
+const SOURCE_FOOTER: Record<string, string> = {
+  "open-meteo": "پیش‌بینی زندهٔ Open-Meteo با برچسب‌های فارسی — به‌روزرسانی هر ۲۰ دقیقه",
+  openweathermap: "پیش‌بینی زندهٔ OpenWeatherMap — به‌روزرسانی هر ۲۰ دقیقه",
+  meteosource: "پیش‌بینی زندهٔ MeteoSource — به‌روزرسانی هر ۲۰ دقیقه",
+  mock: "دادهٔ نمایشی امروز",
+};
 
 function WeatherTile({ w }: { w: WeatherItem }) {
   const Icon = WICON[w.icon] ?? Sun;
@@ -101,10 +111,23 @@ function WeatherTile({ w }: { w: WeatherItem }) {
 }
 
 export function HomeWeatherBand() {
+  // کانفیگ بخش از پنل (ارائه‌دهنده + قله‌ها) — پیش‌فرض همان ۴ قلهٔ شاخص
+  const { data: homeCfg } = useQuery({
+    queryKey: ["home-config"],
+    queryFn: () => fetch("/api/home-config").then((r) => r.json() as Promise<HomeConfig>),
+    staleTime: 5 * 60 * 1000,
+  });
+  const wcfg = homeCfg
+    ? sanitizeWeatherConfig(homeCfg.sections.find((s) => s.key === "weather")?.config)
+    : DEFAULT_WEATHER_CONFIG;
+  const peaksKey = wcfg.peaks.join(",");
+
   const { data, isError } = useQuery({
-    queryKey: ["weather", "home-band"],
+    queryKey: ["weather", "home-band", peaksKey, wcfg.provider],
     queryFn: () =>
-      fetch(`/api/weather?peaks=${encodeURIComponent(PEAKS.join(","))}`).then((r) => r.json() as Promise<{ items: WeatherItem[] }>),
+      fetch(`/api/weather?peaks=${encodeURIComponent(peaksKey)}&provider=${wcfg.provider}`).then(
+        (r) => r.json() as Promise<{ items: WeatherItem[] }>
+      ),
     staleTime: 10 * 60 * 1000,
   });
 
@@ -138,7 +161,7 @@ export function HomeWeatherBand() {
         {data && items.length === 0 ? null : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {items.length === 0
-              ? Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[132px] rounded-xl border border-line bg-card/60 skeleton-fa" />)
+              ? Array.from({ length: wcfg.peaks.length || 4 }).map((_, i) => <div key={i} className="h-[132px] rounded-xl border border-line bg-card/60 skeleton-fa" />)
               : items.map((w) => <WeatherTile key={w.peak} w={w} />)}
           </div>
         )}
@@ -146,7 +169,7 @@ export function HomeWeatherBand() {
         {items.length > 0 && (
           <p className="text-[11px] text-smoke mt-4 flex items-center gap-1.5">
             <Gauge className="size-3.5" />
-            پیش‌بینی زندهٔ Open-Meteo با برچسب‌های فارسی — {source === "open-meteo" ? "به‌روزرسانی هر ۲۰ دقیقه" : "دادهٔ نمایشی امروز"} · برای برنامه‌ریزی دقیق‌تر صفحهٔ هر قله را ببینید.
+            {SOURCE_FOOTER[source ?? "mock"]} · برای برنامه‌ریزی دقیق‌تر صفحهٔ هر قله را ببینید.
           </p>
         )}
       </div>

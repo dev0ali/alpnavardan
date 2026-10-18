@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FileText, Flame, Pin, Sparkles, ThumbsUp, ThumbsDown, Send, Loader2, MessagesSquare } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Flame, Sparkles, ThumbsUp, ThumbsDown, Send, Loader2, MessagesSquare } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -103,23 +103,9 @@ export function ArticlesListView() {
                 onAction={() => setTab("همه")}
               />
             ) : (
-              pageItems.map((a) =>
-                a.slug === headerSlug ? (
-                  /* نشان پین — گوشهٔ راست‌بالای کارت پین‌شده */
-                  <div key={a.slug} className="relative">
-                    <ArticleCard article={a} featured />
-                    <span
-                      className="absolute -top-2.5 right-4 z-10 grid size-7 place-items-center rounded-full bg-sun text-ink-on-sun shadow-card"
-                      title="مقالهٔ پین‌شده"
-                      aria-label="مقالهٔ پین‌شده"
-                    >
-                      <Pin className="size-3.5" />
-                    </span>
-                  </div>
-                ) : (
-                  <ArticleCard key={a.slug} article={a} featured />
-                )
-              )
+              pageItems.map((a) => (
+                <ArticleCard key={a.slug} article={a} featured pinned={a.slug === headerSlug} />
+              ))
             )}
           </div>
 

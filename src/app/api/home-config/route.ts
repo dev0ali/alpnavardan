@@ -3,7 +3,9 @@ import { db } from "@/lib/db";
 import {
   HOME_HERO_SETTING_KEY,
   HOME_SECTIONS_SETTING_KEY,
+  HOME_STATS_SETTING_KEY,
   sanitizeHero,
+  sanitizeHomeStats,
   sanitizeSections,
   type HomeConfig,
   type HomeGalleryItem,
@@ -21,9 +23,10 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   let hero: HomeConfig["hero"] = sanitizeHero(undefined);
   let sections: HomeConfig["sections"] = sanitizeSections(undefined);
+  let stats: HomeConfig["stats"] = null;
   try {
     const rows = await db.setting.findMany({
-      where: { key: { in: [HOME_HERO_SETTING_KEY, HOME_SECTIONS_SETTING_KEY] } },
+      where: { key: { in: [HOME_HERO_SETTING_KEY, HOME_SECTIONS_SETTING_KEY, HOME_STATS_SETTING_KEY] } },
     });
     const parse = (raw: string | undefined): unknown => {
       if (!raw) return undefined;
@@ -35,6 +38,7 @@ export async function GET() {
     };
     hero = sanitizeHero(parse(rows.find((r) => r.key === HOME_HERO_SETTING_KEY)?.value));
     sections = sanitizeSections(parse(rows.find((r) => r.key === HOME_SECTIONS_SETTING_KEY)?.value));
+    stats = sanitizeHomeStats(parse(rows.find((r) => r.key === HOME_STATS_SETTING_KEY)?.value));
   } catch (e) {
     console.error("[home-config] falling back to defaults:", e);
   }
@@ -54,5 +58,5 @@ export async function GET() {
     console.error("[home-config] gallery fallback:", e);
   }
 
-  return NextResponse.json({ hero, sections, gallery }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ hero, sections, gallery, stats }, { headers: { "Cache-Control": "no-store" } });
 }

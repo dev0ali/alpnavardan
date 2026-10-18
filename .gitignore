@@ -31,7 +31,7 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-#.env*
+.env*
 !.env.example
 
 # SQLite database — real user data (password hashes, personal info)
@@ -66,3 +66,6 @@ prompt
 server.log
 # Skills directory
 /skills/
+.env
+.env
+.env

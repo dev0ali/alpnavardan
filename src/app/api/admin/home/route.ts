@@ -66,9 +66,9 @@ export async function PUT(req: NextRequest) {
       update: { value: heroValue },
       create: { key: HOME_HERO_SETTING_KEY, value: heroValue },
     });
-    // Labels are derived, not stored — persist only key + enabled.
+    // Labels are derived, not stored — persist key + enabled (+ weather config).
     const sectionsValue = JSON.stringify(
-      sections.map(({ key, enabled }) => ({ key, enabled }))
+      sections.map(({ key, enabled, config }) => (config ? { key, enabled, config } : { key, enabled }))
     );
     await db.setting.upsert({
       where: { key: HOME_SECTIONS_SETTING_KEY },

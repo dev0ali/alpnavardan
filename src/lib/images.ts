@@ -82,9 +82,8 @@ const GROUP = [
 export const IMAGES = {
   hero: D(0),
   aboutHero: P(3),
-  membershipHero: M(0),
   galleryHero: V(2),
-  calendarHero: D(3),
+  calendarHero: "/images/calendar-cover.jpg",
 
   programs: {
     damavandSouth: C(0),
@@ -141,3 +140,5 @@ export const HERO_IMG = IMAGES.hero;
 export const PEAK_FALLBACK_IMAGE = C(2);
 /** پیش‌فرض برنامه‌های بدون تصویر — همان قاعده: رشتهٔ خالی به src نرود (console error). */
 export const PROGRAM_FALLBACK_IMAGE = IMAGES.programs.damavandSouth;
+/** بافت پس‌زمینهٔ جعبهٔ دعوت به عضویت صفحهٔ اصلی (کم‌رنگ با opacity نمایش داده می‌شود) — عکس تمیز، بدون واترمارک */
+export const CTA_BOX_IMG = M(0);

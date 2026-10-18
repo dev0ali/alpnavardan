@@ -169,6 +169,10 @@ export interface Report {
   id: string;
   slug: string;
   title: string;
+  /** تاریخ میلادی گزارش (ISO) — برای مرتب‌سازی زمانی (در پاسخ API موجود است) */
+  dateISO?: string;
+  /** زیرعنوان گزارش — زیر تیتر در هیرو نمایش داده می‌شود */
+  subtitle: string;
   excerpt: string;
   cover: string;
   author: string;
@@ -177,6 +181,10 @@ export interface Report {
   programTitle: string;
   difficulty: string;
   durationLabel: string;
+  /** مدت سفر (روز) — نمایش «X روز و Y شب» */
+  durationDays: number;
+  /** مدت سفر (شب) */
+  nights: number;
   content: string;
   stats: ReportStats;
   images: string[];
@@ -186,6 +194,10 @@ export interface Report {
   cityRegion?: string;
   trackSlug?: string;
   likes: number;
+  /** میانگین امتیاز ۱ تا ۵ کاربران (رأی‌های ثبت‌شده در صفحهٔ گزارش) */
+  rating: number;
+  /** تعداد دیدگاه‌های گزارش — در API محاسبه و تزریق می‌شود */
+  reviewsCount: number;
   /** وضعیت انتشار — خاموش = پیش‌نویس */
   published?: boolean;
 }

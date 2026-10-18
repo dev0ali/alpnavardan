@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 const SPEC: FieldSpec = {
   slug: "string",
   title: "string",
+  subtitle: "string",
   excerpt: "string",
   cover: "string",
   author: "string",
@@ -15,6 +16,8 @@ const SPEC: FieldSpec = {
   programTitle: "string",
   difficulty: "string",
   durationLabel: "string",
+  durationDays: "int",
+  nights: "int",
   content: "string",
   stats: "json", // {startTime, summitTime, returnTime, distance, startAltitude, altitude}
   images: "json", // string[]
@@ -48,6 +51,8 @@ const handlers = crudHandlers({
     programTitle: "",
     difficulty: "متوسط",
     durationLabel: "",
+    durationDays: 0,
+    nights: 0,
     province: "",
     cityRegion: "",
     content: "",
@@ -59,9 +64,11 @@ const handlers = crudHandlers({
   validate: (data) =>
     !String(data.slug ?? "").trim() || !String(data.title ?? "").trim()
       ? "عنوان و اسلاگ گزارش الزامی است."
-      : !String(data.province ?? "").trim() || !String(data.cityRegion ?? "").trim()
-        ? "استان و شهر / منطقه گزارش الزامی است."
-        : null,
+      : !String(data.subtitle ?? "").trim()
+        ? "زیرعنوان گزارش الزامی است — زیر تیتر در هیرو نمایش داده می‌شود."
+        : !String(data.province ?? "").trim() || !String(data.cityRegion ?? "").trim()
+          ? "استان و شهر / منطقه گزارش الزامی است."
+          : null,
   duplicateMsg: "اسلاگ تکراری است — برای این گزارش نشانی دیگری انتخاب کنید.",
 });
 

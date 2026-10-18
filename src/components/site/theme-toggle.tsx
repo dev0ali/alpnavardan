@@ -19,7 +19,7 @@ function useMounted() {
  * پوستهٔ روشن/تاریک — cycles light ↔ dark.
  * Renders a neutral pill until mounted to avoid hydration mismatch.
  */
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({ className, onHero = false }: { className?: string; onHero?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useMounted();
 
@@ -36,8 +36,10 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={shownDark ? "switch to light theme" : "switch to dark theme"}
       title={mounted ? (dark ? "پوستهٔ روشن" : "پوستهٔ تاریک") : "پوسته"}
       className={cn(
-        "size-10 grid place-items-center rounded-full border border-line bg-card text-ink/70",
-        "hover:text-forest-ink hover:border-forest-ink/40 transition-colors",
+        "size-10 grid place-items-center rounded-full border transition-colors",
+        onHero
+          ? "border-white/25 bg-white/10 text-white hover:bg-white/20 hover:border-white/40"
+          : "border-line bg-card text-ink/70 hover:text-forest-ink hover:border-forest-ink/40",
         !mounted && "opacity-0 pointer-events-none",
         className
       )}

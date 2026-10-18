@@ -1,7 +1,7 @@
 "use client";
 
 import { type ComponentType, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Loader2, Lock, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -193,6 +193,8 @@ export function SectionCard({
   action,
   children,
   className = "",
+  onHeaderToggle,
+  headerExpanded,
 }: {
   title: string;
   desc?: string;
@@ -201,10 +203,29 @@ export function SectionCard({
   action?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** وقتی ست شود، کل هدر باکس کلیک‌خور می‌شود (باز/بسته آکاردئونی) */
+  onHeaderToggle?: () => void;
+  headerExpanded?: boolean;
 }) {
   return (
     <div className={`rounded-2xl border border-line bg-sand/60 p-4 ${className}`}>
-      <div className="mb-3 flex items-center gap-2.5">
+      <div
+        className={`mb-3 flex items-center gap-2.5 ${onHeaderToggle ? "cursor-pointer select-none" : ""}`}
+        {...(onHeaderToggle
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-expanded": headerExpanded ?? false,
+              onClick: onHeaderToggle,
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onHeaderToggle();
+                }
+              },
+            }
+          : {})}
+      >
         {Icon ? (
           <span className="flex size-8 items-center justify-center rounded-lg bg-forest-tint text-forest-ink">
             <Icon className="size-4" />
@@ -214,7 +235,21 @@ export function SectionCard({
           <h4 className="text-sm font-bold text-forest-ink">{title}</h4>
           {desc ? <p className="text-[11px] leading-4 text-smoke">{desc}</p> : null}
         </div>
-        {action ? <div className="ms-auto shrink-0">{action}</div> : null}
+        {onHeaderToggle ? (
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-4 shrink-0 text-smoke transition-transform ${headerExpanded ? "rotate-180" : ""}`}
+          />
+        ) : null}
+        {action ? (
+          <div
+            className="ms-auto shrink-0"
+            onClick={onHeaderToggle ? (e) => e.stopPropagation() : undefined}
+            onKeyDown={onHeaderToggle ? (e) => e.stopPropagation() : undefined}
+          >
+            {action}
+          </div>
+        ) : null}
       </div>
       {children}
     </div>

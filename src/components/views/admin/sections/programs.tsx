@@ -476,9 +476,11 @@ function ProgramEditor({
     .filter((m) => m.fullName?.trim())
     .map((m) => ({ id: m.id, name: m.fullName, avatar: m.avatar ?? "" }));
   const memberById = new Map(memberOptions.map((m) => [m.id, m]));
-  /* دادهٔ قدیمی: سرپرستِ ثبت‌شده فقط نام دارد — با ورود لیست اعضا، عضوِ هم‌نام خودکار پیش‌انتخاب می‌شود */
-  useEffect(() => {
-    if (memberOptions.length === 0) return;
+  /* دادهٔ قدیمی: سرپرستِ ثبت‌شده فقط نام دارد — با ورود لیست اعضا، عضوِ هم‌نام خودکار پیش‌انتخاب می‌شود.
+     تنظیم state حین رندر (الگوی رسمی React) به‌جای setState داخل افکت */
+  const [lastMembersLen, setLastMembersLen] = useState(memberOptions.length);
+  if (memberOptions.length !== lastMembersLen) {
+    setLastMembersLen(memberOptions.length);
     setF((prev) => {
       let guideId = prev.guideId;
       if (!guideId && prev.guideLegacyName) {
@@ -488,8 +490,7 @@ function ProgramEditor({
       if (guideId === prev.guideId && crewIds.length === prev.crewIds.length) return prev;
       return { ...prev, guideId, crewIds };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memberOptions.length]);
+  }
   /* دسته‌های مدیریت‌شده — همان رجیستری یکپارچه‌ای که گزارش‌ها و صفحهٔ عمومی از آن می‌خوانند */
   const { data: catRows } = useQuery({
     queryKey: ["admin-categories", "programs"],

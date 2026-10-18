@@ -38,7 +38,7 @@ export function SiteFooter() {
     { key: "hours", show: !!settings.workingHours.trim() },
   ].filter((r) => r.show);
   return (
-    <footer className="bg-forest-dark text-white/85 mt-24 print:hidden">
+    <footer className="bg-forest-dark text-white/85 mt-12 print:hidden">
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-14">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* درباره */}

@@ -255,7 +255,7 @@ export function PeakDetailView({ slug }: { slug: string }) {
   if (isLoading) {
     return (
       <div className="animate-in-fa">
-        <div className="h-[320px] -mt-16 lg:-mt-20 skeleton-fa" />
+        <div className="h-[264px] skeleton-fa" />
         <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
           <GridSkeleton count={3} />
         </div>
@@ -290,7 +290,7 @@ export function PeakDetailView({ slug }: { slug: string }) {
   return (
     <div className="animate-in-fa">
       {/* ── HERO ── */}
-      <section className="relative h-[320px] md:h-[400px] -mt-16 lg:-mt-20 overflow-hidden">
+      <section className="relative h-[264px] overflow-hidden">
         <Image src={peak.image} alt={`قله ${peak.name}`} fill priority className="object-cover" sizes="100vw" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/45 to-ink/25" />
         <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
@@ -466,9 +466,6 @@ export function PeakDetailView({ slug }: { slug: string }) {
               <Link href="/programs" className="mt-5 flex items-center justify-center gap-2 h-12 rounded-lg bg-sun hover:bg-sun-deep text-ink-on-sun font-bold transition-colors">
                 مشاهده برنامه‌های صعود
                 <ArrowLeft className="size-4" />
-              </Link>
-              <Link href="/membership" className="mt-2.5 flex items-center justify-center gap-2 h-12 rounded-lg border border-white/40 text-white hover:bg-white/10 font-bold text-sm transition-colors">
-                عضویت در گروه
               </Link>
             </div>
 

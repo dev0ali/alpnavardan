@@ -6,7 +6,7 @@ import { animate, motion, useInView } from "framer-motion";
 import { ChevronLeft, ChevronRight, Star, SearchX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { difficultyColor, statusColor, toFa, faNumber } from "@/lib/fa";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /* ── Section header: vertical forest→sun accent bar + optional «مشاهده همه ‹» link (chevron points left) ──
     Rises softly into view once when scrolled to (respects reduced motion via framer defaults). */
@@ -23,18 +23,30 @@ export function SectionHeader({
   linkLabel = "مشاهده همه",
   subtitle,
   center,
+  kicker,
 }: {
   title: string;
   linkHref?: string;
   linkLabel?: string;
   subtitle?: string;
   center?: boolean;
+  /** برچسب کوچک بالای عنوان (مثل «فرصت‌های صعود») — خطِ کوتاه آبی + متن */
+  kicker?: string;
 }) {
+  const Kicker = kicker ? (
+    <span
+      aria-hidden="true"
+      className="inline-flex items-center gap-2 text-[13px] font-bold text-lake select-none"
+    >
+      <span className="h-[2px] w-6 rounded-full bg-lake/80" />
+      {kicker}
+    </span>
+  ) : null;
   if (center) {
     return (
       <motion.div {...headerReveal} className="flex flex-col items-center text-center mb-8">
-        <span className="peak-divider h-3 w-[72px] mb-3" aria-hidden="true" />
-        <h2 className="text-[26px] md:text-[32px] text-forest-ink leading-snug">{title}</h2>
+        {Kicker ? <span className="flex flex-col items-center gap-2 mb-2">{Kicker}</span> : <span className="peak-divider h-3 w-[72px] mb-3" aria-hidden="true" />}
+        <h2 className="text-[22px] md:text-[28px] text-forest-ink leading-snug">{title}</h2>
         {subtitle && <p className="text-smoke text-[15px] mt-1.5">{subtitle}</p>}
       </motion.div>
     );
@@ -42,16 +54,21 @@ export function SectionHeader({
   return (
     <motion.div {...headerReveal} className="flex items-end justify-between gap-4 mb-8">
       <div>
+        {Kicker ? (
+          <div className="mb-2">{Kicker}</div>
+        ) : (
+          <span aria-hidden="true" className="sr-only">بخش</span>
+        )}
         <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="shrink-0 h-7 w-1.5 rounded-full bg-gradient-to-b from-forest to-sun" />
-          <h2 className="text-[26px] md:text-[32px] text-forest-ink leading-snug">{title}</h2>
+          {!kicker && <span aria-hidden="true" className="shrink-0 h-7 w-1.5 rounded-full bg-gradient-to-b from-forest to-lake" />}
+          <h2 className="text-[22px] md:text-[28px] text-forest-ink leading-snug">{title}</h2>
         </div>
         {subtitle && <p className="text-smoke text-[15px] mt-1.5 pr-[18px]">{subtitle}</p>}
       </div>
       {linkHref && (
         <Link
           href={linkHref}
-          className="shrink-0 inline-flex items-center gap-1 text-[15px] font-medium text-forest-ink hover:text-forest-ink-strong transition-colors group pb-1"
+          className="shrink-0 inline-flex items-center gap-1 text-[15px] font-medium text-lake hover:text-forest-ink transition-colors group pb-1"
         >
           {linkLabel}
           <ChevronLeft className="size-4 transition-transform group-hover:-translate-x-0.5" />
@@ -61,15 +78,40 @@ export function SectionHeader({
   );
 }
 
+/* ── Reveal: کارت‌ها هنگام اسکرول نرم بالا می‌آیند (یک‌بار، با رعایت reduced-motion) ── */
+export function Reveal({
+  children,
+  className,
+  delay = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-36px" }}
+      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] as const, delay }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 /* ── Animated Persian count-up (hero stats) — starts when scrolled into view ── */
 export function CountUp({
   value,
   plus = false,
   className,
+  style,
 }: {
   value: number;
   plus?: boolean;
   className?: string;
+  style?: CSSProperties;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "-40px" });
@@ -86,7 +128,7 @@ export function CountUp({
   }, [inView, value]);
 
   return (
-    <span ref={ref} className={cn("tabular-fa", className)}>
+    <span ref={ref} className={cn("tabular-fa", className)} style={style}>
       {display}
       {plus && "+"}
     </span>

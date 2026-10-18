@@ -28,7 +28,7 @@ export function SectionHeaderlessHero({
 }: {
   title: string;
   subtitle?: string;
-  imageKey: "programsHero" | "peaksHero" | "articlesHero" | "galleryHero" | "reportsHero" | "membershipHero" | "aboutHero" | "contactHero" | "calendarHero";
+  imageKey: "programsHero" | "peaksHero" | "articlesHero" | "galleryHero" | "reportsHero" | "aboutHero" | "contactHero" | "calendarHero";
 }) {
   const map: Record<string, string> = {
     programsHero: IMAGES.programs.sabalan,
@@ -36,13 +36,12 @@ export function SectionHeaderlessHero({
     articlesHero: IMAGES.articles.layers,
     galleryHero: IMAGES.galleryHero,
     reportsHero: IMAGES.reports.alamkuhWinter,
-    membershipHero: IMAGES.membershipHero,
     aboutHero: IMAGES.aboutHero,
     contactHero: IMAGES.aboutHero,
     calendarHero: IMAGES.calendarHero,
   };
   return (
-    <section className="page-hero relative h-[240px] -mt-16 lg:-mt-20 overflow-hidden">
+    <section className="page-hero relative h-[264px] overflow-hidden">
       <Image src={map[imageKey]} alt={title} fill priority className="object-cover" sizes="100vw" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/45 to-ink/30" />
       <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col items-center justify-center text-center">

@@ -404,3 +404,35 @@ export function simplify(points: TrackPoint[], max = 1200): TrackPoint[] {
   if (out[out.length - 1] !== last) out.push(last);
   return out;
 }
+
+/* ── Serialize back to GPX 1.1 ── */
+
+/**
+ * نقاط ویرایش‌شدهٔ ادیتور (+نشانگرها) را به GPX 1.1 تبدیل می‌کند —
+ * همان خروجی دکمهٔ «دانلود GPX» ویرایشگر مسیر.
+ */
+export function buildGpx(
+  name: string,
+  points: { lat: number; lng: number; ele?: number; t?: string }[],
+  waypoints: { lat: number; lng: number; name: string; ele?: number }[]
+): string {
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const coord = (n: number) => String(Math.round(n * 1000000) / 1000000);
+  const eleTag = (e: number | undefined) =>
+    typeof e === "number" && Number.isFinite(e) ? `<ele>${Math.round(e * 10) / 10}</ele>` : "";
+  let xml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<gpx version="1.1" creator="Alpnavardan" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `  <metadata><name>${esc(name)}</name></metadata>\n` +
+    `  <trk><name>${esc(name)}</name><trkseg>\n`;
+  for (const p of points) {
+    xml += `    <trkpt lat="${coord(p.lat)}" lon="${coord(p.lng)}">${eleTag(p.ele)}${p.t ? `<time>${esc(p.t)}</time>` : ""}</trkpt>\n`;
+  }
+  xml += `  </trkseg></trk>\n`;
+  for (const w of waypoints) {
+    xml += `  <wpt lat="${coord(w.lat)}" lon="${coord(w.lng)}">${eleTag(w.ele)}<name>${esc(w.name)}</name></wpt>\n`;
+  }
+  xml += `</gpx>\n`;
+  return xml;
+}

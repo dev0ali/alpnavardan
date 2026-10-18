@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
-import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
+import { programFallbackImage } from "@/components/site/cards";
 import { AccountSettings } from "@/components/site/account-settings";
 import { MemberDocs } from "@/components/site/member-docs";
 import { useUi } from "@/lib/store";
@@ -240,13 +240,18 @@ export function ProfileView() {
   const [page, setPage] = useState(0);
   const BOOKINGS_PAGE_SIZE = 15;
 
-  // همگام‌سازی سوییچ‌ها وقتی نشست تازه می‌رسد (رفرش خودکار از سرور)
-  useEffect(() => {
-    if (!session) return;
+  // همگام‌سازی سوییچ‌ها وقتی نشست تازه می‌رسد (رفرش خودکار از سرور) —
+  // تنظیم state حین رندر (الگوی رسمی React) به‌جای setState داخل افکت
+  const [lastFlagsKey, setLastFlagsKey] = useState<string | null>(null);
+  const flagsKey = session
+    ? [session.id, session.notifyNewProgram, session.notifyNewProgramSms, session.notifyReminder].join("|")
+    : null;
+  if (session && flagsKey !== lastFlagsKey) {
+    setLastFlagsKey(flagsKey);
     setNotif(session.notifyNewProgram ?? false);
     setNotifSms(session.notifyNewProgramSms ?? true);
     setSms(session.notifyReminder ?? true);
-  }, [session?.id, session?.notifyNewProgram, session?.notifyNewProgramSms, session?.notifyReminder]);
+  }
 
   /** ذخیرهٔ ترجیح اطلاع‌رسانی با بازگشت خوش‌بینانه */
   const savePref = async (patch: { notifyNewProgram?: boolean; notifyNewProgramSms?: boolean; notifyReminder?: boolean }, rollback: () => void) => {
@@ -464,7 +469,7 @@ export function ProfileView() {
                   >
                     <div className="relative w-16 h-12 rounded-lg overflow-hidden shrink-0">
                       <img
-                        src={b.program.image || PROGRAM_FALLBACK_IMAGE}
+                        src={b.program.image || programFallbackImage(b.program.slug)}
                         alt={b.program.title}
                         className={cn("absolute inset-0 w-full h-full object-cover", isCancelled(b) && "grayscale opacity-70")}
                       />

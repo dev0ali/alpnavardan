@@ -40,6 +40,8 @@ export interface SiteSettings {
   pageAboutSlug: string;
   pageTermsSlug: string;
   pagePrivacySlug: string;
+  /** آیتم‌های منوی اصلی سایت — آرایهٔ JSON (مدیریت از پنل: صفحه اصلی ← منوی سایت)؛ خالی = پیش‌فرض */
+  siteMenu: string;
 }
 
 export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
@@ -82,10 +84,75 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   pageAboutSlug: "about",
   pageTermsSlug: "terms",
   pagePrivacySlug: "privacy",
+  // منوی اصلی سایت — خالی یعنی همان ۹ آیتم پیش‌فرض (DEFAULT_SITE_MENU)
+  siteMenu: "",
 };
 
 /** Keys the admin UI may write (guards against arbitrary row injection). */
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTINGS_DEFAULTS) as (keyof SiteSettings)[];
+
+/** آیتم منوی اصلی سایت — حداکثر یک سطح زیرمنو (زیرمنو خودش فرزند ندارد). */
+export interface SiteMenuChild {
+  id: string;
+  label: string;
+  href: string;
+  enabled: boolean;
+}
+
+export interface SiteMenuItem extends SiteMenuChild {
+  children: SiteMenuChild[];
+}
+
+/** ۹ آیتم پیش‌فرض منو — همان ناوبری همیشگی سایت. */
+export const DEFAULT_SITE_MENU: SiteMenuItem[] = [
+  { id: "home", label: "صفحه اصلی", href: "/", enabled: true, children: [] },
+  { id: "programs", label: "برنامه‌ها", href: "/programs", enabled: true, children: [] },
+  { id: "calendar", label: "تقویم سفرها", href: "/calendar", enabled: true, children: [] },
+  { id: "peaks", label: "قله‌ها", href: "/peaks", enabled: true, children: [] },
+  { id: "reports", label: "گزارش سفرها", href: "/reports", enabled: true, children: [] },
+  { id: "articles", label: "مقالات", href: "/articles", enabled: true, children: [] },
+  { id: "gallery", label: "گالری تصاویر", href: "/gallery", enabled: true, children: [] },
+  { id: "about", label: "درباره ما", href: "/about", enabled: true, children: [] },
+  { id: "contact", label: "تماس", href: "/contact", enabled: true, children: [] },
+];
+
+function sanitizeMenuChild(raw: unknown): { id: string; label: string; href: string; enabled: boolean } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const label = String(r.label ?? "").trim();
+  if (!label) return null;
+  return {
+    id: String(r.id ?? "").trim() || `m-${Math.random().toString(36).slice(2, 10)}`,
+    label,
+    href: String(r.href ?? "").trim() || "/",
+    enabled: r.enabled !== false,
+  };
+}
+
+/** Parse the site-menu setting — tolerant of bad data; empty/invalid = defaults. */
+export function parseSiteMenu(raw: string | undefined | null): SiteMenuItem[] {
+  try {
+    const v = JSON.parse(raw ?? "");
+    if (!Array.isArray(v) || v.length === 0) return DEFAULT_SITE_MENU;
+    const items: SiteMenuItem[] = [];
+    for (const entry of v) {
+      const base = sanitizeMenuChild(entry);
+      if (!base) continue;
+      const kids: SiteMenuChild[] = [];
+      const rawKids = (entry as Record<string, unknown>)?.children;
+      if (Array.isArray(rawKids)) {
+        for (const k of rawKids.slice(0, 20)) {
+          const child = sanitizeMenuChild(k);
+          if (child) kids.push(child);
+        }
+      }
+      items.push({ ...base, children: kids });
+    }
+    return items.length > 0 ? items : DEFAULT_SITE_MENU;
+  } catch {
+    return DEFAULT_SITE_MENU;
+  }
+}
 
 /** حداکثر برنامه‌های پین‌شدنی */
 export const MAX_PINNED_PROGRAMS = 3;
@@ -109,7 +176,6 @@ export const RESERVED_TOP_SLUGS = [
   "reports",
   "articles",
   "gallery",
-  "membership",
   "profile",
   "favorites",
   "contact",

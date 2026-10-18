@@ -31,8 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Breadcrumb, DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
 import { AppLink as Link } from "@/components/site/app-link";
-import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
-import { ProgramCard, ProgramMiniCard } from "@/components/site/cards";
+import { programFallbackImage, ProgramCard, ProgramMiniCard } from "@/components/site/cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
 import { Countdown } from "@/components/site/countdown";
@@ -316,8 +315,8 @@ function BreadcrumbBar({ title }: { title: string }) {
 
 function DetailHero({ program: p }: { program: Program }) {
   return (
-    <section className="relative h-[380px] md:h-[460px]">
-      <Image src={p.image || PROGRAM_FALLBACK_IMAGE} alt={p.title} fill priority className="object-cover" sizes="100vw" />
+    <section className="relative min-h-[264px]">
+      <Image src={p.image || programFallbackImage(p.slug)} alt={p.title} fill priority className="object-cover" sizes="100vw" />
       <div className="absolute inset-0 hero-overlay-b" />
       <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
         <div className="flex flex-wrap gap-2 mb-4">
@@ -375,12 +374,17 @@ function NotifyWhenOpen({ program: p, compact = false }: { program: Program; com
   const [subscribed, setSubscribed] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // وضعیت فعلی درخواست کاربر برای این برنامه
+  // وضعیت فعلی درخواست کاربر برای این برنامه — ریست با تغییر کاربر/برنامه
+  // حین رندر (الگوی رسمی React)؛ خودِ fetch در افکت می‌ماند (async = مجاز)
+  const [lastNotifyKey, setLastNotifyKey] = useState<string | null>(null);
+  const notifyKey = `${sessionUser?.id ?? ""}|${p.slug}`;
+  if (notifyKey !== lastNotifyKey) {
+    setLastNotifyKey(notifyKey);
+    if (!sessionUser) setSubscribed(false);
+  }
+
   useEffect(() => {
-    if (!sessionUser) {
-      setSubscribed(false);
-      return;
-    }
+    if (!sessionUser) return;
     let alive = true;
     fetch(`/api/program-notify?slug=${encodeURIComponent(p.slug)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -1104,18 +1108,24 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
   /** ایمیل حساب داخل باکس و قفل (فقط وقتی حساب ایمیل دارد) */
   const emailLocked = Boolean(sessionUser?.email?.trim());
 
-  // پیش‌پرکردن فیلدها از حساب واردشده هنگام باز شدن دیالوگ
+  // پیش‌پرکردن فیلدها از حساب واردشده هنگام باز شدن دیالوگ —
   // (فیلدهای خالی — نام/نام خانوادگی قفل نیستند و ویرایش‌پذیرند)
-  useEffect(() => {
-    if (!open) return;
+  // تنظیم state حین رندر (الگوی رسمی React) به‌جای setState داخل افکت
+  const [lastPrefill, setLastPrefill] = useState<{ open: boolean; user: typeof sessionUser }>({
+    open: false,
+    user: null,
+  });
+  if (open !== lastPrefill.open || sessionUser !== lastPrefill.user) {
+    setLastPrefill({ open, user: sessionUser });
     const u = sessionUser;
-    if (!u) return;
-    const full = (u.fullName || "").trim().split(/\s+/).filter(Boolean);
-    setFirstName((v) => v || u.firstName || full[0] || "");
-    setLastName((v) => v || u.lastName || full.slice(1).join(" ") || "");
-    setPhone((v) => v || u.phone || "");
-    setEmail((v) => v || u.email || "");
-  }, [open, sessionUser]);
+    if (open && u) {
+      const full = (u.fullName || "").trim().split(/\s+/).filter(Boolean);
+      setFirstName((v) => v || u.firstName || full[0] || "");
+      setLastName((v) => v || u.lastName || full.slice(1).join(" ") || "");
+      setPhone((v) => v || u.phone || "");
+      setEmail((v) => v || u.email || "");
+    }
+  }
 
   const addCompanion = () =>
     setCompanions((list) => (1 + list.length >= maxPeople ? list : [...list, { firstName: "", lastName: "" }]));

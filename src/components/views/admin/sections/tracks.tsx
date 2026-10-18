@@ -64,6 +64,7 @@ import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed
 import { adminApi } from "@/components/admin/api";
 import { useAuth } from "@/lib/admin-auth-client";
 import { TrackMapView, cumulativeKm, haversineM, type TrackMapClickInfo } from "@/components/site/track-map";
+import { buildGpx } from "@/lib/gpx";
 import { faNumber, toEnDigits, toFa } from "@/lib/fa";
 import type { ParkingLocation } from "@/lib/types";
 
@@ -906,7 +907,7 @@ function ParkingNavEditor({
       </div>
       <div className="min-w-0 space-y-3">
         <div className="space-y-2.5 rounded-xl border border-line bg-sand/60 p-3">
-          <p className="text-[11px] font-bold text-forest-ink">مختصات محل پارک خودرو</p>
+          <p className="text-[11px] font-bold text-forest-ink">مختصات محل پارک خودرو (الزامی)</p>
           {!park ? (
             <p className="rounded-lg border border-dashed border-line bg-card p-3 text-center text-[11px] text-smoke">
               هنوز نقطه‌ای انتخاب نشده است — روی نقشه کلیک کنید.
@@ -1023,7 +1024,6 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
   /* آمار خودکار از نقاط فعلی (پس از برش، زنده به‌روز می‌شود) — مبنای پیش‌فرض فیلدهای قابل ویرایش */
   const autoStats = useMemo(
     () => statsFromPoints(points ?? data?.item?.points ?? []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [points, data?.item]
   );
 
@@ -1076,8 +1076,8 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
     setSelVertex(select);
   };
 
-  /* کلیک روی نقشه — بر اساس حالت فعال: افزودن مبدأ/مقصد، انتخاب رأس، یا ساخت نشانگر.
-   * کلیک خارج از خط هم پذیرفته می‌شود؛ نشانگر/نقطه به نزدیک‌ترین رأس می‌چسبد (به‌جز مبدأ/مقصد تازه که دقیقاً همان‌جاست). */
+  /* کلیک روی نقشه — بر اساس حالت فعال: افزودن مبدأ/مقصد (دقیقاً همان‌جای کلیک، برای
+   * امتداد ابتدا/انتهای مسیر)، انتخاب رأس، یا ساخت نشانگر (چسبیده به نزدیک‌ترین رأس خط). */
   const handleMapClick = (info: TrackMapClickInfo) => {
     if (addEnd) {
       const rawEle = toEnDigits(newEle.trim());
@@ -1101,8 +1101,8 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
     }
     const src = pts[info.index];
     const next: TrackWaypoint = {
-      lat: info.lat,
-      lng: info.lng,
+      lat: src?.lat ?? info.lat,
+      lng: src?.lng ?? info.lng,
       name: `نشانگر ${toFa(wps.length + 1)}`,
       ...(src && typeof src.ele === "number" ? { ele: Math.round(src.ele) } : {}),
     };
@@ -1140,6 +1140,25 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
     setPoints(pts.map((p, j) => (j === selVertex ? { ...p, ...part } : p)));
   };
 
+  /** دانلود GPX از نقاط فعلی (ویرایش‌شده یا فایل اصلی) + نشانگرها */
+  const downloadGpx = () => {
+    if (pts.length < 2) {
+      toast.error("مسیر باید حداقل ۲ نقطه داشته باشد.");
+      return;
+    }
+    const xml = buildGpx(meta.name.trim() || item.name, pts, wps);
+    const blob = new Blob([xml], { type: "application/gpx+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(meta.name.trim() || item.name || "track").replace(/[\\/:*?"<>|]/g, "-")}.gpx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("فایل GPX ویرایش‌شده دانلود شد.");
+  };
+
   const save = async () => {
     if (!meta.name.trim()) {
       toast.error("نام مسیر الزامی است.");
@@ -1147,6 +1166,11 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
     }
     if (points !== null && pts.length < 2) {
       toast.error("مسیر باید حداقل ۲ نقطه داشته باشد.");
+      return;
+    }
+    // مختصات محل پارک خودرو الزامی است — تب «ناوبری مقصد»
+    if (!park || !Number.isFinite(park.lat) || !Number.isFinite(park.lng)) {
+      toast.error("مختصات محل پارک خودرو الزامی است — در تب «ناوبری مقصد» روی نقشه کلیک کنید.");
       return;
     }
     setSaving(true);
@@ -1174,6 +1198,10 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
       tabs={EDITOR_TABS}
       footer={
         <>
+          <Button type="button" variant="outline" onClick={downloadGpx} className="gap-1.5">
+            <Download className="size-4" />
+            دانلود GPX
+          </Button>
           <Button type="button" onClick={save} disabled={saving} className="min-w-36 gap-2">
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             ذخیره تغییرات

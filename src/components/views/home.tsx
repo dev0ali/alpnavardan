@@ -5,16 +5,18 @@ import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
-import { SectionHeader, Stars, InitialsAvatar, GridSkeleton, CountUp } from "@/components/site/ui-bits";
+import { SectionHeader, Stars, InitialsAvatar, GridSkeleton, CountUp, Reveal } from "@/components/site/ui-bits";
 import { ProgramCard, PeakCard, ReportCard, ArticleCard } from "@/components/site/cards";
 import { HomeWeatherBand } from "@/components/site/home-weather";
 import { GalleryLightbox } from "@/components/site/gallery-lightbox";
-import { HERO_IMG } from "@/lib/images";
-import { DEFAULT_HOME_HERO, type HomeConfig, type HomeSectionKey } from "@/lib/home-config";
+import { HERO_IMG, CTA_BOX_IMG } from "@/lib/images";
+import { DEFAULT_HOME_HERO, parseHeroTitle, sanitizeArticlesConfig, sanitizePeaksConfig, sanitizeProgramsConfig, sanitizeReportsConfig, type ArticlesSectionConfig, type HomeConfig, type HomeSectionKey, type ProgramsSectionConfig, type ReportsSectionConfig } from "@/lib/home-config";
+import { statIcon } from "@/lib/stats-icons";
 import { cn } from "@/lib/utils";
-import { toFa } from "@/lib/fa";
+import { normalizeDigits, toFa } from "@/lib/fa";
 import type { Program, Peak, Report, Article, Testimonial, SiteStats } from "@/lib/types";
-import { Mountain, ShieldCheck, Compass, HeartHandshake, Quote, ChevronDown } from "lucide-react";
+import { Mountain, Quote, CircleCheck, ArrowLeft, Flag, Users, Award, Calendar } from "lucide-react";
+import { useUi } from "@/lib/store";
 
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -29,23 +31,78 @@ const TEAM = [
   { name: "سارا محمدی", role: "مسئول آموزش" },
 ];
 
+/** کارت‌های «مقالات آموزشی» صفحه اصلی — ترتیب از تنظیمات پنل (پین‌شده اول). */
+function pickHomeArticles(items: Article[], cfg: ArticlesSectionConfig, headerSlug?: string): Article[] {
+  const by =
+    cfg.sort === "popular"
+      ? (a: Article, b: Article) => (b.views || 0) - (a.views || 0)
+      : (a: Article, b: Article) => (b.publishedISO || "").localeCompare(a.publishedISO || "");
+  // مقالهٔ پین‌شده اول می‌ماند — بعد بقیه به‌ترتیب معیار
+  const pinned = headerSlug ? items.filter((a) => a.slug === headerSlug) : [];
+  const others = items.filter((a) => a.slug !== headerSlug).sort(by);
+  return [...pinned, ...others].slice(0, 3);
+}
+
+/** سه کارت «برنامه‌های پیش‌رو» صفحه اصلی — فیلتر دسته + ترتیب + حذف پایان‌یافته/لغوشده از تنظیمات پنل. */
+function pickHomePrograms(items: Program[], cfg: ProgramsSectionConfig): Program[] {
+  const inScope = (p: Program) =>
+    cfg.categoryScope === "all" || (p.category || "کوهنوردی").trim() === "کوهنوردی";
+  const visible = (p: Program) =>
+    !cfg.hideEndedCancelled || (p.status !== "لغو شده" && p.status !== "پایان یافته");
+  const rest = items.filter((p) => inScope(p) && visible(p));
+  const by =
+    cfg.sort === "altitude"
+      ? (a: Program, b: Program) => (b.maxAlt || 0) - (a.maxAlt || 0)
+      : (a: Program, b: Program) => (a.startISO || "").localeCompare(b.startISO || "");
+  // پین‌شده‌ها اول می‌مانند (به‌ترتیب معیار مرتب می‌شوند) — بعد بقیه
+  const pinned = rest.filter((p) => p.pinned).sort(by);
+  const others = rest.filter((p) => !p.pinned).sort(by);
+  return [...pinned, ...others].slice(0, 3);
+}
+
+/** ارتفاع عددی گزارش از رشتهٔ «۴٬۸۵۰ متر» (ارقام فارسی) — نامعتبر = صفر. */
+function reportAltitude(r: Report): number {
+  const n = Number(normalizeDigits(String(r.stats?.altitude ?? "")).replace(/[^0-9]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** کارت‌های «آخرین گزارش‌های صعود» صفحه اصلی — فیلتر دسته + ترتیب از تنظیمات پنل (پین‌شده اول). */
+function pickHomeReports(items: Report[], cfg: ReportsSectionConfig, headerSlug?: string): Report[] {
+  const rest = items.filter(
+    (r) => cfg.categoryScope === "all" || (r.type || "کوهنوردی").trim() === "کوهنوردی"
+  );
+  const by =
+    cfg.sort === "altitude"
+      ? (a: Report, b: Report) => reportAltitude(b) - reportAltitude(a)
+      : (a: Report, b: Report) => (b.dateISO || "").localeCompare(a.dateISO || "");
+  // گزارش پین‌شده اول می‌ماند — بعد بقیه به‌ترتیب معیار
+  const pinned = headerSlug ? rest.filter((r) => r.slug === headerSlug) : [];
+  const others = rest.filter((r) => r.slug !== headerSlug).sort(by);
+  return [...pinned, ...others].slice(0, 4);
+}
+
 export function HomeView() {
   // لایت‌باکس گالری صفحه اصلی — ایندکس تصویر باز (null = بسته)
   const [galleryOpen, setGalleryOpen] = useState<number | null>(null);
+  // دکمهٔ «ثبت‌نام در گروه» جعبهٔ CTA — مودال ورود/ثبت‌نام روی تب ثبت‌نام
+  const openLogin = useUi((s) => s.openLogin);
 
   const { data: stats } = useQuery({ queryKey: ["stats"], queryFn: () => fetchJson<SiteStats>("/api/stats") });
   const { data: programsData, isLoading: loadingPrograms } = useQuery({
     queryKey: ["programs", "latest"],
-    queryFn: () => fetchJson<{ items: Program[] }>("/api/programs?limit=3"),
+    // بیشتر از ۳ می‌گیریم تا پس از فیلتر پنل (دسته/پایان‌یافته/لغوشده) باز ۳ کارت پر شود
+    queryFn: () => fetchJson<{ items: Program[] }>("/api/programs?limit=12"),
   });
   const { data: peaksData } = useQuery({ queryKey: ["peaks", "all"], queryFn: () => fetchJson<{ items: Peak[] }>("/api/peaks") });
   const { data: reportsData, isLoading: loadingReports } = useQuery({
     queryKey: ["reports", "home"],
-    queryFn: () => fetchJson<{ items: Report[] }>("/api/reports?limit=4"),
+    // بیشتر از ۴ می‌گیریم تا پس از فیلتر پنل باز ۴ کارت پر شود
+    queryFn: () => fetchJson<{ items: Report[]; headerSlug?: string }>("/api/reports?limit=12"),
   });
   const { data: articlesData, isLoading: loadingArticles } = useQuery({
     queryKey: ["articles", "home"],
-    queryFn: () => fetchJson<{ items: Article[] }>("/api/articles?limit=3"),
+    // بیشتر از ۳ می‌گیریم تا پس از ترتیب پنل، ۳ کارت پر شود
+    queryFn: () => fetchJson<{ items: Article[]; headerSlug?: string }>("/api/articles?limit=8"),
   });
   // گالری صفحه اصلی — انتخاب مرتب از کتابخانه رسانه (مدیریت از پنل ← «صفحه اصلی»)؛
   // تا ذخیرهٔ اولین انتخاب دستی، تازه‌ترین تصاویر پوشهٔ «گالری» نمایش داده می‌شود
@@ -55,22 +112,58 @@ export function HomeView() {
   });
   // Homepage manager (admin): hero copy + section order/visibility.
   // Undefined while loading → defaults below → zero layout shift.
-  const { data: homeCfg } = useQuery({ queryKey: ["home-config"], queryFn: () => fetchJson<HomeConfig>("/api/home-config") });
+  const { data: homeCfg, isFetched: homeCfgFetched } = useQuery({ queryKey: ["home-config"], queryFn: () => fetchJson<HomeConfig>("/api/home-config") });
 
   const hero = { ...DEFAULT_HOME_HERO, ...(homeCfg?.hero ?? {}) };
+  // فقط «یک» عکس هیرو: تا تنظیمات صفحه اصلی نرسیده هیچ عکسی رندر نمی‌شود
+  // (قبلاً عکس پیش‌فرض اول لود می‌شد و عکس ادمین بعداً روی آن می‌نشست)
+  const heroImage = homeCfgFetched ? (hero.image || HERO_IMG) : null;
   const homeSections = homeCfg?.sections ?? [];
+  // تنظیمات «برنامه‌های پیش‌رو» از پنل — تا نرسیدن پاسخ، پیش‌فرض (همه/تاریخ/حذف پایان‌یافته و لغوشده)
+  const programsCfg = sanitizeProgramsConfig(homeSections.find((s) => s.key === "programs")?.config);
+  const homePrograms = pickHomePrograms(programsData?.items ?? [], programsCfg);
+  // تنظیمات «آخرین گزارش‌های صعود» از پنل — تا نرسیدن پاسخ، پیش‌فرض (همه/تاریخ)
+  const reportsCfg = sanitizeReportsConfig(homeSections.find((s) => s.key === "reports")?.config);
+  const homeReports = pickHomeReports(reportsData?.items ?? [], reportsCfg, reportsData?.headerSlug);
+  // تنظیمات «مقالات آموزشی» از پنل — تا نرسیدن پاسخ، پیش‌فرض (جدیدترین)
+  const articlesCfg = sanitizeArticlesConfig(homeSections.find((s) => s.key === "articles")?.config);
+  const homeArticles = pickHomeArticles(articlesData?.items ?? [], articlesCfg, articlesData?.headerSlug);
+  // قله‌های نمایشی «قله‌های قابل صعود» از پنل — خالی = خودکار (۴ قلهٔ اول)؛ کمبود با بلندترین‌ها پر می‌شود
+  const peaksCfg = sanitizePeaksConfig(homeSections.find((s) => s.key === "peaks")?.config);
+  const homePeaks = (() => {
+    const all = peaksData?.items ?? [];
+    if (peaksCfg.peaks.length === 0) return all.slice(0, 4);
+    const chosen = peaksCfg.peaks
+      .map((n) => all.find((p) => p.name === n))
+      .filter((p): p is Peak => Boolean(p));
+    if (chosen.length >= 4) return chosen.slice(0, 4);
+    const rest = all.filter((p) => !chosen.some((c) => c.name === p.name));
+    return [...chosen, ...rest].slice(0, 4);
+  })();
+
+  /** تیتر هیرو: فقط واژه‌های بین دو $ رنگ تاکیدی می‌گیرند (مثل «به بلندای آرزوها $صعود کن$»).
+   *  بدون $ هیچ بخشی رنگی نمی‌شود. */
+  const heroAccent = hero.accentColor.trim();
+  const heroTitleParts = parseHeroTitle(hero.title);
+  const heroHasAccent = heroTitleParts.some((p) => p.accent);
 
   const peaks = peaksData?.items ?? [];
   const galleryTiles = homeCfg?.gallery?.items ?? [];
 
-  const statItems: { value: number; label: string }[] | null = stats
-    ? [
-        { value: stats.successfulClimbs, label: "صعود موفق" },
-        { value: stats.peaksClimbed, label: "قله صعودشده" },
-        { value: stats.activeMembers, label: "عضو فعال" },
-        { value: stats.yearsExperience, label: "سال تجربه" },
-      ]
-    : null;
+  // نوار شمارنده — اگر در پنل تنظیم شده، همان (متن/شماره/آیکون/رنگ‌ها)؛ وگرنه آمار زندهٔ فعلی
+  const statsCfg = homeCfg?.stats ?? null;
+  const statItems: { value: number; label: string; Icon: typeof Mountain }[] | null = statsCfg
+    ? statsCfg.items.map((it) => ({ value: it.value, label: it.label, Icon: statIcon(it.icon) }))
+    : stats
+      ? [
+          { value: stats.successfulClimbs, label: "صعود موفق", Icon: Flag },
+          { value: stats.peaksClimbed, label: "قله صعودشده", Icon: Mountain },
+          { value: stats.activeMembers, label: "عضو فعال", Icon: Users },
+          { value: stats.yearsExperience, label: "سال تجربه", Icon: Award },
+        ]
+      : null;
+  const statsText = statsCfg?.textColor || "";
+  const statsBg = statsCfg?.background || "";
 
   /* ── Section renderers — same markup as before, now referenced by key so the
         admin's order/visibility config ( صفحه اصلی ) drives the homepage. ── */
@@ -80,176 +173,220 @@ export function HomeView() {
 
     /* ── برنامه‌های پیش‌رو ── */
     programs: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="برنامه‌های پیش‌رو" linkHref="/programs" />
-        {loadingPrograms ? (
-          <GridSkeleton count={3} />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(programsData?.items ?? []).map((p) => (
-              <ProgramCard key={p.id} program={p} />
-            ))}
-          </div>
-        )}
+      <section className="py-16 md:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+          <SectionHeader kicker="فرصت‌های صعود" title="برنامه‌های پیش‌رو" linkHref="/programs" linkLabel="تمام برنامه‌ها" />
+          {loadingPrograms ? (
+            <GridSkeleton count={3} />
+          ) : (
+            <Reveal>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {homePrograms.map((p) => (
+                  <ProgramCard key={p.id} program={p} />
+                ))}
+              </div>
+            </Reveal>
+          )}
+        </div>
       </section>
     ),
 
     /* ── قله‌های قابل صعود ── */
     peaks: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="قله‌های قابل صعود" linkHref="/peaks" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {peaks.slice(0, 4).map((p) => (
-            <PeakCard key={p.id} peak={p} />
-          ))}
+      <section className="bg-sand py-16 md:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+          <SectionHeader kicker="بلندی‌های ایران" title="قله‌های قابل صعود" linkHref="/peaks" linkLabel="مشاهده همه قله‌ها و مسیرها" />
+          <Reveal>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {homePeaks.map((p) => (
+                <PeakCard key={p.id} peak={p} />
+              ))}
+            </div>
+          </Reveal>
+          {peaks.length === 0 && (
+            <p className="text-center text-smoke py-10">قله‌ای در فهرست نیست.</p>
+          )}
         </div>
-        {peaks.length === 0 && (
-          <p className="text-center text-smoke py-10">قله‌ای در فهرست نیست.</p>
-        )}
       </section>
     ),
 
     /* ── آخرین گزارش سفرها (masonry RTL) ── */
     reports: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="آخرین گزارش سفرها" linkHref="/reports" />
-        {loadingReports ? (
-          <GridSkeleton count={4} />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {(reportsData?.items ?? []).map((r) => (
-              <ReportCard key={r.id} report={r} />
-            ))}
-          </div>
-        )}
+      <section className="py-16 md:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+          <SectionHeader kicker="سفرنامه‌ها" title="آخرین گزارش سفرها" linkHref="/reports" linkLabel="مشاهده آرشیو کامل گزارش‌ها" />
+          {loadingReports ? (
+            <GridSkeleton count={4} />
+          ) : (
+            <Reveal>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {homeReports.map((r) => (
+                  <ReportCard key={r.id} report={r} pinned={r.slug === reportsData?.headerSlug} />
+                ))}
+              </div>
+            </Reveal>
+          )}
+        </div>
       </section>
     ),
 
     /* ── مقالات آموزشی ── */
     articles: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="مقالات آموزشی" linkHref="/articles" />
-        {loadingArticles ? (
-          <GridSkeleton count={3} />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(articlesData?.items ?? []).map((a) => (
-              <ArticleCard key={a.slug} article={a} />
-            ))}
-          </div>
-        )}
+      <section className="bg-sand py-16 md:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+          <SectionHeader kicker="دانشنامه کوهنوردی" title="مقالات آموزشی" linkHref="/articles" linkLabel="تمام مقالات" />
+          {loadingArticles ? (
+            <GridSkeleton count={3} />
+          ) : (
+            <Reveal>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {homeArticles.map((a) => (
+                  <ArticleCard key={a.slug} article={a} pinned={a.slug === articlesData?.headerSlug} />
+                ))}
+              </div>
+            </Reveal>
+          )}
+        </div>
       </section>
     ),
 
     /* ── گالری تصاویر — 6-tile grid, NO dead cell (audit #2)؛
           کلیک روی هر کاشی → GalleryLightbox (لایت‌باکس مشترک با «گالری عکس» مقالات) ── */
     gallery: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="گالری تصاویر" />
-        <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[150px] md:auto-rows-[190px] gap-4">
-          {galleryTiles.map((g, i) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => setGalleryOpen(i)}
-              aria-label={`نمایش تصویر ${g.title || toFa(i + 1)}`}
-              className={cn(
-                "group relative block w-full cursor-pointer rounded-xl overflow-hidden text-right",
-                i === 0 && "row-span-2",
-                i === 3 && "row-span-2",
-                i > 3 && "hidden md:block"
-              )}
-            >
-              <Image
-                src={g.url}
-                alt={g.alt || g.title}
-                fill
-                sizes="(max-width:768px) 50vw, 280px"
-                className="object-cover transition-transform duration-500 group-hover:scale-[1.07]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="absolute bottom-2.5 right-3 left-3 text-white text-[13px] font-medium opacity-0 group-hover:opacity-100 transition-opacity line-clamp-1">
-                {g.title}
-              </span>
-            </button>
-          ))}
+      <section className="py-16 md:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+          <SectionHeader kicker="خاطرات مشترک" title="گالری تصاویر" />
+          <Reveal>
+            <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[150px] md:auto-rows-[190px] gap-4">
+              {galleryTiles.map((g, i) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGalleryOpen(i)}
+                  aria-label={`نمایش تصویر ${g.title || toFa(i + 1)}`}
+                  className={cn(
+                    "group relative block w-full cursor-pointer rounded-2xl overflow-hidden text-right shadow-card",
+                    i === 0 && "row-span-2",
+                    i === 3 && "row-span-2",
+                    i > 3 && "hidden md:block"
+                  )}
+                >
+                  <Image
+                    src={g.url}
+                    alt={g.alt || g.title}
+                    fill
+                    sizes="(max-width:768px) 50vw, 280px"
+                    className="object-cover transition-transform duration-500 group-hover:scale-[1.07]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <span className="absolute bottom-2.5 right-3 left-3 text-white text-[13px] font-medium opacity-0 group-hover:opacity-100 transition-opacity line-clamp-1">
+                    {g.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Reveal>
+          <GalleryLightbox
+            urls={galleryTiles.map((g) => g.url)}
+            open={galleryOpen}
+            onClose={() => setGalleryOpen(null)}
+          />
         </div>
-        <GalleryLightbox
-          urls={galleryTiles.map((g) => g.url)}
-          open={galleryOpen}
-          onClose={() => setGalleryOpen(null)}
-        />
       </section>
     ),
 
     /* ── تیم حرفه‌ای ما ── */
     team: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="تیم حرفه‌ای ما" center subtitle="راهنمایان و سرپرستان مجرب فدراسیون" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-          {TEAM.map((m) => (
-            <div key={m.name} className="flex flex-col items-center text-center bg-card rounded-2xl border border-line py-8 px-4 shadow-card">
-              <InitialsAvatar name={m.name} size={96} ring />
-              <h3 className="font-bold text-ink mt-4">{m.name}</h3>
-              <p className="text-sm text-smoke mt-1">{m.role}</p>
-            </div>
-          ))}
+      <section className="bg-sand py-16 md:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+          <SectionHeader title="تیم حرفه‌ای ما" center subtitle="راهنمایان و سرپرستان مجرب فدراسیون" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+            {TEAM.map((m) => (
+              <div key={m.name} className="flex flex-col items-center text-center bg-card rounded-2xl border border-line py-8 px-4 shadow-card">
+                <InitialsAvatar name={m.name} size={96} ring />
+                <h3 className="font-bold text-ink mt-4">{m.name}</h3>
+                <p className="text-sm text-smoke mt-1">{m.role}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     ),
 
     /* ── صدای همراهان ما (carousel RTL) ── */
     testimonials: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <SectionHeader title="صدای همراهان ما" center subtitle="تجربه‌های واقعی همراهان در صعودها" />
-        <Carousel
-          dir="rtl"
-          opts={{ direction: "rtl", align: "start", loop: true }}
-          className="w-full max-w-[900px] mx-auto"
-        >
-          <CarouselContent className="py-2">
-            {(testimonialsData?.items ?? []).map((t) => (
-              <CarouselItem key={t.id} className="md:basis-1/2 lg:basis-1/2">
-                <figure className="bg-card rounded-2xl border border-line shadow-card p-6 h-full flex flex-col">
-                  <Quote className="size-8 text-sun mb-3" />
-                  <blockquote className="text-[15px] leading-8 text-ink flex-1">{t.content}</blockquote>
-                  <figcaption className="flex items-center gap-3 mt-5 pt-5 border-t border-line">
-                    <InitialsAvatar name={t.name} size={44} />
-                    <div className="flex-1">
-                      <div className="font-bold text-[15px]">{t.name}</div>
-                      <div className="text-xs text-smoke mt-0.5">{t.programLabel}</div>
-                    </div>
-                    <Stars rating={t.rating} />
-                  </figcaption>
-                </figure>
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          <CarouselPrevious className="right-[-4px] lg:right-[-56px] left-auto border-line" />
-          <CarouselNext className="left-[-4px] lg:left-[-56px] right-auto border-line" />
-        </Carousel>
+      <section className="bg-sand py-16 md:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+          <SectionHeader title="صدای همراهان ما" kicker="حرف دل" subtitle="تجربه‌های واقعی همراهان در صعودها" />
+          <Reveal>
+            <Carousel
+              dir="rtl"
+              opts={{ direction: "rtl", align: "start", loop: true }}
+              className="w-full max-w-[900px] mx-auto"
+            >
+              <CarouselContent className="py-2">
+                {(testimonialsData?.items ?? []).map((t) => (
+                  <CarouselItem key={t.id} className="md:basis-1/2 lg:basis-1/2">
+                    <figure className="relative bg-card rounded-2xl border border-line shadow-card p-5 h-full flex flex-col overflow-hidden">
+                      <Quote className="absolute top-5 left-5 size-9 text-lake/15" aria-hidden="true" />
+                      <blockquote className="relative text-[11px] md:text-xs leading-6 text-ink flex-1">{t.content}</blockquote>
+                      <figcaption className="relative flex items-center gap-3 mt-4 pt-4 border-t border-line">
+                        <InitialsAvatar name={t.name} size={40} />
+                        <div className="flex-1">
+                          <div className="font-bold text-[13px]">{t.name}</div>
+                          <div className="text-[11px] text-smoke mt-0.5">{t.programLabel}</div>
+                        </div>
+                        <Stars rating={t.rating} />
+                      </figcaption>
+                    </figure>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
+              <CarouselPrevious className="right-[-4px] lg:right-[-56px] left-auto rounded-full border-line" />
+              <CarouselNext className="left-[-4px] lg:left-[-56px] right-auto rounded-full border-line" />
+            </Carousel>
+          </Reveal>
+        </div>
       </section>
     ),
 
-    /* ── WHY US strip — پایین صفحهٔ اصلی ── */
+    /* ── جعبهٔ دعوت به عضویت (رفرنس: باکس «آماده‌اید برای صعود…»)؛
+          دکمهٔ اصلی ← فرم ورود/ثبت‌نام روی تب ثبت‌نام ── */
     newsletter: () => (
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-16 md:pt-20">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            { Icon: ShieldCheck, title: "ایمنی بی‌قید و شرط", text: "برنامه‌ها با بیمه ورزشی، تجهیزات استاندارد و نسبت سرپرست به نفرات ۱ به ۶ برگزار می‌شود." },
-            { Icon: Compass, title: "مسیرهای شناخته‌شده", text: "همه مسیرها پیش از اجرا توسط تیم فنی بازدید و ارزیابی شده‌اند." },
-            { Icon: HeartHandshake, title: "همراهی تا پای قله", text: "از نخستین تماس تا پایان سفر، کارشناسان ما پاسخ‌گوی شما هستند." },
-          ].map(({ Icon, title, text }) => (
-            <div key={title} className="bg-forest-tint rounded-2xl p-6 flex gap-4">
-              <span className="size-12 rounded-xl bg-forest text-white grid place-items-center shrink-0">
-                <Icon className="size-6" />
-              </span>
-              <div>
-                <h3 className="font-bold text-forest-ink">{title}</h3>
-                <p className="text-sm text-smoke leading-7 mt-1.5">{text}</p>
-              </div>
+      <section aria-label="دعوت به عضویت" className="relative mx-auto max-w-[1200px] px-4 md:px-6 pt-12 md:pt-16 pb-8 md:pb-10">
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-forest-deep via-forest to-slate-900 text-white p-8 md:p-12 shadow-card">
+          {/* بافت تصویری کم‌رنگ پس زمینه (مثل رفرنس: عکس شب‌مانده با opacity کم) */}
+          <div className="absolute inset-0 opacity-15 pointer-events-none select-none" aria-hidden="true">
+            <Image src={CTA_BOX_IMG} alt="" fill sizes="100vw" className="object-cover" />
+          </div>
+          <div className="relative z-10 max-w-2xl">
+            <span className="inline-flex items-center gap-2 text-xs font-bold text-sun tracking-wider mb-3">
+              <Mountain className="size-4 text-sun shrink-0" aria-hidden="true" />
+              عضویت در خانواده بزرگ آلپ نوردان
+            </span>
+            <h3 className="font-display text-2xl md:text-3xl lg:text-4xl leading-tight">
+              آماده‌اید برای صعود به قله بعدی زندگی‌تان؟
+            </h3>
+            <p className="text-white/80 text-sm md:text-base leading-relaxed mt-3">
+              به بیش از ۱۲۰۰ کوهنورد و طبیعت‌گرد فعال ملحق شوید. از تخفیف‌های ویژه برنامه‌ها، دوره‌های آموزشی و مشاوره‌های اختصاصی تجهیزات بهره‌مند شوید.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => openLogin("register")}
+                className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-xl bg-sun hover:bg-sun-deep text-ink-on-sun font-bold text-sm md:text-base transition-all duration-200 cursor-pointer shadow-md hover:shadow-lg hover:-translate-y-0.5"
+              >
+                ثبت‌نام در گروه
+                <ArrowLeft className="size-4" aria-hidden="true" />
+              </button>
+              <Link href="/calendar">
+                <span className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white font-semibold text-sm md:text-base transition-all duration-200 cursor-pointer hover:-translate-y-0.5">
+                  <Calendar className="size-4" aria-hidden="true" />
+                  مشاهده تقویم سفرها
+                </span>
+              </Link>
             </div>
-          ))}
+          </div>
         </div>
       </section>
     ),
@@ -257,73 +394,138 @@ export function HomeView() {
 
   return (
     <div className="animate-in-fa">
-      {/* ── HERO (content managed from admin → «صفحه اصلی») ── */}
-      <section className="relative h-[560px] md:h-[640px] lg:h-[760px] -mt-16 lg:-mt-20 overflow-hidden">
+      {/* ── HERO (content managed from admin → «صفحه اصلی») ──
+          طرح رفرنس (alpnavardan.ai.studio): عکس تمام‌صفحه با ken-burns + دو لایه
+          تیره‌کننده + بِج کیکر + تیتر درشت با دمِ طلایی + دکمه‌ها + نوار دلایل.
+          باکس سرچ رفرنس عمداً حذف شده است. */}
+      <section className="relative min-h-[640px] md:min-h-[720px] -mt-16 lg:-mt-20 overflow-hidden flex flex-col justify-between bg-forest-deep">
         <div className="absolute inset-0 ken-burns">
-          <Image src={hero.image || HERO_IMG} alt={hero.imageAlt || "قله دماوند در سپیده‌دم"} fill priority className="object-cover" sizes="100vw" />
+          {heroImage && (
+            <Image src={heroImage} alt={hero.imageAlt || "قله دماوند در سپیده‌دم"} fill priority className="object-cover object-center" sizes="100vw" />
+          )}
         </div>
         <div className="absolute inset-0 hero-overlay" />
-        <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-24 md:pb-28">
-          {hero.description ? (
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/12 backdrop-blur px-4 py-1.5 text-[13px] text-white w-fit border border-white/20">
-              <Mountain className="size-4 text-sun" />
-              {hero.description}
-            </span>
-          ) : null}
-          <h1 className="font-display text-white text-[38px] md:text-[52px] lg:text-[64px] leading-[1.35] mt-4 text-balance-fa max-w-2xl">
-            {hero.title}
-          </h1>
-          <p className="text-white/85 text-base md:text-lg mt-2 max-w-xl leading-8">
-            {hero.subtitle}
-          </p>
-          <div className="flex flex-wrap gap-3 mt-7">
-            {hero.primaryLabel ? (
-              <Link href={hero.primaryHref || "/programs"}>
-                <span className="inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-lg bg-sun hover:bg-sun-deep text-ink-on-sun font-bold text-base transition-colors cursor-pointer">
-                  {hero.primaryLabel}
-                </span>
-              </Link>
+        <div className="absolute inset-0 hero-vignette pointer-events-none" />
+        {/* جای خالی زیر هدرِ شفاف — محتوا از زیر منو شروع نمی‌شود */}
+        <div className="h-16 lg:h-20" aria-hidden="true" />
+        <div className="relative z-10 mx-auto max-w-[1200px] w-full px-4 md:px-6 py-10 md:py-14">
+          {!homeCfgFetched ? (
+            /* اسکلت هیرو تا رسیدن تنظیمات — تا رنگ/متن نهایی نیامده، چیز اشتباه نمایش داده نشود */
+            <div className="max-w-2xl" aria-hidden="true">
+              <div className="h-7 w-56 rounded-full bg-white/15 skeleton-fa mb-5" />
+              <div className="h-14 w-4/5 rounded-xl bg-white/15 skeleton-fa" />
+              <div className="mt-3 h-14 w-3/5 rounded-xl bg-white/15 skeleton-fa" />
+              <div className="mt-4 h-6 w-2/3 rounded-lg bg-white/10 skeleton-fa" />
+              <div className="mt-8 flex gap-3.5">
+                <div className="h-12 w-44 rounded-xl bg-white/15 skeleton-fa" />
+                <div className="h-12 w-36 rounded-xl bg-white/10 skeleton-fa" />
+              </div>
+            </div>
+          ) : (
+          <div className="max-w-2xl">
+            {hero.description ? (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-xs md:text-sm text-white font-medium mb-5 shadow-sm">
+                <Mountain className={cn("size-4 shrink-0", !heroAccent && "text-sun")} style={heroAccent ? { color: heroAccent } : undefined} aria-hidden="true" />
+                {hero.description}
+              </div>
             ) : null}
-            {hero.secondaryLabel ? (
-              <Link href={hero.secondaryHref || "/reports"}>
-                <span className="inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-lg border border-white/70 text-white hover:bg-white/15 font-bold text-base transition-colors cursor-pointer">
-                  {hero.secondaryLabel}
-                </span>
-              </Link>
-            ) : null}
-          </div>
-        </div>
-        {/* scroll cue — button (not hash link) so the hash router stays intact;
-            parked in the empty sky corner so the overlapping stats bar can't cover it */}
-        <button
-          onClick={() => document.getElementById("club-stats")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          aria-label="پیمایش به آمار گروه"
-          className="absolute bottom-[74px] left-5 md:left-8 flex flex-col items-center gap-1 text-white/80 hover:text-white transition-colors z-10"
-        >
-          <span className="text-[11px] font-medium tracking-wide">بیشتر ببینید</span>
-          <ChevronDown className="size-5 animate-bounce" aria-hidden="true" />
-        </button>
-      </section>
-
-      {/* ── STATS BAR (overlapping, animated count-up) ── */}
-      <section id="club-stats" aria-label="آمار گروه" className="mx-auto max-w-[1200px] px-4 md:px-6 scroll-mt-24">
-        <div className="relative z-10 -mt-14 grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {statItems
-            ? statItems.map((s) => (
-                <div
-                  key={s.label}
-                  className="bg-card rounded-xl shadow-card border border-line/70 py-6 px-4 text-center hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-300"
-                >
-                  <CountUp value={s.value} plus className="text-gradient-fa font-display text-3xl md:text-4xl leading-none pt-1 block" />
-                  <div className="text-sm md:text-[15px] text-smoke mt-2.5">{s.label}</div>
-                </div>
-              ))
-            : Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="bg-card rounded-xl shadow-card border border-line/70 py-6 px-4 text-center">
-                  <div className="h-9 w-16 mx-auto rounded skeleton-fa" />
-                  <div className="h-4 w-20 mx-auto rounded skeleton-fa mt-3" />
+            <h1 className="font-logo text-white text-[38px] sm:text-[50px] md:text-[64px] leading-[1.25] text-balance-fa drop-shadow-md">
+              {heroHasAccent ? (
+                heroTitleParts.map((p, i) =>
+                  p.accent ? (
+                    <span key={i} className={cn(!heroAccent && "text-sun")} style={heroAccent ? { color: heroAccent } : undefined}>
+                      {p.text}
+                    </span>
+                  ) : (
+                    <Fragment key={i}>{p.text}</Fragment>
+                  )
+                )
+              ) : (
+                hero.title
+              )}
+            </h1>
+            <p className="text-white/90 text-base md:text-lg leading-relaxed mt-4 max-w-xl drop-shadow">
+              {hero.subtitle}
+            </p>
+            <div className="flex flex-wrap items-center gap-3.5 mt-8">
+              {hero.primaryLabel ? (
+                <Link href={hero.primaryHref || "/programs"}>
+                  <span
+                    className="inline-flex items-center justify-center gap-2 h-12.5 px-7 rounded-xl bg-sun hover:bg-sun-deep text-ink-on-sun font-bold text-sm md:text-base shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+                    style={heroAccent ? { background: heroAccent } : undefined}
+                  >
+                    {hero.primaryLabel}
+                    <ArrowLeft className="size-4.5" aria-hidden="true" />
+                  </span>
+                </Link>
+              ) : null}
+              {hero.secondaryLabel ? (
+                <Link href={hero.secondaryHref || "/reports"}>
+                  <span className="inline-flex items-center justify-center gap-2 h-12.5 px-6 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/35 text-white font-semibold text-sm md:text-base hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
+                    {hero.secondaryLabel}
+                  </span>
+                </Link>
+              ) : null}
+            </div>
+            {/* نوار دلایل زیر دکمه‌ها — متن‌ها از تنظیمات پنل؛ فقط بدون باکس سرچ */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-8 pt-6 border-t border-white/20 text-white/90 text-xs">
+              {hero.facts.map((fact) => (
+                <div key={fact} className="flex items-center gap-2">
+                  <CircleCheck className={cn("size-4 shrink-0", !heroAccent && "text-sun")} style={heroAccent ? { color: heroAccent } : undefined} aria-hidden="true" />
+                  {fact}
                 </div>
               ))}
+            </div>
+          </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── STATS BAND — باند یکپارچه آلپی (گزینه الف)؛ رنگ‌ها از «ویرایش نوار شمارنده» پنل ── */}
+      <section
+        id="club-stats"
+        aria-label="آمار گروه"
+        className={cn(
+          "relative z-10 scroll-mt-24",
+          !statsBg && "bg-gradient-to-l from-forest-dark via-forest-deep to-forest"
+        )}
+        style={statsBg ? { background: statsBg } : undefined}
+      >
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6 grid grid-cols-2 lg:grid-cols-4">
+          {(statItems ?? Array.from({ length: 4 })).map((s, i) =>
+            s ? (
+              <div
+                key={s.label}
+                className={cn(
+                  "flex items-center justify-center gap-4 py-6 md:py-9 px-3 border-white/10",
+                  i % 2 === 1 && "border-s",
+                  i >= 2 && "border-t lg:border-t-0",
+                  i > 0 ? "lg:border-s" : "lg:border-s-0"
+                )}
+              >
+                <span className="size-11 md:size-12 rounded-xl bg-white/10 grid place-items-center shrink-0" aria-hidden="true">
+                  <s.Icon className="size-5 md:size-6" style={{ color: statsText || "#ffffff" }} />
+                </span>
+                <span className="flex flex-col">
+                  <CountUp
+                    value={s.value}
+                    plus
+                    className="font-logo text-3xl md:text-4xl leading-none pt-1"
+                    style={{ color: statsText || "#ffffff" }}
+                  />
+                  <span className="text-xs md:text-sm mt-2" style={{ color: statsText || "#ffffff" }}>{s.label}</span>
+                </span>
+              </div>
+            ) : (
+              <div key={i} className="flex items-center justify-center gap-4 py-6 md:py-9 px-3">
+                <div className="h-12 w-12 rounded-xl bg-white/10 skeleton-fa" />
+                <span className="flex flex-col gap-2">
+                  <span className="h-8 w-20 rounded bg-white/10 skeleton-fa" />
+                  <span className="h-3.5 w-14 rounded bg-white/10 skeleton-fa" />
+                </span>
+              </div>
+            )
+          )}
         </div>
       </section>
 

@@ -79,6 +79,11 @@ export async function POST(req: NextRequest) {
       where: { slug },
       data: { rating: avg, reviewsCount: agg._count._all },
     });
+  } else {
+    await db.report.update({
+      where: { slug },
+      data: { rating: avg },
+    });
   }
 
   return NextResponse.json({ ok: true, avg, count: agg._count._all, myRating: saved.value });

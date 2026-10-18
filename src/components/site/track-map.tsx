@@ -45,6 +45,7 @@ export interface TrackMapWaypoint {
 }
 
 export interface TrackMapClickInfo {
+  /** مختصات دقیق محل کلیک (بدون چسبیدن به خط) */
   lat: number;
   lng: number;
   /** index into the ORIGINAL `points` array of the snapped vertex */
@@ -321,9 +322,57 @@ export function TrackMapView({
     return { z, tlx, tly, xs, ys, d };
   }, [view, size, sampled]);
 
+  /* tile list — memoized on (zoom, quantized origin) so pans between tile
+   * boundaries do not rebuild it; positions come from the exact origin. */
+  const zq = proj?.z ?? 0;
+  const qx = proj ? Math.round(proj.tlx / 128) : 0;
+  const qy = proj ? Math.round(proj.tly / 128) : 0;
+  const tiles = useMemo(() => {
+    if (!proj) return [];
+    const z = proj.z;
+    const n = 2 ** z;
+    const tlx = Math.round(proj.tlx / 128) * 128;
+    const tly = Math.round(proj.tly / 128) * 128;
+    const x0 = Math.max(0, Math.floor(tlx / TILE) - 1);
+    const x1 = Math.min(n - 1, Math.floor((tlx + size.w) / TILE) + 1);
+    const y0 = Math.max(0, Math.floor(tly / TILE) - 1);
+    const y1 = Math.min(n - 1, Math.floor((tly + size.h) / TILE) + 1);
+    const ccx = (x0 + x1) / 2;
+    const ccy = (y0 + y1) / 2;
+    const list: { tx: number; ty: number; d2: number }[] = [];
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) list.push({ tx, ty, d2: (tx - ccx) ** 2 + (ty - ccy) ** 2 });
+    }
+    list.sort((a, b) => a.d2 - b.d2);
+    return list.slice(0, MAX_TILES).sort((a, b) => a.ty - b.ty || a.tx - b.tx);
+  }, [zq, qx, qy, size.w, size.h]);
+
+  const zoomAt = (clientX: number, clientY: number, dz: number) => {
+    if (!dz || !view || !proj || size.w === 0) return;
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const z0 = view.z;
+    const z1 = Math.min(MAX_Z, Math.max(MIN_Z, z0 + dz));
+    if (z1 === z0) return;
+    const scale = 2 ** (z1 - z0);
+    // keep the point under the cursor fixed while zooming
+    const ncx = (px + proj.tlx) * scale - px + size.w / 2;
+    const ncy = (py + proj.tly) * scale - py + size.h / 2;
+    setUserView({ z: z1, lat: clampLat(worldYToLat(ncy, z1)), lng: worldXToLng(ncx, z1) });
+  };
+
+  const zoomCenter = (dz: number) => {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, dz);
+  };
+
   /* smooth pinch-to-zoom on touch devices.
    * While pinching we scale the tile layer via CSS transform; on release we
-   * commit the nearest integer zoom level (keeps the map fast and simple). */
+   * commit the nearest integer zoom level (keeps the map fast and simple).
+   * بعد از تعریفِ zoomAt می‌نشیند تا ارجاع به آن TDZ نخورد. */
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -399,53 +448,6 @@ export function TrackMapView({
       el.removeEventListener("touchcancel", onEnd);
     };
   }, [view?.z, proj, size.w, size.h]);
-
-  /* tile list — memoized on (zoom, quantized origin) so pans between tile
-   * boundaries do not rebuild it; positions come from the exact origin. */
-  const zq = proj?.z ?? 0;
-  const qx = proj ? Math.round(proj.tlx / 128) : 0;
-  const qy = proj ? Math.round(proj.tly / 128) : 0;
-  const tiles = useMemo(() => {
-    if (!proj) return [];
-    const z = proj.z;
-    const n = 2 ** z;
-    const tlx = Math.round(proj.tlx / 128) * 128;
-    const tly = Math.round(proj.tly / 128) * 128;
-    const x0 = Math.max(0, Math.floor(tlx / TILE) - 1);
-    const x1 = Math.min(n - 1, Math.floor((tlx + size.w) / TILE) + 1);
-    const y0 = Math.max(0, Math.floor(tly / TILE) - 1);
-    const y1 = Math.min(n - 1, Math.floor((tly + size.h) / TILE) + 1);
-    const ccx = (x0 + x1) / 2;
-    const ccy = (y0 + y1) / 2;
-    const list: { tx: number; ty: number; d2: number }[] = [];
-    for (let ty = y0; ty <= y1; ty++) {
-      for (let tx = x0; tx <= x1; tx++) list.push({ tx, ty, d2: (tx - ccx) ** 2 + (ty - ccy) ** 2 });
-    }
-    list.sort((a, b) => a.d2 - b.d2);
-    return list.slice(0, MAX_TILES).sort((a, b) => a.ty - b.ty || a.tx - b.tx);
-  }, [zq, qx, qy, size.w, size.h]);
-
-  const zoomAt = (clientX: number, clientY: number, dz: number) => {
-    if (!dz || !view || !proj || size.w === 0) return;
-    const rect = wrapRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const px = clientX - rect.left;
-    const py = clientY - rect.top;
-    const z0 = view.z;
-    const z1 = Math.min(MAX_Z, Math.max(MIN_Z, z0 + dz));
-    if (z1 === z0) return;
-    const scale = 2 ** (z1 - z0);
-    // keep the point under the cursor fixed while zooming
-    const ncx = (px + proj.tlx) * scale - px + size.w / 2;
-    const ncy = (py + proj.tly) * scale - py + size.h / 2;
-    setUserView({ z: z1, lat: clampLat(worldYToLat(ncy, z1)), lng: worldXToLng(ncx, z1) });
-  };
-
-  const zoomCenter = (dz: number) => {
-    const rect = wrapRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, dz);
-  };
 
   const refit = () => {
     setUserView(fitView(sampled.pts, wps, size.w, size.h));
@@ -555,8 +557,22 @@ export function TrackMapView({
       const now = Date.now();
       if (now - lastAddRef.current > 300) {
         lastAddRef.current = now;
-        const p = points[hit.index];
-        if (p) onTrackClick({ lat: p.lat, lng: p.lng, index: hit.index, near: hit.dist <= SNAP_PX });
+        // مختصات دقیق محل کلیک — نه مختصات نزدیک‌ترین رأس؛ وگرنه افزودن مبدأ/مقصد
+        // به انتها/ابتدای خط همان نقطهٔ تکراری را می‌ساخت و چیزی دیده نمی‌شد
+        const rect2 = wrapRef.current?.getBoundingClientRect();
+        if (rect2 && proj) {
+          const wx = e.clientX - rect2.left + proj.tlx;
+          const wy = e.clientY - rect2.top + proj.tly;
+          onTrackClick({
+            lat: clampLat(worldYToLat(wy, proj.z)),
+            lng: worldXToLng(wx, proj.z),
+            index: hit.index,
+            near: hit.dist <= SNAP_PX,
+          });
+        } else {
+          const p = points[hit.index];
+          if (p) onTrackClick({ lat: p.lat, lng: p.lng, index: hit.index, near: hit.dist <= SNAP_PX });
+        }
       }
     } else if (onHoverIndex) {
       onHoverIndex(hit.dist <= HOVER_PX ? hit.index : null);

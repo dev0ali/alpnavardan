@@ -15,9 +15,17 @@ export async function GET(
   if (!report || report.published === false) {
     return NextResponse.json({ error: "گزارش یافت نشد" }, { status: 404 });
   }
-  const [comments, related] = await Promise.all([
+  const [comments, related, grouped, ratingAgg] = await Promise.all([
     db.comment.findMany({ where: { reportSlug: slug }, orderBy: { createdAt: "desc" } }),
     db.report.findMany({ where: { slug: { not: slug }, published: true }, take: 3, orderBy: { dateISO: "desc" } }),
+    db.comment.groupBy({ by: ["reportSlug"], where: { reportSlug: { not: "" } }, _count: { _all: true } }),
+    db.rating.groupBy({ by: ["slug"], where: { kind: "report" }, _avg: { value: true } }),
   ]);
-  return NextResponse.json({ report: hydrate(report), comments, related: related.map(hydrate) });
+  const counts = new Map(grouped.map((c) => [c.reportSlug, c._count._all]));
+  const avgBySlug = new Map(ratingAgg.map((r) => [r.slug, r._avg.value ? Math.round(r._avg.value * 10) / 10 : 0]));
+  return NextResponse.json({
+    report: { ...hydrate(report), reviewsCount: comments.length, rating: avgBySlug.get(slug) ?? 0 },
+    comments,
+    related: related.map((r) => ({ ...hydrate(r), reviewsCount: counts.get(r.slug) ?? 0, rating: avgBySlug.get(r.slug) ?? 0 })),
+  });
 }

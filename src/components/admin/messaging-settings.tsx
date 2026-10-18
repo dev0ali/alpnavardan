@@ -227,7 +227,6 @@ function MessagingEditor({
     return () => {
       onStatus?.({ isDirty: false, saving: false });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const sendTest = async (channel: "email" | "sms") => {

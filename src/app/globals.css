@@ -7,7 +7,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-vazir);
-  --font-display: var(--font-lalezar);
+  --font-display: var(--font-vazir);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -72,91 +72,91 @@
   --radius: 0.75rem;
   --font-vazir: "Vazirmatn", "Segoe UI", Tahoma, ui-sans-serif, system-ui, sans-serif;
   --font-lalezar: "Lalezar", "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
-  --background: #fafbfc;
-  --foreground: #16181d;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #16181d;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #16181d;
-  --primary: #1e3a63;
+  --popover-foreground: #0f172a;
+  --primary: #0284c7;
   --primary-foreground: #ffffff;
-  --secondary: #eef1f6;
-  --secondary-foreground: #14284a;
-  --muted: #eef1f6;
-  --muted-foreground: #636c7a;
-  --accent: #e9eef6;
-  --accent-foreground: #14284a;
+  --secondary: #e0f2fe;
+  --secondary-foreground: #0c4a6e;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e0f2fe;
+  --accent-foreground: #0c4a6e;
   --destructive: #c0392b;
-  --border: #e6e9ef;
-  --input: #e6e9ef;
-  --ring: #1e3a63;
-  --chart-1: #1e3a63;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #0284c7;
+  --chart-1: #0369a1;
   --chart-2: #e8a838;
-  --chart-3: #4a90d9;
-  --chart-4: #27ae60;
-  --chart-5: #e67e22;
+  --chart-3: #38bdf8;
+  --chart-4: #10b981;
+  --chart-5: #f59e0b;
   --sidebar: #ffffff;
-  --sidebar-foreground: #16181d;
-  --sidebar-primary: #1e3a63;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0284c7;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e9eef6;
-  --sidebar-accent-foreground: #14284a;
-  --sidebar-border: #e6e9ef;
-  --sidebar-ring: #1e3a63;
+  --sidebar-accent: #e0f2fe;
+  --sidebar-accent-foreground: #0c4a6e;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #0284c7;
 
-  /* Alp Nordan Tehran palette — LIGHT (آلپ نوردان؛ آبی/سرمه‌ای کوهستانی).
+  /* Alp Nordan Tehran palette — LIGHT «آسمان آلپ» (sky/alpine blue + warm amber).
      Historic token names (forest*) are kept for stability across the codebase;
-     their values now carry the alpine navy brand. */
-  --forest: #1e3a63;
-  --forest-deep: #172c4e;
-  --forest-dark: #101f38;
-  --forest-ink: #1e3a63;
-  --forest-ink-strong: #14284a;
-  --forest-tint: #e9eef6;
+     their values now carry the alpine blue brand. */
+  --forest: #0c4a6e;
+  --forest-deep: #0a3a58;
+  --forest-dark: #082f49;
+  --forest-ink: #0c4a6e;
+  --forest-ink-strong: #082f49;
+  --forest-tint: #e0f2fe;
   --sun: #e8a838;
   --sun-deep: #d18f1f;
   --sun-tint: #fdf3e0;
   --ink-on-sun: #1a1a1a;
-  --lake: #4a90d9;
-  --lake-tint: #eaf3fb;
-  --cream: #fafbfc;
-  --sand: #f0f2f6;
-  --ink: #16181d;
-  --smoke: #636c7a;
-  --line: #e6e9ef;
-  --ok: #27ae60;
-  --ok-tint: #e8f7ef;
+  --lake: #0ea5e9;
+  --lake-tint: #f0f9ff;
+  --cream: #f8fafc;
+  --sand: #f1f5f9;
+  --ink: #0f172a;
+  --smoke: #64748b;
+  --line: #e2e8f0;
+  --ok: #10b981;
+  --ok-tint: #ecfdf5;
   --warn: #e67e22;
   --warn-tint: #fdefe3;
   --bad: #c0392b;
   --bad-tint: #fbeae8;
-  --chart-grid: #e6e9ef;
-  --map-land-1: #e9eef6;
-  --map-land-2: #dbe4f0;
+  --chart-grid: #e2e8f0;
+  --map-land-1: #e0f2fe;
+  --map-land-2: #bae6fd;
 }
 
 /* Dark palette — «شب روی قله»: deep midnight-navy surfaces, cool moonlight
    text. Brand solids (bg-forest*, bg-sun) stay static so hero/footer/CTA bands
    keep their identity. */
 .dark {
-  --background: #0d131c;
-  --foreground: #e9edf4;
-  --card: #151d29;
-  --card-foreground: #e9edf4;
-  --popover: #1a2432;
-  --popover-foreground: #e9edf4;
-  --primary: #4c7cb8;
-  --primary-foreground: #ffffff;
-  --secondary: #1e2938;
-  --secondary-foreground: #c7d6ea;
-  --muted: #1b2532;
-  --muted-foreground: #9aa6b6;
-  --accent: #202c3d;
-  --accent-foreground: #c7d6ea;
+  --background: #0b1220;
+  --foreground: #e6eef7;
+  --card: #101a2b;
+  --card-foreground: #e6eef7;
+  --popover: #152238;
+  --popover-foreground: #e6eef7;
+  --primary: #38bdf8;
+  --primary-foreground: #082f49;
+  --secondary: #16233a;
+  --secondary-foreground: #c7dff5;
+  --muted: #14202f;
+  --muted-foreground: #94a6bc;
+  --accent: #17273d;
+  --accent-foreground: #c7dff5;
   --destructive: #e0604e;
-  --border: #273243;
-  --input: #303c4f;
-  --ring: #6f9cd1;
+  --border: #1f2f47;
+  --input: #2a3d58;
+  --ring: #38bdf8;
   --chart-1: #7fa8d9;
   --chart-2: #e8a838;
   --chart-3: #6fb0e8;
@@ -171,24 +171,24 @@
   --sidebar-border: #273243;
   --sidebar-ring: #6f9cd1;
 
-  /* Alp Nordan Tehran palette — DARK (شب کوهستان) */
-  --forest: #1e3450;
-  --forest-deep: #182a42;
-  --forest-dark: #122036;
-  --forest-ink: #9cc0e8;
-  --forest-ink-strong: #b9d3ef;
-  --forest-tint: #1a2735;
+  /* Alp Nordan Tehran palette — DARK «شب روی یخچال» */
+  --forest: #10314e;
+  --forest-deep: #0c2740;
+  --forest-dark: #091d30;
+  --forest-ink: #7cc4f0;
+  --forest-ink-strong: #a5d8fb;
+  --forest-tint: #12233a;
   --sun: #e8a838;
   --sun-deep: #d18f1f;
   --sun-tint: #2b2412;
   --ink-on-sun: #211906;
-  --lake: #5f9fd8;
-  --lake-tint: #132230;
-  --cream: #0f151e;
-  --sand: #1b2531;
-  --ink: #e9edf4;
-  --smoke: #a2adbc;
-  --line: #273243;
+  --lake: #38bdf8;
+  --lake-tint: #0e2438;
+  --cream: #0b1220;
+  --sand: #121d2e;
+  --ink: #e6eef7;
+  --smoke: #97a6ba;
+  --line: #1f2f47;
   --ok: #27ae60;
   --ok-tint: #12271a;
   --warn: #e67e22;
@@ -222,8 +222,8 @@
     letter-spacing: 0;
   }
   h1, h2, h3 {
-    font-family: var(--font-lalezar);
-    font-weight: 400;
+    font-family: var(--font-vazir);
+    font-weight: 800;
     line-height: 1.5;
   }
   h4, h5, h6 {
@@ -235,7 +235,7 @@
     font-family: inherit;
   }
   ::selection {
-    background: #1e3a63;
+    background: #0284c7;
     color: #fff;
   }
   /* Accessible keyboard focus ring (skip for mouse clicks) */
@@ -248,20 +248,30 @@
 
 @layer utilities {
   .font-display {
+    font-family: var(--font-vazir);
+  }
+  /* فقط لوگوی هدر (منو) — Lalezar می‌ماند؛ بقیهٔ سایت Vazirmatn */
+  .font-logo {
     font-family: var(--font-lalezar);
     font-weight: 400;
   }
   .shadow-card {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px -4px rgba(15, 23, 42, 0.07);
   }
   .shadow-card-hover {
-    box-shadow: 0 10px 28px rgba(26, 26, 26, 0.14);
+    box-shadow: 0 4px 10px -4px rgba(2, 132, 199, 0.14), 0 18px 36px -12px rgba(2, 132, 199, 0.2);
   }
   .hero-overlay {
-    background: linear-gradient(180deg, rgba(26, 26, 26, 0.72) 0%, rgba(26, 26, 26, 0.25) 100%);
+    /* گرادیان تیره‌کنندهٔ هیرو (رفرنس alpnavardan.ai.studio): تهِ خیلی تیره برای
+       خوانایی متن/دکمه‌ها، بالای سبک‌تر برای دیده‌شدن آسمان و قله */
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.55) 50%, rgba(0, 0, 0, 0.35));
+  }
+  .hero-vignette {
+    /* وینیت شعاعی روی لبه‌های هیرو (رفرنس: bg-radial to-black/40) — عمق سینمایی */
+    background: radial-gradient(ellipse 115% 88% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.4) 100%);
   }
   .hero-overlay-b {
-    background: linear-gradient(0deg, rgba(26, 26, 26, 0.75) 0%, rgba(26, 26, 26, 0.2) 60%, rgba(26, 26, 26, 0.35) 100%);
+    background: linear-gradient(0deg, rgba(8, 23, 42, 0.78) 0%, rgba(8, 23, 42, 0.2) 60%, rgba(8, 23, 42, 0.35) 100%);
   }
   .scrollbar-slim::-webkit-scrollbar {
     height: 6px;
@@ -271,17 +281,17 @@
     background: transparent;
   }
   .scrollbar-slim::-webkit-scrollbar-thumb {
-    background: #d8d6cc;
+    background: #cbd5e1;
     border-radius: 999px;
   }
   .scrollbar-slim::-webkit-scrollbar-thumb:hover {
-    background: #b9b6a8;
+    background: #94a3b8;
   }
   .dark .scrollbar-slim::-webkit-scrollbar-thumb {
-    background: #33405a;
+    background: #2a3d58;
   }
   .dark .scrollbar-slim::-webkit-scrollbar-thumb:hover {
-    background: #44557a;
+    background: #3b5378;
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
@@ -303,25 +313,25 @@
 
 /* Gradient accent text for display headings (top-level → never tree-shaken) */
 .text-gradient-fa {
-  background: linear-gradient(105deg, var(--color-forest) 20%, var(--color-forest-deep) 55%, var(--color-sun) 110%);
+  background: linear-gradient(105deg, var(--color-forest) 15%, #0369a1 55%, var(--color-lake) 110%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 .dark .text-gradient-fa {
-  background: linear-gradient(105deg, #bcd7f2 15%, #8fb8e4 55%, #e8a838 110%);
+  background: linear-gradient(105deg, #a5d8fb 15%, #7cc4f0 55%, #38bdf8 110%);
   -webkit-background-clip: text;
   background-clip: text;
 }
 
 /* Decorative section divider — tiny mountain silhouette */
 .peak-divider {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 12 L14 2 L26 12 L40 0 L54 12 L62 5 L72 12 Z' fill='%231e3a63' opacity='.55'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 12 L14 2 L26 12 L40 0 L54 12 L62 5 L72 12 Z' fill='%230c4a6e' opacity='.55'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: center;
 }
 .dark .peak-divider {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 12 L14 2 L26 12 L40 0 L54 12 L62 5 L72 12 Z' fill='%238fb8e4' opacity='.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 12 L14 2 L26 12 L40 0 L54 12 L62 5 L72 12 Z' fill='%237cc4f0' opacity='.5'/%3E%3C/svg%3E");
 }
 
 /* Iran map provinces (simplemaps geometry) — subtle darken on hover */
@@ -344,14 +354,10 @@
 }
 
 /* ── شب کوهستان: cinematic depth on heroes ──
-   Photos keep their daylight brightness in dark mode everywhere else;
-   hero images get a deeper, cooler overlay + slight dim so white display
-   type stays comfortably readable without glaring. */
-.dark .hero-overlay {
-  background: linear-gradient(180deg, rgba(5, 9, 4, 0.84) 0%, rgba(5, 9, 4, 0.38) 100%);
-}
+   هیرؤ صفحه اصلی با گرادیان مشکی خنثی در هر دو پوسته یکسان است؛
+   فقط هیرؤ جزئیات برنامه (hero-overlay-b) در تاریکی عمیق‌تر می‌شود. */
 .dark .hero-overlay-b {
-  background: linear-gradient(0deg, rgba(5, 9, 4, 0.86) 0%, rgba(5, 9, 4, 0.3) 60%, rgba(5, 9, 4, 0.46) 100%);
+  background: linear-gradient(0deg, rgba(3, 10, 22, 0.88) 0%, rgba(3, 10, 22, 0.3) 60%, rgba(3, 10, 22, 0.46) 100%);
 }
 .dark .page-hero img {
   filter: brightness(0.64) saturate(0.9);
@@ -362,7 +368,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(13, 20, 9, 0.32), transparent 55%);
+  background: linear-gradient(to top, rgba(8, 23, 42, 0.38), transparent 55%);
   opacity: 0;
   transition: opacity 0.45s ease;
   pointer-events: none;

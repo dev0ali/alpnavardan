@@ -151,19 +151,26 @@ function BookingDetailsDialog({
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // مقداردهی فرم از ردیف انتخاب‌شده هنگام باز شدن دیالوگ
-  useEffect(() => {
-    if (!open || !booking) return;
-    const { first, last } = splitName(booking.fullName);
-    setFirstName(first);
-    setLastName(last);
-    setPhone(booking.phone);
-    setEmail(booking.email);
-    setCompanions(parseCompanions(booking.companionsJson));
-    setHasVehicle(booking.hasVehicle);
-    setNote(booking.note);
-    setSaving(false);
-  }, [open, booking]);
+  // مقداردهی فرم از ردیف انتخاب‌شده هنگام باز شدن دیالوگ —
+  // تنظیم state حین رندر (الگوی رسمی React برای sync از props) به‌جای افکت
+  const [lastOpenBooking, setLastOpenBooking] = useState<{ open: boolean; booking: BookingRow | null }>({
+    open: false,
+    booking: null,
+  });
+  if (open !== lastOpenBooking.open || (open && booking !== lastOpenBooking.booking)) {
+    setLastOpenBooking({ open, booking });
+    if (open && booking) {
+      const { first, last } = splitName(booking.fullName);
+      setFirstName(first);
+      setLastName(last);
+      setPhone(booking.phone);
+      setEmail(booking.email);
+      setCompanions(parseCompanions(booking.companionsJson));
+      setHasVehicle(booking.hasVehicle);
+      setNote(booking.note);
+      setSaving(false);
+    }
+  }
 
   if (!booking) return null;
   const people = 1 + companions.length;

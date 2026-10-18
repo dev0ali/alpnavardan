@@ -273,11 +273,11 @@ export async function PUT(req: NextRequest) {
       })
     );
   }
-  // Client sends/updates parking location (lat/lng + optional name/ele).
+  // Client sends/updates parking location (lat/lng + optional name/ele) — required, cannot be cleared.
   if ("parkingLocation" in body) {
     const raw = body.parkingLocation;
     if (raw === null) {
-      data.parkingLocationJson = "{}";
+      return apiErr("مختصات محل پارک خودرو الزامی است — ابتدا آن را در تب «ناوبری مقصد» ثبت کنید.");
     } else if (raw && typeof raw === "object") {
       const q = raw as Record<string, unknown>;
       const lat = Number(q.lat);

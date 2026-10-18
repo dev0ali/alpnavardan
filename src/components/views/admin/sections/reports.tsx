@@ -54,6 +54,7 @@ import {
   EmptyHint,
   Field,
   MiniIconBtn,
+  NumField,
   SelectField,
   SectionCard,
   TextField,
@@ -103,6 +104,7 @@ interface ReportRow {
   id: string;
   slug: string;
   title: string;
+  subtitle: string;
   excerpt: string;
   cover: string;
   author: string;
@@ -112,6 +114,8 @@ interface ReportRow {
   programTitle: string;
   difficulty: string;
   durationLabel: string;
+  durationDays: number;
+  nights: number;
   province: string;
   cityRegion: string;
   content: string;
@@ -128,6 +132,7 @@ interface ReportForm {
   id: string | null;
   slug: string;
   title: string;
+  subtitle: string;
   excerpt: string;
   cover: string;
   author: string;
@@ -136,6 +141,8 @@ interface ReportForm {
   programTitle: string;
   difficulty: string;
   durationLabel: string;
+  durationDays: number;
+  nights: number;
   province: string;
   cityRegion: string;
   content: string;
@@ -152,6 +159,7 @@ function emptyForm(): ReportForm {
     id: null,
     slug: "",
     title: "",
+    subtitle: "",
     excerpt: "",
     cover: "",
     author: "",
@@ -160,6 +168,8 @@ function emptyForm(): ReportForm {
     programTitle: "",
     difficulty: "متوسط",
     durationLabel: "",
+    durationDays: 0,
+    nights: 0,
     province: "",
     cityRegion: "",
     content: "",
@@ -223,6 +233,7 @@ function toForm(r: ReportRow): ReportForm {
     id: r.id,
     slug: r.slug,
     title: r.title,
+    subtitle: r.subtitle ?? "",
     excerpt: r.excerpt,
     cover: r.cover,
     author: r.author,
@@ -231,6 +242,8 @@ function toForm(r: ReportRow): ReportForm {
     programTitle: r.programTitle,
     difficulty: r.difficulty,
     durationLabel: r.durationLabel,
+    durationDays: r.durationDays ?? 0,
+    nights: r.nights ?? 0,
     province: r.province ?? "",
     cityRegion: r.cityRegion ?? "",
     content: toEditorContent(r.content),
@@ -304,6 +317,11 @@ function ReportEditor({
       toast.error("عنوان و اسلاگ گزارش الزامی است.");
       return;
     }
+    // زیرعنوان گزارش الزامی است — زیر تیتر در هیرو نمایش داده می‌شود
+    if (!f.subtitle.trim()) {
+      toast.error("زیرعنوان گزارش الزامی است.");
+      return;
+    }
     // لوکیشن سفر — درج استان و شهر/منطقه الزامی است (مثل برنامه‌ها)
     if (!f.province.trim()) {
       toast.error("استان گزارش الزامی است — از فهرست انتخاب کنید.");
@@ -324,8 +342,17 @@ function ReportEditor({
       return;
     }
     setBusy(true);
+    // برچسب مدت سفر از فیلدهای روز/شب ساخته می‌شود (مثل برنامه‌ها)؛
+    // گزارش‌های قدیمیِ بدون روز/شب، برچسب قبلی‌شان را نگه می‌دارند
+    const days = Math.max(0, Math.round(Number(f.durationDays) || 0));
+    const nights = Math.max(0, Math.round(Number(f.nights) || 0));
+    const durationLabel =
+      days > 0 ? (nights > 0 ? `${days} روز و ${nights} شب` : `${days} روز`) : f.durationLabel;
     const payload = {
       ...f,
+      durationDays: days,
+      nights,
+      durationLabel,
       dateLabel: faDateParts(f.dateISO)?.yearLabel ?? "",
       author: authorLock.name,
       authorRole: authorLock.role,
@@ -359,18 +386,19 @@ function ReportEditor({
       case "meta":
         return (
           <div className="space-y-4">
-            <SectionCard title="زمان‌بندی و مشخصات سفر" desc="لوکیشن، تاریخ انتشار شمسی و سطح دشواری" icon={CalendarDays}>
+            <SectionCard title="زمان‌بندی و مشخصات سفر" desc="لوکیشن، تاریخ شروع سفر شمسی و سطح دشواری" icon={CalendarDays}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <SelectField label="استان" value={f.province} onChange={(v) => set("province", v)} options={PROVINCE_OPTIONS} />
                 <TextField label="شهر / منطقه" value={f.cityRegion} onChange={(v) => set("cityRegion", v)} placeholder="مثلاً کلاردشت" />
                 <JalaliDateField
-                  label="تاریخ انتشار"
+                  label="تاریخ شروع سفر"
                   value={f.dateISO}
                   onChange={(iso) => set("dateISO", iso)}
-                  hint="تاریخ شمسی را انتخاب کنید؛ برچسب نمایشی خودکار ساخته می‌شود."
+                  hint="تاریخ شمسی شروع سفر را انتخاب کنید؛ برچسب نمایشی خودکار ساخته می‌شود."
                 />
                 <SelectField label="سطح دشواری" value={f.difficulty} onChange={(v) => set("difficulty", v)} options={DIFFICULTIES} />
-                <TextField label="مدت سفر" value={f.durationLabel} onChange={(v) => set("durationLabel", v)} placeholder="۳ روز / ۲ شب" />
+                <NumField label="مدت سفر (روز)" value={f.durationDays} onChange={(v) => set("durationDays", v)} placeholder="۳" />
+                <NumField label="مدت سفر (شب)" value={f.nights} onChange={(v) => set("nights", v)} placeholder="۲" />
                 <div className="space-y-1.5">
                   <TrackLinkSelect value={f.trackSlug} onChange={(v) => set("trackSlug", v)} />
                   {/* 8-d — ترک مسیر فقط برای کوهنوردی الزامی است؛ در سایر دسته‌ها اختیاری */}
@@ -468,6 +496,14 @@ function ReportEditor({
           <SectionCard title="اطلاعات سفر" desc="مشخصات اصلی گزارش" icon={Newspaper}>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="عنوان گزارش" value={f.title} onChange={(v) => set("title", v)} placeholder="سه روز در دامنه سبلان" className="sm:col-span-2" />
+              <TextField
+                label="زیرعنوان گزارش (الزامی)"
+                value={f.subtitle}
+                onChange={(v) => set("subtitle", v)}
+                placeholder="سه روز در میان برف، سکوت و شکوه قله‌ها"
+                hint="زیر تیتر در هیرو صفحه گزارش نمایش داده می‌شود."
+                className="sm:col-span-2"
+              />
               <Field label="اسلاگ (نشانی)" hint="فارسی یا لاتین، بدون فاصله — با دکمهٔ کنارش از اطلاعات گزارش (نام قله و تاریخ) تولید می‌شود">
                 <div className="flex gap-2">
                   <Input
@@ -728,7 +764,7 @@ export function ReportsSection() {
                 </TableHead>
                 <TableHead className="text-right">عنوان</TableHead>
                 <TableHead className="text-right">دسته‌بندی</TableHead>
-                <TableHead className="text-right">تاریخ انتشار</TableHead>
+                <TableHead className="text-right">تاریخ شروع سفر</TableHead>
                 <TableHead className="text-right">پسندها</TableHead>
                 <TableHead className="text-center">عملیات</TableHead>
               </TableRow>

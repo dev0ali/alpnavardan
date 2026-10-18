@@ -106,6 +106,8 @@ model Report {
   id            String @id @default(cuid())
   slug          String @unique
   title         String
+  /** زیرعنوان گزارش — زیر تیتر در هیرو نمایش داده می‌شود (پر کردنش در پنل الزامی است) */
+  subtitle      String @default("")
   excerpt       String
   cover         String
   author        String
@@ -115,6 +117,10 @@ model Report {
   programTitle  String
   difficulty    String
   durationLabel String
+  /** مدت سفر (روز) — نمایش «X روز و Y شب» */
+  durationDays  Int    @default(0)
+  /** مدت سفر (شب) */
+  nights        Int    @default(0)
   content       String
   stats         String
   images        String
@@ -123,6 +129,8 @@ model Report {
   province      String   @default("")
   cityRegion    String   @default("")
   likes         Int
+  /** میانگین امتیاز ۱ تا ۵ کاربران — هنگام ثبت رأی در /api/ratings به‌روز می‌شود */
+  rating        Float    @default(0)
   trackSlug     String   @default("")
   /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
   published     Boolean  @default(true)

@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pin } from "lucide-react";
 import { ReportCard } from "@/components/site/cards";
 import { SectionHeaderlessHero } from "./view-helpers";
 import { EmptyState, GridSkeleton, PaginationRTL } from "@/components/site/ui-bits";
@@ -85,23 +84,9 @@ export function ReportsListView() {
             <EmptyState title="گزارشی در این دسته نیست" text="به‌زودی نخستین گزارش‌های این بخش منتشر می‌شود." />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {paged.map((r) =>
-                r.slug === headerSlug ? (
-                  /* نشان پین — گوشهٔ راست‌بالای کارت پین‌شده (عین مقالات) */
-                  <div key={r.slug} className="relative">
-                    <ReportCard report={r} />
-                    <span
-                      className="absolute -top-2.5 right-4 z-10 grid size-7 place-items-center rounded-full bg-sun text-ink-on-sun shadow-card"
-                      title="گزارش پین‌شده"
-                      aria-label="گزارش پین‌شده"
-                    >
-                      <Pin className="size-3.5" />
-                    </span>
-                  </div>
-                ) : (
-                  <ReportCard key={r.slug} report={r} />
-                )
-              )}
+              {paged.map((r) => (
+                <ReportCard key={r.slug} report={r} pinned={r.slug === headerSlug} />
+              ))}
             </div>
           )}
         </div>

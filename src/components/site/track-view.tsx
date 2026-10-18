@@ -247,8 +247,6 @@ export function TrackView({
   }
 
   const hp = hovered !== null ? prof.profilePts[hovered] : null;
-  const firstPt = prof.profilePts[0];
-  const lastPt = prof.profilePts[prof.profilePts.length - 1];
 
   /* profile hover → marker on map (wikiloc sync) — svg is 1:1 px */
   const moveProfile = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -294,7 +292,7 @@ export function TrackView({
       ) : null}
 
       {/* ── REAL MAP + ELEVATION PROFILE (hidden by default, revealed on click) ── */}
-      <div className={cn("relative", !revealed && "max-h-72 overflow-hidden rounded-xl")}>
+      <div className={cn("relative mb-3", !revealed && "max-h-72 overflow-hidden rounded-xl")}>
         <div
           className={cn(
             "transition-all duration-300",
@@ -347,29 +345,9 @@ export function TrackView({
                     );
                   })}
 
-                  {/* area + line */}
+                  {/* area + line (clean — no static point markers) */}
                   <path d={prof.area} fill={`url(#tv-grad-${uid})`} />
                   <path d={prof.line} fill="none" stroke="var(--forest-ink)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-
-                  {/* summit marker on the profile */}
-                  <g>
-                    <circle cx={prof.summit.px} cy={prof.summit.py} r="4" fill="var(--forest-ink-strong)" stroke="var(--card)" strokeWidth="1.6" />
-                    <text
-                      x={Math.min(prof.summit.px, PW - PP.right - 6)}
-                      y={Math.max(prof.summit.py - 10, 12)}
-                      fontSize="11.5"
-                      fontWeight="800"
-                      fill="var(--forest-ink-strong)"
-                      fontFamily="Vazirmatn"
-                      textAnchor={prof.summit.px > PW - PP.right - 60 ? "end" : "middle"}
-                    >
-                      قله {faNumber(prof.summit.ele)} م
-                    </text>
-                  </g>
-
-                  {/* start / end dots on the profile endpoints */}
-                  <circle cx={firstPt.x} cy={firstPt.y} r="4.2" fill="#16a34a" stroke="var(--card)" strokeWidth="1.8" />
-                  <circle cx={lastPt.x} cy={lastPt.y} r="4.2" fill="#7f1d1d" stroke="var(--card)" strokeWidth="1.8" />
 
                   {/* x ticks */}
                   {prof.xTicks.map(({ t, km }) => (
