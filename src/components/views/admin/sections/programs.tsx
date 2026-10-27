@@ -1846,7 +1846,7 @@ export function ProgramsSection() {
                     />
                   </TableCell>
                   <TableCell>
-                    <p className="text-[13px] font-bold leading-6 text-forest-ink">
+                    <p className="text-[13px] leading-6 text-forest-ink">
                       {p.title}
                       {pinnedSlugs.includes(p.slug) ? (
                         <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">

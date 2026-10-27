@@ -24,6 +24,7 @@ export function SectionHeader({
   subtitle,
   center,
   kicker,
+  accent,
 }: {
   title: string;
   linkHref?: string;
@@ -32,13 +33,17 @@ export function SectionHeader({
   center?: boolean;
   /** برچسب کوچک بالای عنوان (مثل «فرصت‌های صعود») — خطِ کوتاه آبی + متن */
   kicker?: string;
+  /** رنگ متن و خطِ kicker — پیش‌فرض آبی؛ در صفحهٔ اصلی «رنگ تاکیدی هیرو» پنل تزریق می‌شود */
+  accent?: string;
 }) {
   const Kicker = kicker ? (
     <span
       aria-hidden="true"
-      className="inline-flex items-center gap-2 text-[13px] font-bold text-lake select-none"
+      className={cn("inline-flex items-center gap-2 text-[13px] font-bold select-none", !accent && "text-lake")}
+      /* متن و خط هر دو «رنگ تاکیدی هیرو» می‌گیرند — بدون accent آبی پیش‌فرض می‌ماند */
+      style={accent ? { color: accent } : undefined}
     >
-      <span className="h-[2px] w-6 rounded-full bg-lake/80" />
+      <span className={cn("h-[2px] w-6 rounded-full", !accent && "bg-lake/80")} style={accent ? { background: accent } : undefined} />
       {kicker}
     </span>
   ) : null;
@@ -172,34 +177,20 @@ export function Stars({ rating, className }: { rating: number; className?: strin
   );
 }
 
-/* ── Breadcrumb: خانه rightmost, chevrons point LEFT, last item = current. onDark = for hero overlays ── */
-export function Breadcrumb({
-  items,
-  onDark = false,
-}: {
-  items: { label: string; href?: string }[];
-  onDark?: boolean;
-}) {
+/* ── Breadcrumb: خانه rightmost, chevrons point LEFT, last item = current.
+      استایل یکدست با متن‌های زیر عکس (text-xs / text-smoke) ── */
+export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
   return (
-    <nav
-      aria-label="مسیر صفحه"
-      className={cn(
-        "flex items-center flex-wrap gap-1 text-sm",
-        onDark ? "text-white/70" : "text-smoke"
-      )}
-    >
+    <nav aria-label="مسیر صفحه" className="flex items-center flex-wrap gap-1 text-xs text-smoke">
       {items.map((item, i) => (
         <span key={i} className="flex items-center gap-1">
           {i > 0 && <ChevronLeft className="size-3.5 opacity-50" />}
           {item.href ? (
-            <Link
-              href={item.href}
-              className={cn("transition-colors", onDark ? "text-white/80 hover:text-white" : "hover:text-forest-ink")}
-            >
+            <Link href={item.href} className="transition-colors hover:text-forest-ink">
               {item.label}
             </Link>
           ) : (
-            <span className={cn("font-medium", onDark ? "text-white" : "text-forest-ink")}>{item.label}</span>
+            <span className="font-medium text-smoke">{item.label}</span>
           )}
         </span>
       ))}
@@ -305,7 +296,7 @@ export function PaginationRTL({
       <button
         onClick={() => onChange(page - 1)}
         disabled={page === 1}
-        className="inline-flex items-center gap-1 h-10 px-4 rounded-lg border border-line bg-card text-sm font-medium hover:border-forest hover:text-forest-ink transition-colors disabled:opacity-40 disabled:pointer-events-none"
+        className="inline-flex items-center gap-1 h-10 px-4 rounded-lg border border-line bg-card text-sm font-medium hover:border-[#0284c7] hover:text-[#0284c7] transition-colors disabled:opacity-40 disabled:pointer-events-none"
       >
         <ChevronRight className="size-4" />
         قبلی
@@ -322,7 +313,9 @@ export function PaginationRTL({
             aria-current={p === page ? "page" : undefined}
             className={cn(
               "size-10 rounded-lg text-sm font-bold transition-colors",
-              p === page ? "bg-forest text-white shadow-card" : "bg-card border border-line text-ink hover:border-forest hover:text-forest-ink"
+              p === page
+                ? "bg-[#0284c7] text-white shadow-card"
+                : "bg-card border border-line text-ink hover:border-[#0284c7] hover:text-[#0284c7]"
             )}
           >
             {toFa(p)}
@@ -332,7 +325,7 @@ export function PaginationRTL({
       <button
         onClick={() => onChange(page + 1)}
         disabled={page === totalPages}
-        className="inline-flex items-center gap-1 h-10 px-4 rounded-lg border border-line bg-card text-sm font-medium hover:border-forest hover:text-forest-ink transition-colors disabled:opacity-40 disabled:pointer-events-none"
+        className="inline-flex items-center gap-1 h-10 px-4 rounded-lg border border-line bg-card text-sm font-medium hover:border-[#0284c7] hover:text-[#0284c7] transition-colors disabled:opacity-40 disabled:pointer-events-none"
       >
         بعدی
         <ChevronLeft className="size-4" />
@@ -347,17 +340,34 @@ export function InitialsAvatar({
   size = 48,
   ring = false,
   className,
+  /** عکس پروفایل — داده شد، به‌جای حروف اول عکس نمایش داده می‌شود */
+  src,
 }: {
   name: string;
   size?: number;
   ring?: boolean;
   className?: string;
+  src?: string;
 }) {
   const initials = name
     .split(" ")
     .slice(0, 2)
     .map((w) => w.charAt(0))
     .join("‌");
+  if (src) {
+    return (
+      <span
+        className={cn(
+          "inline-grid place-items-center overflow-hidden rounded-full select-none shrink-0 bg-sand",
+          ring && "ring-3 ring-forest/30 ring-offset-2 ring-offset-cream",
+          className
+        )}
+        style={{ width: size, height: size }}
+      >
+        <img src={src} alt={`عکس پروفایل ${name}`} className="size-full object-cover" loading="lazy" />
+      </span>
+    );
+  }
   return (
     <span
       className={cn(

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { programFallbackImage } from "@/components/site/cards";
 import { AccountSettings } from "@/components/site/account-settings";
 import { MemberDocs } from "@/components/site/member-docs";
@@ -22,7 +23,7 @@ import { useReading } from "@/lib/reading";
 import { useUnlocked, achievementProgress, GEAR_FULL_ITEMS } from "@/lib/achievements";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
-import type { Program, Report } from "@/lib/types";
+import type { Program } from "@/lib/types";
 
 interface MyBooking {
   id: string;
@@ -231,7 +232,6 @@ export function ProfileView() {
     enabled: !!user,
   });
   const { data: programsData } = useQuery({ queryKey: ["programs", "mine"], queryFn: () => fetch("/api/programs?pageSize=3").then((r) => r.json() as Promise<{ items: Program[] }>) });
-  const { data: reportsData } = useQuery({ queryKey: ["reports", "mine"], queryFn: () => fetch("/api/reports?limit=2").then((r) => r.json() as Promise<{ items: Report[] }>) });
   const [notif, setNotif] = useState(session?.notifyNewProgram ?? false);
   const [notifSms, setNotifSms] = useState(session?.notifyNewProgramSms ?? true);
   const [sms, setSms] = useState(session?.notifyReminder ?? true);
@@ -336,25 +336,24 @@ export function ProfileView() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-20">
-        <EmptyState
-          title="برای مشاهده پروفایل، وارد شوید"
-          text="با شماره موبایل و کد یک‌بارمصرف وارد حساب خود شوید."
-          actionLabel="ورود / ثبت‌نام"
-          onAction={() => openLogin()}
-        />
-        <div className="flex justify-center mt-6">
-          <span className="inline-flex items-center gap-2 text-sm text-smoke">
-            <LogIn className="size-4" />
-            حساب نمایشی با کد ۱۲۳۴ در دسترس است
-          </span>
+      <>
+        <PageBreadcrumb items={[HOME_CRUMB, { label: "پروفایل من" }]} />
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-2 pb-20">
+          <EmptyState
+            title="برای مشاهده پروفایل، وارد شوید"
+            text="با شماره موبایل و کد یک‌بارمصرف وارد حساب خود شوید."
+            actionLabel="ورود / ثبت‌نام"
+            onAction={() => openLogin()}
+          />
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-10 animate-in-fa">
+    <>
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "پروفایل من" }]} />
+      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-2 pb-10 animate-in-fa">
       {/* Profile header card */}
       <div className="bg-gradient-to-l from-forest to-forest-deep rounded-2xl p-6 md:p-8 text-white flex flex-wrap items-center gap-5 shadow-card relative overflow-hidden">
         {/* decorative ridge glow */}
@@ -436,7 +435,6 @@ export function ProfileView() {
         <TabsList className="bg-card border border-line h-auto p-1.5 rounded-xl flex-wrap justify-start gap-1">
           {[
             ["programs", "ثبت‌نام‌ها"],
-            ["reports", "گزارش‌های من"],
             ["docs", "مدارک"],
             ["notifs", "اعلانات"],
             ["settings", "تنظیمات"],
@@ -669,20 +667,6 @@ export function ProfileView() {
           )}
         </TabsContent>
 
-        <TabsContent value="reports" className="mt-6 space-y-3">
-          {(reportsData?.items ?? []).map((r) => (
-            <div key={r.id} className="bg-card rounded-xl border border-line p-4 flex flex-wrap items-center gap-4">
-              <div className="flex-1 min-w-[220px]">
-                <h3 className="font-bold text-[15px]">{r.title}</h3>
-                <p className="text-xs text-smoke mt-1">{r.dateLabel} · {r.programTitle}</p>
-              </div>
-              <a href={`/reports/${r.slug}`} className="text-sm font-bold text-forest-ink hover:underline underline-offset-4">
-                مطالعه گزارش ‹
-              </a>
-            </div>
-          ))}
-        </TabsContent>
-
         <TabsContent value="docs" className="mt-6">
           <h2 className="text-lg font-bold text-forest-ink mb-3">مدارک من</h2>
           <MemberDocs />
@@ -778,6 +762,7 @@ export function ProfileView() {
         </AlertDialogContent>
       </AlertDialog>
 
-    </div>
+      </div>
+    </>
   );
 }

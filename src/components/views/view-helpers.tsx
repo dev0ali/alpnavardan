@@ -2,21 +2,25 @@
 
 import Image from "next/image";
 import { IMAGES } from "@/lib/images";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 
 /** صفحهٔ ۴۰۴ یکدست سایت — برای مسیرهای ناشناخته و پنهان‌سازی پنل مدیریت. */
 export function NotFoundView() {
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-28 text-center">
-      <p className="font-display text-7xl text-forest-ink">۴۰۴</p>
-      <h1 className="text-2xl text-forest-ink mt-3">این مسیر را نیافتیم</h1>
-      <p className="text-smoke mt-2">نشانی واردشده در کوهستان گم شده است.</p>
-      <a
-        href="/"
-        className="inline-block mt-6 rounded-lg bg-forest hover:bg-forest-deep text-white h-12 leading-[3rem] px-8 font-bold transition-colors"
-      >
-        بازگشت به صفحه اصلی
-      </a>
-    </div>
+    <>
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "صفحه پیدا نشد" }]} />
+      <div className="mx-auto max-w-[1200px] px-4 py-28 text-center">
+        <p className="font-display text-7xl text-forest-ink">۴۰۴</p>
+        <h1 className="text-2xl text-forest-ink mt-3">این مسیر را نیافتیم</h1>
+        <p className="text-smoke mt-2">نشانی واردشده در کوهستان گم شده است.</p>
+        <a
+          href="/"
+          className="inline-block mt-6 rounded-lg bg-forest hover:bg-forest-deep text-white h-12 leading-[3rem] px-8 font-bold transition-colors"
+        >
+          بازگشت به صفحه اصلی
+        </a>
+      </div>
+    </>
   );
 }
 

@@ -335,6 +335,8 @@ export function BookingsSection() {
     if (!res) return;
     toast.success(`رزرو ${toFa(b.trackingCode)} حذف شد.`);
     void refetch();
+    // شمار «در انتظار بررسی» در داشبورد از admin-stats می‌آید — باید تازه شود
+    void qc.invalidateQueries({ queryKey: ["admin-stats"] });
   };
 
   if (isPending || !items) return <AdminLoading />;
@@ -358,11 +360,11 @@ export function BookingsSection() {
             <TableHeader>
               <TableRow className="border-line bg-sand/50 hover:bg-transparent">
                 <TableHead className="text-right">برنامه</TableHead>
-                <TableHead className="text-right">نام</TableHead>
+                <TableHead className="text-right">نام کاربر</TableHead>
                 <TableHead className="text-right">نفرات</TableHead>
                 <TableHead className="text-right">وضعیت</TableHead>
                 <TableHead className="text-right">تاریخ ثبت</TableHead>
-                <TableHead className="w-10 px-2 text-center" title="وسیله نقلیه">
+                <TableHead className="w-16 px-4 text-center" title="وسیله نقلیه">
                   <Car className="mx-auto size-4 text-smoke" aria-label="وسیله نقلیه" />
                 </TableHead>
                 <TableHead className="text-center">عملیات</TableHead>
@@ -372,7 +374,7 @@ export function BookingsSection() {
               {pageRows.map((b) => (
                 <TableRow key={b.id} className="border-line">
                   <TableCell>
-                    <p className="text-[13px] font-bold leading-6 text-forest-ink">
+                    <p className="text-[13px] leading-6 text-forest-ink">
                       <a
                         href={`/programs/${b.programSlug}`}
                         title="مشاهدهٔ برنامه"
@@ -393,15 +395,22 @@ export function BookingsSection() {
                       <span className="tabular-fa"> · کد {toFa(b.trackingCode)}</span>
                     </p>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-[13px] font-bold text-forest-ink">{b.fullName}</TableCell>
+                  <TableCell className="whitespace-nowrap text-[13px] text-forest-ink">{b.fullName}</TableCell>
                   <TableCell className="tabular-fa text-[13px]">{toFa(b.guests)}</TableCell>
                   <TableCell>
-                    <StatusSelect booking={b} onDone={() => void refetch()} />
+                    <StatusSelect
+                      booking={b}
+                      onDone={() => {
+                        void refetch();
+                        // شمار «در انتظار بررسی» در داشبورد با تغییر وضعیت تغییر می‌کند
+                        void qc.invalidateQueries({ queryKey: ["admin-stats"] });
+                      }}
+                    />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-smoke">
                     {faDateParts(String(b.createdAt).slice(0, 10))?.yearLabel ?? "—"}
                   </TableCell>
-                  <TableCell className="px-2 text-center">
+                  <TableCell className="px-4 text-center">
                     {b.hasVehicle ? (
                       <Check className="mx-auto size-4 text-ok" aria-label="وسیله نقلیه به همراه دارد" />
                     ) : (
@@ -433,7 +442,10 @@ export function BookingsSection() {
         booking={detailsFor}
         open={detailsFor !== null}
         onOpenChange={(v) => { if (!v) setDetailsFor(null); }}
-        onSaved={() => void refetch()}
+        onSaved={() => {
+          void refetch();
+          void qc.invalidateQueries({ queryKey: ["admin-stats"] });
+        }}
       />
     </div>
   );

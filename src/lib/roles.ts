@@ -15,11 +15,16 @@ export const ROLE_FA: Record<PanelRole, string> = {
   member: "عضو عادی",
 };
 
-/** برچسب «نقش نویسنده» در مقالات/گزارش‌ها/برنامه‌ها — از نقش حساب کاربری. */
-export function authorRoleFor(role: string | undefined): string {
-  if (role === "admin") return "مدیر سایت";
+/**
+ * برچسب «نقش نویسنده» در مقالات/گزارش‌ها — اولویت با «نقش کاربر در گروه»
+ * که در پروفایل («پروفایل من») تعریف می‌شود؛ اگر خالی باشد برچسب عمومی
+ * می‌نشیند (نه «مدیر سایت» — نقش گروهی مهم‌تر از سطح دسترسی پنل است).
+ */
+export function authorRoleFor(role: string | undefined, teamRole?: string): string {
+  const t = teamRole?.trim();
+  if (t) return t;
   if (role === "editor") return "نویسنده";
-  return "عضو تیم محتوا";
+  return "عضو گروه";
 }
 
 export const isPanelRole = (role: string | undefined | null): boolean =>

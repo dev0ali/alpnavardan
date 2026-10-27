@@ -136,9 +136,20 @@ export function LoginModal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: id, password, ...(captcha?.answer ? { captcha } : {}) }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean } | null;
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean; noPassword?: boolean } | null;
       if (!res.ok || !data?.ok) {
-        if (!handleGate(data)) toast.error(data?.error ?? "ورود ناموفق بود.");
+        if (!handleGate(data)) {
+          if (data?.noPassword) {
+            // حساب وجود دارد ولی رمز عبور ندارد — تنها راه ورود، کد یکبارمصرف است
+            setPassword("");
+            setWay("otp");
+            toast.info(data.error ?? "این حساب رمز عبور ندارد؛ از «کد یکبارمصرف» استفاده کنید.", {
+              description: "برای دریافت کد، دکمهٔ «دریافت کد تایید» را بزنید.",
+            });
+          } else {
+            toast.error(data?.error ?? "ورود ناموفق بود.");
+          }
+        }
         return;
       }
       applyAuth(data);

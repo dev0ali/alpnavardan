@@ -97,10 +97,12 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   /** نشانی «درباره ما» از تنظیمات سایت می‌آید — بقیهٔ مسیرها ثابت‌اند */
   const navHref = (href: string) => (href === "/about" ? `/${staticPageSlug(settings, "about")}` : href);
 
-  /** خروج — کوکی نشست سرور + هر دو استور کلاینت پاک می‌شوند. */
+  /** خروج — کوکی نشست سرور + هر دو استور کلاینت پاک می‌شوند؛ به صفحهٔ اصلی برمی‌گردیم
+      تا مثلاً از داخل پنل ادمین (/cgpanel) با 404 روبرو نشویم. */
   const signOut = () => {
     void logoutEverywhere();
     setUser(null);
+    if (window.location.pathname !== "/") navigate("/");
   };
 
   // ⌘K / Ctrl+K opens the global search
@@ -157,7 +159,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
               const kids = (item.children ?? []).filter((c) => c.enabled);
               const active = isActive(currentPath, item.href) || kids.some((c) => isActive(currentPath, c.href));
               const linkCls = cn(
-                "relative px-2 2xl:px-3 py-2 text-sm 2xl:text-[15px] font-medium rounded-md transition-colors whitespace-nowrap",
+                "relative px-2 2xl:px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap",
                 onHero && "drop-shadow-sm hover:bg-white/10",
                 active
                   ? onHero
@@ -210,8 +212,9 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
             })}
           </nav>
 
-          {/* Auth — leftmost in RTL */}
-          <div className="hidden md:flex items-center gap-2.5 shrink-0">
+          {/* Auth + hamburger — یک گروهِ انتهایی تا در عرض‌های md…xl پروفایل وسط هدر نیفتد */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="hidden md:flex items-center gap-2.5">
             {/* دکمه‌های آیکنی فقط در صفحه خیلی عریض (100٪ بدون زوم)؛ با کوچک‌ترین زوم مخفی‌اند تا منو جا شود */}
             <div className="hidden items-center gap-2.5 min-[1800px]:flex">
               <ThemeToggle onHero={onHero} />
@@ -255,7 +258,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                 {panelUser && (
                   <Button
                     size="sm"
-                    className="hidden md:inline-flex gap-1.5 bg-forest hover:bg-forest-deep"
+                    className="hidden md:inline-flex gap-1.5 !bg-[#0060B2] text-white hover:!bg-[#00589E] dark:!bg-[#1a76c9] dark:hover:!bg-[#2a8ada]"
                     onClick={() => navigate("/cgpanel")}
                     title="ورود به پنل مدیریت"
                   >
@@ -433,7 +436,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                     <>
                       {panelUser && (
                         <Button
-                          className="bg-forest hover:bg-forest-deep justify-between"
+                          className="justify-between !bg-[#0060B2] text-white hover:!bg-[#00589E] dark:!bg-[#1a76c9] dark:hover:!bg-[#2a8ada]"
                           onClick={() => {
                             setDrawerOpen(false);
                             navigate("/cgpanel");
@@ -482,6 +485,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
               </nav>
             </SheetContent>
           </Sheet>
+          </div>
         </div>
       </div>
       <LoginModal />

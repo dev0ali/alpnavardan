@@ -6,11 +6,11 @@ import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { SectionHeader, Stars, InitialsAvatar, GridSkeleton, CountUp, Reveal } from "@/components/site/ui-bits";
-import { ProgramCard, PeakCard, ReportCard, ArticleCard } from "@/components/site/cards";
+import { ProgramCard, HomePeakCard, ReportCard, ArticleCard } from "@/components/site/cards";
 import { HomeWeatherBand } from "@/components/site/home-weather";
 import { GalleryLightbox } from "@/components/site/gallery-lightbox";
-import { HERO_IMG, CTA_BOX_IMG } from "@/lib/images";
-import { DEFAULT_HOME_HERO, parseHeroTitle, sanitizeArticlesConfig, sanitizePeaksConfig, sanitizeProgramsConfig, sanitizeReportsConfig, type ArticlesSectionConfig, type HomeConfig, type HomeSectionKey, type ProgramsSectionConfig, type ReportsSectionConfig } from "@/lib/home-config";
+import { HERO_IMG } from "@/lib/images";
+import { DEFAULT_HOME_HERO, parseHeroTitle, sanitizeArticlesConfig, sanitizeNewsletterConfig, sanitizePeaksConfig, sanitizeProgramsConfig, sanitizeReportsConfig, sanitizeTeamConfig, sanitizeTestimonialsConfig, type ArticlesSectionConfig, type HomeConfig, type HomeSectionKey, type ProgramsSectionConfig, type ReportsSectionConfig } from "@/lib/home-config";
 import { statIcon } from "@/lib/stats-icons";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, toFa } from "@/lib/fa";
@@ -113,12 +113,23 @@ export function HomeView() {
   // Homepage manager (admin): hero copy + section order/visibility.
   // Undefined while loading → defaults below → zero layout shift.
   const { data: homeCfg, isFetched: homeCfgFetched } = useQuery({ queryKey: ["home-config"], queryFn: () => fetchJson<HomeConfig>("/api/home-config") });
+  // اعضای «تیم حرفه‌ای ما» — رفع‌شده از کاربران (نام + عکس پروفایل)؛ خالی = پیش‌فرض گروه
+  const homeTeam = homeCfg?.team ?? [];
 
   const hero = { ...DEFAULT_HOME_HERO, ...(homeCfg?.hero ?? {}) };
   // فقط «یک» عکس هیرو: تا تنظیمات صفحه اصلی نرسیده هیچ عکسی رندر نمی‌شود
   // (قبلاً عکس پیش‌فرض اول لود می‌شد و عکس ادمین بعداً روی آن می‌نشست)
   const heroImage = homeCfgFetched ? (hero.image || HERO_IMG) : null;
   const homeSections = homeCfg?.sections ?? [];
+  // هدر و متن‌های بخش تیم از تنظیمات پنل (پیش‌فرض = متن‌های فعلی)
+  const teamCfg = sanitizeTeamConfig(homeSections.find((s) => s.key === "team")?.config);
+  // «صدای همراهان ما» — نظرات منتخب انتخابی پنل (به همان ترتیب)؛ خالی = همهٔ نظرات (سازگاری با قبل)
+  const testiCfg = sanitizeTestimonialsConfig(homeSections.find((s) => s.key === "testimonials")?.config);
+  const homeTestimonials = homeCfg?.testimonials;
+  const testimonialItems =
+    homeTestimonials && homeTestimonials.length > 0 ? homeTestimonials : (testimonialsData?.items ?? []);
+  // «دعوت به عضویت» — سه خط متن + تصویر پس‌زمینه از تنظیمات پنل (لایهٔ کدرکننده ثابت می‌ماند)
+  const newsCfg = sanitizeNewsletterConfig(homeSections.find((s) => s.key === "newsletter")?.config);
   // تنظیمات «برنامه‌های پیش‌رو» از پنل — تا نرسیدن پاسخ، پیش‌فرض (همه/تاریخ/حذف پایان‌یافته و لغوشده)
   const programsCfg = sanitizeProgramsConfig(homeSections.find((s) => s.key === "programs")?.config);
   const homePrograms = pickHomePrograms(programsData?.items ?? [], programsCfg);
@@ -175,7 +186,7 @@ export function HomeView() {
     programs: () => (
       <section className="py-16 md:py-20">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <SectionHeader kicker="فرصت‌های صعود" title="برنامه‌های پیش‌رو" linkHref="/programs" linkLabel="تمام برنامه‌ها" />
+          <SectionHeader kicker="فرصت‌های صعود" title="برنامه‌های پیش‌رو" linkHref="/programs" linkLabel="تمام برنامه‌ها" accent={heroAccent} />
           {loadingPrograms ? (
             <GridSkeleton count={3} />
           ) : (
@@ -195,11 +206,11 @@ export function HomeView() {
     peaks: () => (
       <section className="bg-sand py-16 md:py-20">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <SectionHeader kicker="بلندی‌های ایران" title="قله‌های قابل صعود" linkHref="/peaks" linkLabel="مشاهده همه قله‌ها و مسیرها" />
+          <SectionHeader kicker="بلندی‌های ایران" title="قله‌های قابل صعود" linkHref="/peaks" linkLabel="مشاهده همه قله‌ها و مسیرها" accent={heroAccent} />
           <Reveal>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               {homePeaks.map((p) => (
-                <PeakCard key={p.id} peak={p} />
+                <HomePeakCard key={p.id} peak={p} />
               ))}
             </div>
           </Reveal>
@@ -214,7 +225,7 @@ export function HomeView() {
     reports: () => (
       <section className="py-16 md:py-20">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <SectionHeader kicker="سفرنامه‌ها" title="آخرین گزارش سفرها" linkHref="/reports" linkLabel="مشاهده آرشیو کامل گزارش‌ها" />
+          <SectionHeader kicker="سفرنامه‌ها" title="آخرین گزارش سفرها" linkHref="/reports" linkLabel="مشاهده آرشیو کامل گزارش‌ها" accent={heroAccent} />
           {loadingReports ? (
             <GridSkeleton count={4} />
           ) : (
@@ -234,7 +245,7 @@ export function HomeView() {
     articles: () => (
       <section className="bg-sand py-16 md:py-20">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <SectionHeader kicker="دانشنامه کوهنوردی" title="مقالات آموزشی" linkHref="/articles" linkLabel="تمام مقالات" />
+          <SectionHeader kicker="دانشنامه کوهنوردی" title="مقالات آموزشی" linkHref="/articles" linkLabel="تمام مقالات" accent={heroAccent} />
           {loadingArticles ? (
             <GridSkeleton count={3} />
           ) : (
@@ -295,29 +306,69 @@ export function HomeView() {
       </section>
     ),
 
-    /* ── تیم حرفه‌ای ما ── */
-    team: () => (
-      <section className="bg-sand py-16 md:py-20">
-        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <SectionHeader title="تیم حرفه‌ای ما" center subtitle="راهنمایان و سرپرستان مجرب فدراسیون" />
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {TEAM.map((m) => (
-              <div key={m.name} className="flex flex-col items-center text-center bg-card rounded-2xl border border-line py-8 px-4 shadow-card">
-                <InitialsAvatar name={m.name} size={96} ring />
-                <h3 className="font-bold text-ink mt-4">{m.name}</h3>
-                <p className="text-sm text-smoke mt-1">{m.role}</p>
+    /* ── تیم حرفه‌ای ما — الگو از design-dewdrop-dashboard: بگراند سرمه‌ای گرادیانی،
+          کارت‌های تیره، دایرهٔ «رنگ تاکیدی هیرو» با عکس پروفایل/سرواژه، نشان متن آزاد تجربه ── */
+    team: () => {
+      const teamAccent = heroAccent || "#e8a838";
+      const members = homeTeam.length > 0 ? homeTeam : TEAM.map((m) => ({ ...m, avatar: "", years: "" }));
+      return (
+        <section className="relative overflow-hidden bg-gradient-to-bl from-[#0e2e4f] via-[#0a2340] to-[#071a2f] py-16 md:py-20">
+          {/* هالهٔ نرم نور در بالای بخش — مثل مرجع */}
+          <div aria-hidden="true" className="pointer-events-none absolute -top-40 right-1/2 h-80 w-[620px] translate-x-1/2 rounded-full bg-[#4d8fc7]/15 blur-3xl" />
+          <div className="relative mx-auto max-w-[1200px] px-4 md:px-6">
+            <Reveal className="flex flex-col items-center text-center">
+              <p className="inline-flex select-none items-center gap-2.5 text-[13px] font-bold" style={{ color: teamAccent }}>
+                <span aria-hidden="true" className="h-[2px] w-8 rounded-full" style={{ background: teamAccent }} />
+                {teamCfg.kicker}
+              </p>
+              <h2 className="mt-2 text-[22px] font-bold text-white md:text-[28px]">{teamCfg.title}</h2>
+              <p className="mt-1.5 text-[15px] text-slate-300/80">{teamCfg.subtitle}</p>
+            </Reveal>
+            <Reveal delay={0.08}>
+              <div className="mt-10 grid grid-cols-2 gap-4 md:gap-6 lg:grid-cols-4">
+                {members.map((m, i) => (
+                  <div
+                    key={`${m.name}-${i}`}
+                    className="flex flex-col items-center rounded-2xl border border-white/10 bg-[#10304f]/55 px-3 py-7 text-center shadow-[0_10px_34px_rgba(2,12,27,0.35)] backdrop-blur-[2px] transition-transform duration-300 hover:-translate-y-1 md:px-4"
+                  >
+                    {m.avatar ? (
+                      <img
+                        src={m.avatar}
+                        alt={m.name}
+                        className="size-20 rounded-full border-[3px] object-cover shadow-lg md:size-24"
+                        style={{ borderColor: teamAccent }}
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="grid size-20 shrink-0 place-items-center rounded-full text-lg font-bold text-[#312003] shadow-lg md:size-24"
+                        style={{ background: teamAccent }}
+                      >
+                        {m.name.split(" ").slice(0, 2).map((w) => w.charAt(0)).join("‌")}
+                      </span>
+                    )}
+                    <h3 className="mt-4 text-[15px] font-bold text-white md:text-base">{m.name}</h3>
+                    <p className="mt-1 text-[12px] text-slate-300/75 md:text-[13px]">{m.role}</p>
+                    {m.years ? (
+                      <p className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#081c30]/70 px-3 py-1 text-[11.5px] text-white/90">
+                        <Mountain className="size-3.5" style={{ color: teamAccent }} />
+                        {m.years}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
               </div>
-            ))}
+            </Reveal>
           </div>
-        </div>
-      </section>
-    ),
+        </section>
+      );
+    },
 
     /* ── صدای همراهان ما (carousel RTL) ── */
     testimonials: () => (
       <section className="bg-sand py-16 md:py-20">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <SectionHeader title="صدای همراهان ما" kicker="حرف دل" subtitle="تجربه‌های واقعی همراهان در صعودها" />
+          <SectionHeader center title={testiCfg.title} kicker={testiCfg.kicker} subtitle={testiCfg.subtitle} />
           <Reveal>
             <Carousel
               dir="rtl"
@@ -325,13 +376,17 @@ export function HomeView() {
               className="w-full max-w-[900px] mx-auto"
             >
               <CarouselContent className="py-2">
-                {(testimonialsData?.items ?? []).map((t) => (
+                {testimonialItems.map((t) => (
                   <CarouselItem key={t.id} className="md:basis-1/2 lg:basis-1/2">
                     <figure className="relative bg-card rounded-2xl border border-line shadow-card p-5 h-full flex flex-col overflow-hidden">
                       <Quote className="absolute top-5 left-5 size-9 text-lake/15" aria-hidden="true" />
                       <blockquote className="relative text-[11px] md:text-xs leading-6 text-ink flex-1">{t.content}</blockquote>
                       <figcaption className="relative flex items-center gap-3 mt-4 pt-4 border-t border-line">
-                        <InitialsAvatar name={t.name} size={40} />
+                        {t.avatar ? (
+                          <img src={t.avatar} alt={t.name} className="size-10 shrink-0 rounded-full border border-line object-cover" />
+                        ) : (
+                          <InitialsAvatar name={t.name} size={40} />
+                        )}
                         <div className="flex-1">
                           <div className="font-bold text-[13px]">{t.name}</div>
                           <div className="text-[11px] text-smoke mt-0.5">{t.programLabel}</div>
@@ -355,20 +410,20 @@ export function HomeView() {
     newsletter: () => (
       <section aria-label="دعوت به عضویت" className="relative mx-auto max-w-[1200px] px-4 md:px-6 pt-12 md:pt-16 pb-8 md:pb-10">
         <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-forest-deep via-forest to-slate-900 text-white p-8 md:p-12 shadow-card">
-          {/* بافت تصویری کم‌رنگ پس زمینه (مثل رفرنس: عکس شب‌مانده با opacity کم) */}
+          {/* بافت تصویری کم‌رنگ پس زمینه (لایهٔ کدرکننده حفظ شده) — عکس کوهستان از تنظیمات پنل */}
           <div className="absolute inset-0 opacity-15 pointer-events-none select-none" aria-hidden="true">
-            <Image src={CTA_BOX_IMG} alt="" fill sizes="100vw" className="object-cover" />
+            {newsCfg.image ? <Image src={newsCfg.image} alt="" fill sizes="100vw" className="object-cover" /> : null}
           </div>
           <div className="relative z-10 max-w-2xl">
             <span className="inline-flex items-center gap-2 text-xs font-bold text-sun tracking-wider mb-3">
               <Mountain className="size-4 text-sun shrink-0" aria-hidden="true" />
-              عضویت در خانواده بزرگ آلپ نوردان
+              {newsCfg.kicker}
             </span>
             <h3 className="font-display text-2xl md:text-3xl lg:text-4xl leading-tight">
-              آماده‌اید برای صعود به قله بعدی زندگی‌تان؟
+              {newsCfg.title}
             </h3>
             <p className="text-white/80 text-sm md:text-base leading-relaxed mt-3">
-              به بیش از ۱۲۰۰ کوهنورد و طبیعت‌گرد فعال ملحق شوید. از تخفیف‌های ویژه برنامه‌ها، دوره‌های آموزشی و مشاوره‌های اختصاصی تجهیزات بهره‌مند شوید.
+              {newsCfg.text}
             </p>
             <div className="flex flex-wrap items-center gap-3 mt-6">
               <button
@@ -399,7 +454,7 @@ export function HomeView() {
           تیره‌کننده + بِج کیکر + تیتر درشت با دمِ طلایی + دکمه‌ها + نوار دلایل.
           باکس سرچ رفرنس عمداً حذف شده است. */}
       <section className="relative min-h-[640px] md:min-h-[720px] -mt-16 lg:-mt-20 overflow-hidden flex flex-col justify-between bg-forest-deep">
-        <div className="absolute inset-0 ken-burns">
+        <div className="absolute inset-0">
           {heroImage && (
             <Image src={heroImage} alt={hero.imageAlt || "قله دماوند در سپیده‌دم"} fill priority className="object-cover object-center" sizes="100vw" />
           )}
@@ -487,7 +542,7 @@ export function HomeView() {
         aria-label="آمار گروه"
         className={cn(
           "relative z-10 scroll-mt-24",
-          !statsBg && "bg-gradient-to-l from-forest-dark via-forest-deep to-forest"
+          !statsBg && "bg-[linear-gradient(135deg,#03172c,#003757)]"
         )}
         style={statsBg ? { background: statsBg } : undefined}
       >
@@ -497,27 +552,27 @@ export function HomeView() {
               <div
                 key={s.label}
                 className={cn(
-                  "flex items-center justify-center gap-4 py-6 md:py-9 px-3 border-white/10",
+                  "flex items-center justify-center gap-4 py-7 px-3 border-white/10",
                   i % 2 === 1 && "border-s",
                   i >= 2 && "border-t lg:border-t-0",
                   i > 0 ? "lg:border-s" : "lg:border-s-0"
                 )}
               >
                 <span className="size-11 md:size-12 rounded-xl bg-white/10 grid place-items-center shrink-0" aria-hidden="true">
-                  <s.Icon className="size-5 md:size-6" style={{ color: statsText || "#ffffff" }} />
+                  <s.Icon className="size-5 md:size-6" style={{ color: "var(--color-sun)" }} />
                 </span>
                 <span className="flex flex-col">
                   <CountUp
                     value={s.value}
                     plus
-                    className="font-logo text-3xl md:text-4xl leading-none pt-1"
+                    className="text-2xl font-black leading-none"
                     style={{ color: statsText || "#ffffff" }}
                   />
                   <span className="text-xs md:text-sm mt-2" style={{ color: statsText || "#ffffff" }}>{s.label}</span>
                 </span>
               </div>
             ) : (
-              <div key={i} className="flex items-center justify-center gap-4 py-6 md:py-9 px-3">
+              <div key={i} className="flex items-center justify-center gap-4 py-7 px-3">
                 <div className="h-12 w-12 rounded-xl bg-white/10 skeleton-fa" />
                 <span className="flex flex-col gap-2">
                   <span className="h-8 w-20 rounded bg-white/10 skeleton-fa" />

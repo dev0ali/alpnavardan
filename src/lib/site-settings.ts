@@ -22,6 +22,8 @@ export interface SiteSettings {
   whatsapp: string;
   telegram: string;
   instagram: string;
+  /** پیام‌رسان بله — لینک کامل (https://ble.ir/…) */
+  bale: string;
   otherSocials: string;
   footerDescription: string;
   copyright: string;
@@ -42,6 +44,8 @@ export interface SiteSettings {
   pagePrivacySlug: string;
   /** آیتم‌های منوی اصلی سایت — آرایهٔ JSON (مدیریت از پنل: صفحه اصلی ← منوی سایت)؛ خالی = پیش‌فرض */
   siteMenu: string;
+  /** پیکربندی ۴ ستون فوتر — آرایهٔ JSON (مدیریت از پنل: صفحه اصلی ← فوتر)؛ خالی = پیش‌فرض */
+  footerConfig: string;
 }
 
 export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
@@ -62,6 +66,7 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   whatsapp: "https://wa.me/98916279454",
   telegram: "https://t.me/alpnavardan",
   instagram: "https://instagram.com/alpnavardan",
+  bale: "",
   otherSocials: "",
   footerDescription:
     "آلپ نوردان تهران، گروه کوهنوردی و طبیعت‌گردی ایران است؛ کنار شما در مسیرها، از پای کوه تا قله.",
@@ -86,6 +91,8 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   pagePrivacySlug: "privacy",
   // منوی اصلی سایت — خالی یعنی همان ۹ آیتم پیش‌فرض (DEFAULT_SITE_MENU)
   siteMenu: "",
+  // پیکربندی ۴ ستون فوتر — خالی یعنی همان چیدمان پیش‌فرض (DEFAULT_FOOTER_CONFIG)
+  footerConfig: "",
 };
 
 /** Keys the admin UI may write (guards against arbitrary row injection). */
@@ -152,6 +159,199 @@ export function parseSiteMenu(raw: string | undefined | null): SiteMenuItem[] {
   } catch {
     return DEFAULT_SITE_MENU;
   }
+}
+
+/* ── فوتر — پیکربندی ۴ ستون (مدیریت از پنل: صفحه اصلی ← فوتر) ── */
+
+/** کلید شبکه‌های اجتماعی فوتر — لینک‌ها از تنظیمات سایت ← شبکه‌های اجتماعی خوانده می‌شوند */
+export type FooterSocialKey = "instagram" | "telegram" | "whatsapp" | "bale" | "other";
+
+export const FOOTER_SOCIAL_KEYS: FooterSocialKey[] = ["instagram", "telegram", "whatsapp", "bale", "other"];
+
+/** ستون اول — لوگو، عنوان، متن معرفی (مشترک با تنظیمات سایت) و آیکون شبکه‌های اجتماعی */
+export interface FooterAboutColumn {
+  id: "about";
+  enabled: boolean;
+  /** نمایش لوگوی سایت (لوگو از تنظیمات سایت ← هویت برند) */
+  showLogo: boolean;
+  /** نمایش عنوان کنار لوگو */
+  showTitle: boolean;
+  /** عنوان کنار لوگو — خالی = نام گروه از تنظیمات سایت */
+  title: string;
+  /** کلید شبکه‌هایی که آیکونشان در فوتر نمایش داده می‌شود */
+  socials: FooterSocialKey[];
+}
+
+/** یک لینک ستون‌های فهرستی فوتر */
+export interface FooterLinkItem {
+  id: string;
+  label: string;
+  href: string;
+}
+
+/** ستون دوم (دسترسی سریع) و سوم (خدمات ما) — فهرست لینک با عنوان قابل ویرایش */
+export interface FooterLinksColumn {
+  id: "quick" | "services";
+  enabled: boolean;
+  title: string;
+  links: FooterLinkItem[];
+}
+
+/** کلیدهای سطرهای تماس — مقدار خالی = همان مقدار تنظیمات سایت */
+export type FooterContactKey = "address" | "phone" | "email" | "domain" | "hours";
+
+export const FOOTER_CONTACT_KEYS: FooterContactKey[] = ["address", "phone", "email", "domain", "hours"];
+
+/** ستون چهارم — تماس با ما؛ هر سطر جداگانه قابل مخفی‌شدن است */
+export interface FooterContactColumn {
+  id: "contact";
+  enabled: boolean;
+  title: string;
+  rows: { key: FooterContactKey; enabled: boolean; value: string }[];
+}
+
+export type FooterColumn = FooterAboutColumn | FooterLinksColumn | FooterContactColumn;
+
+export interface FooterConfig {
+  columns: FooterColumn[];
+}
+
+/** لینک‌های پیش‌فرض ستون «دسترسی سریع» — همان فهرست همیشگی فوتر */
+export const DEFAULT_FOOTER_QUICK_LINKS: FooterLinkItem[] = [
+  { id: "home", label: "صفحه اصلی", href: "/" },
+  { id: "programs", label: "برنامه‌ها", href: "/programs" },
+  { id: "calendar", label: "تقویم برنامه سفر", href: "/calendar" },
+  { id: "peaks", label: "قله‌ها", href: "/peaks" },
+  { id: "articles", label: "مقالات", href: "/articles" },
+  { id: "gallery", label: "گالری تصاویر", href: "/gallery" },
+  { id: "about", label: "درباره ما", href: "/about" },
+];
+
+/** لینک‌های پیش‌فرض ستون «خدمات ما» */
+export const DEFAULT_FOOTER_SERVICES: FooterLinkItem[] = [
+  { id: "service-programs", label: "برنامه‌های صعود", href: "/programs" },
+  { id: "service-school", label: "مدرسه کوهنوردی", href: "/programs" },
+  { id: "service-rental", label: "اجاره تجهیزات", href: "/programs" },
+  { id: "service-guide", label: "مشاوره مسیر", href: "/programs" },
+];
+
+/** چیدمان پیش‌فرض فوتر — همان نمایش قدیمی، پیش از هر ذخیرهٔ دستی */
+export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
+  columns: [
+    { id: "about", enabled: true, showLogo: true, showTitle: true, title: "", socials: [...FOOTER_SOCIAL_KEYS] },
+    { id: "quick", enabled: true, title: "دسترسی سریع", links: DEFAULT_FOOTER_QUICK_LINKS.map((l) => ({ ...l })) },
+    { id: "services", enabled: true, title: "خدمات ما", links: DEFAULT_FOOTER_SERVICES.map((l) => ({ ...l })) },
+    {
+      id: "contact",
+      enabled: true,
+      title: "تماس با ما",
+      rows: FOOTER_CONTACT_KEYS.map((key) => ({ key, enabled: true, value: "" })),
+    },
+  ],
+};
+
+/** بازسازی کامل از پیش‌فرض (کپی جدا تا تغییر state به پیش‌فرض برنگردد) */
+function cloneFooterColumn(id: FooterColumn["id"]): FooterColumn {
+  const base = DEFAULT_FOOTER_CONFIG.columns.find((c) => c.id === id) as FooterColumn;
+  return JSON.parse(JSON.stringify(base)) as FooterColumn;
+}
+
+const FOOTER_COLUMN_IDS: FooterColumn["id"][] = ["about", "quick", "services", "contact"];
+
+const newFooterId = () =>
+  typeof globalThis.crypto?.randomUUID === "function"
+    ? globalThis.crypto.randomUUID()
+    : `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+function sanitizeFooterLinks(rawLinks: unknown): FooterLinkItem[] {
+  const out: FooterLinkItem[] = [];
+  if (!Array.isArray(rawLinks)) return out;
+  for (const e of rawLinks.slice(0, 30)) {
+    if (!e || typeof e !== "object") continue;
+    const label = String((e as Record<string, unknown>).label ?? "").trim();
+    if (!label) continue;
+    const id = String((e as Record<string, unknown>).id ?? "").trim();
+    out.push({
+      id: id || newFooterId(),
+      label,
+      href: String((e as Record<string, unknown>).href ?? "").trim(),
+    });
+  }
+  return out;
+}
+
+/**
+ * Parse the footer-columns setting — tolerant of bad data; empty/invalid = defaults.
+ * ترتیب ذخیره‌شدهٔ ستون‌ها حفظ می‌شود؛ ستون گمشده از پیش‌فرض جایش را پر می‌کند.
+ */
+export function parseFooterConfig(raw: string | undefined | null): FooterConfig {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw ?? "");
+  } catch {
+    return JSON.parse(JSON.stringify(DEFAULT_FOOTER_CONFIG)) as FooterConfig;
+  }
+  const arr = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray((parsed as Record<string, unknown> | null)?.columns)
+      ? ((parsed as { columns: unknown[] }).columns)
+      : null;
+  if (!arr) return JSON.parse(JSON.stringify(DEFAULT_FOOTER_CONFIG)) as FooterConfig;
+
+  const columns: FooterColumn[] = [];
+  const seen = new Set<string>();
+  for (const entry of arr) {
+    if (!entry || typeof entry !== "object") continue;
+    const r = entry as Record<string, unknown>;
+    const id = r.id;
+    if (typeof id !== "string" || seen.has(id) || !FOOTER_COLUMN_IDS.includes(id as FooterColumn["id"])) continue;
+    seen.add(id);
+    if (id === "about") {
+      const col = cloneFooterColumn("about") as FooterAboutColumn;
+      col.enabled = r.enabled !== false;
+      col.showLogo = r.showLogo !== false;
+      col.showTitle = r.showTitle !== false;
+      col.title = typeof r.title === "string" ? r.title : "";
+      const socialsRaw: unknown = r.socials;
+      col.socials = Array.isArray(socialsRaw)
+        ? FOOTER_SOCIAL_KEYS.filter((k) => (socialsRaw as unknown[]).includes(k))
+        : [...FOOTER_SOCIAL_KEYS];
+      columns.push(col);
+    } else if (id === "quick" || id === "services") {
+      const col = cloneFooterColumn(id) as FooterLinksColumn;
+      const fallbackTitle = id === "quick" ? "دسترسی سریع" : "خدمات ما";
+      col.enabled = r.enabled !== false;
+      col.title = typeof r.title === "string" && r.title.trim() ? r.title.trim() : fallbackTitle;
+      col.links = sanitizeFooterLinks(r.links);
+      columns.push(col);
+    } else {
+      const col = cloneFooterColumn("contact") as FooterContactColumn;
+      col.enabled = r.enabled !== false;
+      col.title = typeof r.title === "string" && r.title.trim() ? r.title.trim() : "تماس با ما";
+      const rowsRaw = Array.isArray(r.rows) ? r.rows : [];
+      const rowMap = new Map<string, Record<string, unknown>>();
+      for (const row of rowsRaw) {
+        if (row && typeof row === "object" && typeof (row as Record<string, unknown>).key === "string") {
+          rowMap.set((row as Record<string, unknown>).key as string, row as Record<string, unknown>);
+        }
+      }
+      col.rows = FOOTER_CONTACT_KEYS.map((key) => {
+        const row = rowMap.get(key);
+        if (!row) return { key, enabled: true, value: "" };
+        return {
+          key,
+          enabled: row.enabled !== false,
+          value: typeof row.value === "string" ? row.value : "",
+        };
+      });
+      columns.push(col);
+    }
+  }
+  // ستون‌های غایب در دادهٔ ذخیره‌شده — از پیش‌فرض
+  for (const id of FOOTER_COLUMN_IDS) {
+    if (!seen.has(id)) columns.push(cloneFooterColumn(id));
+  }
+  return { columns };
 }
 
 /** حداکثر برنامه‌های پین‌شدنی */

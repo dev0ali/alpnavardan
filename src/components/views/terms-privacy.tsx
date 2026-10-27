@@ -2,6 +2,7 @@
 
 import { FileText, ShieldCheck, LifeBuoy, ScrollText, UserCheck, Database, Cookie } from "lucide-react";
 import { RichHtml } from "@/components/site/rich-html";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { useSettings } from "@/lib/use-settings";
 
 /** Static legal pages — «شرایط استفاده» و «حریم خصوصی» (linked from login modal + newsletter). */
@@ -71,15 +72,18 @@ function PageShell({
   title,
   lead,
   icon: Icon,
+  crumb,
   children,
 }: {
   title: string;
   lead: string;
   icon: React.ComponentType<{ className?: string }>;
+  crumb: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: crumb }]} />
       <section className="relative overflow-hidden bg-gradient-to-l from-forest to-forest-deep text-white">
         <div aria-hidden="true" className="absolute -left-16 -bottom-20 size-64 rounded-full bg-sun/10 blur-3xl" />
         <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-14 relative">
@@ -106,6 +110,7 @@ export function TermsView() {
       title="شرایط استفاده"
       lead="مقررات حاکم بر استفاده از وب‌سایت، عضویت و ثبت‌نام در برنامه‌های گروه کوهنوردی آلپ نوردان تهران. لطفاً پیش از ثبت‌نام این شرایط را با دقت بخوانید."
       icon={ScrollText}
+      crumb="قوانین گروه"
     >
       {custom ? (
         <RichHtml
@@ -146,6 +151,7 @@ export function PrivacyView() {
       title="حریم خصوصی"
       lead="شفافیت کامل دربارهٔ اطلاعاتی که جمع‌آوری می‌کنیم، چرا جمع می‌کنیم و چه کارهایی با آن‌ها انجام نمی‌دهیم."
       icon={ShieldCheck}
+      crumb="حریم خصوصی"
     >
       {custom ? (
         <RichHtml

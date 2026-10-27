@@ -3,8 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
-import { ShieldCheck, BookOpen, Leaf, Award, Users2, Loader2, MapPin, Phone, Mail, Clock3, Instagram, Send, MessageCircle, Globe } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ShieldCheck, BookOpen, Leaf, Award, Loader2, MapPin, Phone, Mail, Clock3, Instagram, Send, MessageCircle, Globe } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { SectionHeaderlessHero } from "./view-helpers";
 import { RichHtml } from "@/components/site/rich-html";
+import { CaptchaBox, type CaptchaValue } from "@/components/site/captcha-box";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { toFa, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { IMAGES } from "@/lib/images";
 import { useSettings } from "@/lib/use-settings";
@@ -49,6 +50,7 @@ export function AboutView() {
   const settings = useSettings();
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: `درباره ${settings.clubName}` }]} />
       <SectionHeaderlessHero title={`درباره ${settings.clubName}`} subtitle="پانزده سال هم‌قدم، از پای کوه تا قله." imageKey="aboutHero" />
 
       {settings.pageAbout.trim() ? (
@@ -114,23 +116,6 @@ export function AboutView() {
         </div>
       </section>
 
-      {/* Stats */}
-      <section className="mx-auto max-w-[1200px] px-4 md:px-6 pt-12">
-        <div className="bg-forest rounded-2xl py-10 px-6 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center text-white">
-          {[
-            ["۱۵", "سال تجربه"],
-            ["۲۵۰+", "صعود موفق"],
-            ["۱۲۰۰+", "عضو فعال"],
-            ["۹۶٪", "رضایت همراهان"],
-          ].map(([v, l]) => (
-            <div key={l}>
-              <div className="font-display text-4xl text-sun leading-none pt-1.5">{v}</div>
-              <div className="text-sm text-white/75 mt-2">{l}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
       </>
       )}
     </div>
@@ -140,13 +125,6 @@ export function AboutView() {
 /* ── Contact ── */
 const SUBJECTS = ["ثبت‌نام برنامه", "پشتیبانی عضویت", "همکاری", "سایر"];
 
-const FAQ = [
-  { q: "چگونه در برنامه‌ها ثبت‌نام کنم؟", a: "از صفحه برنامه‌ها برنامه موردنظر را انتخاب و روی «جزئیات و ثبت‌نام» بزنید؛ فرم ثبت‌نام را تکمیل کنید تا کارشناسان ما برای تکمیل فرایند با شما تماس بگیرند." },
-  { q: "آیا تجهیزات اجاره داده می‌شود؟", a: "بله، تجهیزات فنی (کرامپون، کلنگ، هارنس و کلاه‌ایمنی) با تخفیف ویژه اعضا قابل اجاره است؛ رزرو تجهیزات هنگام ثبت‌نام انجام می‌شود." },
-  { q: "شرایط عضویت ویژه چیست؟", a: "طرح ویژه شامل تخفیف ۲۰٪ همه برنامه‌ها، بیمه ورزشی سالانه، اولویت ثبت‌نام و مشاوره تخصصی مسیر است؛ جزئیات کامل در صفحه عضویت آمده است." },
-  { q: "آیا برنامه‌های اختصاصی شرکت‌ها برگزار می‌کنید؟", a: "بله، برای سازمان‌ها و گروه‌های خصوصی برنامه‌های اختصاصی با مسیر و تاریخ دلخواه طراحی می‌کنیم؛ از طریق فرم تماس موضوع «همکاری» را انتخاب کنید." },
-];
-
 export function ContactView() {
   const settings = useSettings();
   const [name, setName] = useState("");
@@ -155,10 +133,17 @@ export function ContactView() {
   const [subject, setSubject] = useState(SUBJECTS[0]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  // کپچای تصویری — از ابتدا الزامی است
+  const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const submit = async () => {
     if (!name.trim() || !isValidEmail(email) || message.trim().length < 10) {
       toast.error("نام، ایمیل معتبر و پیام (حداقل ۱۰ نویسه) الزامی است.");
+      return;
+    }
+    if (!captcha?.answer) {
+      toast.error("پاسخ کد امنیتی را وارد کنید.");
       return;
     }
     setLoading(true);
@@ -166,17 +151,32 @@ export function ContactView() {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, phone: normalizeDigits(phone), subject, message }),
+        body: JSON.stringify({
+          name,
+          email,
+          phone: normalizeDigits(phone),
+          subject,
+          message,
+          captcha,
+        }),
       });
-      const data = await res.json();
-      if (data.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.ok) {
         toast.success(data.message);
         setName("");
         setEmail("");
         setPhone("");
         setMessage("");
+        setCaptcha(null);
+        // چالش تازه برای پیام بعدی
+        setCaptchaKey((k) => k + 1);
       } else {
-        toast.error(data.error ?? "ارسال پیام انجام نشد.");
+        toast.error(data?.error ?? "ارسال پیام انجام نشد.");
+        // توکن کپچا تک‌مصرف است — چالش تازه لازم است
+        if (data?.captchaRequired || data?.banned) {
+          setCaptcha(null);
+          setCaptchaKey((k) => k + 1);
+        }
       }
     } catch {
       toast.error("ارتباط با سرور برقرار نشد.");
@@ -187,6 +187,7 @@ export function ContactView() {
 
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "تماس با ما" }]} />
       <SectionHeaderlessHero title="تماس با ما" subtitle={`پاسخ‌گوی شما هستیم؛ ${settings.workingHours}`} imageKey="contactHero" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-10 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
@@ -222,6 +223,10 @@ export function ContactView() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="ct-msg">پیام شما</Label>
               <Textarea id="ct-msg" value={message} onChange={(e) => setMessage(e.target.value)} className="h-32" placeholder="پیام خود را بنویسید…" />
+            </div>
+            {/* کپچای تصویری — همیشه نمایش داده می‌شود و برای ارسال لازم است */}
+            <div className="sm:col-span-2">
+              <CaptchaBox onChange={setCaptcha} resetKey={captchaKey} />
             </div>
           </div>
           <Button onClick={submit} disabled={loading} className="mt-5 h-12 px-8 bg-forest hover:bg-forest-deep text-base">
@@ -273,44 +278,6 @@ export function ContactView() {
             </div>
           )}
         </aside>
-      </div>
-
-      {/* Map full-bleed-ish */}
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-10">
-        <div className="rounded-2xl overflow-hidden border border-line h-[320px] relative bg-gradient-to-br from-forest-tint via-sand to-lake-tint">
-          <svg viewBox="0 0 600 320" className="absolute inset-0 w-full h-full opacity-60" aria-hidden="true">
-            <path d="M0,80 L600,60" stroke="var(--chart-grid)" strokeWidth="8" />
-            <path d="M0,180 L600,200" stroke="var(--chart-grid)" strokeWidth="12" />
-            <path d="M150,0 L170,320" stroke="var(--chart-grid)" strokeWidth="10" />
-            <path d="M420,0 L400,320" stroke="var(--chart-grid)" strokeWidth="6" />
-            <rect x="200" y="90" width="70" height="50" rx="6" fill="var(--sand)" />
-            <rect x="460" y="110" width="90" height="60" rx="6" fill="var(--sand)" />
-            <rect x="90" y="210" width="60" height="45" rx="6" fill="var(--sand)" />
-          </svg>
-          <div className="absolute inset-0 grid place-items-center">
-            <div className="bg-card rounded-2xl shadow-card-hover px-6 py-5 text-center border border-line">
-              <Users2 className="size-7 text-forest-ink mx-auto" />
-              <p className="font-bold mt-2">دفتر {settings.clubName}</p>
-              <p className="text-sm text-smoke mt-1">{settings.address}</p>
-              <span className="inline-block mt-2 text-xs text-smoke">نقشه نمایشی — در نسخه نهایی به نقشه تعاملی متصل می‌شود</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* FAQ */}
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-12 pb-2">
-        <h2 className="text-2xl text-forest-ink mb-5">سوال‌های پرتکرار</h2>
-        <Accordion type="single" collapsible className="bg-card rounded-2xl border border-line px-5">
-          {FAQ.map((f, i) => (
-            <AccordionItem key={i} value={`cfaq-${i}`} className="border-line last:border-0">
-              <AccordionTrigger className="text-right text-[15px] font-bold hover:text-forest-ink hover:no-underline py-4">
-                {f.q}
-              </AccordionTrigger>
-              <AccordionContent className="text-sm leading-8 text-smoke">{f.a}</AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
       </div>
     </div>
   );

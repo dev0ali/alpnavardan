@@ -82,7 +82,18 @@ export async function POST(req: NextRequest) {
   await ensureAdminUser();
 
   const member = await findMemberByIdentifier(normalized);
-  if (!member || !member.passwordHash || !verifyPassword(password, member.passwordHash)) {
+  // حساب موجود ولی بدون رمز — پیام روشن به‌جای «رمز اشتباه» گمراه‌کننده
+  if (member && !member.passwordHash) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "این حساب رمز عبور ندارد؛ از ورود با «کد یکبارمصرف» استفاده کنید.",
+        noPassword: true,
+      },
+      { status: 401 }
+    );
+  }
+  if (!member || !verifyPassword(password, member.passwordHash)) {
     const n = addHit(`loginfail:${ip}`, FAIL_WINDOW_MS);
     addHit(accKey, FAIL_WINDOW_MS);
     if (countHits(`loginfail:${ip}`, BAN_WINDOW_MS) >= BAN_AFTER_FAILS) {

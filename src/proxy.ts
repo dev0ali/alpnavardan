@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
  * هدر X-Robots-Tag سمت سرور اعمال می‌شود (پشتیبانی رسمی Google) و در صفحه هم
  * متای noindex توسط SPA رندر می‌شود.
  */
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const res = NextResponse.next();
   res.headers.set("X-Robots-Tag", "noindex, nofollow");
   return res;

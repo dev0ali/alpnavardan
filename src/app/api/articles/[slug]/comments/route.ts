@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { faTodayShort, toFa } from "@/lib/fa";
+import { memberAvatarsById } from "@/lib/author-profile";
 
 export const dynamic = "force-dynamic";
 
@@ -19,17 +20,33 @@ export async function GET(
   const { slug } = await params;
   try {
     const rows = await db.comment.findMany({
-      where: { articleSlug: slug },
+      where: { articleSlug: slug, approved: true },
       orderBy: { createdAt: "desc" },
       take: 50,
     });
-    return NextResponse.json({ comments: rows.map((c) => ({ id: c.id, name: c.name, body: c.body, dateLabel: toFa(c.dateLabel), ownerId: c.ownerId, createdAt: c.createdAt })) });
+    // عکس پروفایل نویسندهٔ هر دیدگاه — با شناسهٔ حساب (ownerId)
+    const avatars = await memberAvatarsById(rows.map((c) => c.ownerId));
+    return NextResponse.json({
+      comments: rows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        body: c.body,
+        dateLabel: toFa(c.dateLabel),
+        ownerId: c.ownerId,
+        createdAt: c.createdAt,
+        avatar: avatars.get(c.ownerId) ?? "",
+      })),
+    });
   } catch {
     const rows = await db.$queryRaw<Row[]>`
       SELECT id, name, body, dateLabel, ownerId, createdAt FROM Comment
-      WHERE articleSlug = ${slug}
+      WHERE articleSlug = ${slug} AND approved = 1
       ORDER BY createdAt DESC LIMIT 50`;
-    return NextResponse.json({ comments: rows.map((c) => ({ ...c, dateLabel: toFa(c.dateLabel) })) });
+    // fallback قدیمی — عکس پروفایل‌ها در فال‌بک مالی قلم ساده فقط ownerId برمی‌گردد
+    const avatars = await memberAvatarsById(rows.map((c) => c.ownerId ?? ""));
+    return NextResponse.json({
+      comments: rows.map((c) => ({ ...c, dateLabel: toFa(c.dateLabel), avatar: avatars.get(c.ownerId ?? "") ?? "" })),
+    });
   }
 }
 
@@ -58,10 +75,27 @@ export async function POST(
   const session = await getSessionUser(req);
 
   try {
+    const after = await db.article.findUnique({ where: { slug } });
+    void after;
+    const selfApproved = session?.role === "admin" || session?.role === "editor";
     const c = await db.comment.create({
-      data: { articleSlug: slug, name, body: text, dateLabel, reportSlug: "", ownerId: session?.id ?? "" },
+      data: {
+        articleSlug: slug,
+        name,
+        body: text,
+        dateLabel,
+        reportSlug: "",
+        ownerId: session?.id ?? "",
+        approved: selfApproved,
+        approvedAt: selfApproved ? new Date() : null,
+      },
     });
-    return NextResponse.json({ comment: { id: c.id, name: c.name, body: c.body, dateLabel: c.dateLabel }, ok: true });
+    if (!selfApproved) {
+      await db.auditLog.create({
+        data: { actor: name, action: "create", entity: "دیدگاه (در انتظار تایید)", entityId: c.id, detail: `دیدگاه جدید روی مقاله «${slug}» — در انتظار تایید` },
+      });
+    }
+    return NextResponse.json({ comment: { id: c.id, name: c.name, body: c.body, dateLabel: c.dateLabel, approved: selfApproved }, ok: true });
   } catch {
     // Stale in-memory client (no articleSlug field) → raw insert.
     const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ProgramCard } from "@/components/site/cards";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { SectionHeaderlessHero } from "./view-helpers";
 import {
   ActiveChips,
@@ -138,6 +139,7 @@ export function ProgramsListView() {
 
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "برنامه‌ها" }]} />
       <SectionHeaderlessHero title="برنامه‌های صعود" subtitle="با ما قله‌های ایران را فتح کنید" imageKey="programsHero" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6">

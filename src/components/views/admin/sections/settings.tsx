@@ -320,6 +320,7 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
                 <LtrField label="واتس‌اپ" value={draft.whatsapp} onChange={(v) => patch("whatsapp", v)} placeholder="https://wa.me/9891…" />
                 <LtrField label="تلگرام" value={draft.telegram} onChange={(v) => patch("telegram", v)} placeholder="https://t.me/…" />
                 <LtrField label="اینستاگرام" value={draft.instagram} onChange={(v) => patch("instagram", v)} placeholder="https://instagram.com/…" />
+                <LtrField label="بله" value={draft.bale} onChange={(v) => patch("bale", v)} placeholder="https://ble.ir/…" />
                 <LtrField
                   label="سایر شبکه‌ها"
                   value={draft.otherSocials}

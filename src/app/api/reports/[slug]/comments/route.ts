@@ -22,11 +22,26 @@ export async function POST(
     return NextResponse.json({ error: "گزارش یافت نشد" }, { status: 404 });
   }
   const session = await getSessionUser(req);
+  // تایید خودکار فقط برای مدیر/ادیتور — کاربران عادی: دیدگاه در صف تایید مدیر می‌ماند
+  const selfApproved = session?.role === "admin" || session?.role === "editor";
   const comment = await db.comment.create({
-    data: { reportSlug: slug, name, body: text, dateLabel: faTodayShort(), ownerId: session?.id ?? "" },
+    data: {
+      reportSlug: slug,
+      name,
+      body: text,
+      dateLabel: faTodayShort(),
+      ownerId: session?.id ?? "",
+      approved: selfApproved,
+      approvedAt: selfApproved ? new Date() : null,
+    },
   });
+  if (!selfApproved) {
+    await db.auditLog.create({
+      data: { actor: name, action: "create", entity: "دیدگاه (در انتظار تایید)", entityId: comment.id, detail: `دیدگاه جدید روی گزارش «${slug}» — در انتظار تایید` },
+    });
+  }
   return NextResponse.json({
-    comment: { id: comment.id, name: comment.name, body: comment.body, dateLabel: toFa(comment.dateLabel), ownerId: comment.ownerId, createdAt: comment.createdAt },
+    comment: { id: comment.id, name: comment.name, body: comment.body, dateLabel: toFa(comment.dateLabel), ownerId: comment.ownerId, createdAt: comment.createdAt, approved: selfApproved },
     ok: true,
   });
 }

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Heart, HeartOff } from "lucide-react";
 import { ProgramCard, ProgramMiniCard } from "@/components/site/cards";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { useWishlist } from "@/lib/wishlist";
 import { toFa } from "@/lib/fa";
@@ -21,6 +22,7 @@ export function FavoritesView() {
 
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "علاقه‌مندی‌ها" }]} />
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-10">
         <div className="flex flex-wrap items-center gap-3 mb-8">
           <span className="size-12 rounded-2xl bg-bad-tint text-bad grid place-items-center">

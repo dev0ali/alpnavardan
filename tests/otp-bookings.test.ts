@@ -11,7 +11,7 @@
 import { describe, test, expect, afterAll } from "bun:test";
 
 import { issueOtp, verifyOtp, OtpError } from "../src/lib/otp";
-import { signSession } from "../src/lib/auth";
+import { passwordFingerprint, signSession } from "../src/lib/auth";
 import { db } from "../src/lib/db";
 import { SESSION_COOKIE } from "../src/lib/roles";
 import { rateLimit, __resetRateLimitsForTests } from "../src/lib/rate-limit";
@@ -230,7 +230,7 @@ describe("bookings authorization (integration)", () => {
   test("member cannot read another phone's bookings → 403", async () => {
     const ownPhone = uniquePhone();
     const m = await makeMember(ownPhone, "member", "");
-    const token = signSession({ uid: m.id, role: "member", exp: Date.now() + 60_000 });
+    const token = signSession({ uid: m.id, role: "member", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
     const res = await api(`/api/bookings?phone=${uniquePhone()}`, {
       headers: { "x-session-token": token },
     });
@@ -253,7 +253,7 @@ describe("bookings authorization (integration)", () => {
       select: { id: true },
     });
     tempBookingIds.push(b.id);
-    const token = signSession({ uid: m.id, role: "member", exp: Date.now() + 60_000 });
+    const token = signSession({ uid: m.id, role: "member", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
     const res = await api(`/api/bookings?phone=${phone}`, {
       headers: { "x-session-token": token },
     });
@@ -265,7 +265,7 @@ describe("bookings authorization (integration)", () => {
 
   test("editor (panel role) can view any phone → 200", async () => {
     const ed = await makeMember(uniquePhone(), "editor", "");
-    const token = signSession({ uid: ed.id, role: "editor", exp: Date.now() + 60_000 });
+    const token = signSession({ uid: ed.id, role: "editor", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
     const res = await api(`/api/bookings?phone=${uniquePhone()}`, {
       headers: { "x-session-token": token },
     });

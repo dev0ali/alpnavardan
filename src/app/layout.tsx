@@ -112,6 +112,11 @@ export default async function RootLayout({
           href="https://fonts.gstatic.com"
           crossOrigin="anonymous"
         />
+        {/* کاشی‌های نقشه مستقیم از مبدأ مرجع (OpenStreetMap) می‌آیند — preconnect
+            باعث می‌شود DNS و دست‌دهی TLS از پیش آماده باشد و اولین کاشی
+            دیرتر نرسد. */}
+        <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://tile.openstreetmap.org" />
         {/* فونت‌های فارسی به‌صورت global در root layout لود می‌شوند — قاعدهٔ
             no-page-custom-font مربوط به pages/_document است و اینجا بی‌معناست */}
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}

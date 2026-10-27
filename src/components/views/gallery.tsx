@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SectionHeaderlessHero } from "./view-helpers";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { Lightbox } from "@/components/site/lightbox";
 import { toFa } from "@/lib/fa";
@@ -30,6 +31,7 @@ export function GalleryView() {
 
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "گالری تصاویر" }]} />
       <SectionHeaderlessHero title="گالری تصاویر" subtitle="لحظه‌هایی از ارتفاع، ثبت‌شده توسط همراهان" imageKey="galleryHero" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">

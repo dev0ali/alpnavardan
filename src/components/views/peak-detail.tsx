@@ -6,7 +6,8 @@ import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { navigate } from "@/hooks/use-hash-route";
 import { Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Droplets, Snowflake, Thermometer, Mountain, Layers, MapPin, CalendarCheck2, Compass, Camera, Images, ArrowLeft, Gauge, Route, Sunrise, Sunset, TriangleAlert, BadgeCheck, Map, Navigation } from "lucide-react";
-import { Breadcrumb, EmptyState, GridSkeleton } from "@/components/site/ui-bits";
+import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { ProgramCard } from "@/components/site/cards";
 import { ElevationChart } from "@/components/site/elevation-chart";
 import { Lightbox } from "@/components/site/lightbox";
@@ -289,20 +290,13 @@ export function PeakDetailView({ slug }: { slug: string }) {
 
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "قله‌ها", href: "/peaks" }, { label: peak.name }]} />
       {/* ── HERO ── */}
       <section className="relative h-[264px] overflow-hidden">
         <Image src={peak.image} alt={`قله ${peak.name}`} fill priority className="object-cover" sizes="100vw" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/45 to-ink/25" />
         <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
-          <Breadcrumb
-            onDark
-            items={[
-              { label: "خانه", href: "/" },
-              { label: "قله‌ها", href: "/peaks" },
-              { label: peak.name },
-            ]}
-          />
-          <div className="flex items-end justify-between gap-4 flex-wrap mt-5">
+          <div className="flex items-end justify-between gap-4 flex-wrap">
             <h1 className="font-display text-white text-[40px] md:text-[56px] leading-tight">{peak.name}</h1>
             <span className="inline-flex items-center gap-2 rounded-full bg-white/12 backdrop-blur border border-white/25 px-4 py-2 text-white font-bold" dir="ltr">
               <Mountain className="size-5 text-sun" />

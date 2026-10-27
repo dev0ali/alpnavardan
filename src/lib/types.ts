@@ -163,6 +163,24 @@ export interface ReportStats {
   startAltitude: string;
   /** ارتفاع قله */
   altitude: string;
+  /** تعداد نفرات برنامه */
+  people: string;
+}
+
+/** جزئیات تکمیلی برنامه برای باکس «جزئیات برنامه» صفحهٔ گزارش */
+export interface ReportDetails {
+  /** سرپرست برنامه */
+  guideName: string;
+  /** نقش سرپرست */
+  guideRole: string;
+  /** محل شروع حرکت */
+  startLocation: string;
+  /** ساعت شروع پیمایش */
+  startTime: string;
+  /** ساعت اتمام برنامه */
+  endTime: string;
+  /** چشمه در مسیر — «دارد — نام» | «ندارد» | «نامشخص» */
+  spring: string;
 }
 
 export interface Report {
@@ -177,6 +195,10 @@ export interface Report {
   cover: string;
   author: string;
   authorRole: string;
+  /** عکس پروفایل نویسنده — از پروفایل اعضای گروه خوانده می‌شود */
+  authorAvatar?: string;
+  /** «نقش کاربر در گروه» نویسنده — از پروفایل اعضای گروه خوانده می‌شود */
+  authorTeamRole?: string;
   dateLabel: string;
   programTitle: string;
   difficulty: string;
@@ -192,6 +214,16 @@ export interface Report {
   /** لوکیشن سفر — استان و شهر/منطقه (درج در پنل الزامی است) */
   province?: string;
   cityRegion?: string;
+  /** تاریخ بازگشت سفر (ISO) — از تب «زمانبندی گزارش» پنل؛ خالی = دادهٔ قدیمی */
+  endISO?: string;
+  /** شرایط جوی صعود — از فهرست قابل ادیت پنل */
+  weather?: string;
+  /** منبع آب در مسیر — دارد | ندارد | نامشخص */
+  waterSource?: string;
+  /** سرپرست و مسئولین سفر — فرمت همان فیلد برنامه‌ها */
+  guide?: GuideInfo;
+  /** روزشمار و مسیر — فرمت همان روزشمار برنامه‌ها */
+  itinerary?: ItineraryDay[];
   trackSlug?: string;
   likes: number;
   /** میانگین امتیاز ۱ تا ۵ کاربران (رأی‌های ثبت‌شده در صفحهٔ گزارش) */
@@ -210,6 +242,8 @@ export interface CommentItem {
   /** حساب نویسنده — برای ویرایش/حذف ۵ دقیقه‌ای */
   ownerId?: string | null;
   createdAt?: string | null;
+  /** عکس پروفایل نویسنده — از پروفایل اعضای گروه خوانده می‌شود (خالی = جایگاه حروف اول) */
+  avatar?: string;
 }
 
 export interface GalleryPhoto {
@@ -232,6 +266,8 @@ export interface Testimonial {
   rating: number;
   programLabel: string;
   initials: string;
+  /** عکس پروفایل دستی — خالی = سرواژهٔ حرف اول */
+  avatar: string;
 }
 
 export interface SiteStats {

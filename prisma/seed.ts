@@ -4,6 +4,7 @@
  * Run: bun prisma/seed.ts
  */
 import { PrismaClient } from "@prisma/client";
+import { randomBytes, scryptSync } from "crypto";
 
 const db = new PrismaClient();
 
@@ -54,6 +55,51 @@ const IMG = {
     "/cdn/image-search-mcp/images-ppt/228c000e662e.jpg",
   ],
 };
+
+/**
+ * ساخت حساب مدیر در نصب‌های تازه — seed فقط محتواست و مدیر نمی‌ساخت؛ با این
+ * بلوک، روی دیتابیس خالیِ دیپلوی هم حساب مدیر با ADMIN_PASSWORD از env ساخته
+ * می‌شود (اگر env خالی باشد، سرور هنگام اولین تلاش ورود خودش رمز اولیه می‌سازد).
+ * هش دقیقاً همان قالب auth.ts است (s1$salt$hash با scrypt/۶۴ بایت).
+ */
+const ADMIN_SEED_EMAIL = (process.env.ADMIN_EMAIL ?? "").trim() || "arminkooh@alpnavardan.ir";
+
+function seedHashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `s1$${salt}$${hash}`;
+}
+
+async function ensureSeedAdmin(): Promise<void> {
+  const existing = await db.member.findFirst({ where: { email: ADMIN_SEED_EMAIL } });
+  if (existing) return;
+  const password = (process.env.ADMIN_PASSWORD ?? "").trim();
+  if (!password) {
+    console.log("Seed: ADMIN_PASSWORD در env نیست — حساب مدیر هنگام اولین تلاش ورود توسط سرور ساخته می‌شود.");
+    return;
+  }
+  await db.member.create({
+    data: {
+      fullName: "سید آرمین دریاباری",
+      firstName: "سید آرمین",
+      lastName: "دریاباری",
+      bio: "",
+      isActive: true,
+      email: ADMIN_SEED_EMAIL,
+      nationalId: "",
+      birthLabel: "",
+      phone: "",
+      plan: "",
+      city: "",
+      experience: "",
+      trackingCode: "",
+      role: "admin",
+      passwordHash: seedHashPassword(password),
+      docsJson: "[]",
+    },
+  });
+  console.log("Seed: حساب مدیر ساخته شد:", ADMIN_SEED_EMAIL);
+}
 
 async function main() {
   // wipe
@@ -826,6 +872,8 @@ async function main() {
       },
     ],
   });
+
+  await ensureSeedAdmin();
 
   const counts = {
     programs: await db.program.count(),

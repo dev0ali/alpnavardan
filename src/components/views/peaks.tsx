@@ -5,9 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, LayoutGrid, Table2, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Thermometer, Gauge, Droplets, Snowflake, Star } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PeakCard } from "@/components/site/cards";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { SectionHeaderlessHero } from "./view-helpers";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { IranMap, PeakTable } from "@/components/site/iran-map";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import type { Peak } from "@/lib/types";
@@ -110,8 +112,12 @@ function WeatherStrip({ peaks }: { peaks: Peak[] }) {
   );
 }
 
+const fetchPeaks = (query: string) =>
+  fetch(`/api/peaks${query ? `?${query}` : ""}`).then((r) => r.json() as Promise<{ items: Peak[] }>);
+
 export function PeaksView() {
   const [q, setQ] = useState("");
+  const [province, setProvince] = useState("all");
   const [view, setView] = useState<"grid" | "table">("grid");
 
   const params = new URLSearchParams();
@@ -119,29 +125,62 @@ export function PeaksView() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["peaks", params.toString()],
-    queryFn: () => fetch(`/api/peaks?${params.toString()}`).then((r) => r.json() as Promise<{ items: Peak[] }>),
+    queryFn: () => fetchPeaks(params.toString()),
   });
 
-  const peaks = data?.items ?? [];
+  /** فهرست کامل استان‌ها از همهٔ قله‌ها (بدون جستجو) تا گزینه‌ها با جستجو کم نشوند. */
+  const { data: allData } = useQuery({
+    queryKey: ["peaks", ""],
+    queryFn: () => fetchPeaks(""),
+  });
+
+  const provinces = useMemo(
+    () => [...new Set((allData?.items ?? []).map((p) => p.province))].sort((a, b) => a.localeCompare(b, "fa")),
+    [allData]
+  );
+
+  const peaks = (data?.items ?? []).filter((p) => province === "all" || p.province === province);
 
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "قله‌ها" }]} />
       <SectionHeaderlessHero title="قله‌های ایران" subtitle={`${toFa(peaks.length)} قله در برنامه‌مان موجود است`} imageKey="peaksHero" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
-        {/* Head row: search right, view toggle far LEFT */}
-        <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
-          <div className="flex flex-1 min-w-[240px] max-w-md gap-2">
-            <div className="relative flex-1">
+        {/* Iran map — جستجو و زوم داخل خود نقشه؛ قله‌ها به صفحهٔ قله لینک می‌شوند */}
+        <div className="mb-8">
+          <IranMap peaks={peaks} query={q} onQueryChange={setQ} />
+        </div>
+
+        {/* Weather strip */}
+        <WeatherStrip peaks={peaks} />
+
+        {/* Toolbar: جستجو + فیلتر استان سمت راست، انتخاب نوع نمایش سمت چپ */}
+        <div className="mb-6 mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div className="relative min-w-[200px] flex-1">
               <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4.5 text-smoke" />
               <Input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="نام قله را جستجو کنید..."
-                className="h-12 pr-11 bg-card shadow-card rounded-xl"
+                placeholder="نام قله را جستجو کنید…"
+                className="h-12 pr-11 bg-card dark:bg-card text-foreground shadow-card rounded-xl"
                 aria-label="جستجوی قله"
               />
             </div>
+            <Select dir="rtl" value={province} onValueChange={setProvince}>
+              <SelectTrigger className="h-10 w-full rounded-full bg-card px-4 dark:bg-card sm:w-52" aria-label="استان">
+                <SelectValue placeholder="همه استان‌ها" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه استان‌ها</SelectItem>
+                {provinces.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {p}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex rounded-xl border border-line bg-card p-1" role="group" aria-label="نوع نمایش">
@@ -165,23 +204,18 @@ export function PeaksView() {
           </div>
         </div>
 
-        {/* Iran map — peak pins link straight to the peak pages */}
-        <div className="mb-8">
-          <IranMap peaks={peaks} />
-        </div>
-
-        {/* Weather strip */}
-        <WeatherStrip peaks={peaks} />
-
         {/* Content */}
         {isLoading ? (
           <GridSkeleton count={6} />
         ) : peaks.length === 0 ? (
           <EmptyState
             title="قله‌ای یافت نشد"
-            text="نام دیگری را جستجو کنید."
+            text="نام دیگری را جستجو کنید یا استان را تغییر دهید."
             actionLabel="پاک کردن جستجو"
-            onAction={() => setQ("")}
+            onAction={() => {
+              setQ("");
+              setProvince("all");
+            }}
           />
         ) : view === "grid" ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -189,7 +223,7 @@ export function PeaksView() {
               <div key={p.id} className="relative">
                 <PeakCard peak={p} />
                 {p.simorgh ? (
-                  <span className="absolute bottom-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-sun px-2.5 py-0.5 text-[11px] font-bold text-ink-on-sun shadow-sm" title="قله سیمرغی">
+                  <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-sun px-2.5 py-0.5 text-[11px] font-bold text-ink-on-sun shadow-sm" title="قله سیمرغی">
                     <Star className="size-3" />
                     سیمرغی
                   </span>

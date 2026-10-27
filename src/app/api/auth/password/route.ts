@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getSessionUser, hashPassword, verifyPassword, MIN_PASSWORD_LEN } from "@/lib/auth";
+import { getSessionUser, hashPassword, sessionCookieFor, verifyPassword, MIN_PASSWORD_LEN } from "@/lib/auth";
 import { toFa } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
@@ -33,9 +33,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await db.member.update({ where: { id: member.id }, data: { passwordHash: hashPassword(next) } });
-  return NextResponse.json({
+  const updated = await db.member.update({ where: { id: member.id }, data: { passwordHash: hashPassword(next) } });
+  const res = NextResponse.json({
     ok: true,
     message: member.passwordHash ? "رمز عبور با موفقیت تغییر کرد." : "رمز عبور برای حساب شما تنظیم شد.",
   });
+  res.cookies.set(sessionCookieFor(updated));
+  return res;
 }

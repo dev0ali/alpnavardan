@@ -32,10 +32,11 @@ import {
 /**
  * نویسندهٔ قفل‌شده — نام و نقش نویسنده از حساب کاربر لوگین‌شده برداشته می‌شود
  * و این دو باکس در «اطلاعات پایه» قابل ویرایش نیستند (درخواست کاربر).
+ * نقش از «نقش کاربر در گروه» پروفایل می‌آید (نه سطح دسترسی پنل).
  */
 export function useAuthorFromSession(): { name: string; role: string } {
   const user = useAuth((s) => s.user);
-  return { name: user?.fullName ?? "", role: authorRoleFor(user?.role) };
+  return { name: user?.fullName ?? "", role: authorRoleFor(user?.role, user?.teamRole) };
 }
 
 export function LockedAuthorFields({
@@ -43,20 +44,25 @@ export function LockedAuthorFields({
   authorRole,
   nameLabel = "نویسنده (از حساب کاربری شما)",
   roleLabel = "نقش نویسنده (خودکار)",
+  showRole = true,
 }: {
   author: string;
   authorRole: string;
   nameLabel?: string;
   roleLabel?: string;
+  /** فیلد «نقش نویسنده» برای بخش‌هایی که نقش از پروفایل خودِ نویسنده خوانده می‌شود */
+  showRole?: boolean;
 }) {
   return (
     <>
       <Field label={nameLabel} hint={<span className="inline-flex items-center gap-1"><Lock className="size-3" /> قفل — از حساب کاربر واردشده پر می‌شود.</span>}>
         <Input value={author} readOnly disabled aria-readonly="true" />
       </Field>
-      <Field label={roleLabel}>
-        <Input value={authorRole} readOnly disabled aria-readonly="true" />
-      </Field>
+      {showRole && (
+        <Field label={roleLabel}>
+          <Input value={authorRole} readOnly disabled aria-readonly="true" />
+        </Field>
+      )}
     </>
   );
 }
@@ -412,7 +418,7 @@ export function AdminPager({
             onClick={() => onPage(i)}
             aria-label={`صفحهٔ ${toFa(i + 1)}`}
             className={`grid size-8 place-items-center rounded-md text-xs font-bold transition-colors ${
-              i === page ? "bg-forest text-white" : "text-smoke hover:bg-forest-tint hover:text-forest-ink"
+              i === page ? "bg-[#0284c7] text-white" : "text-smoke hover:bg-[#0284c7]/10 hover:text-[#0284c7]"
             }`}
           >
             {toFa(i + 1)}

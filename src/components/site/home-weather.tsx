@@ -138,7 +138,7 @@ export function HomeWeatherBand() {
   return (
     <section
       aria-label="پنجرهٔ صعود هفته — پیش‌بینی هوا در قله‌های شاخص"
-      className="mt-14 border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
+      className="border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
     >
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">

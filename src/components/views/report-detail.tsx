@@ -4,24 +4,26 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
-import { Heart, Footprints, Mountain, MountainSnow, Clock, CalendarDays, MapPin, Tent, FileText, Images, Map, Share2, Send, Loader2, Star } from "lucide-react";
+import { Footprints, Mountain, MountainSnow, Clock, CalendarDays, MapPin, Tent, FileText, Images, Map, Share2, Send, Loader2, Star } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Breadcrumb, InitialsAvatar, DifficultyBadge } from "@/components/site/ui-bits";
+import { InitialsAvatar, DifficultyBadge } from "@/components/site/ui-bits";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { Lightbox } from "@/components/site/lightbox";
 import { RichHtml } from "@/components/site/rich-html";
 import { TrackView, type TrackData } from "@/components/site/track-view";
-import { faNumber, toFa } from "@/lib/fa";
+import { faNumber, faDateParts, toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import { useReading } from "@/lib/reading";
-import type { Report, CommentItem, GalleryPhoto } from "@/lib/types";
+import type { Report, CommentItem, GalleryPhoto, ReportDetails } from "@/lib/types";
 
 interface Payload {
   report: Report;
+  details: ReportDetails | null;
   comments: CommentItem[];
   related: Report[];
 }
@@ -37,7 +39,7 @@ function ReportRealTrack({ trackSlug }: { trackSlug: string }) {
   });
   if (isError || !data?.track) return null;
   return (
-    <section id="map" className="mx-auto mt-12 w-full max-w-[900px] scroll-mt-24" aria-labelledby="report-track">
+    <section id="map" className="mt-12 scroll-mt-24" aria-labelledby="report-track">
       <h2 id="report-track" className="mb-5 text-2xl font-extrabold text-forest-ink">مسیریابی نقشه</h2>
       <TrackView track={data.track} size="compact" />
     </section>
@@ -126,6 +128,91 @@ function ReportRating({ slug, avg: avgProp }: { slug: string; avg: number }) {
   );
 }
 
+/* ── باکس «جزئیات برنامه» — مثل باکس «هزینه ثبت‌نام» صفحهٔ برنامه ── */
+
+/** «۴٬۸۵۰ متر» → ۴۸۵۰ ; خالی یا صفر → null (آیتم از نمایش حذف می‌شود) */
+function statNumber(v: string | undefined): number | null {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const digits = s
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[^\d.-]/g, "");
+  const n = Number(digits);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** ISO + چند روز → ISO (برای تاریخ بازگشت) */
+function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function ProgramDetails({ report: r, details }: { report: Report; details: ReportDetails | null }) {
+  const s = r.stats ?? ({} as Report["stats"]);
+  // «وضعیت آب و هوا» از باکس جزئیات حذف شد — ایران آب‌وهوای زندهٔ سفر (Open-Meteo) خارج از این باکس است
+
+  // تاریخ بازگشت = تاریخ حرکت + (مدت برنامه − ۱) روز — مثل محاسبهٔ برنامه‌ها
+  const returnISO = r.durationDays > 0 && r.dateISO ? addDaysIso(r.dateISO, r.durationDays - 1) : "";
+  const returnLabel = returnISO ? (faDateParts(returnISO)?.yearLabel ?? "") : "";
+
+  const rows: { label: string; value: string }[] = [];
+  if (r.dateLabel) rows.push({ label: "تاریخ حرکت", value: r.dateLabel });
+  // تاریخ بازگشت ثبت‌شده (تب «زمانبندی گزارش») — گزارش قدیمی: تخمین از مدت سفر
+  const returnRow = r.endISO ? (faDateParts(r.endISO)?.yearLabel ?? "") : returnLabel;
+  if (returnRow) rows.push({ label: "تاریخ بازگشت", value: returnRow });
+
+  const people = s.people?.trim() ?? "";
+  // تعداد اعضای گروه — عدد فارسی + پسوند «نفر» (داده‌های قدیمی مثل «۸ نفر» دست‌نخورده می‌مانند)
+  if (people && statNumber(people) !== 0) {
+    const isNumber = statNumber(people) !== null;
+    const label = isNumber
+      ? people.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).trim()
+      : "";
+    rows.push({ label: "تعداد اعضای گروه", value: isNumber ? `${toFa(label)} نفر` : people });
+  }
+
+  const distance = s.distance?.trim() ?? "";
+  if (distance && statNumber(distance) !== 0) rows.push({ label: "مسافت پیمایش (رفت و برگشت)", value: distance });
+
+  // ارتفاع‌ها: اگر صفر یا خالی باشند از آیتم‌های نمایشی حذف می‌شوند
+  const startAlt = s.startAltitude?.trim() ?? "";
+  if (startAlt && statNumber(startAlt) !== 0) rows.push({ label: "ارتفاع شروع", value: startAlt });
+
+  const summitAlt = s.altitude?.trim() ?? "";
+  if (summitAlt && statNumber(summitAlt) !== 0) rows.push({ label: "ارتفاع قله", value: summitAlt });
+
+  // داده‌های تازهٔ خود گزارش (تب زمانبندی/جزئیات پنل) — با داده‌های قدیمی سازگار است
+  const ownGuide = (r.guide?.name ?? "").trim();
+  const summitTime = s.summitTime?.trim() ?? "";
+  const water = (r.waterSource ?? "").trim();
+  if (summitTime) rows.push({ label: "زمان رسیدن به قله", value: summitTime });
+  if (details?.guideName || ownGuide) rows.push({ label: "سرپرست سفر", value: ownGuide || details!.guideName });
+  if (details?.startLocation) rows.push({ label: "محل شروع حرکت", value: details.startLocation });
+  if (details?.startTime) rows.push({ label: "ساعت شروع پیمایش", value: details.startTime });
+  if (details?.endTime) rows.push({ label: "ساعت اتمام برنامه", value: details.endTime });
+  // منبع آب در مسیر — اولویت با فیلد خودِ گزارش؛ سپس تشخیص از waypoints مسیر
+  rows.push({ label: "منبع آب در مسیر", value: water || details?.spring || "نامشخص" });
+  if (r.weather?.trim()) rows.push({ label: "شرایط جوی صعود", value: r.weather });
+
+  return (
+    <div className="bg-card rounded-2xl border border-line shadow-card p-5" aria-label="جزئیات برنامه">
+      <h3 className="text-lg font-bold text-forest-ink">جزئیات برنامه</h3>
+      {/* متن و جداکنندهٔ بین سطرها — مثل نوارِ زیرِ هدر («گزارش سفر | گالری تصاویر | …») */}
+      <div className="mt-3.5 divide-y divide-line text-xs text-smoke">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-3 py-2">
+            <span className="text-smoke">{row.label}</span>
+            <span className="font-medium text-smoke text-left">{row.value}</span>
+          </div>
+        ))}
+        {rows.length === 0 && <p className="text-smoke text-xs py-2">جزئیاتی برای این گزارش ثبت نشده است.</p>}
+      </div>
+    </div>
+  );
+}
+
 export function ReportDetailView({ slug }: { slug: string }) {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
@@ -143,7 +230,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
     if (data?.report) recordReportRead(data.report.slug);
   }, [data, recordReportRead]);
 
-  const [liked, setLiked] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
@@ -168,6 +254,9 @@ export function ReportDetailView({ slug }: { slug: string }) {
   }
 
   const r = data.report;
+  // عکس و نقش گروهیِ نویسنده از پروفایل اعضا می‌آید (تازه‌تر از مقدار ذخیره‌شده در گزارش)
+  const authorAvatar = r.authorAvatar ?? "";
+  const authorRole = r.authorTeamRole || r.authorRole;
   // لوکیشن سرصفحه: استان، شهر/منطقه؛ گزارش‌های قدیمیِ بدون لوکیشن → نام برنامه/قلهٔ مرتبط (مثل کارت‌ها)
   const location = [r.province, r.cityRegion].filter(Boolean).join("، ") || r.programTitle;
   const isNature = (r.type ?? "").includes("طبیعت");
@@ -199,16 +288,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
     }
   };
 
-  const like = async (e: React.MouseEvent) => {
-    if (!requireAuth(e, "پسندیدن گزارش")) return;
-    if (liked) return;
-    setLiked(true);
-    // optimistic local bump
-    qc.setQueryData<Payload>(["report", slug], (old) =>
-      old ? { ...old, report: { ...old.report, likes: old.report.likes + 1 } } : old
-    );
-  };
-
   const submitComment = async (e?: React.MouseEvent) => {
     if (e && !requireAuth(e, "ثبت دیدگاه")) return;
     // نام مؤثر — فیلد نام برای کاربر لاگین‌شده فقط‌خواندنی است و نام حساب را
@@ -227,7 +306,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
       });
       const out = await res.json();
       if (out.ok) {
-        toast.success("دیدگاه شما ثبت شد؛ پس از تایید نمایش داده می‌شود.");
+        toast.success("دیدگاه شما ثبت شد؛ پس از تایید مدیر نمایش داده می‌شود.");
         setName("");
         setBody("");
         qc.invalidateQueries({ queryKey: ["report", slug] });
@@ -256,17 +335,16 @@ export function ReportDetailView({ slug }: { slug: string }) {
   return (
     <div className="animate-in-fa">
       {/* breadcrumb بالای هیرو — عین نمونه */}
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-5 pb-4">
-        <Breadcrumb items={[{ label: "خانه", href: "/" }, { label: "گزارش‌ها", href: "/reports" }, { label: r.title }]} />
-      </div>
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "گزارش‌ها", href: "/reports" }, { label: r.title }]} />
 
-      {/* HERO — کاور گزارش تمام‌عرض با لایهٔ تیرهٔ یکدست (نه گرادیانت) تا لوکیشن محو نشود */}
-      <section className="relative min-h-[465px] md:min-h-[515px] overflow-hidden bg-forest-deep">
+      {/* HERO — کاور گزارش تمام‌عرض با لایهٔ تیرهٔ یکدست (نه گرادیانت) تا لوکیشن محو نشود.
+          ارتفاع هیرو مثل هدرِ صفحهٔ برنامه: ۲۶۴px */}
+      <section className="relative min-h-[264px] overflow-hidden bg-forest-deep">
         {r.cover ? (
           <Image src={r.cover} alt={r.title} fill priority className="object-cover object-[center_48%]" sizes="100vw" />
         ) : null}
         <div className="absolute inset-0 bg-ink/60" aria-hidden="true" />
-        <div className="relative mx-auto flex min-h-[465px] md:min-h-[515px] w-full max-w-[1200px] flex-col justify-end px-4 md:px-6 pb-10 md:pb-12 pt-16">
+        <div className="relative mx-auto flex min-h-[264px] w-full max-w-[1200px] flex-col justify-end px-4 md:px-6 pb-6 md:pb-8 pt-4">
           {/* بج‌ها: سختی | مدت | دسته‌بندی */}
           <div className="flex flex-wrap items-center gap-2">
             <DifficultyBadge difficulty={r.difficulty} />
@@ -283,21 +361,23 @@ export function ReportDetailView({ slug }: { slug: string }) {
               {r.type ?? "کوهنوردی"}
             </span>
           </div>
-          {/* لوکیشن بالای عنوان: استان، شهر/منطقه */}
-          {location && (
-            <p className="mt-4 flex items-center gap-1.5 text-[13px] font-medium text-white/90">
-              <MapPin className="size-4 text-sun shrink-0" aria-hidden="true" />
-              {location}
-            </p>
-          )}
-          <h1 className="mt-2 text-[30px] md:text-[46px] font-extrabold leading-[1.7] text-white drop-shadow-md">
+          <h1 className="mt-2 text-[30px] md:text-[44px] font-extrabold leading-[1.3] text-white drop-shadow-md">
             {r.title}
           </h1>
           {r.subtitle ? (
-            <p className="mt-1 text-sm md:text-[15px] leading-8 text-white/80">{r.subtitle}</p>
+            /* زیرعنوان گزارش — کمی پررنگ‌تر از متن‌های ۹۰٪ (لوکیشن/فراداده‌ها)
+               تا خاکستریِ کم‌رنگ دیده نشود؛ برای همهٔ صفحات گزارش‌ها یکسان است */
+            <p className="mt-1 text-sm md:text-[15px] leading-8 text-white/95">{r.subtitle}</p>
           ) : null}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-white/90">
+              {/* لوکیشن کنار تاریخ و مدت سفر */}
+              {location && (
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <MapPin className="size-4 text-sun" aria-hidden="true" />
+                  {location}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="size-4 text-sun" aria-hidden="true" />
                 {r.dateLabel}
@@ -305,10 +385,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="size-4 text-sun" aria-hidden="true" />
                 {durationFull}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <InitialsAvatar name={r.author} size={28} />
-                {r.author}
               </span>
             </div>
             <button
@@ -344,140 +420,149 @@ export function ReportDetailView({ slug }: { slug: string }) {
         </div>
       </nav>
 
-      {/* Body 720px centered, right-aligned text */}
-      <div id="story" className="mx-auto max-w-[720px] px-4 md:px-6 mt-10 scroll-mt-24">
-        <div className="bg-card rounded-2xl border border-line p-5 flex items-center gap-3 mb-8">
-          <InitialsAvatar name={r.author} size={52} ring />
-          <div className="text-right">
-            <div className="text-xs text-smoke">نوشته از:</div>
-            <div className="font-bold">{r.author}</div>
-            <div className="text-xs text-forest-ink">{r.authorRole}</div>
-          </div>
-          <button
-            onClick={like}
-            title={user ? "پسندیدن" : "برای پسندیدن وارد شوید"}
-            className={`mr-auto inline-flex items-center gap-2 rounded-full border px-4 h-11 text-sm font-bold transition-colors ${
-              liked ? "bg-bad-tint border-bad/30 text-bad" : "border-line text-smoke hover:border-bad hover:text-bad"
-            }`}
-            aria-pressed={liked}
-          >
-            <Heart className={`size-4.5 ${liked ? "fill-bad" : ""}`} />
-            {toFa(r.likes)}
-          </button>
-        </div>
-
-        <RichHtml
-          html={r.content}
-          className="text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
-          plainClassName="space-y-5 text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
-        />
-
-        {/* Masonry gallery — داخل کانتینر متن اصلی (۷۲۰px) با همان padding تا لبه‌ها در همهٔ بریک‌پوینت‌ها با متن هم‌تراز بماند */}
-        {/* آمار کلیدی — عین نمونه: آخر روایت، قبل گالری */}
-        <div className="mt-12 grid grid-cols-2 gap-4">
-          {[
-            { Icon: MountainSnow, v: r.stats.altitude || "—", label: "ارتفاع قله" },
-            { Icon: Footprints, v: r.stats.distance || "—", label: "مسافت پیمایش" },
-            { Icon: Clock, v: durationShort, label: "مدت برنامه" },
-            { Icon: Mountain, v: r.difficulty, label: "درجه سختی" },
-          ].map(({ Icon, v, label }) => (
-            <div key={label} className="bg-card rounded-2xl border border-line shadow-card p-5 text-center">
-              <Icon className="size-6 text-forest-ink mx-auto" aria-hidden="true" />
-              <div className="font-display font-extrabold text-2xl text-forest-ink mt-2 pt-1">{v}</div>
-              <div className="text-sm text-smoke mt-1">{label}</div>
+      {/* Body — دو ستون: روایت (مثل عرض متن در صفحهٔ برنامه) + ستون شناورِ جزئیات */}
+      <div id="story" className="mx-auto max-w-[1200px] px-4 md:px-6 mt-10 scroll-mt-24">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 items-start">
+          {/* ── ستون اصلی: روایت، آمار، گالری، نقشه، دیدگاه‌ها ── */}
+          <div className="min-w-0">
+            <div className="bg-card rounded-2xl border border-line p-5 flex items-center gap-3 mb-8">
+              {/* عکس پروفایل کاربر (اگر در پروفایل اعضا ثبت شده باشد) — وگرنه حروف اول نام */}
+              {authorAvatar ? (
+                <img
+                  src={authorAvatar}
+                  alt={`عکس پروفایل ${r.author}`}
+                  className="size-[52px] rounded-full object-cover ring-3 ring-forest/30 ring-offset-2 ring-offset-cream shrink-0"
+                />
+              ) : (
+                <InitialsAvatar name={r.author} size={52} ring />
+              )}
+              <div className="text-right">
+                <div className="text-xs text-smoke">نویسنده:</div>
+                <div className="font-bold">{r.author}</div>
+                {authorRole && <div className="text-xs text-forest-ink">{authorRole}</div>}
+              </div>
             </div>
-          ))}
-        </div>
-        {r.images.length > 0 && (
-          <>
-            <h2 id="gallery" className="text-2xl font-extrabold text-forest-ink mt-12 mb-5 scroll-mt-24">گالری تصاویر</h2>
-            <div className="masonry-fa">
-              {r.images.map((url, i) => (
-                <button
-                  key={i}
-                  onClick={() => setLightbox(i)}
-                  className="relative w-full rounded-xl overflow-hidden group"
-                  style={{ height: 200 + ((i * 67) % 140) }}
-                  aria-label={`بزرگ‌نمایی تصویر ${toFa(i + 1)}`}
-                >
-                  <Image src={url} alt={`${r.title} ${toFa(i + 1)}`} fill sizes="(max-width:768px) 50vw, 260px" className="object-cover transition-transform duration-500 group-hover:scale-105" />
-                </button>
+
+            <RichHtml
+              html={r.content}
+              className="text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
+              plainClassName="space-y-5 text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
+            />
+
+            {/* آمار کلیدی — عین نمونه: آخر روایت، قبل گالری */}
+            <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {[
+                { Icon: MountainSnow, v: r.stats.altitude || "—", label: "ارتفاع قله" },
+                { Icon: Footprints, v: r.stats.distance || "—", label: "مسافت پیمایش" },
+                { Icon: Clock, v: durationShort, label: "مدت برنامه" },
+                { Icon: Mountain, v: r.difficulty, label: "درجه سختی" },
+              ].map(({ Icon, v, label }) => (
+                <div key={label} className="bg-card rounded-2xl border border-line shadow-card p-5 text-center">
+                  <Icon className="size-6 text-forest-ink mx-auto" aria-hidden="true" />
+                  <div className="font-display font-extrabold text-2xl text-forest-ink mt-2 pt-1">{v}</div>
+                  <div className="text-sm text-smoke mt-1">{label}</div>
+                </div>
               ))}
             </div>
-          </>
-        )}
-      </div>
 
-      {/* مسیر ثبت‌شده گزارش — Track واقعی GPX/KML مرتبط با این گزارش */}
-      {r.trackSlug ? <ReportRealTrack trackSlug={r.trackSlug} /> : null}
-
-      {/* امتیاز به این گزارش — auth-gated interactive rating */}
-      <div className="mx-auto max-w-[820px] px-4 md:px-6 mt-12">
-        <ReportRating slug={r.slug} avg={r.rating} />
-      </div>
-
-      {/* Comments */}
-      <div className="mx-auto max-w-[820px] px-4 md:px-6 mt-12">
-        <h2 className="text-2xl font-extrabold text-forest-ink mb-5">دیدگاه‌ها ({toFa(data.comments.length)})</h2>
-        <div className="space-y-3 mb-6">
-          {data.comments.length === 0 && (
-            <p className="text-smoke text-sm bg-card border border-dashed border-line rounded-xl p-5 text-center">
-              هنوز دیدگاهی ثبت نشده؛ نخستین نفر باشید.
-            </p>
-          )}
-          {data.comments.map((c) => (
-            <div key={c.id} className="bg-card rounded-xl border border-line p-4 flex gap-3">
-              <InitialsAvatar name={c.name} size={40} />
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <b className="text-sm">{c.name}</b>
-                  <span className="text-xs text-smoke">{c.dateLabel}</span>
-                  <OwnCommentActions
-                    comment={c}
-                    className="ms-auto"
-                    onEdited={(id, body, dateLabel) =>
-                      qc.setQueryData<Payload>(["report", slug], (old) =>
-                        old
-                          ? { ...old, comments: old.comments.map((x) => (x.id === id ? { ...x, body, dateLabel } : x)) }
-                          : old
-                      )
-                    }
-                    onDeleted={(id) =>
-                      qc.setQueryData<Payload>(["report", slug], (old) =>
-                        old ? { ...old, comments: old.comments.filter((x) => x.id !== id) } : old
-                      )
-                    }
-                  />
+            {r.images.length > 0 && (
+              <>
+                <h2 id="gallery" className="text-2xl font-extrabold text-forest-ink mt-12 mb-5 scroll-mt-24">گالری تصاویر</h2>
+                <div className="masonry-fa">
+                  {r.images.map((url, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setLightbox(i)}
+                      className="relative w-full rounded-xl overflow-hidden group"
+                      style={{ height: 200 + ((i * 67) % 140) }}
+                      aria-label={`بزرگ‌نمایی تصویر ${toFa(i + 1)}`}
+                    >
+                      <Image src={url} alt={`${r.title} ${toFa(i + 1)}`} fill sizes="(max-width:768px) 50vw, 260px" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                    </button>
+                  ))}
                 </div>
-                <p className="text-sm leading-7 mt-1 text-ink/85">{c.body}</p>
+              </>
+            )}
+
+            {/* مسیر ثبت‌شده گزارش — Track واقعی GPX/KML مرتبط با این گزارش */}
+            {r.trackSlug ? <ReportRealTrack trackSlug={r.trackSlug} /> : null}
+
+            {/* Comments */}
+            <div className="mt-12">
+              <h2 className="text-2xl font-extrabold text-forest-ink mb-5">دیدگاه‌ها ({toFa(data.comments.length)})</h2>
+              <div className="space-y-3 mb-6">
+                {data.comments.length === 0 && (
+                  <p className="text-smoke text-sm bg-card border border-dashed border-line rounded-xl p-5 text-center">
+                    هنوز دیدگاهی ثبت نشده؛ نخستین نفر باشید.
+                  </p>
+                )}
+                {data.comments.map((c) => (
+                  <div key={c.id} className="bg-card rounded-xl border border-line p-4 flex gap-3">
+                    <InitialsAvatar name={c.name} size={40} src={c.avatar} />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <b className="text-sm">{c.name}</b>
+                        <span className="text-xs text-smoke">{c.dateLabel}</span>
+                        <OwnCommentActions
+                          comment={c}
+                          className="ms-auto"
+                          onEdited={(id, body, dateLabel) =>
+                            qc.setQueryData<Payload>(["report", slug], (old) =>
+                              old
+                                ? { ...old, comments: old.comments.map((x) => (x.id === id ? { ...x, body, dateLabel } : x)) }
+                                : old
+                            )
+                          }
+                          onDeleted={(id) =>
+                            qc.setQueryData<Payload>(["report", slug], (old) =>
+                              old ? { ...old, comments: old.comments.filter((x) => x.id !== id) } : old
+                            )
+                          }
+                        />
+                      </div>
+                      <p className="text-sm leading-7 mt-1 text-ink/85">{c.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="bg-card rounded-2xl border border-line p-5">
+                <h3 className="font-bold mb-3">دیدگاه خود را بنویسید...</h3>
+                {user ? (
+                  <div className="grid sm:grid-cols-[260px_1fr] gap-3">
+                    <div className="flex items-center gap-2">
+                      {/* عکس پروفایل کنار نام کاربر — عین کارت دیدگاه‌ها */}
+                      <InitialsAvatar name={user.name} size={40} src={session?.avatar} />
+                      <Input value={name || user.name} onChange={(e) => setName(e.target.value)} placeholder="نام شما" className="h-11 bg-sand/60 flex-1 min-w-0" aria-label="نام شما" aria-disabled="true" readOnly tabIndex={-1} />
+                    </div>
+                    <div className="flex gap-2">
+                      <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="متن دیدگاه…" className="min-h-11 h-11 py-2.5 resize-none" aria-label="متن دیدگاه" />
+                      <Button onClick={(e) => submitComment(e)} disabled={sending} className="h-11 px-5 bg-forest hover:bg-forest-deep shrink-0" aria-label="ارسال دیدگاه">
+                        {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={(e) => requireAuth(e, "ثبت دیدگاه")}
+                    className="w-full rounded-xl border border-dashed border-forest/35 bg-forest-tint/50 hover:bg-forest-tint transition-colors p-4 text-center text-sm font-bold text-forest-ink"
+                  >
+                    برای ثبت دیدگاه، ابتدا وارد حساب خود شوید
+                  </button>
+                )}
               </div>
             </div>
-          ))}
-        </div>
-        <div className="bg-card rounded-2xl border border-line p-5">
-          <h3 className="font-bold mb-3">دیدگاه خود را بنویسید...</h3>
-          {user ? (
-            <div className="grid sm:grid-cols-[220px_1fr] gap-3">
-              <Input value={name || user.name} onChange={(e) => setName(e.target.value)} placeholder="نام شما" className="h-11 bg-sand/60" aria-label="نام شما" aria-disabled="true" readOnly tabIndex={-1} />
-              <div className="flex gap-2">
-                <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="متن دیدگاه…" className="min-h-11 h-11 py-2.5 resize-none" aria-label="متن دیدگاه" />
-                <Button onClick={(e) => submitComment(e)} disabled={sending} className="h-11 px-5 bg-forest hover:bg-forest-deep shrink-0" aria-label="ارسال دیدگاه">
-                  {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <button
-              onClick={(e) => requireAuth(e, "ثبت دیدگاه")}
-              className="w-full rounded-xl border border-dashed border-forest/35 bg-forest-tint/50 hover:bg-forest-tint transition-colors p-4 text-center text-sm font-bold text-forest-ink"
-            >
-              برای ثبت دیدگاه، ابتدا وارد حساب خود شوید
-            </button>
-          )}
+          </div>
+
+          {/* ── ستون شناور: «جزئیات برنامه» + امتیازدهی ── */}
+          <aside className="space-y-6 lg:sticky lg:top-36 print:hidden">
+            <ProgramDetails report={r} details={data.details ?? null} />
+            {/* امتیاز به این گزارش — auth-gated interactive rating */}
+            <ReportRating slug={r.slug} avg={r.rating} />
+          </aside>
         </div>
       </div>
 
-      {/* Related */}
+      {/* Related — خارج از سکشنِ بالا */}
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
         <h2 className="text-2xl font-extrabold text-forest-ink mb-5">گزارش‌های مرتبط</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Pencil, Plus, Star } from "lucide-react";
+import { ImagePlus, Loader2, Pencil, Plus, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,8 +21,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AdminLoading, AdminPager, DeleteButton, EmptyHint, SelectField, TextField } from "@/components/admin/admin-ui";
+import { AdminLoading, AdminPager, DeleteButton, EmptyHint, Field, SelectField, TextField } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
+import { MediaPicker } from "@/components/admin/media-picker";
 import { toFa } from "@/lib/fa";
 
 const RATINGS = ["۵", "۴", "۳", "۲", "۱"] as const;
@@ -35,6 +36,7 @@ interface TestimonialRow {
   rating: number;
   programLabel: string;
   initials: string;
+  avatar: string;
 }
 
 interface TestimonialForm {
@@ -44,6 +46,7 @@ interface TestimonialForm {
   content: string;
   rating: string; // Select works with string values (۵…۱)
   programLabel: string;
+  avatar: string;
 }
 
 const emptyForm = (): TestimonialForm => ({
@@ -53,6 +56,7 @@ const emptyForm = (): TestimonialForm => ({
   content: "",
   rating: "۵",
   programLabel: "",
+  avatar: "",
 });
 
 function initialsOf(name: string): string {
@@ -84,6 +88,7 @@ function TestimonialEditor({
 }) {
   const [f, setF] = useState<TestimonialForm>(form);
   const [busy, setBusy] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const set = <K extends keyof TestimonialForm>(key: K, value: TestimonialForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -104,6 +109,7 @@ function TestimonialEditor({
         rating: ratingValue(f.rating),
         programLabel: f.programLabel,
         initials: initialsOf(f.name),
+        avatar: f.avatar.trim(),
       },
     });
     setBusy(false);
@@ -128,6 +134,45 @@ function TestimonialEditor({
           <div className="sm:col-span-2">
             <p className="mb-1.5 text-xs font-bold text-forest-ink">متن نظر</p>
             <Textarea rows={4} value={f.content} onChange={(e) => set("content", e.target.value)} placeholder="تجربه‌اش از سفر با باشگاه…" />
+          </div>
+          <div className="sm:col-span-2">
+            <Field
+              label="عکس پروفایل (اختیاری)"
+              hint="در کارت «صدای همراهان ما» صفحهٔ اصلی جای سرواژهٔ حرف اول نمایش داده می‌شود."
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {f.avatar ? (
+                  <div className="relative">
+                    <img src={f.avatar} alt="عکس پروفایل نظر" className="size-12 rounded-full border border-line object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => set("avatar", "")}
+                      title="حذف عکس"
+                      aria-label="حذف عکس پروفایل"
+                      className="absolute -left-2 -top-2 grid size-6 place-items-center rounded-full bg-bad text-white shadow-card hover:bg-bad/90"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="grid size-12 place-items-center rounded-full border border-dashed border-line text-[10px] text-smoke">
+                    سرواژه
+                  </span>
+                )}
+                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
+                  <ImagePlus className="size-4" />
+                  انتخاب عکس
+                </Button>
+              </div>
+            </Field>
+            <MediaPicker
+              open={pickerOpen}
+              onOpenChange={setPickerOpen}
+              onPick={(url) => {
+                if (typeof url === "string") set("avatar", url);
+              }}
+              title="عکس پروفایل نظر"
+            />
           </div>
         </div>
         <DialogFooter className="gap-2 sm:justify-start">
@@ -196,7 +241,12 @@ export function TestimonialsSection() {
             <TableBody>
               {pageRows.map((t) => (
                 <TableRow key={t.id} className="border-line">
-                  <TableCell className="whitespace-nowrap font-bold text-forest-ink">{t.name}</TableCell>
+                  <TableCell className="whitespace-nowrap font-bold text-forest-ink">
+                    <span className="flex items-center gap-2">
+                      {t.avatar ? <img src={t.avatar} alt="" className="size-6 shrink-0 rounded-full border border-line object-cover" /> : null}
+                      {t.name}
+                    </span>
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-smoke">{t.role}</TableCell>
                   <TableCell>
                     <Stars n={t.rating} />
@@ -217,6 +267,7 @@ export function TestimonialsSection() {
                             content: t.content,
                             rating: RATINGS[Math.min(4, Math.max(0, 5 - t.rating))],
                             programLabel: t.programLabel,
+                            avatar: t.avatar ?? "",
                           });
                           setEditorOpen(true);
                         }}

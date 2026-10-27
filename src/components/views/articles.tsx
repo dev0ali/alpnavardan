@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/site/ui-bits";
 import { ArticleCard } from "@/components/site/cards";
 import { RichHtml } from "@/components/site/rich-html";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { SectionHeaderlessHero } from "./view-helpers";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { faNumber, toFa } from "@/lib/fa";
@@ -64,6 +65,7 @@ export function ArticlesListView() {
 
   return (
     <div className="animate-in-fa">
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "مقالات" }]} />
       <SectionHeaderlessHero title="مقالات آموزشی" subtitle="دانش کوهستان، پیش از پا گذاشتن بر مسیر" imageKey="articlesHero" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
@@ -262,7 +264,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
       });
       const out = await res.json();
       if (out.ok) {
-        toast.success("دیدگاه شما ثبت شد؛ سپاس از همراهی شما.");
+        toast.success("دیدگاه شما ثبت شد؛ پس از تایید مدیر نمایش داده می‌شود.");
         setName("");
         setBody("");
         qc.invalidateQueries({ queryKey: ["article-comments", slug] });
@@ -298,15 +300,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 
   return (
     <div className="animate-in-fa">
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-5 pb-2">
-        <nav aria-label="مسیر صفحه" className="flex items-center gap-1 text-sm text-smoke">
-          <a href="/" className="hover:text-forest-ink">خانه</a>
-          <span className="opacity-50">‹</span>
-          <a href="/articles" className="hover:text-forest-ink">مقالات</a>
-          <span className="opacity-50">‹</span>
-          <span className="font-medium text-forest-ink">{a.title}</span>
-        </nav>
-      </div>
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "مقالات", href: "/articles" }, { label: a.title }]} />
 
       <header className="mx-auto max-w-[820px] px-4 md:px-6 pt-4 text-center">
         <div className="flex items-center justify-center gap-2 mb-3">
@@ -399,7 +393,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
           )}
           {comments.map((c) => (
             <div key={c.id} className="bg-card rounded-xl border border-line p-4 flex gap-3">
-              <InitialsAvatar name={c.name} size={40} />
+              <InitialsAvatar name={c.name} size={40} src={c.avatar} />
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <b className="text-sm">{c.name}</b>
@@ -429,8 +423,12 @@ export function ArticleDetailView({ slug }: { slug: string }) {
         <div className="bg-card rounded-2xl border border-line p-5">
           <h3 className="font-bold mb-3">دیدگاه خود را بنویسید...</h3>
           {user ? (
-            <div className="grid sm:grid-cols-[220px_1fr] gap-3">
-              <Input value={name || user.name} onChange={(e) => setName(e.target.value)} placeholder="نام شما" className="h-11 bg-sand/60" aria-label="نام شما" readOnly tabIndex={-1} />
+            <div className="grid sm:grid-cols-[260px_1fr] gap-3">
+              <div className="flex items-center gap-2">
+                {/* عکس پروفایل کنار نام کاربر — عین کارت دیدگاه‌ها */}
+                <InitialsAvatar name={user.name} size={40} src={session?.avatar} />
+                <Input value={name || user.name} onChange={(e) => setName(e.target.value)} placeholder="نام شما" className="h-11 bg-sand/60 flex-1 min-w-0" aria-label="نام شما" readOnly tabIndex={-1} />
+              </div>
               <div className="flex gap-2">
                 <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="متن دیدگاه…" className="min-h-11 h-11 py-2.5 resize-none" aria-label="متن دیدگاه" />
                 <Button onClick={(e) => submitComment(e)} disabled={sending} className="h-11 px-5 bg-forest hover:bg-forest-deep shrink-0" aria-label="ارسال دیدگاه">

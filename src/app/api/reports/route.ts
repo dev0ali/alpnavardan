@@ -10,7 +10,7 @@ const hydrate = (r: Record<string, unknown>) => ({ ...r, stats: JSON.parse(Strin
 async function commentCounts(): Promise<Map<string, number>> {
   const grouped = await db.comment.groupBy({
     by: ["reportSlug"],
-    where: { reportSlug: { not: "" } },
+    where: { reportSlug: { not: "" }, approved: true },
     _count: { _all: true },
   });
   return new Map(grouped.map((c) => [c.reportSlug, c._count._all]));

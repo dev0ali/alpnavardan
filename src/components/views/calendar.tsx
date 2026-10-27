@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CalendarDays, ChevronLeft, ChevronRight, Users, Mountain, ArrowLeft, MapPin, Tent, Flag, Undo2, CheckCircle2 } from "lucide-react";
 import { Countdown } from "@/components/site/countdown";
 import { DifficultyBadge } from "@/components/site/ui-bits";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { programFallbackImage } from "@/components/site/cards";
 import {
   FA_MONTHS,
@@ -253,6 +254,7 @@ export function CalendarView() {
 
   return (
     <div>
+      <PageBreadcrumb items={[HOME_CRUMB, { label: "تقویم سفرها" }]} />
       {/* ── هیرو — عین رفرنس: عکس مرجع + آیکون تقویم بالای تیتر + خط طلایی زیر متن ── */}
       <section className="relative h-[264px] overflow-hidden">
         <Image

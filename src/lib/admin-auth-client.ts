@@ -17,6 +17,8 @@ export interface SessionUser {
   lastName: string;
   /** معرفی کوتاه — زیر عکس پروفایل */
   bio: string;
+  /** نقش کاربر در گروه (مثل «سرپرست صعود») — نقش نویسندهٔ گزارش/مقاله */
+  teamRole?: string;
   /** حساب فعال است یا توسط مدیر غیرفعال شده */
   isActive: boolean;
   email: string;

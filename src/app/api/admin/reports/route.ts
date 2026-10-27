@@ -22,6 +22,14 @@ const SPEC: FieldSpec = {
   stats: "json", // {startTime, summitTime, returnTime, distance, startAltitude, altitude}
   images: "json", // string[]
   type: "string",
+  /** تاریخ بازگشت سفر (ISO) — تب «زمانبندی گزارش» */
+  endISO: "string",
+  /** شرایط جوی صعود — مقدار انتخابی از فهرست قابل ادیت */
+  weather: "string",
+  /** منبع آب در مسیر — دارد | ندارد | نامشخص */
+  waterSource: "string",
+  guide: "json", // GuideInfo {name, role, initials, avatar, crew[]}
+  itinerary: "json", // ItineraryDay[] — روزشمار و مسیر
   province: "string",
   cityRegion: "string",
   trackSlug: "string",
@@ -30,8 +38,10 @@ const SPEC: FieldSpec = {
 
 const transformOut = (row: Record<string, unknown>) => ({
   ...row,
-  stats: parseJson(row.stats, { startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" }),
+  stats: parseJson(row.stats, { startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "", people: "" }),
   images: parseJson(row.images, [] as unknown[]),
+  guide: parseJson(row.guide, {} as Record<string, unknown>),
+  itinerary: parseJson(row.itinerary, [] as unknown[]),
 });
 
 const handlers = crudHandlers({
@@ -56,8 +66,13 @@ const handlers = crudHandlers({
     province: "",
     cityRegion: "",
     content: "",
-    stats: JSON.stringify({ startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "" }),
+    stats: JSON.stringify({ startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "", people: "" }),
     images: "[]",
+    endISO: "",
+    weather: "",
+    waterSource: "نامشخص",
+    guide: "{}",
+    itinerary: "[]",
     published: true,
   },
   transformOut,

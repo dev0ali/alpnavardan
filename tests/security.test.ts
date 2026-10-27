@@ -20,6 +20,7 @@ import {
   verifyPassword,
   hashPassword,
   ensureAdminUser,
+  passwordFingerprint,
 } from "../src/lib/auth";
 import { db } from "../src/lib/db";
 import { SESSION_COOKIE } from "../src/lib/roles";
@@ -215,14 +216,14 @@ describe("admin API access control (integration)", () => {
 
   test("T5: member role is denied on admin APIs", async () => {
     const member = await makeTempUser("member");
-    const token = signSession({ uid: member.id, role: "member", exp: Date.now() + 60_000 });
+    const token = signSession({ uid: member.id, role: "member", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
     const res = await api("/api/admin/settings", { headers: { "x-session-token": token } });
     expect([401, 403]).toContain(res.status);
   });
 
   test("T6: editor is denied on users/settings/audit", async () => {
     const editor = await makeTempUser("editor");
-    const token = signSession({ uid: editor.id, role: "editor", exp: Date.now() + 60_000 });
+    const token = signSession({ uid: editor.id, role: "editor", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
     for (const route of ["/api/admin/users", "/api/admin/settings", "/api/admin/audit"]) {
       const res = await api(route, { headers: { "x-session-token": token } });
       expect(res.status).toBe(403);
@@ -231,7 +232,7 @@ describe("admin API access control (integration)", () => {
 
   test("H: DB role wins over token role claim (forged admin claim on editor uid)", async () => {
     const editor = await makeTempUser("editor");
-    const forged = signSession({ uid: editor.id, role: "admin", exp: Date.now() + 60_000 });
+    const forged = signSession({ uid: editor.id, role: "admin", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
     const res = await api("/api/admin/users", { headers: { "x-session-token": forged } });
     expect(res.status).toBe(403);
   });

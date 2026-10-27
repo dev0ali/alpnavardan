@@ -8,7 +8,7 @@
  * corrupt row can never break the homepage.
  */
 
-import { HERO_IMG } from "@/lib/images";
+import { CTA_BOX_IMG, HERO_IMG } from "@/lib/images";
 
 export interface HomeHeroConfig {
   /** Big display headline. */
@@ -68,8 +68,8 @@ export interface HomeSectionItem {
   key: HomeSectionKey;
   label: string;
   enabled: boolean;
-  /** تنظیمات اختصاصی بخش (آب‌وهوا / برنامه‌ها / گزارش‌ها / مقالات / قله‌ها) — در Setting خانه ذخیره می‌شود */
-  config?: WeatherSectionConfig | ProgramsSectionConfig | ReportsSectionConfig | ArticlesSectionConfig | PeaksSectionConfig;
+  /** تنظیمات اختصاصی بخش (آب‌وهوا / برنامه‌ها / گزارش‌ها / مقالات / قله‌ها / تیم / نظرات / دعوت به عضویت) — در Setting خانه ذخیره می‌شود */
+  config?: WeatherSectionConfig | ProgramsSectionConfig | ReportsSectionConfig | ArticlesSectionConfig | PeaksSectionConfig | TeamSectionConfig | TestimonialsSectionConfig | NewsletterSectionConfig;
 }
 
 /** ارائه‌دهندهٔ پیش‌بینی هوای «پنجرهٔ صعود». */
@@ -185,7 +185,6 @@ export function sanitizeReportsConfig(raw: unknown): ReportsSectionConfig {
 
 /** ترتیب نمایش کارت‌های «مقالات آموزشی» صفحه اصلی. */
 export type ArticlesSort = "newest" | "popular";
-
 /** تنظیمات بخش «مقالات آموزشی»: ترتیب نمایش. */
 export interface ArticlesSectionConfig {
   sort: ArticlesSort;
@@ -240,6 +239,162 @@ export function sanitizeHomeStats(raw: unknown): HomeStatsConfig | null {
   return { items, textColor: str(o.textColor), background: str(o.background) };
 }
 
+/** تعداد اعضای «تیم حرفه‌ای ما» صفحه اصلی — انتخاب هر ۴ عضو الزامی است */
+export const MAX_HOME_TEAM = 4;
+
+/** یک عضو «تیم حرفه‌ای ما» — کاربر انتخابی + سمت دستی + متن آزاد نشان تجربه (پایین کارت) */
+export interface TeamMemberConfig {
+  userId: string;
+  role: string;
+  /** متن آزاد نشان پایین کارت (مثل «۱۵ سال سابقهٔ صعود») — خالی = نشان مخفی */
+  years: string;
+}
+
+/** تنظیمات بخش «تیم حرفه‌ای ما»: دقیقاً ۴ عضو از فهرست کاربران (انتخاب همهٔ اعضا الزامی است) */
+export interface TeamSectionConfig {
+  /** متن بالای عنوان (مثل «همراهان شما در مسیر») */
+  kicker: string;
+  /** عنوان اصلی بخش */
+  title: string;
+  /** جملهٔ زیر عنوان */
+  subtitle: string;
+  members: TeamMemberConfig[];
+}
+
+/** متن‌های پیش‌فرض هدر بخش تیم */
+export const DEFAULT_TEAM_TEXTS = {
+  kicker: "همراهان شما در مسیر",
+  title: "تیم حرفه‌ای ما",
+  subtitle: "مربیان دارای مدرک فدراسیون با سال‌ها تجربه صعود در ارتفاعات.",
+};
+
+export const DEFAULT_TEAM_CONFIG: TeamSectionConfig = {
+  ...DEFAULT_TEAM_TEXTS,
+  members: [],
+};
+
+/** Coerce arbitrary stored team config — tolerant; invalid entries dropped. */
+export function sanitizeTeamConfig(raw: unknown): TeamSectionConfig {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const list = Array.isArray(o.members) ? o.members : [];
+  const members: TeamMemberConfig[] = [];
+  for (const m of list) {
+    if (!m || typeof m !== "object") continue;
+    const r = m as Record<string, unknown>;
+    const userId = typeof r.userId === "string" ? r.userId.trim() : "";
+    if (!userId) continue;
+    if (members.some((x) => x.userId === userId)) continue;
+    const role = typeof r.role === "string" ? r.role.trim().slice(0, 60) : "";
+    // متن نشان عیناً ذخیره می‌شود — هیچ پسوندی (مثل «سال صعود») خودکار اضافه نمی‌شود
+    const years = typeof r.years === "string" ? r.years.trim().slice(0, 40) : "";
+    members.push({ userId, role, years });
+  }
+  const str = (k: keyof typeof DEFAULT_TEAM_TEXTS): string => {
+    const v = o[k];
+    const s = typeof v === "string" ? v.trim().slice(0, 120) : "";
+    return s || DEFAULT_TEAM_TEXTS[k];
+  };
+  return { kicker: str("kicker"), title: str("title"), subtitle: str("subtitle"), members: members.slice(0, MAX_HOME_TEAM) };
+}
+
+/**
+ * متن آزاد نشان تجربهٔ عضو تیم (ورودی فرم) — هر متنی (مثل «۱۵ سال سابقهٔ صعود»
+ * یا «مدرس فدراسیون») عیناً پذیرفته و ذخیره می‌شود؛ هیچ تکمیل/پسوند خودکاری ندارد.
+ */
+export function normalizeYearsInput(v: unknown): string {
+  const s = typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+  return s.slice(0, 40);
+}
+
+/**
+ * تنظیمات بخش «صدای همراهان ما»: سه خط عنوان + نظرات منتخب.
+ * ids خالی = همهٔ نظرات (سازگاری با قبل)؛ با انتخاب، دقیقاً همان‌ها به همان ترتیب نمایش داده می‌شوند.
+ */
+export interface TestimonialsSectionConfig {
+  /** متن بالای عنوان (مثل «حرف دل») */
+  kicker: string;
+  /** عنوان اصلی بخش */
+  title: string;
+  /** جملهٔ زیر عنوان */
+  subtitle: string;
+  /** شناسهٔ نظرات منتخب — به همان ترتیب نمایش داده می‌شوند */
+  ids: string[];
+}
+
+/** حداکثر نظرات منتخب قابل انتخاب برای صفحهٔ اصلی */
+export const MAX_HOME_TESTIMONIALS = 8;
+
+/** متن‌های پیش‌فرض هدر بخش «صدای همراهان ما» */
+export const DEFAULT_TESTIMONIALS_TEXTS = {
+  kicker: "حرف دل",
+  title: "صدای همراهان ما",
+  subtitle: "تجربه‌های واقعی همراهان در صعودها",
+};
+
+export const DEFAULT_TESTIMONIALS_CONFIG: TestimonialsSectionConfig = {
+  ...DEFAULT_TESTIMONIALS_TEXTS,
+  ids: [],
+};
+
+/** Coerce arbitrary stored testimonials config — tolerant; invalid ids dropped. */
+export function sanitizeTestimonialsConfig(raw: unknown): TestimonialsSectionConfig {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const idsRaw = Array.isArray(o.ids) ? o.ids : [];
+  const ids: string[] = [];
+  for (const id of idsRaw) {
+    if (typeof id !== "string") continue;
+    const v = id.trim();
+    if (!v || ids.includes(v)) continue;
+    ids.push(v);
+  }
+  const str = (k: keyof typeof DEFAULT_TESTIMONIALS_TEXTS): string => {
+    const v = o[k];
+    const s = typeof v === "string" ? v.trim().slice(0, 120) : "";
+    return s || DEFAULT_TESTIMONIALS_TEXTS[k];
+  };
+  return {
+    kicker: str("kicker"),
+    title: str("title"),
+    subtitle: str("subtitle"),
+    ids: ids.slice(0, MAX_HOME_TESTIMONIALS),
+  };
+}
+
+/** تنظیمات «جعبهٔ دعوت به عضویت»: سه خط متن + تصویر پس‌زمینه (لایهٔ کدرکننده همیشه هست) */
+export interface NewsletterSectionConfig {
+  /** متن بالای عنوان (کنار آیکون کوه) */
+  kicker: string;
+  /** عنوان اصلی جعبه */
+  title: string;
+  /** متن توضیح جعبه */
+  text: string;
+  /** تصویر پس‌زمینه — خالی = پیش‌فرض کوهستانی */
+  image: string;
+}
+
+/** متن‌ها و تصویر پیش‌فرض جعبهٔ دعوت به عضویت */
+export const DEFAULT_NEWSLETTER_CONFIG: NewsletterSectionConfig = {
+  kicker: "عضویت در خانواده بزرگ آلپ نوردان",
+  title: "آماده‌اید برای صعود به قله بعدی زندگی‌تان؟",
+  text: "به بیش از ۱۲۰۰ کوهنورد و طبیعت‌گرد فعال ملحق شوید. از تخفیف‌های ویژه برنامه‌ها، دوره‌های آموزشی و مشاوره‌های اختصاصی تجهیزات بهره‌مند شوید.",
+  image: CTA_BOX_IMG,
+};
+
+/** Coerce arbitrary stored newsletter config — tolerant. */
+export function sanitizeNewsletterConfig(raw: unknown): NewsletterSectionConfig {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const str = (k: keyof NewsletterSectionConfig, max: number): string => {
+    const v = o[k];
+    return typeof v === "string" ? v.trim().slice(0, max) : "";
+  };
+  return {
+    kicker: str("kicker", 120) || DEFAULT_NEWSLETTER_CONFIG.kicker,
+    title: str("title", 160) || DEFAULT_NEWSLETTER_CONFIG.title,
+    text: str("text", 400) || DEFAULT_NEWSLETTER_CONFIG.text,
+    image: str("image", 300) || DEFAULT_NEWSLETTER_CONFIG.image,
+  };
+}
+
 /** یک تصویر گالری صفحه اصلی — حداقل دادهٔ لازم برای نمایش (کامل‌ترش از دیتابیس می‌آید) */
 export interface HomeGalleryItem {
   id: string;
@@ -265,6 +420,32 @@ export interface HomeConfig {
   stats?: HomeStatsConfig | null;
   /** از /api/home-config برمی‌گردد؛ تا نبودِ پاسخ undefined می‌ماند. */
   gallery?: HomeGalleryConfig;
+  /** اعضای «تیم حرفه‌ای ما» رفع‌شده از کاربران (نام + عکس پروفایل) — فقط وقتی عضوی انتخاب شده */
+  team?: HomeTeamMember[];
+  /** نظرات منتخب «صدای همراهان ما» رفع‌شده از دیتابیس (با عکس پروفایل دستی) — فقط وقتی نظری انتخاب شده */
+  testimonials?: HomeTestimonial[];
+}
+
+/** عضو نمایش‌داده‌شدهٔ تیم صفحه اصلی — دادهٔ عمومی امن (فقط نام و عکس) */
+export interface HomeTeamMember {
+  userId: string;
+  name: string;
+  avatar: string;
+  role: string;
+  /** متن آزاد نشان تجربهٔ پایین کارت — خالی = نشان مخفی */
+  years: string;
+}
+
+/** نظر منتخب نمایش‌داده‌شده در «صدای همراهان ما» — دادهٔ عمومی امن */
+export interface HomeTestimonial {
+  id: string;
+  name: string;
+  role: string;
+  content: string;
+  rating: number;
+  programLabel: string;
+  /** عکس پروفایل دستی — خالی = سرواژه */
+  avatar: string;
 }
 
 /** Canonical Persian label per section (never stored — derived at read time). */
@@ -308,6 +489,9 @@ export const DEFAULT_HOME_SECTIONS: HomeSectionItem[] = (
   ...(key === "reports" ? { config: { ...DEFAULT_REPORTS_CONFIG } } : {}),
   ...(key === "articles" ? { config: { ...DEFAULT_ARTICLES_CONFIG } } : {}),
   ...(key === "peaks" ? { config: { ...DEFAULT_PEAKS_CONFIG } } : {}),
+  ...(key === "team" ? { config: { ...DEFAULT_TEAM_CONFIG, members: [] } } : {}),
+  ...(key === "testimonials" ? { config: { ...DEFAULT_TESTIMONIALS_CONFIG, ids: [] } } : {}),
+  ...(key === "newsletter" ? { config: { ...DEFAULT_NEWSLETTER_CONFIG } } : {}),
 }));
 
 /** Setting-table keys. */
@@ -382,12 +566,15 @@ export function sanitizeSections(raw: unknown): HomeSectionItem[] {
         key: key as HomeSectionKey,
         label: HOME_SECTION_LABELS[key as HomeSectionKey],
         enabled: entry.enabled !== false,
-        // آب‌وهوا، برنامه‌ها، گزارش‌ها، مقالات و قله‌ها همیشه کانفیگ معتبر دارند (نبودش = پیش‌فرض)؛ بقیه بدون کانفیگ
+        // آب‌وهوا، برنامه‌ها، گزارش‌ها، مقالات، قله‌ها و تیم همیشه کانفیگ معتبر دارند (نبودش = پیش‌فرض)؛ بقیه بدون کانفیگ
         ...(key === "weather" ? { config: sanitizeWeatherConfig(entry.config) } : {}),
         ...(key === "programs" ? { config: sanitizeProgramsConfig(entry.config) } : {}),
         ...(key === "reports" ? { config: sanitizeReportsConfig(entry.config) } : {}),
         ...(key === "articles" ? { config: sanitizeArticlesConfig(entry.config) } : {}),
         ...(key === "peaks" ? { config: sanitizePeaksConfig(entry.config) } : {}),
+        ...(key === "team" ? { config: sanitizeTeamConfig(entry.config) } : {}),
+        ...(key === "testimonials" ? { config: sanitizeTestimonialsConfig(entry.config) } : {}),
+        ...(key === "newsletter" ? { config: sanitizeNewsletterConfig(entry.config) } : {}),
       });
     }
   }
@@ -402,6 +589,9 @@ export function sanitizeSections(raw: unknown): HomeSectionItem[] {
         ...(key === "reports" ? { config: { ...DEFAULT_REPORTS_CONFIG } } : {}),
         ...(key === "articles" ? { config: { ...DEFAULT_ARTICLES_CONFIG } } : {}),
         ...(key === "peaks" ? { config: { ...DEFAULT_PEAKS_CONFIG } } : {}),
+        ...(key === "team" ? { config: { ...DEFAULT_TEAM_CONFIG, members: [] } } : {}),
+        ...(key === "testimonials" ? { config: { ...DEFAULT_TESTIMONIALS_CONFIG, ids: [] } } : {}),
+        ...(key === "newsletter" ? { config: { ...DEFAULT_NEWSLETTER_CONFIG } } : {}),
       });
     }
   }

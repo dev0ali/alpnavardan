@@ -1,4 +1,6 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "fs";
+import { join } from "path";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { ADMIN_EMAIL, ADMIN_MANAGER_NAME, ADMIN_PASSWORD } from "@/lib/admin-auth";
@@ -16,8 +18,9 @@ import { defaultDocsFor } from "@/lib/user-docs";
  * امنیتی (P0):
  * - مسیر قدیمی «x-admin-key → ops-key → admin» به‌طور کامل حذف شده است؛
  *   هیچ هدر/secret مشترکی نمی‌تواند نقش admin بسازد. نقش فقط از دیتابیس.
- * - AUTH_SECRET کاملاً مستقل از ADMIN_PASSWORD است و مقدار پیش‌فرض ندارد؛
- *   نبودنش در استارت‌اپ با خطای واضح شکست می‌خورد (بدون fallback).
+ * - AUTH_SECRET کاملاً مستقل از ADMIN_PASSWORD است و مقدار پیش‌فرضِ معلوم ندارد؛
+ *   اگر در env نباشد، secret تصادفی ساخته و در db/.auth-secret (کنار
+ *   دیتابیس/volume) ذخیره می‌شود تا دیپلوی‌های بدون env هم کرش نکنند.
  */
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 روز
@@ -28,16 +31,33 @@ export const MIN_PASSWORD_LEN = 8;
 /** حداکثر طول معرفی کوتاه کاربر (زیر عکس پروفایل). */
 export const MAX_BIO_LEN = 300;
 
-/** Secret امضای نشست — فقط از environment، مستقل از ADMIN_PASSWORD، بدون fallback. */
-const SESSION_SECRET = (() => {
-  const secret = process.env.AUTH_SECRET?.trim() ?? "";
-  if (!secret) {
-    throw new Error(
-      "[auth] AUTH_SECRET is required — set a strong independent random value in the environment (never derived from ADMIN_PASSWORD)."
-    );
+/**
+ * Secret امضای نشست — اولویت با environment (AUTH_SECRET مستقل از ADMIN_PASSWORD).
+ * اگر env نبود (مثل کانتینر Docker با env_file ناقص)، secret تصادفی یک‌بار ساخته
+ * و در «db/.auth-secret» (کنار دیتابیس — در Docker روی volume می‌ماند) ذخیره و
+ * در بوت‌های بعدی همان خوانده می‌شود. هیچ مقدار پیش‌فرضِ معلومی در کار نیست؛ فقط
+ * محل نگه‌داری به‌جای env، فایل است — امنیت حفظ می‌شود و نصب بدون env کرش نمی‌کند.
+ */
+function loadOrCreateSessionSecret(): string {
+  const fromEnv = process.env.AUTH_SECRET?.trim() ?? "";
+  if (fromEnv) return fromEnv;
+  const file = join(process.cwd(), "db", ".auth-secret");
+  try {
+    const existing = readFileSync(file, "utf8").trim();
+    if (existing) return existing;
+  } catch {
+    // فایل نیست — پایین ساخته می‌شود
   }
-  return secret;
-})();
+  const generated = randomBytes(48).toString("base64url");
+  mkdirSync(join(process.cwd(), "db"), { recursive: true });
+  writeFileSync(file, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
+  console.warn(
+    "[auth] AUTH_SECRET در env نیست — secret تصادفی نشست‌ها ساخته و در db/.auth-secret ذخیره شد (بین ری‌استارت‌ها پایدار). برای کنترل صریح، AUTH_SECRET را در env ست کنید."
+  );
+  return generated;
+}
+
+const SESSION_SECRET = loadOrCreateSessionSecret();
 
 /** دسترسی سرور-داخلی به secret (هش کد OTP و امضای نشست) — هرگز به کلاینت نمی‌رود. */
 export function getSessionSecret(): string {
@@ -48,6 +68,8 @@ export interface SessionPayload {
   uid: string;
   role: string;
   exp: number;
+  /** اثرانگشت رمز فعلی — با تغییر رمز، نشست‌های قدیمی بی‌اعتبار می‌شوند */
+  pv: string;
 }
 
 export interface SessionUser {
@@ -59,6 +81,8 @@ export interface SessionUser {
   lastName: string;
   /** معرفی کوتاه — زیر عکس پروفایل */
   bio: string;
+  /** نقش کاربر در گروه (مثل «سرپرست صعود») — نقش نویسندهٔ گزارش/مقاله */
+  teamRole: string;
   /** حساب فعال است یا توسط مدیر غیرفعال شده */
   isActive: boolean;
   email: string;
@@ -145,11 +169,16 @@ export function verifySessionToken(token: string | undefined | null): SessionPay
   }
 }
 
-export function sessionCookieFor(member: { id: string; role: string }) {
+export function passwordFingerprint(passwordHash: string): string {
+  return createHmac("sha256", SESSION_SECRET).update(`pw:${passwordHash}`).digest("base64url").slice(0, 22);
+}
+
+export function sessionCookieFor(member: { id: string; role: string; passwordHash: string }) {
   const token = signSession({
     uid: member.id,
     role: member.role,
     exp: Date.now() + SESSION_TTL_SECONDS * 1000,
+    pv: passwordFingerprint(member.passwordHash),
   });
   return {
     name: SESSION_COOKIE,
@@ -202,6 +231,7 @@ export async function getSessionUser(req: NextRequest): Promise<SessionUser | nu
   const member = await db.member.findUnique({ where: { id: session.uid } });
   if (!member) return null;
   if (member.isActive === false) return null;
+  if (session.pv !== passwordFingerprint(member.passwordHash)) return null;
   const firstName = member.firstName?.trim() || splitFullName(member.fullName).firstName;
   const lastName = member.lastName?.trim() || splitFullName(member.fullName).lastName;
   return {
@@ -210,6 +240,7 @@ export async function getSessionUser(req: NextRequest): Promise<SessionUser | nu
     firstName,
     lastName,
     bio: member.bio ?? "",
+    teamRole: member.teamRole ?? "",
     isActive: member.isActive,
     email: member.email,
     phone: member.phone,
@@ -246,6 +277,29 @@ export async function findMemberByIdentifier(identifier: string) {
   return null;
 }
 
+/**
+ * رمز ساخت حساب مدیر — اولویت با ADMIN_PASSWORD از env؛ اگر نبود رمز قویِ
+ * تصادفی یک‌بار ساخته و در db/.admin-initial-password (کنار دیتابیس/volume)
+ * با دسترسی ۶۰۰ ذخیره و در بوت‌های بعدی از همان فایل خوانده می‌شود (idempotent).
+ */
+function initialAdminPassword(): string {
+  if (ADMIN_PASSWORD) return ADMIN_PASSWORD;
+  const file = join(process.cwd(), "db", ".admin-initial-password");
+  try {
+    const existing = readFileSync(file, "utf8").trim();
+    if (existing) return existing;
+  } catch {
+    // ساخته می‌شود
+  }
+  const generated = randomBytes(18).toString("base64url");
+  mkdirSync(join(process.cwd(), "db"), { recursive: true });
+  writeFileSync(file, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
+  console.warn(
+    "[auth] ADMIN_PASSWORD در env نیست — رمز اولیهٔ حساب مدیر ساخته و در db/.admin-initial-password ذخیره شد (فایل را روی سرور بخوانید، وارد شوید و رمز را عوض کنید)."
+  );
+  return generated;
+}
+
 let adminEnsured: Promise<{ id: string }> | null = null;
 
 /**
@@ -253,21 +307,17 @@ let adminEnsured: Promise<{ id: string }> | null = null;
  *
  * رفتار امن:
  * - اگر حساب ادمین موجود باشد: هیچ تغییری داده نمی‌شود (رمز بازنویسی نمی‌شود).
- * - اگر حساب موجود نباشد: ADMIN_PASSWORD از environment خوانده می‌شود؛
- *   در نبود آن با خطای واضح شکست می‌خورد — هیچ حسابی با رمز پیش‌فرض ساخته
- *   نمی‌شود.
- * - رمز هرگز لاگ/بر‌نگشت نمی‌شود.
+ * - اگر حساب موجود نباشد: رمز ساخت از ADMIN_PASSWORD در env خوانده می‌شود؛
+ *   در نبود آن رمز قوی تصادفی ساخته و در db/.admin-initial-password ذخیره
+ *   می‌شود تا مدیر بتواند با خواندن همان فایل وارد شود و بعداً رمز را عوض
+ *   کند — هیچ رمز پیش‌فرضِ معلومی وجود ندارد.
+ * - رمز هرگز لاگ نمی‌شود (فقط مسیر فایل رمز اولیه لاگ می‌شود).
  */
 export function ensureAdminUser(): Promise<{ id: string }> {
   adminEnsured ??= (async () => {
     try {
       const existing = await db.member.findFirst({ where: { email: ADMIN_EMAIL } });
       if (existing) return { id: existing.id };
-      if (!ADMIN_PASSWORD) {
-        throw new Error(
-          "[auth] ADMIN_PASSWORD is required to create the initial admin account — set it in the environment (no default password exists)."
-        );
-      }
       const { firstName, lastName } = splitFullName(ADMIN_MANAGER_NAME);
       const created = await db.member.create({
         data: {
@@ -285,7 +335,7 @@ export function ensureAdminUser(): Promise<{ id: string }> {
           experience: "",
           trackingCode: "",
           role: "admin" satisfies PanelRole,
-          passwordHash: hashPassword(ADMIN_PASSWORD),
+          passwordHash: hashPassword(initialAdminPassword()),
           docsJson: await defaultDocsFor(),
         },
         select: { id: true },

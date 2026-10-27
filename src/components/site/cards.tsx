@@ -281,6 +281,40 @@ export function PeakCard({ peak }: { peak: Peak }) {
   );
 }
 
+/* ── Home peak card (رفرنس: design-dewdrop-dashboard) — کارت تمام‌عکس پرتره با
+      گرادیان تیرهٔ پایین، پین استان، نام قله و بج کهربایی ارتفاع.
+      فقط برای سکشن «قله‌های قابل صعود» صفحهٔ اصلی؛ صفحهٔ قله‌ها PeakCard قبلی را دارد ── */
+export function HomePeakCard({ peak }: { peak: Peak }) {
+  const href = `/peaks/${encodeURIComponent(peak.name)}`;
+  return (
+    <article className="group relative aspect-[7/10] overflow-hidden rounded-2xl bg-card shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover">
+      <Link href={href} className="absolute inset-0 block" aria-label={`صفحه قله ${peak.name}`}>
+        <Image
+          src={peak.image || PEAK_FALLBACK_IMAGE}
+          alt={peak.name}
+          fill
+          sizes="(max-width:640px) 50vw, (max-width:1024px) 50vw, 280px"
+          className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
+        />
+        <span
+          className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/85 via-black/40 to-transparent"
+          aria-hidden="true"
+        />
+        <span className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 p-4">
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-white/85">
+            <MapPin className="size-3.5" aria-hidden="true" />
+            {peak.province}
+          </span>
+          <h3 className="text-xl font-extrabold leading-7 text-white drop-shadow-sm">{peak.name}</h3>
+          <span className="mt-0.5 inline-flex items-center rounded-full bg-sun px-2.5 py-1 text-[11px] font-extrabold text-ink-on-sun shadow-sm tabular-fa">
+            {faNumber(peak.height)} متر
+          </span>
+        </span>
+      </Link>
+    </article>
+  );
+}
+
 /* ── Article card (MD grid + featured split with image on RIGHT) ── */
 export function ArticleCard({ article, featured = false, pinned = false }: { article: Article; featured?: boolean; pinned?: boolean }) {
   const meta = (

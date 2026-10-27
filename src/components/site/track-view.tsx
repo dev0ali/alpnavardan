@@ -18,6 +18,9 @@ import {
  *
  * - REAL map: OpenStreetMap raster tiles under the polyline (TrackMapView)
  *   + elevation profile DIRECTLY below it over cumulative haversine distance.
+ *   کاشی‌ها مستقیم از مبدأ مرجع (OpenStreetMap) می‌آیند — هیچ فایلی روی
+ *   سرور ذخیره یا کش نمی‌شود — و تا پیش از زدن دکمهٔ «نمایش نقشه» درخواستی
+ *   به مبدأ ارسال نمی‌شود.
  * - Bidirectional sync: hovering/dragging the profile highlights the matching
  *   point on the map AND hovering/dragging the track line on the map shows the
  *   elevation on the profile (shared hoveredIndex) — like wikiloc.
@@ -232,7 +235,6 @@ export function TrackView({
     return () => ro.disconnect();
   }, [hasProfile]);
   const PW = profW || 640;
-
   const prof = useMemo(
     () => (oriented.length >= 2 ? computeProfile(oriented, track.startElevation, track.durationMin, PW, PH) : null),
     [oriented, track.startElevation, track.durationMin, PW, PH]
@@ -308,6 +310,9 @@ export function TrackView({
               opacity={track.opacity}
               name={`نقشهٔ مسیر — ${track.name}`}
               height={mapH}
+              /* کاشی‌های نقشه فقط بعد از زدن دکمهٔ «نمایش نقشه» درخواست می‌شوند
+                 تا صفحه بدون اجازهٔ کاربر پهنای باند را خرج OSM نکند */
+              loadTiles={revealed}
               hoveredIndex={showProfile ? hovered : null}
               onHoverIndex={showProfile ? setHovered : undefined}
               hoverLabel={showProfile ? (i) => <>ارتفاع: {faNumber(prof.eles[i] ?? 0)} متر</> : undefined}

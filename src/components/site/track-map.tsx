@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Maximize, Minimize, Minus, Plus, Target } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 /**
@@ -120,7 +121,7 @@ const MIN_Z = 3;
 const MAX_Z = 17;
 const MAX_VERTS = 1000; // polyline vertices rendered
 const MAX_HITS = 700; // hover/snap candidates sampled from the vertices
-const MAX_TILES = 60; // hard cap of visible tile <img> nodes
+const MAX_TILES = 96; // hard cap of visible tile <img> nodes (کاشی در سطح ceil — همیشه واضح)
 const HOVER_PX = 26; // pointer→line distance for the wikiloc hover
 const SNAP_PX = 48; // admin click→line distance for waypoint placement
 
@@ -185,6 +186,12 @@ interface TrackMapViewProps {
   /** content of the elevation chip following the hover marker */
   hoverLabel?: (index: number) => ReactNode;
   showWaypointLabels?: boolean;
+  /**
+   * کاشی‌های نقشه بارگذاری شوند؟ (پیش‌فرض: بله)
+   * در «نمای نقشه» صفحهٔ عمومی تا قبل از زدن دکمه خاموش است تا کاشی‌های OSM
+   * همه‌ی پهنای باند را از قبل نگیرند.
+   */
+  loadTiles?: boolean;
   /** admin click-to-add mode (crosshair cursor + snap callback) */
   addMode?: boolean;
   onTrackClick?: (info: TrackMapClickInfo) => void;
@@ -209,6 +216,7 @@ export function TrackMapView({
   onHoverIndex,
   hoverLabel,
   showWaypointLabels = false,
+  loadTiles = true,
   addMode = false,
   onTrackClick,
   onMapClick,
@@ -253,13 +261,40 @@ export function TrackMapView({
     return () => ro.disconnect();
   }, []);
 
+  /* اگر ResizeObserver هنوز اجرا نشده باشد (مثلاً تب در پس‌زمینه است و مرورگر
+     گام‌های ترسیم را متوقف کرده) نقشه خالی می‌ماند؛ با یک اندازهٔ پیش‌فرض
+     نقشه همان اول رندر می‌شود و به‌محض اندازه‌گیری واقعی دقیق می‌شود. */
+  const effW = size.w || 640;
+  const effH = size.h || height;
+
+  /* ورود/خروج از تمام‌صفحه — با پشتیبانی از پیشوند webkit و گزارش خطا
+     به کاربر (اگر مرورگر اجازه ندهد، دکمه نباید بی‌صدا کار کند). */
   const toggleFullscreen = () => {
     const el = wrapRef.current;
     if (!el) return;
-    if (!document.fullscreenElement) {
-      el.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
+    const doc = document as Document & {
+      webkitExitFullscreen?: () => Promise<void>;
+      webkitFullscreenElement?: Element | null;
+    };
+    const elFs = el as HTMLElement & {
+      webkitRequestFullscreen?: (opts?: { navigationUI?: string }) => Promise<void>;
+    };
+    try {
+      if (!document.fullscreenElement && !doc.webkitFullscreenElement) {
+        const req = el.requestFullscreen ?? elFs.webkitRequestFullscreen;
+        const p = req?.call(el, { navigationUI: "hide" });
+        if (p && typeof p.catch === "function") {
+          p.catch(() => toast.error("مرورگر اجازهٔ نمایش تمام‌صفحه را نداد."));
+        }
+      } else {
+        const exit = document.exitFullscreen ?? doc.webkitExitFullscreen;
+        const p = exit?.call(document);
+        if (p && typeof p.catch === "function") {
+          p.catch(() => toast.error("خروج از حالت تمام‌صفحه ممکن نشد."));
+        }
+      }
+    } catch {
+      toast.error("مرورگر اجازهٔ نمایش تمام‌صفحه را نداد.");
     }
   };
 
@@ -297,17 +332,17 @@ export function TrackMapView({
   /* view — derived: the auto-fit for the measured container until the user
    * pans/zooms (then userView wins; refit clears it back to the fit). */
   const fitted = useMemo(
-    () => (size.w >= 80 && sampled.pts.length >= 2 ? fitView(sampled.pts, wps, size.w, size.h) : null),
-    [size, sampled, wps]
+    () => (effW >= 80 && sampled.pts.length >= 2 ? fitView(sampled.pts, wps, effW, effH) : null),
+    [effW, effH, sampled, wps]
   );
   const view = userView ?? fitted;
 
   /* projection for the current committed view (screen-space px) */
   const proj = useMemo(() => {
-    if (!view || size.w === 0 || sampled.pts.length < 2) return null;
+    if (!view || effW === 0 || sampled.pts.length < 2) return null;
     const { z, lat, lng } = view;
-    const tlx = lngToWorldX(lng, z) - size.w / 2;
-    const tly = latToWorldY(lat, z) - size.h / 2;
+    const tlx = lngToWorldX(lng, z) - effW / 2;
+    const tly = latToWorldY(lat, z) - effH / 2;
     const n = sampled.pts.length;
     const xs = new Array<number>(n);
     const ys = new Array<number>(n);
@@ -320,23 +355,24 @@ export function TrackMapView({
       d += `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
     }
     return { z, tlx, tly, xs, ys, d };
-  }, [view, size, sampled]);
+  }, [view, effW, effH, sampled]);
 
-  /* tile list — memoized on (zoom, quantized origin) so pans between tile
-   * boundaries do not rebuild it; positions come from the exact origin. */
+  /* tile list — کاشی‌ها در نزدیک‌ترین سطحِ بالاتر (lod = ceil) رندر می‌شوند تا
+   * هر موقعیت زوم — حتی کسری — همیشه واضح باشد؛ مقیاس باقی‌مانده روی
+   * اندازه و جای کاشی‌ها می‌نشیند (بدون هیچ transform وضعیت شناور). */
   const zq = proj?.z ?? 0;
-  const qx = proj ? Math.round(proj.tlx / 128) : 0;
-  const qy = proj ? Math.round(proj.tly / 128) : 0;
+  const lod = Math.min(MAX_Z, Math.max(MIN_Z, Math.ceil(zq)));
+  const lodScale = 2 ** (zq - lod); // ∈ (0.5, 1]
+  const qx = proj ? Math.round(proj.tlx / 96) : 0;
+  const qy = proj ? Math.round(proj.tly / 96) : 0;
   const tiles = useMemo(() => {
-    if (!proj) return [];
-    const z = proj.z;
-    const n = 2 ** z;
-    const tlx = Math.round(proj.tlx / 128) * 128;
-    const tly = Math.round(proj.tly / 128) * 128;
-    const x0 = Math.max(0, Math.floor(tlx / TILE) - 1);
-    const x1 = Math.min(n - 1, Math.floor((tlx + size.w) / TILE) + 1);
-    const y0 = Math.max(0, Math.floor(tly / TILE) - 1);
-    const y1 = Math.min(n - 1, Math.floor((tly + size.h) / TILE) + 1);
+    if (!proj || !loadTiles) return [];
+    const n = 2 ** lod;
+    const step = TILE * lodScale;
+    const x0 = Math.max(0, Math.floor(proj.tlx / step) - 1);
+    const x1 = Math.min(n - 1, Math.floor((proj.tlx + effW) / step) + 1);
+    const y0 = Math.max(0, Math.floor(proj.tly / step) - 1);
+    const y1 = Math.min(n - 1, Math.floor((proj.tly + effH) / step) + 1);
     const ccx = (x0 + x1) / 2;
     const ccy = (y0 + y1) / 2;
     const list: { tx: number; ty: number; d2: number }[] = [];
@@ -345,10 +381,23 @@ export function TrackMapView({
     }
     list.sort((a, b) => a.d2 - b.d2);
     return list.slice(0, MAX_TILES).sort((a, b) => a.ty - b.ty || a.tx - b.tx);
-  }, [zq, qx, qy, size.w, size.h]);
+  }, [lod, lodScale, qx, qy, effW, effH, loadTiles]);
+
+  /* شمار کاشی‌های ناموفق — فقط برای پیام خطا (چیپ «در حال بارگذاری» حذف شد) */
+  const [tilesBad, setTilesBad] = useState(0);
+  /* تنظیم state حین رندر (الگوی رسمی React) — با عوض‌شدن فهرست کاشی‌ها
+     شمارنده صفر می‌شود (بدون setState داخل افکت) */
+  const tilesKey = `${lod}/${tiles.length}`;
+  const [lastTilesKey, setLastTilesKey] = useState(tilesKey);
+  if (lastTilesKey !== tilesKey) {
+    setLastTilesKey(tilesKey);
+    setTilesBad(0);
+  }
+  const tilesPending = Math.max(0, tiles.length - tilesBad);
+  const mapFailed = loadTiles && tiles.length > 0 && tilesBad > 0 && tilesPending === 0;
 
   const zoomAt = (clientX: number, clientY: number, dz: number) => {
-    if (!dz || !view || !proj || size.w === 0) return;
+    if (!dz || !view || !proj || effW === 0) return;
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
     const px = clientX - rect.left;
@@ -358,8 +407,8 @@ export function TrackMapView({
     if (z1 === z0) return;
     const scale = 2 ** (z1 - z0);
     // keep the point under the cursor fixed while zooming
-    const ncx = (px + proj.tlx) * scale - px + size.w / 2;
-    const ncy = (py + proj.tly) * scale - py + size.h / 2;
+    const ncx = (px + proj.tlx) * scale - px + effW / 2;
+    const ncy = (py + proj.tly) * scale - py + effH / 2;
     setUserView({ z: z1, lat: clampLat(worldYToLat(ncy, z1)), lng: worldXToLng(ncx, z1) });
   };
 
@@ -369,18 +418,51 @@ export function TrackMapView({
     zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, dz);
   };
 
-  /* smooth pinch-to-zoom on touch devices.
-   * While pinching we scale the tile layer via CSS transform; on release we
-   * commit the nearest integer zoom level (keeps the map fast and simple).
+  const wheelPos = useRef({ x: 0, y: 0 });
+  const rafRef = useRef<number | null>(null);
+
+  /* چرخ‌موش — زوم پیوسته و واقعی: دلتای اسکرول (≈×1.16 در هر چرخ) با rAF
+   * یکجا و مستقیم روی سطحِ نمایش می‌نشیند؛ چون کاشی‌ها در سطح ceil رندر
+   * می‌شوند، هر موقعیت کسری هم واضح است — هیچ وضعیت شناور و هیچ
+   * برگشتی وجود ندارد. */
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const NOTCH_LEVELS = 0.22;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
+      wheelPos.current = { x: e.clientX, y: e.clientY };
+      zoomAccum.current = Math.max(-2, Math.min(2, zoomAccum.current + (-dy / 100) * NOTCH_LEVELS));
+      if (rafRef.current === null && typeof requestAnimationFrame === "function") {
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
+          const dz = zoomAccum.current;
+          zoomAccum.current = 0;
+          zoomAt(wheelPos.current.x, wheelPos.current.y, dz);
+        });
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    };
+  });
+
+  /* smooth pinch-to-zoom on touch devices — پیوسته و واقعی (بدون قفل سطح صحیح).
    * بعد از تعریفِ zoomAt می‌نشیند تا ارجاع به آن TDZ نخورد. */
+   /* pinch-to-zoom — پیوسته و کامل (طول عمر useEffect مثل قبل). */
+  /* pinch-to-zoom — پیوسته و کامل (طول عمر useEffect مثل قبل). */
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
 
     const commit = (r: number, curMidX: number, curMidY: number) => {
       const t = touchRef.current;
-      if (!t || !view || !proj || size.w === 0) return;
-      const targetZ = Math.min(MAX_Z, Math.max(MIN_Z, t.startZ + Math.round(Math.log2(r))));
+      if (!t || !view || !proj || effW === 0 || !Number.isFinite(r) || r <= 0) return;
+      const targetZ = Math.min(MAX_Z, Math.max(MIN_Z, t.startZ + Math.log2(r)));
       zoomAt(curMidX, curMidY, targetZ - view.z);
     };
 
@@ -447,29 +529,11 @@ export function TrackMapView({
       el.removeEventListener("touchend", onEnd);
       el.removeEventListener("touchcancel", onEnd);
     };
-  }, [view?.z, proj, size.w, size.h]);
+  }, [view?.z, proj, effW, effH]);
 
   const refit = () => {
-    setUserView(fitView(sampled.pts, wps, size.w, size.h));
+    setUserView(fitView(sampled.pts, wps, effW, effH));
   };
-
-  /* wheel zoom — NON-passive + preventDefault: the page must not scroll.
-   * Re-attached each render so the closure always sees the latest view. */
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      zoomAccum.current += -e.deltaY / 100;
-      if (Math.abs(zoomAccum.current) >= 1) {
-        const step = Math.trunc(zoomAccum.current);
-        zoomAccum.current -= step;
-        zoomAt(e.clientX, e.clientY, step);
-      }
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  });
 
   const nearestSampled = (clientX: number, clientY: number) => {
     if (!proj) return null;
@@ -559,10 +623,9 @@ export function TrackMapView({
         lastAddRef.current = now;
         // مختصات دقیق محل کلیک — نه مختصات نزدیک‌ترین رأس؛ وگرنه افزودن مبدأ/مقصد
         // به انتها/ابتدای خط همان نقطهٔ تکراری را می‌ساخت و چیزی دیده نمی‌شد
-        const rect2 = wrapRef.current?.getBoundingClientRect();
-        if (rect2 && proj) {
-          const wx = e.clientX - rect2.left + proj.tlx;
-          const wy = e.clientY - rect2.top + proj.tly;
+        if (rect && proj) {
+          const wx = e.clientX - rect.left + proj.tlx;
+          const wy = e.clientY - rect.top + proj.tly;
           onTrackClick({
             lat: clampLat(worldYToLat(wy, proj.z)),
             lng: worldXToLng(wx, proj.z),
@@ -620,7 +683,7 @@ export function TrackMapView({
       style={{ height: isFullscreen ? "100%" : height }}
       className={cn(
         "relative touch-none select-none overflow-hidden rounded-xl border border-line bg-[var(--map-land-1,#e9edde)]",
-        isFullscreen && "h-full w-full rounded-none border-0",
+        isFullscreen && "map-fullscreen h-full w-full rounded-none border-0",
         addMode ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing",
         className
       )}
@@ -639,25 +702,31 @@ export function TrackMapView({
       <div ref={layerRef} className="absolute inset-0 will-change-transform">
         {tiles.map((t) => (
           <img
-            key={`${zq}/${t.tx}/${t.ty}`}
-            src={`https://tile.openstreetmap.org/${zq}/${t.tx}/${t.ty}.png`}
-            width={TILE}
-            height={TILE}
+            key={`${lod}/${t.tx}/${t.ty}`}
+            /* کاشی‌ها مستقیم از مبدأ مرجع (OpenStreetMap) می‌آیند —
+               هیچ پروکسی یا کشی روی سرور ما نیست */
+            src={`https://tile.openstreetmap.org/${lod}/${t.tx}/${t.ty}.png`}
             alt=""
             draggable={false}
             decoding="async"
             onError={(e) => {
               e.currentTarget.style.visibility = "hidden";
+              setTilesBad((n) => n + 1);
             }}
             className="pointer-events-none absolute"
-            style={{ left: t.tx * TILE - tlx, top: t.ty * TILE - tly }}
+            style={{
+              left: t.tx * TILE * lodScale - tlx,
+              top: t.ty * TILE * lodScale - tly,
+              width: TILE * lodScale,
+              height: TILE * lodScale,
+            }}
           />
         ))}
 
         {ready ? (
           <svg
-            width={size.w}
-            height={size.h}
+            width={effW}
+            height={effH}
             className="pointer-events-none absolute left-0 top-0 overflow-visible"
             aria-hidden="true"
           >
@@ -817,6 +886,15 @@ export function TrackMapView({
       {!ready ? (
         <div dir="rtl" className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-xs text-smoke">
           {sampled.pts.length < 2 ? "نقاطی برای نمایش روی نقشه نیست." : ""}
+        </div>
+      ) : null}
+
+      {/* پیام خطا — وقتی کاشی‌ها از سرور نرسیدند (چیپ «در حال بارگذاری» حذف شده) */}
+      {mapFailed ? (
+        <div dir="rtl" className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4">
+          <span className="rounded-full bg-card/95 px-3.5 py-1.5 text-[11.5px] font-bold text-bad shadow-card">
+            بارگذاری کاشی‌های نقشه ناموفق بود — خط مسیر همچنان نمایش داده می‌شود.
+          </span>
         </div>
       ) : null}
     </div>

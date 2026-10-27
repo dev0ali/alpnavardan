@@ -826,21 +826,27 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
     if (!out) return;
     // ویرایش حساب خودِ مدیر — نشست کلاینت بی‌درنگ تازه شود (لیبل کنار نام پروفایل)
     if (isMe && out.item) {
-      useAuth.getState().setUser({
-        id: out.item.id,
-        fullName: out.item.fullName,
-        firstName: out.item.firstName,
-        lastName: out.item.lastName,
-        bio: out.item.bio,
-        isActive: out.item.isActive,
-        email: out.item.email,
-        phone: out.item.phone,
-        role: out.item.role,
-        avatar: out.item.avatar,
-        hasPassword: out.item.hasPassword,
-        label: out.item.label,
-        labelColor: out.item.labelColor,
-      });
+      // فقط فیلدهای ویرایش‌شده عوض می‌شوند؛ بقیهٔ نشست (مثل تنظیمات اعلان) دست‌نخورده می‌ماند
+      const current = useAuth.getState().user;
+      if (current) {
+        useAuth.getState().setUser({
+          ...current,
+          id: out.item.id,
+          fullName: out.item.fullName,
+          firstName: out.item.firstName,
+          lastName: out.item.lastName,
+          bio: out.item.bio,
+          teamRole: out.item.teamRole,
+          isActive: out.item.isActive,
+          email: out.item.email,
+          phone: out.item.phone,
+          role: out.item.role,
+          avatar: out.item.avatar,
+          hasPassword: out.item.hasPassword,
+          label: out.item.label,
+          labelColor: out.item.labelColor,
+        });
+      }
       useUi.getState().setUser({ name: out.item.fullName, phone: out.item.phone, email: out.item.email || undefined });
     }
     toast.success("اطلاعات کاربر ذخیره شد.");
@@ -1047,14 +1053,14 @@ export function UsersSection() {
             return (
               <div key={u.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap">
                 {u.avatar ? (
-                  <img src={u.avatar} alt="" className="size-11 shrink-0 rounded-full border border-line object-cover" />
+                  <img src={u.avatar} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
                 ) : (
-                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-forest-tint text-sm font-extrabold text-forest-ink">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-[13px] font-bold text-forest-ink">
                     {displayNameOf(u).trim().charAt(0) || "؟"}
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 truncate font-extrabold text-forest-ink">
+                  <p className="flex flex-wrap items-center gap-2 truncate text-[13px] text-forest-ink">
                     {displayNameOf(u)}
                     {u.isActive === false ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2.5 py-0.5 text-[11px] font-bold text-bad">
@@ -1073,9 +1079,9 @@ export function UsersSection() {
                     {isMe ? <span className="rounded-full bg-sun/20 px-2 py-0.5 text-[10px] font-bold text-[#8a5f0a]">شما</span> : null}
                   </p>
                   {u.teamRole ? (
-                    <p className="mt-0.5 truncate text-xs font-bold text-forest-ink">{u.teamRole}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-forest-ink">{u.teamRole}</p>
                   ) : null}
-                  <p className="mt-1 truncate text-xs text-smoke">
+                  <p className="mt-1 truncate text-[11px] text-smoke">
                     {u.email || "—"}
                     {u.phone ? ` · ${u.phone}` : ""}
                     {u.hasPassword ? "" : " · بدون رمز"}

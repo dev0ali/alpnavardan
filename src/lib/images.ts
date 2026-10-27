@@ -80,7 +80,7 @@ const GROUP = [
 ];
 
 export const IMAGES = {
-  hero: D(0),
+  hero: "/images/hero-sunrise.jpg",
   aboutHero: P(3),
   galleryHero: V(2),
   calendarHero: "/images/calendar-cover.jpg",
@@ -140,5 +140,5 @@ export const HERO_IMG = IMAGES.hero;
 export const PEAK_FALLBACK_IMAGE = C(2);
 /** پیش‌فرض برنامه‌های بدون تصویر — همان قاعده: رشتهٔ خالی به src نرود (console error). */
 export const PROGRAM_FALLBACK_IMAGE = IMAGES.programs.damavandSouth;
-/** بافت پس‌زمینهٔ جعبهٔ دعوت به عضویت صفحهٔ اصلی (کم‌رنگ با opacity نمایش داده می‌شود) — عکس تمیز، بدون واترمارک */
-export const CTA_BOX_IMG = M(0);
+/** بافت پس‌زمینهٔ جعبهٔ دعوت به عضویت صفحهٔ اصلی (کم‌رنگ با opacity نمایش داده می‌شود) — عکس کوهستان دماوند */
+export const CTA_BOX_IMG = D(2);

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
 import {
-  CalendarDays, Clock3, Mountain, MapPin, Users, Check, Minus, X, Star, History,
+  CalendarDays, Clock3, Mountain, MapPin, Check, Minus, X, Star, History,
   Share2, Send, MessageCircle, Link2, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
   Loader2, CircleCheck, BadgeCheck, Printer, PackageCheck,
   Sunrise, Sunset, TriangleAlert, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Snowflake, Undo2, BellRing, Tag,
@@ -29,7 +29,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Breadcrumb, DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
+import { DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
+import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { AppLink as Link } from "@/components/site/app-link";
 import { programFallbackImage, ProgramCard, ProgramMiniCard } from "@/components/site/cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
@@ -47,6 +48,20 @@ import type { Program, Report } from "@/lib/types";
 interface DetailPayload {
   program: Program;
   similar: Program[];
+}
+
+/** آیا کاربر واردشده قبلاً در این برنامه ثبت‌نام فعال (غیرلغوشده) دارد؟ */
+function useAlreadyBooked(slug: string): boolean {
+  const { user } = useUi();
+  const { data } = useQuery({
+    queryKey: ["bookings", user?.phone],
+    queryFn: () =>
+      fetch(`/api/bookings?phone=${encodeURIComponent(user?.phone ?? "")}`).then(
+        (r) => r.json() as Promise<{ items: { programSlug: string; status?: string }[] }>
+      ),
+    enabled: !!user,
+  });
+  return !!data?.items?.some((b) => b.programSlug === slug && b.status !== "لغوشده");
 }
 
 /** برچسب شب‌های اقامت در جدول عمومی (هم‌خوان با پنل ادمین) */
@@ -306,11 +321,7 @@ export function ProgramDetailView({ slug }: { slug: string }) {
 }
 
 function BreadcrumbBar({ title }: { title: string }) {
-  return (
-    <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-5 pb-4">
-      <Breadcrumb items={[{ label: "خانه", href: "/" }, { label: "برنامه‌ها", href: "/programs" }, { label: title }]} />
-    </div>
-  );
+  return <PageBreadcrumb items={[HOME_CRUMB, { label: "برنامه‌ها", href: "/programs" }, { label: title }]} />;
 }
 
 function DetailHero({ program: p }: { program: Program }) {
@@ -318,39 +329,23 @@ function DetailHero({ program: p }: { program: Program }) {
     <section className="relative min-h-[264px]">
       <Image src={p.image || programFallbackImage(p.slug)} alt={p.title} fill priority className="object-cover" sizes="100vw" />
       <div className="absolute inset-0 hero-overlay-b" />
-      <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
+      {/* min-h (نه h-full) — تا justify-end متن‌ها را به پایین هیرو بچسباند؛
+          h-full روی والدِ min-height درصدی حل نمی‌شود و متن بالای عکس می‌ماند */}
+      <div className="relative min-h-[264px] mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
+        {/* لیبل‌های بالای عنوان — فقط وضعیت و دسته‌بندی (سختی و مدت در نوار زیرِ عکس هستند) */}
         <div className="flex flex-wrap gap-2 mb-4">
-          <DifficultyBadge difficulty={p.difficulty} />
           <StatusBadge status={p.status} />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
-            <CalendarDays className="size-3.5 text-[#1e3a63]" />
-            مدت: {toFa(p.durationDays)} روز
-          </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
             <Tag className="size-3.5 text-[#1e3a63]" />
             دسته‌بندی: {p.category}
           </span>
         </div>
         <h1 className="font-display text-white text-[30px] md:text-[44px] leading-snug">{p.title}</h1>
+        {/* زیرِ عنوان داخل عکس فقط لوکیشن می‌ماند — بقیهٔ اطلاعات در نوار زیرِ عکس آمده */}
         <p className="text-white/85 text-sm md:text-[15px] mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="size-4 text-sun" />
             {[p.province, p.cityRegion || p.peakName].filter(Boolean).join(" · ")}
-          </span>
-          {p.status === "به‌زودی" || p.status === "لغو شده" || p.status === "پایان یافته" ? (
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-4 text-sun" />
-              {p.status === "به‌زودی" ? "زمان برگزاری به‌زودی اعلام می‌شود" : p.status === "لغو شده" ? "این برنامه لغو شده است" : "این برنامه پایان یافته است"}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-4 text-sun" />
-              {p.startDateLabel} تا {p.endDateLabel}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="size-4 text-sun" />
-            ظرفیت {toFa(p.capacity)} نفر
           </span>
         </p>
         {!faDateParts(p.startISO)?.past && p.status !== "به‌زودی" && p.status !== "لغو شده" && p.status !== "پایان یافته" && p.startISO && (
@@ -460,7 +455,7 @@ function StickyInfoBar({ program: p }: { program: Program }) {
   const isFinishedBar = p.status === "پایان یافته";
   const noScheduleBar = upcoming || isCancelledBar || isFinishedBar;
   const isFullBar = remaining <= 0 || p.status === "تکمیل ظرفیت";
-  const hidePriceBar = p.status === "لغو شده" || p.status === "به‌زودی";
+  const alreadyBooked = useAlreadyBooked(p.slug);
   const tryOpen = () => {
     if (!user) {
       openLogin("login");
@@ -472,37 +467,31 @@ function StickyInfoBar({ program: p }: { program: Program }) {
     <>
       <div className="sticky top-16 lg:top-20 z-40 bg-background/95 backdrop-blur border-b border-line shadow-card print:hidden">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6 h-16 flex items-center gap-4 justify-between">
-          <div className="hidden md:flex items-center gap-6 text-sm">
+          {/* نوار اطلاعات — هم‌اندازه و هم‌رنگ breadcrumb (text-xs / text-smoke).
+              ترتیب: تاریخ برنامه (رفت تا برگشت) | مدت زمان | سختی.
+              فقط لیبل سختی رنگ‌های پیش‌فرض خودش را نگه می‌دارد. */}
+          <div className="hidden md:flex items-center gap-6 text-xs text-smoke">
             {!noScheduleBar && (
               <>
                 <span className="inline-flex items-center gap-2">
-                  <CalendarDays className="size-4 text-forest-ink" />
-                  <b>{p.startDateLabel}</b>
+                  <CalendarDays className="size-4 text-smoke" />
+                  <b>
+                    {p.startDateLabel} تا {p.endDateLabel}
+                  </b>
                 </span>
                 <span className="w-px h-6 bg-line" />
               </>
             )}
             <span className="inline-flex items-center gap-2">
-              <Clock3 className="size-4 text-forest-ink" />
+              <Clock3 className="size-4 text-smoke" />
               {toFa(p.durationDays)} روز / {toFa(p.nights)} شب
             </span>
             <span className="w-px h-6 bg-line" />
             <span className="inline-flex items-center gap-2">
-              <Mountain className="size-4 text-forest-ink" />
+              <span>سختی:</span>
               <DifficultyBadge difficulty={p.difficulty} />
             </span>
-            <span className="w-px h-6 bg-line" />
-            <span className="text-forest-ink font-extrabold">{hidePriceBar ? "—" : faPrice(p.priceMember)}</span>
-            {!noScheduleBar && !isFullBar && (
-              <>
-                <span className="w-px h-6 bg-line" />
-                <span className={cn("text-[13px] font-bold", remaining > 3 ? "text-ok" : "text-bad")}>
-                  {remaining > 0 ? `${toFa(remaining)} جای باقی‌مانده` : "تکمیل ظرفیت"}
-                </span>
-              </>
-            )}
           </div>
-          <span className="md:hidden font-extrabold text-forest-ink text-lg">{hidePriceBar ? "—" : faPrice(p.priceMember)}</span>
           {upcoming ? (
             <Button
               variant="amber"
@@ -520,6 +509,11 @@ function StickyInfoBar({ program: p }: { program: Program }) {
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink/8 text-smoke font-bold h-10 px-4 text-sm border border-line">
               پایان یافته
             </span>
+          ) : alreadyBooked ? (
+            <Button variant="amber" className="shrink-0 gap-1.5" disabled>
+              <CircleCheck className="size-4" />
+              ثبت‌نام شما انجام شد
+            </Button>
           ) : isFullBar ? (
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-bad-tint text-bad font-bold h-10 px-4 text-sm border border-bad/30">
               تکمیل ظرفیت
@@ -645,10 +639,15 @@ function ProgramRating({ slug, avg: avgProp, count: countProp }: { slug: string;
 function Main({ program: p }: { program: Program }) {
   return (
     <main className="space-y-10 min-w-0">
-      {/* درباره سفر — محتوای ویرایشگر متن (HTML یا متن سادهٔ قدیمی) */}
+      {/* درباره سفر — محتوای ویرایشگر متن (HTML یا متن سادهٔ قدیمی).
+          متن و تیترش دقیقاً مثل «گزارش سفر» (صفحهٔ گزارش) است. */}
       <section aria-labelledby="about-trip">
-        <h2 id="about-trip" className="text-2xl text-forest-ink mb-4">درباره سفر</h2>
-        <RichHtml html={p.description} plainClassName="space-y-4 text-[15.5px] leading-8 text-ink/90" />
+        <h2 id="about-trip" className="text-2xl font-extrabold text-forest-ink mb-4">درباره سفر</h2>
+        <RichHtml
+          html={p.description}
+          className="text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
+          plainClassName="space-y-5 text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
+        />
       </section>
 
       {/* وضعیت هوا و هشدار ایمنی — live Open-Meteo advisory */}
@@ -839,6 +838,7 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
   const showSchedule = !upcoming && !isCancelled;
   const isFull = !noSchedule && (remaining <= 0 || p.status === "تکمیل ظرفیت");
   const hidePrice = p.status === "لغو شده" || p.status === "به‌زودی";
+  const alreadyBooked = useAlreadyBooked(p.slug);
 
   const pageUrl = typeof window !== "undefined" ? window.location.href : "";
   const shareText = `${p.title} | گروه کوهنوردی آلپ نوردان تهران`;
@@ -914,6 +914,11 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
           <div className="mt-5 rounded-xl bg-ink/5 border border-line p-3.5 text-center text-sm font-bold text-smoke">
             این برنامه پایان یافته است.
           </div>
+        ) : alreadyBooked ? (
+          <Button variant="amber" className="w-full h-12 mt-5 text-base gap-2" disabled>
+            <CircleCheck className="size-5" />
+            ثبت‌نام شما انجام شد
+          </Button>
         ) : isFull ? (
           <div className="mt-5 rounded-xl bg-bad-tint border border-bad/30 p-3.5 text-center text-sm font-bold text-bad">
             ظرفیت این برنامه تکمیل است.
@@ -1081,6 +1086,7 @@ type Companion = { firstName: string; lastName: string };
 function BookingModal({ program: p, open, onOpenChange }: { program: Program; open: boolean; onOpenChange: (v: boolean) => void }) {
   const sessionUser = useAuth((s) => s.user);
   const { openLogin } = useUi();
+  const qc = useQueryClient();
   const settings = useSettings();
   /** نشانی صفحهٔ قوانین گروه — لینک داخل جملهٔ تاییدیهٔ نهایی */
   const rulesHref = `/${staticPageSlug(settings, "terms")}`;
@@ -1193,6 +1199,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
       const data = (await res.json().catch(() => null)) as { ok?: boolean; trackingCode?: string; message?: string; error?: string } | null;
       if (data?.ok && data.trackingCode) {
         setDone(data.trackingCode);
+        void qc.invalidateQueries({ queryKey: ["bookings"] });
         toast.success(data.message ?? "ثبت‌نام شما با موفقیت انجام شد.");
       } else {
         toast.error(data?.error ?? "ثبت‌نام انجام نشد.");
