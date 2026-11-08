@@ -4,6 +4,8 @@ import { getSessionUser } from "@/lib/auth";
 import { faTodayShort, toFa } from "@/lib/fa";
 import { memberAvatarsById } from "@/lib/author-profile";
 import { decodePathSegment } from "@/lib/slug";
+import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/client-ip";
 
 export const dynamic = "force-dynamic";
 
@@ -61,14 +63,37 @@ export async function POST(
   const { slug: slugRaw } = await params;
   // مسیر فارسی Percent-Encoded می‌رسد — دقیقاً یک‌بار decode (ضد Double Encoding)
   const slug = decodePathSegment(slugRaw);
+
+  // بدنهٔ بسیار بزرگ را قبل از parse رد کن (ضد فشار بر دیتابیس — ۲-۲)
+  const declaredLen = Number(req.headers.get("content-length") ?? "0");
+  if (declaredLen > 32 * 1024) {
+    return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
+  }
+
   const body = await req.json().catch(() => null);
   const name = String(body?.name ?? "").trim();
   const text = String(body?.body ?? "").trim();
+
+  // میدان تله (honeypot) — فرم واقعی هرگز «website» نمی‌فرستد؛ ربات‌ها پرش می‌کنند
+  if (String(body?.website ?? "").trim() !== "") {
+    return NextResponse.json({ ok: true, comment: { name, body: text.slice(0, 80), dateLabel: faTodayShort() } });
+  }
+
   if (!name || text.length < 5) {
     return NextResponse.json({ error: "نام و متن دیدگاه (حداقل ۵ نویسه) الزامی است." }, { status: 400 });
   }
   if (text.length > 800 || name.length > 60) {
     return NextResponse.json({ error: "متن دیدگاه بیش از حد بلند است." }, { status: 400 });
+  }
+
+  // محدودیت نرخ: هر IP و (در صورت ورود) هر حساب — ۶ دیدگاه در ۱۰ دقیقه (۲-۲)
+  const ip = getClientIp(req);
+  const byIp = rateLimit(`comment:${ip}`, 6, 10 * 60_000);
+  if (!byIp.ok) {
+    return NextResponse.json(
+      { error: `برای ارسال دیدگاه بعدی ${toFa(byIp.retryAfterSec)} ثانیه صبر کنید.` },
+      { status: 429 }
+    );
   }
 
   const article = await db.article.findUnique({ where: { slug } });
@@ -78,6 +103,15 @@ export async function POST(
 
   const dateLabel = faTodayShort();
   const session = await getSessionUser(req);
+  if (session) {
+    const byUser = rateLimit(`comment:u:${session.id}`, 6, 10 * 60_000);
+    if (!byUser.ok) {
+      return NextResponse.json(
+        { error: `برای ارسال دیدگاه بعدی ${toFa(byUser.retryAfterSec)} ثانیه صبر کنید.` },
+        { status: 429 }
+      );
+    }
+  }
 
   try {
     const after = await db.article.findUnique({ where: { slug } });

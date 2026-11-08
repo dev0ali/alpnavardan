@@ -97,9 +97,9 @@ export async function POST(req: NextRequest) {
     }
     const v = await verifyVerifyCode("phone", rawId, code);
     if (!v.ok) {
-      await logAuthAttempt({ event: "register", method: "password", username: rawId, success: false, reason: "کد تأیید پیامکی نامعتبر بود", ip, userAgent });
+      await logAuthAttempt({ event: "register", method: "password", username: rawId, success: false, reason: v.reason === "reused" ? "کد تأیید هم‌زمان استفاده شد" : "کد تأیید پیامکی نامعتبر بود", ip, userAgent });
       return NextResponse.json(
-        { ok: false, error: "کد واردشده صحیح نیست یا منقضی شده است — کد تازه بگیرید." },
+        { ok: false, error: v.reason === "reused" ? "این کد همین حالا استفاده شد — کد تازه بگیرید." : "کد واردشده صحیح نیست یا منقضی شده است — کد تازه بگیرید." },
         { status: 401 }
       );
     }

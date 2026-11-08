@@ -77,7 +77,7 @@ export async function issueVerifyCode(
 
 export type VerifyResult =
   | { ok: true }
-  | { ok: false; reason: "no_active" | "too_many_attempts" | "invalid" };
+  | { ok: false; reason: "no_active" | "too_many_attempts" | "invalid" | "reused" };
 
 /** تطبیق کد با آخرین چالش فعال — تک‌مصرف و سقف‌دار. */
 export async function verifyVerifyCode(
@@ -94,14 +94,16 @@ export async function verifyVerifyCode(
   if (!challenge) return { ok: false, reason: "no_active" };
 
   if (challenge.attempts >= VERIFY_MAX_ATTEMPTS) {
-    await db.verifyChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+    await db.verifyChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now } });
     return { ok: false, reason: "too_many_attempts" };
   }
 
-  await db.verifyChallenge.update({
-    where: { id: challenge.id },
+  // افزایش اتمیک شمارندهٔ تلاش — فقط درخواستی که رکورد را تغییر داد ادامه می‌دهد
+  const claimed = await db.verifyChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null, attempts: { lt: VERIFY_MAX_ATTEMPTS } },
     data: { attempts: { increment: 1 } },
   });
+  if (claimed.count !== 1) return { ok: false, reason: "too_many_attempts" };
 
   const a = Buffer.from(hashCode(code), "hex");
   const b = Buffer.from(challenge.codeHash, "hex");
@@ -109,12 +111,17 @@ export async function verifyVerifyCode(
   if (!match) {
     const attempts = challenge.attempts + 1;
     if (attempts >= VERIFY_MAX_ATTEMPTS) {
-      await db.verifyChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+      await db.verifyChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now } });
       return { ok: false, reason: "too_many_attempts" };
     }
     return { ok: false, reason: "invalid" };
   }
 
-  await db.verifyChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+  // مصرف اتمیک — فقط نخستین درخواستِ موازی برنده است
+  const consumed = await db.verifyChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null },
+    data: { consumedAt: now },
+  });
+  if (consumed.count !== 1) return { ok: false, reason: "reused" };
   return { ok: true };
 }

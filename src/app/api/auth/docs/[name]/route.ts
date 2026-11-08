@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
-import { isPanelRole } from "@/lib/roles";
 import { docsDir } from "@/lib/data-dir";
 import { normalizeDocs } from "@/lib/user-docs";
 
@@ -15,7 +14,8 @@ export const dynamic = "force-dynamic";
  * مدارک کاربران (کارت ملی، گواهی سلامت و…) هرگز استاتیک/عمومی سرو نمی‌شوند:
  *  - کاربر عادی فقط فایل‌هایی را می‌گیرد که در docsJson «خودِ او» ثبت شده‌اند
  *    (userFile آپلودی خودش یا adminFile که گروه برایش فرستاده)؛
- *  - نقش‌های پنل (admin/editor) به همهٔ مدارک برای بررسی و تایید دسترسی دارند؛
+ *  - فقط مدیر سایت به همهٔ مدارک برای بررسی و تایید دسترسی دارد (ویرایشگر
+ *    به داده‌های کاربران دسترسی ندارد — پچ ۲۰۲۶-۱۱-۰۸)؛
  *  - بقیه حتی از وجود فایل هم با اطلاع نمی‌شوند (404 به‌جای 403).
  */
 
@@ -71,8 +71,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ name: strin
     return apiJson("نام فایل نامعتبر است.", 400);
   }
 
-  // مجوز دسترسی: نقش پنل → همه؛ کاربر → فقط مدارک ثبت‌شده برای خودش
-  if (!isPanelRole(session.role) && !(await ownsDoc(session.id, name))) {
+  // مجوز دسترسی: مدیر → همه؛ بقیه → فقط مدارک ثبت‌شده برای خودش
+  if (session.role !== "admin" && !(await ownsDoc(session.id, name))) {
     return apiJson("مدرک یافت نشد.", 404);
   }
 

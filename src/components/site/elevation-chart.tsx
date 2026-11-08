@@ -56,7 +56,7 @@ export function ElevationChart({
         <span className="text-sm font-bold text-forest-ink">پروفایل ارتفاع مسیر</span>
       </figcaption>
       <div className="overflow-x-auto scrollbar-slim">
-        <svg viewBox={`0 0 ${W} ${H}`} className="min-w-[600px] w-full" dir="ltr">
+        <svg viewBox={`0 0 ${W} ${H}`} className="min-w-[600px] w-full" style={{ direction: "ltr" }}>
           <defs>
             <linearGradient id={`grad-${uid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--forest-ink)" stopOpacity="0.38" />

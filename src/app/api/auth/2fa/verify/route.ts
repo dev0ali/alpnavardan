@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { createSession, verifyPassword } from "@/lib/auth";
-import { isValidTotpSecret, verifyTotp } from "@/lib/totp";
+import { consumeTotpStep, isValidTotpSecret, verifyTotp } from "@/lib/totp";
 import { verifyPending2fa } from "@/lib/twofactor";
 import { rateLimit } from "@/lib/rate-limit";
 import { logAuthAttempt } from "@/lib/auth-log";
@@ -129,8 +129,11 @@ export async function POST(req: NextRequest) {
       await logAuthAttempt({ event: "login-2fa", method: "totp", username, success: false, reason: "کد اپلیکیشن مرحلهٔ دوم اشتباه", ip, userAgent });
       return bad("کد واردشده صحیح نیست یا منقضی شده است.", 401);
     }
-    // گام مصرف‌شده ثبت می‌شود تا همان کد دوباره قابل استفاده نباشد
-    await db.member.update({ where: { id: member.id }, data: { otpLastStep: t.step } });
+    // مصرف اتمیک گام — درخواست موازی دیگر با همین کد رد می‌شود (۲-۱)
+    if (!(await consumeTotpStep(member.id, t.step))) {
+      await logAuthAttempt({ event: "login-2fa", method: "totp", username, success: false, reason: "گام TOTP هم‌زمان توسط درخواست دیگری مصرف شد", ip, userAgent });
+      return bad("این کد همین حالا استفاده شد — از ابتدا وارد شوید.", 401);
+    }
     await logAuthAttempt({
       event: "login-2fa",
       method: "totp",

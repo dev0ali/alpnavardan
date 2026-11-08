@@ -339,7 +339,6 @@ export function ProfileView() {
   const activePrograms = confirmedBookings.filter((b) => b.program && b.program.status !== "به‌زودی").length;
   const level = levelFor(confirmedBookings.length);
   const LevelIcon = level.current.Icon;
-  const NextIcon = level.next?.Icon;
 
   if (!user) {
     return (
@@ -406,9 +405,9 @@ export function ProfileView() {
           <div className="mt-4 max-w-sm">
             <div className="flex items-center justify-between text-xs text-white/70 mb-1.5">
               <span className="inline-flex items-center gap-1">
-                {NextIcon ? (
+                {level.next ? (
                   <>
-                    {toFa(Math.max(0, level.next!.min - confirmedBookings.length))} صعود تا سطح «{level.next!.name}»
+                    {toFa(Math.max(0, level.next.min - confirmedBookings.length))} صعود تا سطح «{level.next.name}»
                   </>
                 ) : (
                   <span className="inline-flex items-center gap-1">
@@ -781,7 +780,7 @@ export function ProfileView() {
       </Tabs>
 
       {/* انصراف از برنامه — confirmation guard before freeing the seats */}
-      <AlertDialog open={!!cancelTarget} onOpenChange={(v) => !v && setCancelTarget(null)} dir="rtl">
+      <AlertDialog open={!!cancelTarget} onOpenChange={(v) => !v && setCancelTarget(null)}>
         <AlertDialogContent className="sm:max-w-[420px]">
           <AlertDialogHeader className="text-right">
             <AlertDialogTitle className="text-forest-ink flex items-center gap-2">

@@ -89,7 +89,8 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon;
 ];
 
 /** بخش‌های فقط-مدیر — ویرایشگر نمی‌بیند (سمت سرور هم با guardAdmin قفل است). */
-const ADMIN_ONLY: AdminSectionKey[] = ["users", "settings", "audit", "notifications"];
+// پیام‌ها (صندوق تماس) هم فقط مدیر — پچ ۲۰۲۶-۱۱-۰۸ (API با guardAdmin قفل است)
+const ADMIN_ONLY: AdminSectionKey[] = ["users", "settings", "audit", "notifications", "messages"];
 
 function navForRole(role: string | undefined) {
   return NAV.filter((item) => isPanelRole(role) && (role === "admin" || !ADMIN_ONLY.includes(item.key)));

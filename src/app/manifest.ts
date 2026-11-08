@@ -20,13 +20,14 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const icons: NonNullable<MetadataRoute.Manifest["icons"]> = [];
   const logo = s.logo.trim();
   if (logo.startsWith("/") && !logo.startsWith("//")) {
-    icons.push({ url: logo, sizes: "any", purpose: "any" });
+    icons.push({ src: logo, sizes: "any", purpose: "any" });
   }
-  for (const base of [
-    { url: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-    { url: "/logo.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
-  ]) {
-    if (!icons.some((i) => i.url === base.url)) icons.push(base);
+  const BASE_ICONS: { src: string; sizes: string; type: string; purpose: "any" | "maskable" }[] = [
+    { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+    { src: "/logo.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
+  ];
+  for (const base of BASE_ICONS) {
+    if (!icons.some((i) => i.src === base.src)) icons.push(base);
   }
 
   return {

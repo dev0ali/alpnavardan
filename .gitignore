@@ -57,8 +57,8 @@ server.log
 
 # بکاپ اکسترکت‌شدهٔ قدیمی و خروجی ابزارها — در استقرار و گیت نمی‌آیند
 /tool-results/
-/download/alpnavardan-source-2026-10-31.zip
-/download/alpnavardan-extracted-backup.zip
+# خروجی‌ها و بسته‌های دانلود — هرگز در گیت نمی‌آیند (ممکن است دادهٔ runtime داشته باشند)
+/download/
 
 # اسکرین‌شات‌های راستی‌آزمایی — در گیت نمی‌آیند
 /download/*.png
@@ -74,3 +74,9 @@ server.log
 /db/.admin-initial-password
 # تصاویر چسبانده‌شده در چت — مربوط به سورس نیست
 /upload/
+
+# دادهٔ اجرایی دیتابیس و مدارک خصوصی کاربران — هرگز در گیت نمی‌آیند
+# (پچ ۲۰۲۶-۱۱-۰۸: نمونه‌های قدیمی از تاریخچهٔ گیت باید با git filter-repo پاک شوند)
+/db/custom.db
+/db/migrations-backup/
+/db/uploads/

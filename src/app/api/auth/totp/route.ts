@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
-import { generateTotpSecret, isValidTotpSecret, otpauthUri, verifyTotp } from "@/lib/totp";
+import { consumeTotpStep, generateTotpSecret, isValidTotpSecret, otpauthUri, verifyTotp } from "@/lib/totp";
 import { rateLimit } from "@/lib/rate-limit";
 import { logAuthAttempt } from "@/lib/auth-log";
 import { getClientIp } from "@/lib/client-ip";
@@ -119,9 +119,12 @@ export async function POST(req: NextRequest) {
         });
         return bad("کد واردشده صحیح نیست — کد تازهٔ اپلیکیشن را وارد کنید.", 401);
       }
+      if (!(await consumeTotpStep(member.id, v.step))) {
+        return bad("این کد همین حالا استفاده شد — کد تازهٔ اپلیکیشن را وارد کنید.", 401);
+      }
       await db.member.update({
         where: { id: member.id },
-        data: { otpEnabled: true, otpEnrolledAt: new Date(), otpLastStep: v.step },
+        data: { otpEnabled: true, otpEnrolledAt: new Date() },
       });
       await logAuthAttempt({
         event: "totp-confirm",
@@ -152,6 +155,9 @@ export async function POST(req: NextRequest) {
     }
     // آبشار: عامل دومِ ورود دومرحله‌ای همین اپلیکیشن است — با حذفش،
     // ورود دومرحله‌ای هم باید خاموش شود تا مسیر رمز بی‌عاملِ دوم نماند
+    if (!(await consumeTotpStep(member.id, v.step))) {
+      return bad("این کد همین حالا استفاده شد — کد تازهٔ اپلیکیشن را وارد کنید.", 401);
+    }
     const cascade2fa = member.twoFactorEnabled;
     await db.member.update({
       where: { id: member.id },
@@ -159,7 +165,6 @@ export async function POST(req: NextRequest) {
         otpSecret: "",
         otpEnabled: false,
         otpEnrolledAt: null,
-        otpLastStep: v.step,
         ...(cascade2fa ? { twoFactorEnabled: false, twoFactorAt: null } : {}),
       },
     });

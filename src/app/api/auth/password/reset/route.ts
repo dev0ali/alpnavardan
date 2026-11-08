@@ -68,6 +68,9 @@ export async function POST(req: NextRequest) {
         { status: 429 }
       );
     }
+    if (result.reason === "reused") {
+      return NextResponse.json({ ok: false, error: "این کد همین حالا استفاده شد — کد تازه بگیرید." }, { status: 401 });
+    }
     // کد غلط/منقضی — مثل ورود ناموفق شمرده می‌شود (ضد brute-force)
     addHit(`loginfail:${ip}`, 15 * 60_000);
     return NextResponse.json(

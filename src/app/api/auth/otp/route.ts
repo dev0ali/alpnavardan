@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { findMemberByIdentifier, createSession } from "@/lib/auth";
 import { issueOtp, verifyOtp, OtpError, otpIdentifierKey } from "@/lib/otp";
-import { currentTotp, isValidTotpSecret, verifyTotp } from "@/lib/totp";
+import { consumeTotpStep, currentTotp, isValidTotpSecret, verifyTotp } from "@/lib/totp";
 import { signPending2fa } from "@/lib/twofactor";
 import { rateLimit } from "@/lib/rate-limit";
 import { normalizeDigits, isValidEmail, isValidPhone } from "@/lib/fa";
@@ -114,8 +114,14 @@ export async function POST(req: NextRequest) {
     ) {
       const v = verifyTotp(totpMember.otpSecret, code, { lastStep: totpMember.otpLastStep });
       if (v.ok) {
-        // گام مصرف‌شده ثبت می‌شود تا همان کد دوباره قابل استفاده نباشد
-        await db.member.update({ where: { id: totpMember.id }, data: { otpLastStep: v.step } });
+        // مصرف اتمیک گام — درخواست موازی دیگر با همین کد رد می‌شود (۲-۱)
+        if (!(await consumeTotpStep(totpMember.id, v.step))) {
+          await logAuthAttempt({ event: "otp-verify", method: "totp", username: identifier, success: false, reason: "گام TOTP هم‌زمان توسط درخواست دیگری مصرف شد", ip, userAgent });
+          return NextResponse.json(
+            { ok: false, error: "این کد همین حالا استفاده شد — چند لحظه بعد کد تازه را وارد کنید." },
+            { status: 401 }
+          );
+        }
         await logAuthAttempt({
           event: "otp-verify",
           method: "totp",
@@ -156,7 +162,7 @@ export async function POST(req: NextRequest) {
         method: "otp",
         username: identifier,
         success: false,
-        reason: result.reason === "too_many_attempts" ? "تلاش‌های بیش از حد روی کد" : "کد اشتباه یا منقضی",
+        reason: result.reason === "too_many_attempts" ? "تلاش‌های بیش از حد روی کد" : result.reason === "reused" ? "کد هم‌زمان توسط درخواست دیگری مصرف شد" : "کد اشتباه یا منقضی",
         ip,
         userAgent,
       });
@@ -164,6 +170,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           { ok: false, error: "تعداد تلاش‌ها بیش از حد مجاز بود؛ کد جدید بگیرید." },
           { status: 429 }
+        );
+      }
+      if (result.reason === "reused") {
+        return NextResponse.json(
+          { ok: false, error: "این کد همین حالا استفاده شد — کد تازه بگیرید." },
+          { status: 401 }
         );
       }
       return NextResponse.json(

@@ -1,4 +1,10 @@
 :81 {
+        # بهینه‌ساز تصویر Next (/_next/image) در این سایت استفاده نمی‌شود
+        # (images.unoptimized: true — همهٔ تصاویر مستقیم سرو می‌شوند).
+        # بستن مسیر = حذف سطح حملهٔ پردازش تصویر از پروکسی (پچ ۲۰۲۶-۱۱-۰۸).
+        @next_image_optimizer path /_next/image*
+        respond @next_image_optimizer 404
+
         # فشرده‌سازی پاسخ‌های متنی (HTML/JS/CSS/SVG/JSON) — بدون این، خروجی
         # خام Node از پشت پراکسی سرو می‌شود و بارگذاری صفحه کند است.
         encode zstd gzip

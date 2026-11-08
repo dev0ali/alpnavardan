@@ -89,9 +89,17 @@ export async function issueOtp(identifier: string): Promise<{ code: string; expi
 
 export type OtpVerifyResult =
   | { ok: true }
-  | { ok: false; reason: "no_active" | "expired" | "too_many_attempts" | "invalid" };
+  | { ok: false; reason: "no_active" | "expired" | "too_many_attempts" | "invalid" | "reused" };
 
-/** تطبیق کد با آخرین چالش فعال شناسه — تک‌مصرف، سقف‌دار و مقاوم به موازی‌سازی. */
+/** تطبیق کد با آخرین چالش فعال شناسه — تک‌مصرف، سقف‌دار و مقاوم به موازی‌سازی.
+ *
+ * پچ ۲۰۲۶-۱۱-۰۸ (۲-۱ گزارش بررسی) — دو درخواست هم‌زمان دیگر نمی‌توانند
+ * هر دو از یک کد عبور کنند:
+ *  ۱) افزایش شمارندهٔ تلاش با updateMany مشروط (consumedAt IS NULL و
+ *     attempts < سقف) — فقط درخواستی که رکورد را واقعاً تغییر داد اجازهٔ
+ *     مقایسه دارد؛ سقف هم با موازی‌سازی قابل دور زدن نیست.
+ *  ۲) مصرف نهایی هم updateMany مشروط به consumedAt IS NULL است — فقط
+ *     یک درخواست موازی count=1 می‌گیرد و برنده می‌شود؛ بقیه «reused» می‌گیرند. */
 export async function verifyOtp(identifier: string, code: string): Promise<OtpVerifyResult> {
   const key = otpIdentifierKey(identifier);
   const now = new Date();
@@ -103,16 +111,17 @@ export async function verifyOtp(identifier: string, code: string): Promise<OtpVe
   if (!challenge) return { ok: false, reason: "no_active" };
 
   if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
-    await db.otpChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+    await db.otpChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now } });
     return { ok: false, reason: "too_many_attempts" };
   }
 
-  // شمارندهٔ تلاش «قبل از» مقایسه ثبت می‌شود تا درخواست‌های موازی نتوانند
-  // بیش از سقف، کد را امتحان کنند.
-  await db.otpChallenge.update({
-    where: { id: challenge.id },
+  // شمارندهٔ تلاش «قبل از» مقایسه و به‌صورت اتمیک ثبت می‌شود — درخواست‌های
+  // موازی نتوانند بیش از سقف، کد را امتحان کنند.
+  const claimed = await db.otpChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
     data: { attempts: { increment: 1 } },
   });
+  if (claimed.count !== 1) return { ok: false, reason: "too_many_attempts" };
 
   const a = Buffer.from(hashCode(code), "hex");
   const b = Buffer.from(challenge.codeHash, "hex");
@@ -120,12 +129,17 @@ export async function verifyOtp(identifier: string, code: string): Promise<OtpVe
   if (!match) {
     const attempts = challenge.attempts + 1;
     if (attempts >= OTP_MAX_ATTEMPTS) {
-      await db.otpChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+      await db.otpChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now } });
       return { ok: false, reason: "too_many_attempts" };
     }
     return { ok: false, reason: "invalid" };
   }
 
-  await db.otpChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+  // مصرف اتمیک — فقط نخستین درخواستِ موازی برنده است؛ بقیه کد را مصرف‌شده می‌بینند
+  const consumed = await db.otpChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null },
+    data: { consumedAt: now },
+  });
+  if (consumed.count !== 1) return { ok: false, reason: "reused" };
   return { ok: true };
 }

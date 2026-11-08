@@ -34,7 +34,7 @@ export function AchievementWatcher() {
 
   useEffect(() => {
     // read the persisted celebration record FIRST so reloads never re-toast
-    void useUnlocked.persist.rehydrate().then(() => {
+    void Promise.resolve(useUnlocked.persist.rehydrate()).then(() => {
       const celebrated = useUnlocked.getState().unlocked;
       const fresh = achievementProgress(
         {

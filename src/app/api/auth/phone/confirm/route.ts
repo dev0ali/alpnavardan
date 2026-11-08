@@ -30,6 +30,9 @@ export async function POST(req: NextRequest) {
     if (result.reason === "too_many_attempts") {
       return NextResponse.json({ ok: false, error: "تعداد تلاش‌ها بیش از حد بود؛ کد تازه بگیرید." }, { status: 429 });
     }
+    if (result.reason === "reused") {
+      return NextResponse.json({ ok: false, error: "این کد همین حالا استفاده شد — کد تازه بگیرید." }, { status: 401 });
+    }
     return NextResponse.json({ ok: false, error: "کد واردشده صحیح نیست یا منقضی شده است." }, { status: 401 });
   }
 

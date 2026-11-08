@@ -61,7 +61,7 @@ export async function issueResetCode(email: string): Promise<{ code: string; exp
 
 export type ResetVerifyResult =
   | { ok: true }
-  | { ok: false; reason: "no_active" | "too_many_attempts" | "invalid" };
+  | { ok: false; reason: "no_active" | "too_many_attempts" | "invalid" | "reused" };
 
 /** تطبیق کد با آخرین چالش فعال ایمیل — تک‌مصرف و سقف‌دار. */
 export async function verifyResetCode(email: string, code: string): Promise<ResetVerifyResult> {
@@ -76,14 +76,16 @@ export async function verifyResetCode(email: string, code: string): Promise<Rese
   if (!challenge) return { ok: false, reason: "no_active" };
 
   if (challenge.attempts >= RESET_MAX_ATTEMPTS) {
-    await db.passwordResetChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+    await db.passwordResetChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now } });
     return { ok: false, reason: "too_many_attempts" };
   }
 
-  await db.passwordResetChallenge.update({
-    where: { id: challenge.id },
+  // افزایش اتمیک شمارندهٔ تلاش — فقط درخواستی که رکورد را تغییر داد ادامه می‌دهد
+  const claimed = await db.passwordResetChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null, attempts: { lt: RESET_MAX_ATTEMPTS } },
     data: { attempts: { increment: 1 } },
   });
+  if (claimed.count !== 1) return { ok: false, reason: "too_many_attempts" };
 
   const a = Buffer.from(hashCode(code), "hex");
   const b = Buffer.from(challenge.codeHash, "hex");
@@ -91,12 +93,17 @@ export async function verifyResetCode(email: string, code: string): Promise<Rese
   if (!match) {
     const attempts = challenge.attempts + 1;
     if (attempts >= RESET_MAX_ATTEMPTS) {
-      await db.passwordResetChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+      await db.passwordResetChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: now } });
       return { ok: false, reason: "too_many_attempts" };
     }
     return { ok: false, reason: "invalid" };
   }
 
-  await db.passwordResetChallenge.update({ where: { id: challenge.id }, data: { consumedAt: now } });
+  // مصرف اتمیک — فقط نخستین درخواستِ موازی برنده است
+  const consumed = await db.passwordResetChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null },
+    data: { consumedAt: now },
+  });
+  if (consumed.count !== 1) return { ok: false, reason: "reused" };
   return { ok: true };
 }

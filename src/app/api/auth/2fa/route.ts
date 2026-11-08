@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
-import { isValidTotpSecret, verifyTotp } from "@/lib/totp";
+import { consumeTotpStep, isValidTotpSecret, verifyTotp } from "@/lib/totp";
 import { rateLimit } from "@/lib/rate-limit";
 import { logAuthAttempt } from "@/lib/auth-log";
 import { getClientIp } from "@/lib/client-ip";
@@ -77,9 +77,12 @@ export async function POST(req: NextRequest) {
       await logAuthAttempt({ event: "2fa-enable", method: "totp", username, success: false, reason: "کد تأیید فعال‌سازی اشتباه", ip, userAgent });
       return bad("کد واردشده صحیح نیست — کد تازهٔ اپلیکیشن را وارد کنید.", 401);
     }
+    if (!(await consumeTotpStep(member.id, v.step))) {
+      return bad("این کد همین حالا استفاده شد — کد تازهٔ اپلیکیشن را وارد کنید.", 401);
+    }
     await db.member.update({
       where: { id: member.id },
-      data: { twoFactorEnabled: true, twoFactorAt: new Date(), otpLastStep: v.step },
+      data: { twoFactorEnabled: true, twoFactorAt: new Date() },
     });
     await logAuthAttempt({ event: "2fa-enable", method: "totp", username, success: true, reason: "ورود دو مرحله‌ای فعال شد", ip, userAgent });
     return NextResponse.json({ ok: true, message: "ورود دو مرحله‌ای فعال شد — از این به بعد هر دو مسیر ورود، دو عامل می‌خواهند." });
@@ -93,9 +96,12 @@ export async function POST(req: NextRequest) {
       await logAuthAttempt({ event: "2fa-disable", method: "totp", username, success: false, reason: "کد غیرفعال‌سازی اشتباه", ip, userAgent });
       return bad("کد واردشده صحیح نیست.", 401);
     }
+    if (!(await consumeTotpStep(member.id, v.step))) {
+      return bad("این کد همین حالا استفاده شد — کد تازهٔ اپلیکیشن را وارد کنید.", 401);
+    }
     await db.member.update({
       where: { id: member.id },
-      data: { twoFactorEnabled: false, twoFactorAt: null, otpLastStep: v.step },
+      data: { twoFactorEnabled: false, twoFactorAt: null },
     });
     await logAuthAttempt({ event: "2fa-disable", method: "totp", username, success: true, reason: "ورود دو مرحله‌ای غیرفعال شد", ip, userAgent });
     return NextResponse.json({ ok: true, message: "ورود دو مرحله‌ای غیرفعال شد." });

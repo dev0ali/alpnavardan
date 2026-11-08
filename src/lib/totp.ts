@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { db } from "@/lib/db";
 
 /**
  * کد یکبارمصرف آفلاین (TOTP — RFC 6238) برای اپلیکیشن‌های احراز هویت
@@ -132,6 +133,21 @@ export function verifyTotp(
     }
   }
   return { ok: false };
+}
+
+/**
+ * مصرف اتمیک گام TOTP — پچ ۲۰۲۶-۱۱-۰۸ (۲-۱ گزارش بررسی):
+ * otpLastStep فقط وقتی به‌روز می‌شود که هنوز قدیمی‌تر از گام تازه باشد
+ * (updateMany مشروط). دو درخواست موازی که هر دو کدِ یک گام را تأیید کرده‌اند
+ * فقط یکی‌شان count=1 می‌گیرد و اجازهٔ ادامه (ساخت نشست/تغییر تنظیمات) دارد؛
+ * دیگری false می‌گیرد → «کد همین حالا استفاده شد».
+ */
+export async function consumeTotpStep(memberId: string, step: number): Promise<boolean> {
+  const r = await db.member.updateMany({
+    where: { id: memberId, otpLastStep: { lt: step } },
+    data: { otpLastStep: step },
+  });
+  return r.count === 1;
 }
 
 /** ثانیه باقی‌مانده تا تعویض کد بعدی — برای شمارندهٔ «کد تا … ثانیه دیگر عوض می‌شود». */

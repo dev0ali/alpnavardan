@@ -62,6 +62,12 @@ export async function auditActor(req: NextRequest): Promise<string> {
   return user?.fullName ?? "مدیر";
 }
 
+/** نقش کاربر نشست جاری (بعد از گارد معتبر) — سبک‌تر از getSessionUser. */
+export async function getSessionRole(req: NextRequest): Promise<string | null> {
+  const user: SessionUser | null = await getSessionUser(req);
+  return user?.role ?? null;
+}
+
 export const apiErr = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
 
