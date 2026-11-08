@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { applyTrackAltitudes } from "@/lib/track-altitude";
+import { decodePathSegment, encodePathSegment, peakUrlName } from "@/lib/slug";
+import { findRedirect } from "@/lib/slug-redirect";
 
 export const dynamic = "force-dynamic";
 
@@ -21,22 +23,28 @@ const hydrateProgram = (r: Record<string, unknown>) => ({
  * Bundles the peak + related programs + related gallery photos.
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  let name = slug;
-  try {
-    name = decodeURIComponent(slug);
-  } catch {
-    /* keep raw */
-  }
+  const name = decodePathSegment(slug);
 
-  const peak = await db.peak.findFirst({ where: { name } });
+  /* تطبیق تحمل‌پذیر: نام دقیق (آدرس‌های قدیمی با فاصله/نیم‌فاصله هنوز کار می‌کنند)
+   * یا فرم استاندارد خط‌تیره‌ای («زردکوه بختیاری» → «زردکوه-بختیاری»). */
+  let peak = await db.peak.findFirst({ where: { name } });
+  if (!peak) {
+    const all = await db.peak.findMany({ select: { id: true, name: true } });
+    const hit = all.find((p) => peakUrlName(p.name) === name);
+    if (hit) peak = await db.peak.findUnique({ where: { id: hit.id } });
+  }
   if (!peak || peak.status === "پیش‌نویس") {
+    // نام قدیمی (تغییرکرده) → ریدایرکت دائمی به نام جدید — نه ۴۰۴
+    const to = await findRedirect("peak", name);
+    if (to) return NextResponse.redirect(new URL(`/api/peaks/${encodePathSegment(to)}`, req.url), 301);
     // Draft peaks (admin «پیش‌نویس») are not public.
     return NextResponse.json({ error: "پیدا نشد" }, { status: 404 });
   }
+  // جست‌وجوی برنامه‌ها/گالری با نام واقعی ذخیره‌شده — نه فرم URL
 
   // NOTE: the long-running dev server may hold a Prisma client generated
   // before the «route» column existed — fall back to raw SQL so the field
@@ -58,12 +66,12 @@ export async function GET(
 
   const [programs, photos] = await Promise.all([
     db.program.findMany({
-      where: { peakName: name },
+      where: { peakName: peak.name },
       orderBy: { startISO: "asc" },
     }),
     // 6-b: علاوه بر تگ قله، پوشهٔ اختصاصی «قله‌ها/<نام قله» کتابخانهٔ رسانه هم می‌آید
     db.galleryImage.findMany({
-      where: { OR: [{ peak: name }, { folder: `قله‌ها/${name}` }] },
+      where: { OR: [{ peak: peak.name }, { folder: `قله‌ها/${peak.name}` }] },
       take: 12,
     }),
   ]);

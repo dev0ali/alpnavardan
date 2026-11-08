@@ -20,6 +20,7 @@ import {
   Search,
   SendHorizonal,
   ShieldCheck,
+  Star,
   Tag,
   Trash2,
   UserCog,
@@ -150,9 +151,10 @@ interface UserForm {
 }
 
 const ROLE_OPTIONS: { value: PanelRole; label: string; hint: string }[] = [
-  { value: "admin", label: "مدیر", hint: "دسترسی کامل پنل + کاربران و تنظیمات" },
-  { value: "editor", label: "ویرایشگر", hint: "محتوای پنل — بدون کاربران/تنظیمات" },
-  { value: "member", label: "عضو عادی", hint: "بدون دسترسی به پنل" },
+  { value: "admin", label: "مدیر", hint: "دسترسی کامل پنل + کاربران و تنظیمات (خودش هم عضو ویژه است)" },
+  { value: "editor", label: "ویرایشگر", hint: "محتوای پنل — بدون کاربران/تنظیمات (خودش هم عضو ویژه است)" },
+  { value: "special", label: "عضو ویژه", hint: "عضویت ویژهٔ سایت — بدون دسترسی به پنل" },
+  { value: "member", label: "کاربر", hint: "کاربر عادی سایت — بدون دسترسی به پنل" },
 ];
 
 const LABEL_PRESETS: { name: string; color: string }[] = [
@@ -164,14 +166,15 @@ const LABEL_PRESETS: { name: string; color: string }[] = [
   { name: "مربی کوهنوردی", color: "#009688" },
 ];
 
-const roleFa = (r: string) => ROLE_FA[r as PanelRole] ?? "عضو عادی";
+const roleFa = (r: string) => ROLE_FA[r as PanelRole] ?? "کاربر";
 
 const roleChip = (r: string) =>
   cn(
     "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
     r === "admin" && "bg-forest-tint text-forest-ink",
     r === "editor" && "bg-lake-tint text-lake",
-    r !== "admin" && r !== "editor" && "bg-sand text-smoke"
+    r === "special" && "bg-sun-tint text-sun-deep",
+    r !== "admin" && r !== "editor" && r !== "special" && "bg-sand text-smoke"
   );
 
 /** چیپ لیبل کاربر — رنگ سفارشی مدیر یا رنگ پیش‌فرض. */
@@ -996,8 +999,8 @@ export function UsersSection() {
     () => (needle ? users.filter((u) => displayNameOf(u).includes(needle) || u.email.includes(needle) || u.phone.includes(needle)) : users),
     [users, needle]
   );
-  // مدیران همیشه بالا، بعد ویرایشگران، بعد اعضا — ترتیب درون هر گروه مثل قبل (تازه‌ترین اول)
-  const ROLE_ORDER: Record<string, number> = { admin: 0, editor: 1, member: 2 };
+  // مدیران همیشه بالا، بعد ویرایشگرها، بعد اعضای ویژه، بعد کاربران — ترتیب درون هر گروه مثل قبل (تازه‌ترین اول)
+  const ROLE_ORDER: Record<string, number> = { admin: 0, editor: 1, special: 2, member: 3 };
   const sorted = useMemo(
     () => [...filtered].sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9)),
     [filtered]
@@ -1070,6 +1073,7 @@ export function UsersSection() {
                     ) : null}
                     <span className={roleChip(u.role)}>
                       {u.role === "admin" ? <ShieldCheck className="size-3" /> : null}
+                      {u.role === "special" ? <Star className="size-3" /> : null}
                       {roleFa(u.role)}
                     </span>
                     <span className="text-[10px] font-medium text-smoke">

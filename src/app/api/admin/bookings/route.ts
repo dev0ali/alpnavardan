@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { apiErr, apiOk, dbError, guard } from "@/lib/admin-helpers";
+import { apiErr, apiOk, dbError, guard, auditActor } from "@/lib/admin-helpers";
 import { isValidEmail, isValidPhone } from "@/lib/fa";
+import { logger } from "@/lib/logger";
+import { bump } from "@/lib/metrics";
+import { dispatchNotify } from "@/lib/notify-dispatch";
+import { resolveBookingMemberId } from "@/lib/program-notify";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
+
+const log = logger("admin-bookings");
 
 const CANCELLED = "لغوشده";
 const CONFIRMED = "تاییدشده";
@@ -32,10 +39,13 @@ export async function GET(req: NextRequest) {
 /**
  * PUT /api/admin/bookings — {id, status?} و/یا جزئیات قابل ویرایش
  * {firstName, lastName, phone, email, companions, hasVehicle, note}.
- * - لغو (از هر وضعیت غیرلغوشده): آزادسازی ظرفیتِ رزروشده.
+ * - لغو (از هر وضعیت غیرلغوشده): آزادسازی ظرفیتِ رزروشده + پاک‌کردن activeKey
+ *   (ثبت‌نام مجدد کاربر باز می‌شود) + بازگشایی خودکار «تکمیل ظرفیت».
  * - تغییر تعداد نفرات در رزروِ فعال: اختلاف ظرفیت اعمال می‌شود
  *   (افزایش تا سقف ظرفیت باقی‌مانده، کاهش تا کف صفر)؛ در رزروِ لغوشده
- *   ظرفیت دست نمی‌خورد. تاییدِ مجدد رزروِ لغوشده ظرفیت رزرو نمی‌کند.
+ *   ظرفیت دست نمی‌خورد. تاییدِ مجدد رزروِ لغوشده ظرفیت رزرو نمی‌کند اما
+ *   activeKey دوباره ست می‌شود — اگر ثبت‌نام فعال دیگری برای همان کاربر/برنامه
+ *   وجود داشته باشد خطای ۴۰۹ می‌گیرد (سد دیتابیسی یکتایی).
  */
 export async function PUT(req: NextRequest) {
   const denied = await guard(req);
@@ -107,6 +117,10 @@ export async function PUT(req: NextRequest) {
     if (!isValidEmail(email)) return apiErr("ایمیل معتبر الزامی است.");
   }
 
+  // وضعیت قبلی — بیرون از تراکنش برای اطلاع‌رسانی تغییر وضعیت به کاربر
+  const before = await db.booking.findUnique({ where: { id }, select: { status: true } });
+  const prevStatus = before?.status ?? "";
+
   try {
     const booking = await db.$transaction(async (tx) => {
       const b = await tx.booking.findUnique({ where: { id } });
@@ -127,10 +141,15 @@ export async function PUT(req: NextRequest) {
         companionsJson?: string;
         hasVehicle?: boolean;
         note?: string;
+        activeKey?: string | null;
       } = {};
       if (hasStatus) {
         data.status = newStatus;
         data.cancelledAt = newStatus === CANCELLED ? b.cancelledAt ?? new Date() : null;
+        // سد یکتایی ثبت‌نام فعال: لغو → کلید پاک؛ فعال‌سازی مجدد → کلید برمی‌گردد
+        if (b.memberId) {
+          data.activeKey = newStatus === CANCELLED ? null : `${b.memberId}:${b.programSlug}`;
+        }
       }
       if (firstName !== null && lastName !== null) data.fullName = `${firstName} ${lastName}`.trim();
       if (phone !== null) data.phone = phone;
@@ -146,7 +165,7 @@ export async function PUT(req: NextRequest) {
       if (prevStatus !== CANCELLED && newStatus === CANCELLED) {
         const program = await tx.program.findUnique({
           where: { slug: b.programSlug },
-          select: { booked: true },
+          select: { booked: true, capacity: true },
         });
         const freed = Math.max(0, Math.min(prevGuests, program?.booked ?? 0));
         if (freed > 0) {
@@ -155,6 +174,16 @@ export async function PUT(req: NextRequest) {
             data: { booked: { decrement: freed } },
           });
         }
+        // بازگشایی خودکار ثبت‌نام اگر جا آزاد شده باشد (قرینهٔ بسته‌شدن خودکار)
+        if (program && freed > 0) {
+          await tx.program
+            .updateMany({
+              where: { slug: b.programSlug, status: "تکمیل ظرفیت", booked: { lt: program.capacity } },
+              data: { status: "در حال ثبت‌نام" },
+            })
+            .catch(() => undefined);
+        }
+        bump("cancelSuccess");
         return tx.booking.update({ where: { id }, data });
       }
 
@@ -181,10 +210,52 @@ export async function PUT(req: NextRequest) {
     });
 
     if (!booking) return apiErr("رکورد مورد نظر یافت نشد.", 404);
+
+    // تغییر وضعیت رزرو (تایید/رد/لغو/بررسی) ← اعلان به کاربر ثبت‌نام‌کننده —
+    // کانال‌ها و قالب متن از باکس «نوع ارسال پیام‌ها» (پنل اعلان‌ها) خوانده
+    // می‌شود؛ best-effort و هرگز پاسخ ذخیره را خراب نمی‌کند (خواستهٔ کاربر).
+    if (hasStatus && booking.status !== prevStatus) {
+      try {
+        const actor = await auditActor(req).catch(() => "مدیر");
+        const program = await db.program.findUnique({
+          where: { slug: booking.programSlug },
+          select: { title: true, startDateLabel: true },
+        });
+        const memberId = booking.memberId?.trim() || (await resolveBookingMemberId(booking));
+        await dispatchNotify({
+          typeKey: "booking-status",
+          target: { memberId: memberId || undefined, phone: booking.phone, email: booking.email },
+          vars: {
+            "نام_کوچک": booking.fullName.trim().split(/\s+/)[0] || "",
+            "نام_برنامه": program?.title ?? booking.programSlug,
+            "وضعیت_رزرو_کاربر": booking.status,
+            "کدپیگیری_رزرو_کاربر": booking.trackingCode,
+            "تاریخ_رفت_برنامه": program?.startDateLabel ?? "",
+            "لینک_برنامه": `/programs/${booking.programSlug}`,
+          },
+          link: `/programs/${booking.programSlug}`,
+          icon: booking.status === "تاییدشده" ? "badge-check" : booking.status === "لغوشده" ? "circle-x" : "clock-3",
+          level: booking.status === "لغوشده" ? "warning" : "info",
+          dedupeKey: `booking-status:${booking.id}:${booking.status}`,
+          actor,
+        });
+      } catch {
+        /* ignore — اطلاع‌رسانی نباید ذخیره را خراب کند */
+      }
+    }
+
     return NextResponse.json({ ok: true, item: booking });
   } catch (e) {
     if (e instanceof Error && e.message === "CAPACITY") {
       return apiErr("ظرفیت باقی‌مانده برای این تعداد کافی نیست.", 409);
+    }
+    // سد دیتابیسی یکتایی activeKey — فعال‌سازی مجدد ثبت‌نامی که کاربر ثبت‌نام
+    // فعال دیگری در همان برنامه دارد
+    if ((e as { code?: string }).code === "P2002") {
+      return apiErr(
+        "این کاربر ثبت‌نام فعال دیگری در همین برنامه دارد؛ ابتدا آن را لغو کنید.",
+        409
+      );
     }
     return dbError(e);
   }
@@ -205,12 +276,43 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** DELETE /api/admin/bookings?id= — remove the row (seats are NOT re-freed; keep simple). */export async function DELETE(req: NextRequest) {
+/**
+ * DELETE /api/admin/bookings?id= — remove the row.
+ * اگر ثبت‌نام «فعال» بود ظرفیتش آزاد می‌شود (مثل لغو) تا شمارندهٔ booked با
+ * واقعیت ناهماهنگ نماند؛ در رزرو لغوشده ظرفیت از قبل آزاد شده است.
+ */
+export async function DELETE(req: NextRequest) {
   const denied = await guard(req);
   if (denied) return denied;
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return apiErr("شناسه رزرو الزامی است.");
   try {
+    const b = await db.booking.findUnique({ where: { id } });
+    if (!b) return apiErr("رکورد مورد نظر یافت نشد.", 404);
+
+    if (b.status !== "لغوشده" && b.guests > 0) {
+      const program = await db.program.findUnique({
+        where: { slug: b.programSlug },
+        select: { booked: true, capacity: true },
+      });
+      const freed = Math.max(0, Math.min(b.guests, program?.booked ?? 0));
+      if (freed > 0) {
+        await db.program.update({
+          where: { slug: b.programSlug },
+          data: { booked: { decrement: freed } },
+        });
+        if (program) {
+          await db.program
+            .updateMany({
+              where: { slug: b.programSlug, status: "تکمیل ظرفیت", booked: { lt: program.capacity } },
+              data: { status: "در حال ثبت‌نام" },
+            })
+            .catch(() => undefined);
+        }
+      }
+      log.info("admin-delete-freed-seats", { bookingId: id, programSlug: b.programSlug, freed });
+    }
+
     await db.booking.delete({ where: { id } });
     return apiOk();
   } catch (e) {

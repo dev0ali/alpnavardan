@@ -273,7 +273,7 @@ describe("bookings authorization (integration)", () => {
   });
 });
 
-/* ── E. Integration: tracking codes + cancel ── */
+/* ── E. Integration: tracking codes + cancel (session-based, فاز ۱/۲) ── */
 
 describe("booking tracking code + cancel (integration)", () => {
   test("new bookings get strong codes; cancel + idempotent re-cancel work", async () => {
@@ -283,20 +283,27 @@ describe("booking tracking code + cancel (integration)", () => {
       orderBy: { createdAt: "desc" },
       take: 20,
     });
-    const program = candidates.find((p) => p.capacity - p.booked >= 1);
+    // فقط برنامهٔ «در حال ثبت‌نام» — جدیدترین برنامهٔ آینده ممکن است «به‌زودی»
+    // باشد که ثبت‌نامش باز نیست و API با 409 رد می‌کند (خطای داده‌ای، نه کد).
+    const program = candidates.find((p) => p.status === "در حال ثبت‌نام" && p.capacity - p.booked >= 1);
     if (!program) {
       console.log("[sec-test] no open future program — skipping");
       return;
     }
     const phone = uniquePhone();
+    const m = await makeMember(phone);
+    const token = signSession({ uid: m.id, role: "member", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
+    const auth = { ...jsonHeaders, cookie: `${SESSION_COOKIE}=${token}` };
     const res = await api("/api/booking", {
       method: "POST",
-      headers: jsonHeaders,
+      headers: auth,
       body: JSON.stringify({
         programSlug: program.slug,
-        fullName: "SEC TEST",
+        firstName: "SEC",
+        lastName: "TEST",
         phone,
-        guests: 1,
+        email: "sec-test@invalid.local",
+        note: "sec-test",
       }),
     });
     expect(res.status).toBe(200);
@@ -309,27 +316,29 @@ describe("booking tracking code + cancel (integration)", () => {
 
     const cancel = await api("/api/booking/cancel", {
       method: "POST",
-      headers: jsonHeaders,
-      body: JSON.stringify({ trackingCode: code, phone }),
+      headers: auth,
+      body: JSON.stringify({ trackingCode: code }),
     });
     expect(cancel.status).toBe(200);
     const again = await api("/api/booking/cancel", {
       method: "POST",
-      headers: jsonHeaders,
-      body: JSON.stringify({ trackingCode: code, phone }),
+      headers: auth,
+      body: JSON.stringify({ trackingCode: code }),
     });
     expect(again.status).toBe(200);
     expect(((await again.json()) as { alreadyCancelled?: boolean }).alreadyCancelled).toBe(true);
   });
 
-  test("cancel brute force is rate-limited per phone (429)", async () => {
+  test("cancel brute force is rate-limited per session user (429)", async () => {
     const phone = uniquePhone();
+    const m = await makeMember(phone);
+    const token = signSession({ uid: m.id, role: "member", exp: Date.now() + 60_000, pv: passwordFingerprint("") });
     let saw429 = false;
     for (let i = 0; i < 10; i++) {
       const r = await api("/api/booking/cancel", {
         method: "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({ trackingCode: "WRONGCODE99", phone }),
+        headers: { ...jsonHeaders, cookie: `${SESSION_COOKIE}=${token}` },
+        body: JSON.stringify({ trackingCode: "WRONGCODE99" }),
       });
       if (r.status === 429) {
         saw429 = true;

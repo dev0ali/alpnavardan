@@ -55,6 +55,8 @@
   --color-ink-on-sun: var(--ink-on-sun);
   --color-lake: var(--lake);
   --color-lake-tint: var(--lake-tint);
+  --color-sky-brand: var(--sky-brand);
+  --color-sky-brand-soft: var(--sky-brand-soft);
   --color-cream: var(--cream);
   --color-sand: var(--sand);
   --color-ink: var(--ink);
@@ -119,6 +121,9 @@
   --ink-on-sun: #1a1a1a;
   --lake: #0ea5e9;
   --lake-tint: #f0f9ff;
+  /* آبی برند آب و هوا (انتخاب کاربر 0A86C4) — ثابت در هر دو حالت روشن/تاریک */
+  --sky-brand: #0a86c4;
+  --sky-brand-soft: #2f9ad0;
   --cream: #f8fafc;
   --sand: #f1f5f9;
   --ink: #0f172a;
@@ -995,4 +1000,16 @@ body:has(.cg-admin) [data-slot="command"] {
 /* گرادیان بنر خوش‌آمد داشبورد — عین رفرنس */
 .admin-hero-grad {
   background: linear-gradient(135deg, var(--ap-hero-a), var(--ap-hero-b) 60%, var(--ap-hero-c));
+}
+
+/* ── فیلدهای تایپی پنل ادمین: پس‌زمینهٔ سفید (کارت) ──
+   Input/Textarea/Select شادکان bg-transparent هستند و رنگ باکس والد
+   (مثل SectionCard با bg-sand یا بدنهٔ دیالوگ با bg-cream) را نشان می‌دادند.
+   body:has(...) هم فرم‌های داخل .cg-admin و هم دیالوگ‌های پورتال‌شدهٔ Radix
+   (بیرونِ .cg-admin) را پوشش می‌دهد. فقط وقتی پنل باز است — سایت عمومی دست‌نخورده می‌ماند. */
+body:has(.cg-admin) [data-slot="input"]:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+body:has(.cg-admin) [data-slot="textarea"],
+body:has(.cg-admin) [data-slot="select-trigger"],
+body:has(.cg-admin) select:not([data-slot="select-trigger"]):not([data-slot="select-value"]) {
+  background-color: var(--card);
 }

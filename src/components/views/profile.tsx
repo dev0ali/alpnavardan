@@ -13,6 +13,9 @@ import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { programFallbackImage } from "@/components/site/cards";
 import { AccountSettings } from "@/components/site/account-settings";
+import { AccountSecurity } from "@/components/site/security-settings";
+import { NotificationInbox } from "@/components/site/notification-inbox";
+import { MemberBotsAccess } from "@/components/site/member-bots";
 import { MemberDocs } from "@/components/site/member-docs";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
@@ -235,6 +238,8 @@ export function ProfileView() {
   const [notif, setNotif] = useState(session?.notifyNewProgram ?? false);
   const [notifSms, setNotifSms] = useState(session?.notifyNewProgramSms ?? true);
   const [sms, setSms] = useState(session?.notifyReminder ?? true);
+  const [botTelegram, setBotTelegram] = useState(session?.notifyChannelTelegram ?? true);
+  const [botBale, setBotBale] = useState(session?.notifyChannelBale ?? true);
   const [savingPref, setSavingPref] = useState(false);
   const [openDetails, setOpenDetails] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -244,17 +249,19 @@ export function ProfileView() {
   // تنظیم state حین رندر (الگوی رسمی React) به‌جای setState داخل افکت
   const [lastFlagsKey, setLastFlagsKey] = useState<string | null>(null);
   const flagsKey = session
-    ? [session.id, session.notifyNewProgram, session.notifyNewProgramSms, session.notifyReminder].join("|")
+    ? [session.id, session.notifyNewProgram, session.notifyNewProgramSms, session.notifyReminder, session.notifyChannelTelegram, session.notifyChannelBale].join("|")
     : null;
   if (session && flagsKey !== lastFlagsKey) {
     setLastFlagsKey(flagsKey);
     setNotif(session.notifyNewProgram ?? false);
     setNotifSms(session.notifyNewProgramSms ?? true);
     setSms(session.notifyReminder ?? true);
+    setBotTelegram(session.notifyChannelTelegram ?? true);
+    setBotBale(session.notifyChannelBale ?? true);
   }
 
   /** ذخیرهٔ ترجیح اطلاع‌رسانی با بازگشت خوش‌بینانه */
-  const savePref = async (patch: { notifyNewProgram?: boolean; notifyNewProgramSms?: boolean; notifyReminder?: boolean }, rollback: () => void) => {
+  const savePref = async (patch: { notifyNewProgram?: boolean; notifyNewProgramSms?: boolean; notifyReminder?: boolean; notifyChannelTelegram?: boolean; notifyChannelBale?: boolean }, rollback: () => void) => {
     setSavingPref(true);
     try {
       const res = await fetch("/api/auth/profile", {
@@ -436,8 +443,10 @@ export function ProfileView() {
           {[
             ["programs", "ثبت‌نام‌ها"],
             ["docs", "مدارک"],
+            ["inbox", "صندوق اعلانات"],
             ["notifs", "اعلانات"],
             ["settings", "تنظیمات"],
+            ["security", "امنیت"],
           ].map(([v, label]) => (
             <TabsTrigger
               key={v}
@@ -672,6 +681,12 @@ export function ProfileView() {
           <MemberDocs />
         </TabsContent>
 
+        <TabsContent value="inbox" className="mt-6">
+          <h2 className="text-lg font-bold text-forest-ink mb-1">صندوق اعلانات من</h2>
+          <p className="text-xs text-smoke mb-4">هشدارهای هواشناسی، اطلاع‌رسانی برنامه‌ها و پیام‌های مدیران — دیدن در این صفحه یعنی خواندن و پاک‌شدن نشان قرمز زنگوله.</p>
+          <NotificationInbox compact />
+        </TabsContent>
+
         <TabsContent value="notifs" className="mt-6">
           <h2 className="text-lg font-bold text-forest-ink mb-3">اعلانات</h2>
           <div className="bg-card rounded-xl border border-line divide-y divide-line">
@@ -720,12 +735,48 @@ export function ProfileView() {
                 }}
               />
             </div>
+            <div className="p-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-[15px]">ارسال اعلانات به ربات تلگرام</h3>
+                <p className="text-xs text-smoke mt-0.5">دریافت اعلان‌ها در تلگرام پس از اتصال ربات (پیش‌فرض: فعال) — اتصال از تب «تنظیمات»</p>
+              </div>
+              <Switch
+                checked={botTelegram}
+                disabled={savingPref}
+                onCheckedChange={(v) => {
+                  const prev = botTelegram;
+                  setBotTelegram(v);
+                  void savePref({ notifyChannelTelegram: v }, () => setBotTelegram(prev));
+                }}
+              />
+            </div>
+            <div className="p-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-[15px]">ارسال اعلانات به ربات بله</h3>
+                <p className="text-xs text-smoke mt-0.5">دریافت اعلان‌ها در بله پس از اتصال ربات (پیش‌فرض: فعال) — اتصال از تب «تنظیمات»</p>
+              </div>
+              <Switch
+                checked={botBale}
+                disabled={savingPref}
+                onCheckedChange={(v) => {
+                  const prev = botBale;
+                  setBotBale(v);
+                  void savePref({ notifyChannelBale: v }, () => setBotBale(prev));
+                }}
+              />
+            </div>
           </div>
         </TabsContent>
 
         <TabsContent value="settings" className="mt-6">
           <h2 className="text-lg font-bold text-forest-ink mb-3">تنظیمات حساب</h2>
           <AccountSettings />
+          <MemberBotsAccess />
+        </TabsContent>
+
+        <TabsContent value="security" className="mt-6">
+          <h2 className="text-lg font-bold text-forest-ink mb-3">امنیت</h2>
+          <AccountSecurity />
         </TabsContent>
       </Tabs>
 

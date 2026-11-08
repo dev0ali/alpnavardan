@@ -144,8 +144,16 @@ export interface CrudConfig {
   /** Extra validation / mutation before write; return a Persian error string to reject. */
   validate?: (data: Row, body: Row) => string | null;
   duplicateMsg?: string;
+  /** پس از ساخت موفق — هم‌گام‌سازی جداول وابسته (مانند تصاحب نشانی در جدول ریدایرکت). */
+  afterCreate?: (item: Row) => Promise<void>;
+  /** پس از به‌روزرسانی موفق — هم‌گام‌سازی جداول وابسته (مانند جابه‌جایی رکورد سئو با تغییر نشانه). */
+  afterUpdate?: (id: string, item: Row, prev: Row) => Promise<void>;
+  /** اعتبارسنجی async (نیازمند دیتابیس، مثل یکتایی نام قله) — خطای فارسی = رد درخواست. */
+  validateAsync?: (data: Row, body: Row) => Promise<string | null>;
   /** Persian resource name — enables automatic audit logging when set. */
   auditLabel?: string;
+  /** پس از حذف موفق — پاک‌سازی جداول وابسته (مانند رکورد سئو). خطای پاک‌سازی، حذف اصلی را باطل نمی‌کند. */
+  afterDelete?: (id: string, gone: Row) => Promise<void>;
 }
 
 export function crudHandlers(cfg: CrudConfig) {
@@ -166,9 +174,12 @@ export function crudHandlers(cfg: CrudConfig) {
     const data = { ...(cfg.createDefaults ?? {}), ...pickData(body, cfg.spec) };
     const invalid = cfg.validate?.(data, body);
     if (invalid) return apiErr(invalid);
+    const invalidAsync = cfg.validateAsync ? await cfg.validateAsync(data, body) : null;
+    if (invalidAsync) return apiErr(invalidAsync);
     try {
       const item = await table.create({ data });
       if (cfg.auditLabel) await logAudit("مدیر", "create", cfg.auditLabel, String(item.id ?? ""), auditDetail(item));
+      if (cfg.afterCreate) await cfg.afterCreate(item).catch(() => undefined);
       return apiItem(cfg.transformOut ? cfg.transformOut(item) : item);
     } catch (e) {
       return dbError(e, cfg.duplicateMsg);
@@ -198,8 +209,11 @@ export function crudHandlers(cfg: CrudConfig) {
       const data = pickData(merged, cfg.spec);
       const invalid = cfg.validate?.(data, body);
       if (invalid) return apiErr(invalid);
+      const invalidAsync = cfg.validateAsync ? await cfg.validateAsync(data, body) : null;
+      if (invalidAsync) return apiErr(invalidAsync);
       const item = await table.update({ where: whereOf(id), data });
       if (cfg.auditLabel) await logAudit("مدیر", "update", cfg.auditLabel, id, auditDetail(item));
+      if (cfg.afterUpdate) await cfg.afterUpdate(id, item, current).catch(() => undefined);
       return apiItem(cfg.transformOut ? cfg.transformOut(item) : item);
     } catch (e) {
       return dbError(e, cfg.duplicateMsg);
@@ -212,6 +226,7 @@ export function crudHandlers(cfg: CrudConfig) {
     try {
       const gone = await table.delete({ where: whereOf(id) });
       if (cfg.auditLabel) await logAudit("مدیر", "delete", cfg.auditLabel, id, auditDetail(gone));
+      if (cfg.afterDelete) await cfg.afterDelete(id, gone).catch(() => undefined);
       return apiOk();
     } catch (e) {
       return dbError(e);

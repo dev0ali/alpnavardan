@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 /**
  * Login / Register modal (B5 + D8) — مسیرهای واقعی با حساب سمت سرور:
  * - ورود با رمز عبور (ایمیل/موبایل + رمز) — مسیر اصلی، از جمله حساب مدیر
- * - ورود واقعی با کد یک‌بارمصرف (دو مرحله‌ای سمت سرور — برای حساب‌های بدون رمز؛
- *   تحویل کد فقط پیامک یا در حالت توسعه لاگ سرور)
+ * - ورود واقعی با کد یک‌بارمصرف (دو مرحله‌ای سمت سرور — برای همهٔ حساب‌ها،
+ *   رمزدار یا بدون رمز؛ تحویل کد فقط پیامک یا در حالت توسعه لاگ سرور)
  * - ثبت‌نام واقعی (نام + شناسه + رمز) — مرحلهٔ کد نمایشی فقط UX است
  * پس از موفقیت، کوکی نشست httpOnly «cg_session» ست می‌شود.
  */
@@ -51,14 +51,16 @@ export function LoginModal() {
   const { loginOpen, loginMode, closeLogin, setLoginMode } = useUi();
   const settings = useSettings();
   const [way, setWay] = useState<LoginWay>("password");
-  const [step, setStep] = useState<"entry" | "otp" | "forgot" | "forgot-code">("entry");
+  const [step, setStep] = useState<"entry" | "otp" | "2fa" | "forgot" | "forgot-code">("entry");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [otpInfo, setOtpInfo] = useState<{ delivered?: string; expiresInSec?: number } | null>(null);
+  const [otpInfo, setOtpInfo] = useState<{ delivered?: string; expiresInSec?: number; totp?: boolean; smsFailed?: boolean } | null>(null);
+  // ورود دو مرحله‌ای — توکن نیمه‌وارد + اینکه کدام عامل دوم مانده
+  const [pending2fa, setPending2fa] = useState<{ token: string; needs: "totp" | "password" } | null>(null);
   // کپچا — وقتی سرور دروازه بگذارد (تلاش‌های مکرر) نمایش داده می‌شود
   const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
@@ -75,6 +77,7 @@ export function LoginModal() {
     setPassword("");
     setLoading(false);
     setOtpInfo(null);
+    setPending2fa(null);
     setCaptcha(null);
     setShowCaptcha(false);
     setForgotEmail("");
@@ -136,7 +139,7 @@ export function LoginModal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: id, password, ...(captcha?.answer ? { captcha } : {}) }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean; noPassword?: boolean } | null;
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean; noPassword?: boolean; requires2fa?: boolean; needs?: "totp" | "password"; token?: string } | null;
       if (!res.ok || !data?.ok) {
         if (!handleGate(data)) {
           if (data?.noPassword) {
@@ -152,6 +155,15 @@ export function LoginModal() {
         }
         return;
       }
+      // ورود دو مرحله‌ای — رمز درست بود؛ کد ۶ رقمی اپلیکیشن مانده (بدون پیامک)
+      if (data.requires2fa && data.token) {
+        setPassword("");
+        setCode("");
+        setPending2fa({ token: data.token, needs: data.needs === "password" ? "password" : "totp" });
+        setStep("2fa");
+        toast.info("رمز عبور درست بود — مرحلهٔ دوم: کد ۶ رقمی اپلیکیشن.");
+        return;
+      }
       applyAuth(data);
       handleOpenChange(false);
     } catch {
@@ -163,7 +175,10 @@ export function LoginModal() {
 
   /**
    * مرحلهٔ اول کد — برای ورود OTP: درخواست واقعی سمت سرور (کد هرگز در پاسخ
-   * نمی‌آید؛ تحویل فقط پیامک یا لاگ توسعه). برای ثبت‌نام: مرحلهٔ نمایشی فقط UX.
+   * نمی‌آید؛ تحویل فقط پیامک یا لاگ توسعه). برای ثبت‌نام:
+   *  - با شماره موبایل: کد تأیید پیامکی واقعی (نکتهٔ امنیتی: مالکیت شماره
+   *    باید پیش از ساخت حساب احراز شود — /api/auth/register/code)
+   *  - با ایمیل: مرحلهٔ نمایشی فقط UX (کد نمونهٔ ۱۲۳۴)
    */
   const sendOtp = async () => {
     const id = normalizeDigits(identifier).trim();
@@ -184,6 +199,35 @@ export function LoginModal() {
         toast.error("رمز عبور باید دست‌کم ۸ نویسه باشد.");
         return;
       }
+      // ثبت‌نام با موبایل — کد پیامکی واقعی برای احراز مالکیت شماره
+      if (kindOf(id) === "phone") {
+        setLoading(true);
+        try {
+          const res = await fetch("/api/auth/register/code", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: id, ...(captcha?.answer ? { captcha } : {}) }),
+          });
+          const data = (await res.json().catch(() => null)) as
+            | { ok?: boolean; error?: string; expiresInSec?: number; captchaRequired?: boolean; banned?: boolean }
+            | null;
+          if (!res.ok || !data?.ok) {
+            if (!handleGate(data)) toast.error(data?.error ?? "ارسال کد ناموفق بود.");
+            return;
+          }
+          setOtpInfo({ delivered: "sms", expiresInSec: data.expiresInSec });
+          setStep("otp");
+          toast.success("کد تأیید پیامک شد.", {
+            description: "کد ۶ رقمی به شماره موبایل شما ارسال شد (اعتبار ۱۰ دقیقه).",
+          });
+        } catch {
+          toast.error("ارتباط با سرور برقرار نشد.");
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
+      // ثبت‌نام با ایمیل — مرحلهٔ نمایشی
       setLoading(true);
       setTimeout(() => {
         setLoading(false);
@@ -202,20 +246,27 @@ export function LoginModal() {
         body: JSON.stringify({ identifier: id, ...(captcha?.answer ? { captcha } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; delivered?: string; expiresInSec?: number; captchaRequired?: boolean; banned?: boolean }
+        | { ok?: boolean; error?: string; delivered?: string; expiresInSec?: number; totp?: boolean; smsFailed?: boolean; captchaRequired?: boolean; banned?: boolean }
         | null;
       if (!res.ok || !data?.ok) {
         if (!handleGate(data)) toast.error(data?.error ?? "ارسال کد ناموفق بود.");
         return;
       }
-      setOtpInfo({ delivered: data.delivered, expiresInSec: data.expiresInSec });
+      setOtpInfo({ delivered: data.delivered, expiresInSec: data.expiresInSec, totp: data.totp, smsFailed: data.smsFailed });
       setStep("otp");
-      toast.success("کد تایید ساخته شد.", {
-        description:
-          data.delivered === "sms"
-            ? "کد ۶ رقمی برای شما ارسال شد."
-            : "حالت پیش‌نمایش: سرویس پیامک تنظیم نشده — کد در لاگ سرور نوشته شد.",
-      });
+      if (data.smsFailed) {
+        // پیامک نرفت ولی کاربر اپلیکیشن احراز هویت دارد — صفحهٔ کد باز است
+        toast.error("ارسال پیامک ناموفق بود.", {
+          description: "اگر اپلیکیشن احراز هویت دارید، همان کد ۶ رقمی را وارد کنید.",
+        });
+      } else {
+        toast.success("کد تایید ساخته شد.", {
+          description:
+            data.delivered === "sms"
+              ? "کد ۶ رقمی برای شما ارسال شد."
+              : "حالت پیش‌نمایش: سرویس پیامک تنظیم نشده — کد در لاگ سرور نوشته شد.",
+        });
+      }
     } catch {
       toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
@@ -229,23 +280,45 @@ export function LoginModal() {
     try {
       const id = normalizeDigits(identifier).trim();
       if (loginMode === "register") {
-        // مرحلهٔ نمایشی ثبت‌نام (بدون ادعای امنیتی — حساب با رمز ساخته می‌شود)
-        if (normalizeDigits(code) !== "1234") {
-          toast.error("کد واردشده صحیح نیست.", { description: "کد نمونه برای نمایش: ۱۲۳۴" });
-          return;
+        if (kindOf(id) === "phone") {
+          // ثبت‌نام با موبایل — کد پیامکی واقعی سمت سرور تأیید می‌شود
+          const res = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: name.trim(),
+              identifier: id,
+              email: email.trim(),
+              password,
+              code: normalizeDigits(code),
+            }),
+          });
+          const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
+          if (!res.ok || !data?.ok) {
+            toast.error(data?.error ?? "ثبت‌نام انجام نشد.");
+            return;
+          }
+          applyAuth(data);
+          handleOpenChange(false);
+        } else {
+          // مرحلهٔ نمایشی ثبت‌نام با ایمیل (بدون ادعای امنیتی — حساب با رمز ساخته می‌شود)
+          if (normalizeDigits(code) !== "1234") {
+            toast.error("کد واردشده صحیح نیست.", { description: "کد نمونه برای نمایش: ۱۲۳۴" });
+            return;
+          }
+          const res = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name.trim(), identifier: id, email: "", password }),
+          });
+          const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
+          if (!res.ok || !data?.ok) {
+            toast.error(data?.error ?? "ثبت‌نام انجام نشد.");
+            return;
+          }
+          applyAuth(data);
+          handleOpenChange(false);
         }
-        const res = await fetch("/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim(), identifier: id, email: kindOf(id) === "phone" ? email.trim() : "", password }),
-        });
-        const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
-        if (!res.ok || !data?.ok) {
-          toast.error(data?.error ?? "ثبت‌نام انجام نشد.");
-          return;
-        }
-        applyAuth(data);
-        handleOpenChange(false);
       } else {
         // ورود OTP — مرحلهٔ ۲: تأیید کد سمت سرور → نشست
         const res = await fetch("/api/auth/otp", {
@@ -253,14 +326,64 @@ export function LoginModal() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ identifier: id, code: normalizeDigits(code) }),
         });
-        const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean } | null;
+        const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; captchaRequired?: boolean; banned?: boolean; requires2fa?: boolean; needs?: "totp" | "password"; token?: string } | null;
         if (!res.ok || !data?.ok) {
           if (!handleGate(data)) toast.error(data?.error ?? "ورود ناموفق بود.");
+          return;
+        }
+        // ورود دو مرحله‌ای — کد درست بود؛ رمز عبور مانده
+        if (data.requires2fa && data.token) {
+          setCode("");
+          setPassword("");
+          setPending2fa({ token: data.token, needs: data.needs === "totp" ? "totp" : "password" });
+          setStep("2fa");
+          toast.info("کد یکبارمصرف درست بود — مرحلهٔ دوم: رمز عبور.");
           return;
         }
         applyAuth(data);
         handleOpenChange(false);
       }
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /** ورود دو مرحله‌ای — مرحلهٔ ۲: عامل دوم (کد اپلیکیشن یا رمز عبور) */
+  const verify2fa = async () => {
+    if (!pending2fa) return;
+    if (pending2fa.needs === "totp" && normalizeDigits(code).length !== 6) {
+      toast.error("کد ۶ رقمی را کامل وارد کنید.");
+      return;
+    }
+    if (pending2fa.needs === "password" && !password) {
+      toast.error("رمز عبور را وارد کنید.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/2fa/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          pending2fa.needs === "totp"
+            ? { token: pending2fa.token, code: normalizeDigits(code) }
+            : { token: pending2fa.token, password }
+        ),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; banned?: boolean } | null;
+      if (!res.ok || !data?.ok) {
+        if (!handleGate(data)) toast.error(data?.error ?? "تأیید ناموفق بود.");
+        // توکن منقضی/نامعتبر → برگشت به شروع
+        if (res.status === 400) {
+          setPending2fa(null);
+          setStep("entry");
+        }
+        return;
+      }
+      applyAuth(data);
+      handleOpenChange(false);
     } catch {
       toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
@@ -319,9 +442,20 @@ export function LoginModal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: mail, code: normalizeDigits(code), newPassword: newPass }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; banned?: boolean } | null;
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string; banned?: boolean; loggedIn?: boolean } | null;
       if (!res.ok || !data?.ok) {
         if (!handleGate(data)) toast.error(data?.error ?? "بازیابی رمز ناموفق بود.");
+        return;
+      }
+      // ورود دو مرحله‌ای فعال است — نشست صادر نشده؛ ورود از اول (رمز + کد اپلیکیشن)
+      if (data.loggedIn === false || !data.user) {
+        toast.success("رمز عبور شما تعیین شد.", {
+          description: "ورود دومرحله‌ای شما فعال است — حالا از صفحهٔ ورود با رمز جدید وارد شوید؛ کد اپلیکیشن هم پرسیده می‌شود.",
+        });
+        setStep("entry");
+        setWay("password");
+        setPassword("");
+        setCode("");
         return;
       }
       applyAuth(data);
@@ -342,7 +476,10 @@ export function LoginModal() {
       : `ثبت‌نام در ${settings.clubName}`;
   const idKind = kindOf(normalizeDigits(identifier).trim());
   const isRegister = loginMode === "register";
+  // ثبت‌نام با موبایل = کد پیامکی واقعی ۶ رقمی؛ ثبت‌نام با ایمیل = نمایشی ۴ رقمی
+  const otpLength = isRegister && idKind !== "phone" ? 4 : 6;
   const useOtpStep = step === "otp" && (isRegister || way === "otp");
+  const use2faStep = step === "2fa" && !!pending2fa;
 
   return (
     <Dialog open={loginOpen} onOpenChange={handleOpenChange}>
@@ -351,18 +488,26 @@ export function LoginModal() {
           <div className="flex items-center gap-2.5 mb-1">
             <LogoMark className="h-9 w-9" />
             <DialogTitle className="font-display text-2xl text-forest-ink pt-1">
-              {useOtpStep ? "کد تایید" : modeTitle}
+              {use2faStep ? "تأیید دومرحله‌ای" : useOtpStep ? "کد تایید" : modeTitle}
             </DialogTitle>
           </div>
           <DialogDescription className="text-sm leading-7 text-smoke">
-            {isForgot
+            {use2faStep
+              ? pending2fa?.needs === "totp"
+                ? "رمز عبور تأیید شد — مرحلهٔ دوم: کد ۶ رقمی اپلیکیشن احراز هویت (یا همان کد پیامکی) را وارد کنید."
+                : "کد یکبارمصرف تأیید شد — مرحلهٔ دوم: رمز عبور حساب خود را وارد کنید."
+              : isForgot
               ? step === "forgot"
                 ? "ایمیل حساب خود را وارد کنید تا کد ۸ رقمی بازیابی (اعتبار ۱۵ دقیقه) ارسال شود."
                 : `کد ۸ رقمی ارسال‌شده به ${toFa(normalizeDigits(forgotEmail).trim())} را وارد و رمز تازه تعیین کنید.`
               : useOtpStep
                 ? isRegister
-                  ? `کد نمایشی ۴ رقمی را وارد کنید تا ثبت‌نام ${toFa(normalizeDigits(identifier).trim())} تکمیل شود.`
-                  : `کد ۶ رقمی ساخته‌شده برای ${toFa(normalizeDigits(identifier).trim())} را وارد کنید.`
+                  ? idKind === "phone"
+                    ? `کد ۶ رقمی پیامک‌شده به ${toFa(normalizeDigits(identifier).trim())} را وارد کنید تا ثبت‌نام با تأیید مالکیت شماره کامل شود.`
+                    : `کد نمایشی ۴ رقمی را وارد کنید تا ثبت‌نام ${toFa(normalizeDigits(identifier).trim())} تکمیل شود.`
+                  : otpInfo?.smsFailed
+                    ? "پیامک ارسال نشد — کد ۶ رقمی اپلیکیشن احراز هویت خود را وارد کنید."
+                    : `کد ۶ رقمی پیامک‌شده به ${toFa(normalizeDigits(identifier).trim())} را وارد کنید.`
                 : isRegister
                   ? "اطلاعات خود را وارد کنید؛ حساب واقعی با رمز عبور برای شما ساخته می‌شود."
                   : way === "password"
@@ -371,31 +516,104 @@ export function LoginModal() {
           </DialogDescription>
         </DialogHeader>
 
-        {useOtpStep ? (
+        {use2faStep ? (
+          /* ── مرحلهٔ دوم ورود دو مرحله‌ای ── */
+          <div className="space-y-5">
+            {pending2fa?.needs === "totp" ? (
+              <div className="flex justify-center" dir="ltr">
+                <InputOTP maxLength={6} value={code} onChange={setCode} dir="ltr">
+                  <InputOTPGroup>
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <InputOTPSlot key={i} index={i} className="h-12 w-11 text-lg" />
+                    ))}
+                  </InputOTPGroup>
+                </InputOTP>
+              </div>
+            ) : (
+              <div className="relative">
+                <KeyRound className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-smoke" />
+                <Input
+                  type="password"
+                  dir="ltr"
+                  className="text-left h-12 pr-9"
+                  placeholder="رمز عبور حساب"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  onKeyDown={(e) => e.key === "Enter" && void verify2fa()}
+                />
+              </div>
+            )}
+            <div className="flex items-center justify-center gap-2 text-xs text-smoke text-center">
+              <ShieldCheck className="size-4 text-forest shrink-0" />
+              {pending2fa?.needs === "totp" ? (
+                <span>کد اپلیکیشن هر ۳۰ ثانیه تازه می‌شود — اعتبار این مرحله ۵ دقیقه است.</span>
+              ) : (
+                <span>اعتبار این مرحله ۵ دقیقه است.</span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1 h-12"
+                onClick={() => {
+                  setPending2fa(null);
+                  setCode("");
+                  setPassword("");
+                  setStep("entry");
+                }}
+              >
+                <ArrowRight className="size-4" />
+                شروع دوباره
+              </Button>
+              <Button
+                className="flex-1 h-12 bg-forest hover:bg-forest-deep"
+                onClick={() => void verify2fa()}
+                disabled={loading || (pending2fa?.needs === "totp" ? code.length < 6 : !password)}
+              >
+                {loading ? "در حال بررسی…" : "ورود"}
+              </Button>
+            </div>
+          </div>
+        ) : useOtpStep ? (
           <div className="space-y-5">
             <div className="flex justify-center" dir="ltr">
-              <InputOTP maxLength={isRegister ? 4 : 6} value={code} onChange={setCode} dir="ltr">
+              <InputOTP maxLength={otpLength} value={code} onChange={setCode} dir="ltr">
                 <InputOTPGroup>
-                  {Array.from({ length: isRegister ? 4 : 6 }, (_, i) => (
+                  {Array.from({ length: otpLength }, (_, i) => (
                     <InputOTPSlot key={i} index={i} className="h-12 w-11 text-lg" />
                   ))}
                 </InputOTPGroup>
               </InputOTP>
             </div>
             <div className="flex items-center justify-center gap-2 text-xs text-smoke text-center">
-              <ShieldCheck className="size-4 text-ok shrink-0" />
+              <ShieldCheck className={cn("size-4 shrink-0", otpInfo?.smsFailed && !isRegister ? "text-amber-500" : "text-ok")} />
               {isRegister ? (
-                <span>
-                  کد نمایشی برای پیش‌نمایش: <span className="font-bold text-forest-ink">{toFa("1234")}</span>
-                </span>
+                idKind === "phone" ? (
+                  <span>کد ۶ رقمی به شماره موبایل شما پیامک شد؛ اعتبار ۱۰ دقیقه.</span>
+                ) : (
+                  <span>
+                    کد نمایشی برای پیش‌نمایش: <span className="font-bold text-forest-ink">{toFa("1234")}</span>
+                  </span>
+                )
+              ) : otpInfo?.smsFailed ? (
+                <span>پیامک ارسال نشد — کد اپلیکیشن هر ۳۰ ثانیه تازه می‌شود؛ منتظر پیامک نمانید.</span>
+              ) : otpInfo?.delivered === "sms" ? (
+                otpInfo?.totp ? (
+                  <span>کد ارسال‌شده همان کد اپلیکیشن احراز هویت شماست — اعتبار حدود ۲ دقیقه.</span>
+                ) : (
+                  <span>کد ۶ رقمی برای شما ارسال شد؛ اعتبار ۵ دقیقه.</span>
+                )
               ) : (
-                <span>
-                  {otpInfo?.delivered === "sms"
-                    ? "کد ۶ رقمی برای شما ارسال شد؛ اعتبار ۵ دقیقه."
-                    : "حالت پیش‌نمایش — سرویس پیامک تنظیم نشده؛ کد در لاگ سرور ثبت شده است."}
-                </span>
+                <span>حالت پیش‌نمایش — سرویس پیامک تنظیم نشده؛ کد در لاگ سرور ثبت شده است.</span>
               )}
             </div>
+            {!isRegister ? (
+              <p className="text-center text-[11px] leading-5 text-smoke">
+                اپلیکیشن احراز هویت (کد آفلاین) دارید؟ همان کد ۶ رقمی را بدون درخواست پیامک وارد کنید —
+                فعال‌سازی از پروفایل، تب «امنیت».
+              </p>
+            ) : null}
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1 h-12" onClick={() => setStep("entry")}>
                 <ArrowRight className="size-4" />
@@ -404,11 +622,23 @@ export function LoginModal() {
               <Button
                 className="flex-1 h-12 bg-forest hover:bg-forest-deep"
                 onClick={() => void verify()}
-                disabled={loading || code.length < (isRegister ? 4 : 6)}
+                disabled={loading || code.length < otpLength}
               >
                 {loading ? "در حال بررسی…" : isRegister ? "تکمیل ثبت‌نام" : "ورود"}
               </Button>
             </div>
+            {!isRegister ? (
+              <button
+                type="button"
+                className="mx-auto block text-xs text-forest underline underline-offset-4 hover:text-forest-deep"
+                onClick={() => {
+                  setCode("");
+                  void sendOtp();
+                }}
+              >
+                ارسال مجدد کد پیامکی
+              </button>
+            ) : null}
           </div>
         ) : isForgot ? (
           /* ── بازیابی رمز عبور ── */

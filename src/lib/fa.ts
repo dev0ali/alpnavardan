@@ -32,6 +32,73 @@ export function faPlus(n: number): string {
   return `${toFa(n)}+`;
 }
 
+/* ── درصدهای سازگار (گزارش بازدید) ── */
+
+/**
+ * روش «بزرگ‌ترین باقی‌مانده» — درصدهای صحیح که جمعشان دقیقاً ۱۰۰ می‌ماند.
+ *
+ * چرا لازم است؟ گرد کردن سادهٔ n/مجموع ممکن است جمع را ۹۹ یا ۱۰۱ کند و
+ * در نمودارهای سهم (منابع ورود، دستگاه/مرورگر، عضو/مهمان) ناسازگاری چشمی
+ * بسازد. الگوریتم: سهم پایه = floor؛ سپس باقی‌ماندهٔ ۱۰۰ − جمع پایه‌ها
+ * به‌ترتیب بزرگ‌ترین باقی‌ماندهٔ اعشاری توزیع می‌شود (برابر‌ها به ترتیب ورودی).
+ *
+ * ورودی مقادیر خام است نه درصد — مثلاً largestRemainderPercents([962, 483, 55])
+ * خروجی [64, 32, 4] می‌دهد (جمع ۱۰۰).
+ */
+export function largestRemainderPercents(counts: number[]): number[] {
+  const total = counts.reduce((s, v) => s + Math.max(0, v), 0);
+  if (total <= 0) return counts.map(() => 0);
+  const exact = counts.map((v) => (Math.max(0, v) / total) * 100);
+  const floors = exact.map((v) => Math.floor(v));
+  let remainder = 100 - floors.reduce((s, v) => s + v, 0);
+  if (remainder <= 0) return floors;
+  // ترتیب توزیع: بزرگ‌ترین باقی‌ماندهٔ اعشاری؛ برابر‌ها به ترتیب ورودی
+  const order = exact
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  const out = [...floors];
+  // توزیع تک‌تک باقی‌مانده به بزرگ‌ترین کسرها — چرخه‌ای اگر لازم شد
+  let idx = 0;
+  while (remainder > 0 && order.length > 0) {
+    out[order[idx % order.length].i] += 1;
+    remainder -= 1;
+    idx += 1;
+  }
+  return out;
+}
+
+/** «۳٫۸٪» از عدد اعشاری — درصد اعشاری فارسی با ممیز فارسی. */
+export function faPct(n: number): string {
+  return toFa(Number(n.toFixed(1))).replace(".", "٫") + "٪";
+}
+
+/** «۶۲٪» از عدد صحیح. */
+export function faIntPct(n: number): string {
+  return toFa(Math.round(n)) + "٪";
+}
+
+/** بزرگ‌ترین باقی‌مانده با رقم اعشار — جمع دقیقاً ۱۰۰ با n رقم اعشار (مثل ۳۱٫۸+…=۱۰۰). */
+export function largestRemainderPercentsDec(counts: number[], decimals = 1): number[] {
+  const total = counts.reduce((s, v) => s + Math.max(0, v), 0);
+  if (total <= 0) return counts.map(() => 0);
+  const scale = 10 ** decimals; // ۱۰ برای یک رقم اعشار
+  const target = 100 * scale;
+  const exact = counts.map((v) => (Math.max(0, v) / total) * target);
+  const floors = exact.map((v) => Math.floor(v));
+  let remainder = target - floors.reduce((s, v) => s + v, 0);
+  const order = exact
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  const out = [...floors];
+  let idx = 0;
+  while (remainder > 0 && order.length > 0) {
+    out[order[idx % order.length].i] += 1;
+    remainder -= 1;
+    idx += 1;
+  }
+  return out.map((v) => Math.round(v * 10 ** 6) / 10 ** 6 / scale);
+}
+
 /** Persian month names for building labels. */
 export const FA_MONTHS = [
   "فروردین",
@@ -202,6 +269,13 @@ export function faToday(date: Date = new Date()): string {
 export function faTodayShort(date: Date = new Date()): string {
   const [jy, jm, jd] = gregorianToJalali(date.getFullYear(), date.getMonth() + 1, date.getDate());
   return toFa(`${jy}/${String(jm).padStart(2, "0")}/${String(jd).padStart(2, "0")}`);
+}
+
+/** «۱۴۰۵/۰۷/۱۶» از تاریخ ISO «YYYY-MM-DD» — برای بازه‌های گزارش؛ نامعتبر = "". */
+export function faIsoShort(iso: string): string {
+  const p = isoToJalali(iso);
+  if (!p) return "";
+  return toFa(`${p.jy}/${String(p.jm).padStart(2, "0")}/${String(p.jd).padStart(2, "0")}`);
 }
 
 /* ── Jalali calendar grid helpers (تقویم برنامه سفر) ── */

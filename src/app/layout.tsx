@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./fonts.css";
 import { Toaster } from "sonner";
 import { SiteProviders } from "@/components/site/providers";
 import { getSettings } from "@/lib/settings";
-import { SITE_SETTINGS_DEFAULTS, type SiteSettings } from "@/lib/site-settings";
+import { SITE_SETTINGS_DEFAULTS, formatSeoTitle, seoTitleModeKey, type SiteSettings } from "@/lib/site-settings";
 
 export const viewport: Viewport = {
   themeColor: [
@@ -26,23 +27,43 @@ const BASE_KEYWORDS = [
   "تور صعود قله",
 ];
 
-/** SEO metadata — brand, description and domain all come from تنظیمات سایت. */
+/** SEO metadata — brand, description and domain all come from تنظیمات سایت.
+ *  عنوان نمایشی از قالب انتخابی پنل (تب SEO) ساخته می‌شود؛ template هم همان
+ *  قالب را به عنوانِ هر صفحه اعمال می‌کند. */
 export async function generateMetadata(): Promise<Metadata> {
   const s: SiteSettings = await getSettings();
   const brand = s.clubName.trim() || SITE_SETTINGS_DEFAULTS.clubName;
-  const title = s.seoTitle.trim() || `${brand} | ${s.slogan}`;
-  const description = s.seoDescription.trim() || s.shortDescription;
+  const short = s.clubShortName.trim() || brand;
+  const title = formatSeoTitle(s, "");
+  const description = s.seoDescription.trim() || SITE_SETTINGS_DEFAULTS.seoDescription;
+  // قالب عنوان صفحات — هم‌جهت با «عنوان نمایشی سایت» پنل
+  const template = (() => {
+    switch (seoTitleModeKey(s.seoTitleMode)) {
+      case "page-first-full":
+        return `%s | ${brand}`;
+      case "page-first-short":
+        return `%s | ${short}`;
+      case "page-only":
+        return "%s";
+      case "short-first":
+        return `${short} | %s`;
+      case "full-first":
+      default:
+        return `${brand} | %s`;
+    }
+  })();
   return {
     metadataBase: new URL(`https://${s.domain.trim() || SITE_SETTINGS_DEFAULTS.domain}`),
     title: {
       default: title,
-      template: `%s | ${s.clubShortName.trim() || brand}`,
+      template,
     },
     description,
     keywords: [brand, s.clubShortName, ...BASE_KEYWORDS],
     authors: [{ name: brand }],
     icons: { icon: s.favicon.trim() || "/favicon.svg" },
-    manifest: "/manifest.json",
+    // مانیفست PWA از app/manifest.ts (داینامیک از تنظیمات) در مسیر webmanifest سرو می‌شود
+    manifest: "/manifest.webmanifest",
     openGraph: {
       title,
       description,
@@ -73,7 +94,7 @@ function buildJsonLd(s: SiteSettings) {
         name: s.clubName,
         alternateName: s.clubShortName,
         url: `${base}/`,
-        description: s.shortDescription,
+        description: s.seoDescription.trim() || SITE_SETTINGS_DEFAULTS.seoDescription,
         foundingDate: "2009",
         telephone: s.phone,
         email: s.email,
@@ -106,24 +127,14 @@ export default async function RootLayout({
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
+        {/* فونت‌های فارسی self-host شده‌اند (public/fonts + src/app/fonts.css) —
+            دیگر وابسته به fonts.googleapis/gstatic نیستیم که در ایران کند یا
+            مسدود می‌شود؛ همین یک تغییر بزرگ‌ترین اثر را روی سرعت ادراکی دارد. */}
         {/* کاشی‌های نقشه مستقیم از مبدأ مرجع (OpenStreetMap) می‌آیند — preconnect
             باعث می‌شود DNS و دست‌دهی TLS از پیش آماده باشد و اولین کاشی
             دیرتر نرسد. */}
         <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://tile.openstreetmap.org" />
-        {/* فونت‌های فارسی به‌صورت global در root layout لود می‌شوند — قاعدهٔ
-            no-page-custom-font مربوط به pages/_document است و اینجا بی‌معناست */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body className="antialiased bg-cream text-ink min-h-screen flex flex-col">
         <script

@@ -31,22 +31,7 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-#.env*
-.env.local
-!.env.example
-
-# SQLite database — real user data (password hashes, personal info)
-#db/*.db
-db/*.db-journal
-db/*.db-wal
-db/*.db-shm
-db/*.db.bak
-db/*.db.bak.*
-db/*.db.old
-db/backups/
-*.sqlite
-*.sqlite3
-*.db.dump
+.env*
 
 # vercel
 .vercel
@@ -67,3 +52,25 @@ prompt
 server.log
 # Skills directory
 /skills/
+# db safety copies moved out of the deploy package (git history keeps them)
+/db-backups/
+
+# بکاپ اکسترکت‌شدهٔ قدیمی و خروجی ابزارها — در استقرار و گیت نمی‌آیند
+/tool-results/
+/download/alpnavardan-source-2026-10-31.zip
+/download/alpnavardan-extracted-backup.zip
+
+# اسکرین‌شات‌های راستی‌آزمایی — در گیت نمی‌آیند
+/download/*.png
+
+# فایل‌های runtime ولی SQLite (WAL) — هرگز کامیت نمی‌شوند؛ دادهٔ واقعی در custom.db است
+/db/custom.db-wal
+/db/custom.db-shm
+/db/*.db-wal
+/db/*.db-shm
+
+# اسرار runtime — هرگز کامیت نمی‌شوند (AUTH_SECRET صریح یا فایل کنار دیتابیس)
+/db/.auth-secret
+/db/.admin-initial-password
+# تصاویر چسبانده‌شده در چت — مربوط به سورس نیست
+/upload/

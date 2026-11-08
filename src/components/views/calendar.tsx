@@ -9,6 +9,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Users, Mountain, ArrowLeft, Ma
 import { Countdown } from "@/components/site/countdown";
 import { DifficultyBadge } from "@/components/site/ui-bits";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { PageHero } from "./view-helpers";
 import { programFallbackImage } from "@/components/site/cards";
 import {
   FA_MONTHS,
@@ -23,7 +24,6 @@ import {
   todayJalali,
 } from "@/lib/fa";
 import { departureMs, isProgramCancelled, isProgramEnded } from "@/lib/status";
-import { IMAGES } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import type { Program } from "@/lib/types";
 
@@ -255,28 +255,8 @@ export function CalendarView() {
   return (
     <div>
       <PageBreadcrumb items={[HOME_CRUMB, { label: "تقویم سفرها" }]} />
-      {/* ── هیرو — عین رفرنس: عکس مرجع + آیکون تقویم بالای تیتر + خط طلایی زیر متن ── */}
-      <section className="relative h-[264px] overflow-hidden">
-        <Image
-          src={IMAGES.calendarHero}
-          alt="قله دماوند در سپیده‌دم"
-          fill
-          priority
-          className="object-cover object-[center_30%]"
-          sizes="100vw"
-        />
-        <div className="absolute inset-0 hero-overlay" />
-        <div className="relative z-10 mx-auto flex h-full max-w-[1200px] flex-col items-center justify-center px-4 text-center md:px-6">
-          <CalendarDays className="mb-3 size-7 text-sun" aria-hidden="true" />
-          <h1 className="font-display text-[29px] md:text-[37px] font-extrabold leading-[1.5] text-white drop-shadow-md">
-            تقویم برنامه سفر
-          </h1>
-          <p className="mt-3 max-w-md text-[11px] md:text-[13px] leading-7 text-white/85">
-            نگاهی ماهانه به اعزام‌های گروه — برنامه‌ریزی کنید و جای خود را رزرو کنید
-          </p>
-          <span className="mt-6 h-[3px] w-10 rounded-full bg-sun" aria-hidden="true" />
-        </div>
-      </section>
+            {/* hero — one consistent structure (icon + title + subtitle + rule), editable from the admin */}
+      <PageHero pageKey="calendar" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-10 space-y-10">
         {/* ── نزدیک‌ترین اعزام + شمارش معکوس ── */}

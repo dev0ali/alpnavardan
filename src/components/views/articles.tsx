@@ -10,7 +10,7 @@ import { InitialsAvatar } from "@/components/site/ui-bits";
 import { ArticleCard } from "@/components/site/cards";
 import { RichHtml } from "@/components/site/rich-html";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
-import { SectionHeaderlessHero } from "./view-helpers";
+import { PageHero } from "./view-helpers";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { faNumber, toFa } from "@/lib/fa";
 import { toast } from "sonner";
@@ -23,6 +23,10 @@ import { iconFor } from "@/lib/category-icons";
 import type { LucideIcon } from "lucide-react";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import type { Article, CommentItem } from "@/lib/types";
+import { useSeoMeta } from "@/lib/use-seo-meta";
+import { navigate } from "@/hooks/use-hash-route";
+import { decodePathSegment, encodePathSegment } from "@/lib/slug";
+import { type SeoData } from "@/lib/seo";
 
 const PAGE_SIZE = 7;
 
@@ -66,7 +70,7 @@ export function ArticlesListView() {
   return (
     <div className="animate-in-fa">
       <PageBreadcrumb items={[HOME_CRUMB, { label: "مقالات" }]} />
-      <SectionHeaderlessHero title="مقالات آموزشی" subtitle="دانش کوهستان، پیش از پا گذاشتن بر مسیر" imageKey="articlesHero" />
+      <PageHero pageKey="articles" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
         {/* Tabs — دسته‌بندی‌ها */}
@@ -126,7 +130,7 @@ export function ArticlesListView() {
                         <FileText className="size-4" />
                       </span>
                       <div>
-                        <h4 className="text-sm font-bold leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
+                        <h4 className="text-sm font-normal leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
                           {a.title}
                         </h4>
                         <span className="text-xs text-smoke mt-1 block">{faNumber(a.views)} بازدید</span>
@@ -150,7 +154,7 @@ export function ArticlesListView() {
                         <FileText className="size-4" />
                       </span>
                       <div>
-                        <h4 className="text-sm font-bold leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
+                        <h4 className="text-sm font-normal leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
                           {a.title}
                         </h4>
                         <span className="text-xs text-smoke mt-1 block">{a.publishedLabel}</span>
@@ -214,8 +218,33 @@ export function ArticleDetailView({ slug }: { slug: string }) {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["article", slug],
-    queryFn: () => fetch(`/api/articles/${slug}`).then((r) => r.json() as Promise<{ article: Article; related: Article[] }>),
+    queryFn: () => fetch(`/api/articles/${slug}`).then((r) => r.json() as Promise<{ article: Article; related: Article[]; seo?: SeoData | null }>),
   });
+  // سئوی صفحه — عنوان/توضیحات/Canonical/Robots/OG + اسکیمای Article (ناوبری درون‌برنامه‌ای)
+  const art = data?.article;
+  // اسلاگ زندهٔ مقاله — ورود از نشانی قدیمی (ریدایرکت‌شده) → canonical و
+  // نوار آدرس بی‌درنگ به نشانی نهایی اصلاح می‌شوند (encodePathSegment ضد Double Encoding)
+  const seoPath = `/articles/${encodePathSegment(art?.slug ?? slug)}`;
+  useSeoMeta({
+    type: "article",
+    seo: data?.seo,
+    title: art?.title || slug,
+    description: art?.excerpt || "",
+    image: art?.cover,
+    path: seoPath,
+    breadcrumbTrail: art
+      ? [
+          { name: "خانه", url: "/" },
+          { name: "مقالات", url: "/articles" },
+          { name: art.title, url: seoPath },
+        ]
+      : undefined,
+    schema: art ? { kind: "article", datePublished: art.publishedISO || undefined, authorName: art.author } : undefined,
+  });
+  // نشانی قدیمی در نوار آدرس (لینک کش‌شده) → جایگزینی بی‌صدا با نشانی نهایی
+  useEffect(() => {
+    if (art && decodePathSegment(slug) !== art.slug) navigate(seoPath, { replace: true });
+  }, [art, slug, seoPath]);
   const recordRecent = useRecent((s) => s.record);
   const user = useUi((s) => s.user);
   const recordArticleRead = useReading((s) => s.recordArticle);

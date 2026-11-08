@@ -5,14 +5,19 @@
   "scripts": {
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
     "dev:local": "next dev -p 3000",
-    "build": "next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
+    "build": "next build && node scripts/prune-standalone.mjs && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
-    "db:push": "prisma db push --accept-data-loss",
+    "db:push": "prisma db push",
+    "db:push:force": "prisma db push --accept-data-loss",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset",
-    "test": "bun test tests/"
+    "test": "bun test tests/",
+    "test:phase2": "node scripts/phase2_stress_test.mjs && node scripts/phase2_recovery_test.mjs && bun scripts/phase2_backup_cycle.ts",
+    "test:all": "node scripts/security_fix_test.mjs && bun scripts/slug_e2e_test.mjs && node scripts/seo_task15_test.mjs && bun run scripts/test-backup-schema-sync.ts && bun run scripts/test-restore-roundtrip.ts",
+    "test:phase3": "bun scripts/phase3_backup_v2_test.ts",
+    "test:backup": "bun scripts/phase3_backup_v2_test.ts && bun scripts/test-backup-schema-sync.ts && bun scripts/test-restore-roundtrip.ts && bun scripts/phase2_backup_cycle.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -51,6 +56,7 @@
     "@reactuses/core": "^6.0.5",
     "@tanstack/react-query": "^5.82.0",
     "@tanstack/react-table": "^8.21.3",
+    "@translated/lara": "^1.18.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

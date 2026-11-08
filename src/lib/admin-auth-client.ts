@@ -40,6 +40,10 @@ export interface SessionUser {
   notifyNewProgramSms: boolean;
   /** پیامک یادآوری ۸ ساعت پیش از برنامه (پیش‌فرض فعال) */
   notifyReminder: boolean;
+  /** ارسال اعلان‌ها به ربات تلگرام — پیش‌فرض فعال (بعد از اتصال ربات) */
+  notifyChannelTelegram: boolean;
+  /** ارسال اعلان‌ها به ربات بله — پیش‌فرض فعال (بعد از اتصال ربات) */
+  notifyChannelBale: boolean;
 }
 
 interface AuthState {

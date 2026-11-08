@@ -6,6 +6,7 @@ import { adminApi } from "@/components/admin/api";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import {
+  Bell,
   BookOpen,
   FolderOpen,
   History,
@@ -44,6 +45,7 @@ import { MediaSection } from "@/components/views/admin/sections/media";
 import { TracksSection } from "@/components/views/admin/sections/tracks";
 import { AuditSection } from "@/components/views/admin/sections/audit";
 import { UsersSection } from "@/components/views/admin/sections/users";
+import { NotificationsSection } from "@/components/views/admin/sections/notifications";
 
 /** No-op external store subscription (hydration detection via useSyncExternalStore). */
 const emptySubscribe = () => () => {};
@@ -62,12 +64,13 @@ export type AdminSectionKey =
   | "comments"
   | "testimonials"
   | "messages"
+  | "notifications"
   | "settings"
   | "audit";
 
 const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon; group?: string }[] = [
   { key: "dashboard", label: "داشبورد", sub: "نمای کلی گروه", icon: LayoutDashboard },
-  { key: "home", label: "صفحه اصلی", sub: "هیرو و ترتیب بخش‌های صفحه اول", icon: Home },
+  { key: "home", label: "سفارشی‌سازی سایت", sub: "هیرو، بخش‌ها، منو و فوتر سایت", icon: Home },
   { key: "programs", label: "برنامه‌ها", sub: "مدیریت برنامه‌های صعود و سفر", icon: Mountain, group: "محتوا" },
   { key: "reports", label: "گزارش سفرها", sub: "روایت‌های صعود اعضا", icon: BookOpen, group: "محتوا" },
   { key: "articles", label: "مقالات و صفحات", sub: "مرجع دانش کوهنوردی", icon: Newspaper, group: "محتوا" },
@@ -79,12 +82,13 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon;
   { key: "comments", label: "دیدگاه‌ها", sub: "بازبینی دیدگاه‌های سایت", icon: MessageSquare, group: "کاربران و رزروها" },
   { key: "testimonials", label: "نظرسنجی‌ها", sub: "نظرات کوهنوردان", icon: Star, group: "کاربران و رزروها" },
   { key: "messages", label: "پیام‌ها", sub: "صندوق تماس با ما", icon: Inbox, group: "کاربران و رزروها" },
-  { key: "settings", label: "تنظیمات سایت", sub: "هویت برند، تماس، فوتر و SEO", icon: SettingsIcon, group: "تنظیمات و فعالیت‌ها" },
-  { key: "audit", label: "گزارش فعالیت‌ها", sub: "تاریخچه عملیات مدیران", icon: History, group: "تنظیمات و فعالیت‌ها" },
+  { key: "notifications", label: "اعلان‌ها", sub: "پیام به کاربران و ربات‌ها", icon: Bell, group: "تنظیمات و فعالیت‌ها" },
+  { key: "settings", label: "تنظیمات سایت", sub: "هویت برند، تماس و SEO", icon: SettingsIcon, group: "تنظیمات و فعالیت‌ها" },
+  { key: "audit", label: "گزارش فعالیت‌ها", sub: "تاریخچه فعالیت ها و بازدیدهای سایت", icon: History, group: "تنظیمات و فعالیت‌ها" },
 ];
 
 /** بخش‌های فقط-مدیر — ویرایشگر نمی‌بیند (سمت سرور هم با guardAdmin قفل است). */
-const ADMIN_ONLY: AdminSectionKey[] = ["users", "settings", "audit"];
+const ADMIN_ONLY: AdminSectionKey[] = ["users", "settings", "audit", "notifications"];
 
 function navForRole(role: string | undefined) {
   return NAV.filter((item) => isPanelRole(role) && (role === "admin" || !ADMIN_ONLY.includes(item.key)));
@@ -261,6 +265,7 @@ export default function AdminView() {
     comments: CommentsSection,
     testimonials: TestimonialsSection,
     messages: MessagesSection,
+    notifications: NotificationsSection,
     settings: SettingsSection,
     audit: AuditSection,
   };

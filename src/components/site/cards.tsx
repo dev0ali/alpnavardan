@@ -5,10 +5,13 @@ import { AppLink as Link } from "@/components/site/app-link";
 import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Flower2, Sun, Wind, Snowflake, Pin, Leaf, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { iconFor } from "@/lib/category-icons";
+import { peakUrlName } from "@/lib/slug";
 import { isNatureCategory, tripCategoryIconName, useTripCategories } from "@/lib/use-trip-categories";
 import type { ManagedCategory } from "@/lib/category-registry";
 import { faNumber, faPrice, toFa, isoToJalali, seasonOfJalaliMonth, type FaSeasonTone } from "@/lib/fa";
 import { useWishlist } from "@/lib/wishlist";
+import { useSettings } from "@/lib/use-settings";
+import { parseMenuSideButtons } from "@/lib/site-settings";
 import { PEAK_FALLBACK_IMAGE } from "@/lib/images";
 import { DifficultyBadge, StatusBadge, Stars } from "./ui-bits";
 import type { Program, Peak, Article, Report } from "@/lib/types";
@@ -29,9 +32,14 @@ export function programFallbackImage(slug: string): string {
   return PROGRAM_FALLBACK_POOL[h % PROGRAM_FALLBACK_POOL.length];
 }
 
-/* ── Wishlist heart toggle (over the image, bottom-left) ── */
+/* ── Wishlist heart toggle (over the image, bottom-left) ──
+      وقتی «آیکون علاقه‌مندی‌ها» از پنل خاموش شود، نشان قلب روی همهٔ کارت‌های سایت
+      هم مخفی می‌شود (خواستهٔ کاربر) — کلید تنظیم: menuSideButtons.favorites */
 export function WishlistButton({ slug, className }: { slug: string; className?: string }) {
+  // هوک‌ها همیشه صدا زده می‌شوند (قانون هوک‌ها)؛ خروج زودهنگام بعد از آن‌هاست
+  const settings = useSettings();
   const { slugs, toggle } = useWishlist();
+  if (!parseMenuSideButtons(settings.menuSideButtons).favorites) return null;
   const active = slugs.includes(slug);
   return (
     <button
@@ -237,7 +245,7 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
 /* ── Peak card (رفرنس: «قله‌های شاخص و مسیرهای صعود») — بج ارتفاع روی عکس،
       چیپ رشته‌کوهستان، و دکمهٔ دایره‌ای جزئیات ── */
 export function PeakCard({ peak }: { peak: Peak }) {
-  const href = `/peaks/${encodeURIComponent(peak.name)}`;
+  const href = `/peaks/${encodeURIComponent(peakUrlName(peak.name))}`;
   return (
     <article className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1 flex flex-col h-full">
       <Link href={href} className="img-sweep relative block aspect-[1.4] overflow-hidden" aria-label={`صفحه قله ${peak.name}`}>
@@ -285,7 +293,7 @@ export function PeakCard({ peak }: { peak: Peak }) {
       گرادیان تیرهٔ پایین، پین استان، نام قله و بج کهربایی ارتفاع.
       فقط برای سکشن «قله‌های قابل صعود» صفحهٔ اصلی؛ صفحهٔ قله‌ها PeakCard قبلی را دارد ── */
 export function HomePeakCard({ peak }: { peak: Peak }) {
-  const href = `/peaks/${encodeURIComponent(peak.name)}`;
+  const href = `/peaks/${encodeURIComponent(peakUrlName(peak.name))}`;
   return (
     <article className="group relative aspect-[7/10] overflow-hidden rounded-2xl bg-card shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover">
       <Link href={href} className="absolute inset-0 block" aria-label={`صفحه قله ${peak.name}`}>

@@ -38,6 +38,9 @@ import {
 import {
   FOOTER_CONTACT_KEYS,
   FOOTER_SOCIAL_KEYS,
+  FOOTER_TAGLINE_ICON_KEYS,
+  FOOTER_TAGLINE_ICON_LABELS,
+  footerTaglineIconKey,
   type FooterColumn,
   type FooterContactKey,
   type FooterLinkItem,
@@ -106,6 +109,16 @@ function columnSummary(col: FooterColumn, settings: SiteSettings): string {
     default:
       return `عنوان: ${col.title} — ${toFa(col.rows.filter((r) => r.enabled).length)} از ${toFa(col.rows.length)} سطر تماس`;
   }
+}
+
+/** پیش‌نمایش یک‌خطی بخش ۵ (کپی رایت) برای ردیف فهرست */
+function copyrightSummary(copyright: string, tagline: string, iconRaw: string): string {
+  const iconLabel = FOOTER_TAGLINE_ICON_LABELS[footerTaglineIconKey(iconRaw)];
+  return [
+    `کپی‌رایت: ${copyright.trim() || "خالی"}`,
+    tagline.trim() ? `لاین پایانی: ${tagline.trim()}` : "بدون لاین پایانی",
+    `آیکون: ${iconLabel}`,
+  ].join(" — ");
 }
 
 /* ── دیالوگ ویرایش هر ستون ── */
@@ -271,7 +284,7 @@ function AboutFields({
       )}
       <Field
         label="متن زیر عنوان"
-        hint="این فیلد با «تنظیمات سایت ← فوتر و کپی‌رایت ← متن معرفی فوتر» مشترک است."
+        hint="همان «متن معرفی فوتر» انتهای همین باکس فوتر است."
       >
         <Textarea
           rows={3}
@@ -470,13 +483,113 @@ function ContactFields({
 /* ── مدیر فوتر — باکس «فوتر» زیر باکس «منوی سایت» ──
 
    کنترل‌شده (مثل SiteMenuManager): تغییرها فقط در state والد می‌نشینند و
-   با دکمهٔ «ذخیره تغییرات» پایین صفحه در سایت اعمال می‌شوند. */
+   با دکمهٔ «ذخیره تغییرات» پایین صفحه در سایت اعمال می‌شوند.
+   فهرست ۵ ردیفی: ۴ ستون فوتر + ردیف ۵ «کپی رایت» با دقیقاً همان شکل ردیف‌ها؛
+   دکمه‌های بالا/پایین ردیف ۵ قفل‌اند (ترتیبش ثابت است) و ویرایشش در دیالوگ
+   «ویرایش ۵ — کپی رایت» انجام می‌شود: متن کپی‌رایت، لاین پایانی فوتر و نام
+   آیکون کنارش — آیکون فقط یک فیلد متنی ساده است، بدون پیکر (خواستهٔ کاربر). */
+
+/* ── دیالوگ ویرایش بخش ۵ (کپی رایت) ── */
+
+/** فهرست نام‌های مجاز برای فیلد متنی آیکون */
+const TAGLINE_ICON_HINT = FOOTER_TAGLINE_ICON_KEYS.map(
+  (k) => `${k} (${FOOTER_TAGLINE_ICON_LABELS[k]})`
+).join("، ");
+
+function CopyrightDialog({
+  initialCopyright,
+  initialTagline,
+  initialIcon,
+  onSave,
+  onClose,
+}: {
+  initialCopyright: string;
+  initialTagline: string;
+  initialIcon: string;
+  onSave: (next: { copyright: string; tagline: string; icon: string }) => void;
+  onClose: () => void;
+}) {
+  const [copyright, setCopyright] = useState(initialCopyright);
+  const [tagline, setTagline] = useState(initialTagline);
+  const [icon, setIcon] = useState(initialIcon);
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent
+        className="max-h-[90vh] max-w-[calc(100%-2rem)] sm:max-w-lg overflow-x-hidden overflow-y-auto [&>*]:min-w-0"
+        dir="rtl"
+      >
+        <DialogHeader className="text-right">
+          <DialogTitle className="font-display text-xl text-forest-ink">
+            ویرایش {toFa(5)} — کپی رایت
+          </DialogTitle>
+        </DialogHeader>
+        <div className="min-w-0 space-y-3">
+          <Field
+            label="متن کپی‌رایت"
+            hint="خط پایین فوتر — عبارت {year} به‌صورت خودکار با سال جاری شمسی جایگزین می‌شود."
+          >
+            <Input
+              value={copyright}
+              onChange={(e) => setCopyright(e.target.value)}
+              placeholder="مثلاً © {year} نام گروه — تمامی حقوق محفوظ است."
+              maxLength={200}
+            />
+          </Field>
+          <TextField
+            label="لاین پایانی فوتر"
+            value={tagline}
+            onChange={setTagline}
+            placeholder="مثلاً به بلندای آرزوها صعود کن"
+            hint="جملهٔ کنار کپی‌رایت — خالی = نمایش داده نمی‌شود."
+          />
+          <Field
+            label="آیکون کنار لاین پایانی"
+            hint={`نام آیکون از فهرست: ${TAGLINE_ICON_HINT} — نام خالی یا نامعتبر = mountain (کوه).`}
+          >
+            <Input
+              value={icon}
+              onChange={(e) => setIcon(e.target.value)}
+              placeholder="mountain"
+              dir="ltr"
+              className="text-left"
+              maxLength={40}
+            />
+          </Field>
+        </div>
+        <DialogFooter className="gap-2">
+          <Button
+            type="button"
+            className="min-w-28"
+            onClick={() =>
+              onSave({
+                copyright: copyright.trim(),
+                tagline: tagline.trim(),
+                icon: footerTaglineIconKey(icon),
+              })
+            }
+          >
+            ذخیره
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            انصراف
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export function FooterManager({
   columns,
   settings,
   description,
   onDescriptionChange,
+  copyright,
+  onCopyrightChange,
+  tagline,
+  onTaglineChange,
+  taglineIcon,
+  onTaglineIconChange,
   onChange,
 }: {
   columns: FooterColumn[];
@@ -484,10 +597,20 @@ export function FooterManager({
   settings: SiteSettings;
   description: string;
   onDescriptionChange: (v: string) => void;
+  /** متن کپی‌رایت — با {year} خودکار سال شمسی می‌گیرد */
+  copyright: string;
+  onCopyrightChange: (v: string) => void;
+  /** لاین پایانی فوتر — خالی = نمایش داده نمی‌شود */
+  tagline: string;
+  onTaglineChange: (v: string) => void;
+  /** آیکون کنار لاین پایانی — کلید از FOOTER_TAGLINE_ICON_KEYS */
+  taglineIcon: string;
+  onTaglineIconChange: (v: string) => void;
   onChange: (columns: FooterColumn[]) => void;
 }) {
   const [editing, setEditing] = useState<{ column: FooterColumn; index: number } | null>(null);
   const [open, setOpen] = useState(false);
+  const [textsEditing, setTextsEditing] = useState(false);
 
   const move = (i: number, dir: -1 | 1) => {
     const t = i + dir;
@@ -507,7 +630,7 @@ export function FooterManager({
     <>
       <SectionCard
         title="فوتر"
-        desc="۴ ستون فوتر سایت — ویرایش، جابه‌جایی و عدم نمایش هر ستون. تغییرها با «ذخیره تغییرات» پایین صفحه در سایت اعمال می‌شوند."
+        desc="۴ ستون فوتر سایت و بخش کپی رایت — ویرایش، جابه‌جایی و عدم نمایش هر ستون (ترتیب بخش ۵ ثابت است). تغییرها با «ذخیره تغییرات» پایین صفحه در سایت اعمال می‌شوند."
         icon={Columns3}
         onHeaderToggle={() => setOpen((v) => !v)}
         headerExpanded={open}
@@ -545,6 +668,27 @@ export function FooterManager({
                   </div>
                 </div>
               ))}
+
+              {/* بخش ۵ — کپی رایت: دقیقاً همان شکل ردیف‌های بالا؛ فقط ویرایش دارد و
+                  دکمه‌های بالا/پایینش قفل‌اند چون ترتیبش ثابت است (خواستهٔ کاربر). */}
+              <div className="rounded-xl border border-line bg-card p-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-forest-tint text-[11px] font-extrabold text-forest-ink">
+                    {5}
+                  </span>
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <p className="shrink-0 text-sm font-bold text-forest-ink">کپی رایت</p>
+                    <p className="truncate text-[11px] text-smoke" dir="auto">
+                      {copyrightSummary(copyright, tagline, taglineIcon)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <MiniIconBtn icon={Pencil} title="ویرایش کپی رایت" onClick={() => setTextsEditing(true)} />
+                    <MiniIconBtn icon={ChevronUp} title="قفل — ترتیب این بخش ثابت است" disabled onClick={() => undefined} />
+                    <MiniIconBtn icon={ChevronDown} title="قفل — ترتیب این بخش ثابت است" disabled onClick={() => undefined} />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -559,6 +703,21 @@ export function FooterManager({
           onDescriptionChange={onDescriptionChange}
           onClose={() => setEditing(null)}
           onSave={saveEditing}
+        />
+      )}
+
+      {textsEditing && (
+        <CopyrightDialog
+          initialCopyright={copyright}
+          initialTagline={tagline}
+          initialIcon={footerTaglineIconKey(taglineIcon)}
+          onClose={() => setTextsEditing(false)}
+          onSave={(next) => {
+            onCopyrightChange(next.copyright);
+            onTaglineChange(next.tagline);
+            onTaglineIconChange(next.icon);
+            setTextsEditing(false);
+          }}
         />
       )}
     </>

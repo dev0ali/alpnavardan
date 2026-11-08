@@ -1,19 +1,28 @@
 /**
- * نقش‌های پنل مدیریت — مشترک بین سرور و کلاینت (بدون وابستگی به next/server).
+ * نقش‌های حساب کاربری — مشترک بین سرور و کلاینت (بدون وابستگی به next/server).
  *
- * admin  → دسترسی کامل پنل، مدیریت کاربران، تنظیمات سایت و گزارش فعالیت‌ها
- * editor → دسترسی محتوایی پنل (بدون کاربران/تنظیمات/گزارش فعالیت‌ها)
- * member → کاربر عادی سایت، بدون دسترسی به پنل
+ * چهار دسته کاربر سایت:
+ * admin   → ادمین (خودش هم عضو ویژه است) — دسترسی کامل پنل، کاربران، تنظیمات و گزارش‌ها
+ * editor  → ویرایشگر (خودش هم عضو ویژه است) — دسترسی محتوایی پنل (بدون کاربران/تنظیمات/گزارش‌ها)
+ * special → عضو ویژه — کاربر عادی سایت با عضویت ویژه؛ بدون دسترسی به پنل
+ * member  → کاربر — حساب عادی سایت، بدون دسترسی به پنل
+ *
+ * «اعضای ویژهٔ سایت» = admin + editor + special (برای مخاطب اعلان‌ها).
  */
-export type PanelRole = "admin" | "editor" | "member";
+export type PanelRole = "admin" | "editor" | "special" | "member";
 
-export const PANEL_ROLES: PanelRole[] = ["admin", "editor", "member"];
+export const PANEL_ROLES: PanelRole[] = ["admin", "editor", "special", "member"];
 
 export const ROLE_FA: Record<PanelRole, string> = {
   admin: "مدیر",
   editor: "ویرایشگر",
-  member: "عضو عادی",
+  special: "عضو ویژه",
+  member: "کاربر",
 };
+
+/** آیا این نقش، «عضو ویژه» هم هست؟ (ادمین و ویرایشگر ذاتاً عضو ویژه‌اند) */
+export const isSpecialMember = (role: string | undefined | null): boolean =>
+  role === "admin" || role === "editor" || role === "special";
 
 /**
  * برچسب «نقش نویسنده» در مقالات/گزارش‌ها — اولویت با «نقش کاربر در گروه»

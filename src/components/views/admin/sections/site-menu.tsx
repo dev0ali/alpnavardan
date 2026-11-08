@@ -5,6 +5,8 @@ import {
   ChevronDown,
   ChevronUp,
   ListTree,
+  Lock,
+  MousePointerClick,
   Pencil,
   Plus,
 } from "lucide-react";
@@ -27,6 +29,7 @@ import {
 } from "@/components/admin/admin-ui";
 import {
   DEFAULT_SITE_MENU,
+  type MenuSideButtons,
   type SiteMenuChild,
   type SiteMenuItem,
 } from "@/lib/site-settings";
@@ -52,12 +55,85 @@ export function loadStoredMenu(raw: string | undefined | null): SiteMenuItem[] {
   }
 }
 
+/* ── دیالوگ ویرایش «دکمه‌های کنار منو» — سه سوییچ جستجو/تم/علاقه‌مندی ── */
+
+function MenuSideButtonsDialog({
+  initial,
+  onSave,
+  onClose,
+}: {
+  initial: MenuSideButtons;
+  onSave: (next: MenuSideButtons) => void;
+  onClose: () => void;
+}) {
+  const [search, setSearch] = useState(initial.search);
+  const [theme, setTheme] = useState(initial.theme);
+  const [favorites, setFavorites] = useState(initial.favorites);
+
+  const rows: { key: keyof MenuSideButtons; label: string; desc: string }[] = [
+    {
+      key: "search",
+      label: "آیکون جستجوی در نوار منو",
+      desc: "دکمهٔ ذره‌بین کنار نوار منو (دسکتاپ) و ردیف «جستجو در سایت» در منوی موبایل. پیش‌فرض: خاموش.",
+    },
+    {
+      key: "theme",
+      label: "آیکون تم روز و شب",
+      desc: "دکمهٔ تغییر پوستهٔ روشن/تاریک کنار نوار منو. پیش‌فرض: روشن.",
+    },
+    {
+      key: "favorites",
+      label: "آیکون علاقه‌مندی‌ها",
+      desc: "دکمهٔ قلب کنار نوار منو. خاموش = نشان قلب روی همهٔ کارت‌های سایت هم مخفی می‌شود. پیش‌فرض: روشن.",
+    },
+  ];
+  const valueOf = { search, theme, favorites } as MenuSideButtons;
+  const setValueOf = { search: setSearch, theme: setTheme, favorites: setFavorites };
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-h-[85vh] max-w-[calc(100%-2rem)] min-[32rem]:max-w-md overflow-y-auto" dir="rtl">
+        <DialogHeader className="text-right">
+          <DialogTitle className="font-display text-xl text-forest-ink">دکمه‌های کنار منو</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-2.5">
+          {rows.map((r) => (
+            <div key={r.key} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-forest-ink">{r.label}</p>
+                <p className="text-[11px] leading-4 text-smoke">{r.desc}</p>
+              </div>
+              <Switch
+                checked={valueOf[r.key]}
+                onCheckedChange={setValueOf[r.key]}
+                aria-label={r.label}
+              />
+            </div>
+          ))}
+          <p className="rounded-xl bg-sand px-3 py-2.5 text-[11px] leading-5 text-smoke">
+            جایگاه این باکس ثابت است و در فهرست منو جابه‌جا نمی‌شود؛ فقط تنظیمات دکمه‌ها از همین پنجره تغییر می‌کند.
+          </p>
+        </div>
+        <DialogFooter className="gap-2">
+          <Button type="button" className="min-w-28" onClick={() => onSave({ search, theme, favorites })}>
+            ذخیره
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            انصراف
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /* ── دیالوگ ویرایش آیتم — متن، لینک، فعال/غیرفعال + مدیریت زیرمنوها (فقط سطح اول) ── */
 
 function MenuItemDialog({
   initial,
   isChild,
   create,
+  pages,
   onSave,
   onClose,
 }: {
@@ -66,6 +142,8 @@ function MenuItemDialog({
   isChild: boolean;
   /** true = حالت افزودن (تیتر «افزودن…»)؛ false = ویرایش */
   create: boolean;
+  /** صفحات آمادهٔ سایت — کلیک روی هرکدام، لینک (و متن خالی) را پر می‌کند */
+  pages: { label: string; href: string }[];
   onSave: (item: SiteMenuItem | SiteMenuChild) => void;
   onClose: () => void;
 }) {
@@ -120,6 +198,29 @@ function MenuItemDialog({
               dir="ltr"
               hint="مسیر داخلی مثل /programs یا آدرس کامل مثل https://…"
             />
+            {pages.length > 0 && (
+              <div className="space-y-1.5 rounded-xl border border-line bg-sand/60 p-3">
+                <p className="text-xs font-bold text-forest-ink">صفحات سایت — برای پرشدن خودکار لینک کلیک کنید</p>
+                <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+                  {pages.map((pg) => (
+                    <button
+                      key={pg.href}
+                      type="button"
+                      onClick={() => {
+                        setHref(pg.href);
+                        if (!label.trim()) setLabel(pg.label);
+                      }}
+                      className="rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-bold text-forest-ink hover:bg-forest-tint/60 transition-colors"
+                    >
+                      {pg.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10.5px] leading-4 text-smoke">
+                  صفحات ساخته‌شده در «مقالات و صفحات ← صفحات» هم در این فهرست دیده می‌شوند.
+                </p>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5">
               <div>
                 <p className="text-xs font-bold text-forest-ink">نمایش در منو</p>
@@ -185,6 +286,7 @@ function MenuItemDialog({
           initial={kidEditing.kid}
           isChild
           create={kidEditing.index < 0}
+          pages={pages}
           onClose={() => setKidEditing(null)}
           onSave={(saved) => {
             const kid = saved as SiteMenuChild;
@@ -203,15 +305,31 @@ function MenuItemDialog({
 
 export function SiteMenuManager({
   items,
+  pages = [],
+  sideButtons,
+  onSideButtonsChange,
   onChange,
 }: {
   items: SiteMenuItem[];
+  /** صفحات آمادهٔ سایت (اصلی + ایستا + دستی) — برای انتخاب سریع لینک در دیالوگ */
+  pages?: { label: string; href: string }[];
+  /** دکمه‌های کنار منو (جستجو/تم/علاقه‌مندی) — باکس ثابت بالای آیتم «صفحه اصلی» */
+  sideButtons: MenuSideButtons;
+  onSideButtonsChange: (v: MenuSideButtons) => void;
   onChange: (items: SiteMenuItem[]) => void;
 }) {
   const [editing, setEditing] = useState<{ item: SiteMenuItem | SiteMenuChild; parentId: string | null; create: boolean } | null>(null);
+  const [sideEditing, setSideEditing] = useState(false);
   const [open, setOpen] = useState(false);
 
   const list = items;
+
+  /** خلاصهٔ وضعیت سه دکمه — زیر عنوان باکس ثابت نمایش داده می‌شود */
+  const sideSummary = [
+    `جستجو: ${sideButtons.search ? "روشن" : "خاموش"}`,
+    `تم روز/شب: ${sideButtons.theme ? "روشن" : "خاموش"}`,
+    `علاقه‌مندی‌ها: ${sideButtons.favorites ? "روشن" : "خاموش"}`,
+  ].join(" · ");
 
   const moveTop = (i: number, dir: -1 | 1) => {
     const t = i + dir;
@@ -282,6 +400,27 @@ export function SiteMenuManager({
           <EmptyHint icon={ListTree} title="منو خالی است." desc="با دکمهٔ «افزودن آیتم منو» اولین آیتم را بسازید." />
         ) : (
           <div className="space-y-2">
+            {/* باکس ثابت «دکمه‌های کنار منو» — بالای آیتم «صفحه اصلی»؛ جابه‌جایی/حذف ندارد (خواستهٔ کاربر) */}
+            <div className="rounded-xl border border-line bg-card p-2.5">
+              <div className="flex items-center gap-2">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#0060B2]/10 text-[#0060B2]">
+                  <MousePointerClick className="size-4" />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+                  <p className="shrink-0 text-sm font-bold text-forest-ink">
+                    دکمه‌های کنار منو
+                    <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sand px-2 py-0.5 text-[10px] font-bold text-smoke">
+                      <Lock className="size-2.5" />
+                      جایگاه ثابت
+                    </span>
+                  </p>
+                  <p className="truncate text-[11px] text-smoke">{sideSummary}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <MiniIconBtn icon={Pencil} title="ویرایش دکمه‌های کنار منو" onClick={() => setSideEditing(true)} />
+                </div>
+              </div>
+            </div>
             {list.map((m, i) => (
               <div key={m.id} className={cn("rounded-xl border bg-card p-2.5", m.enabled ? "border-line" : "border-dashed opacity-70")}>
                 <div className="flex items-center gap-2">
@@ -372,8 +511,20 @@ export function SiteMenuManager({
           initial={editing.item}
           isChild={editing.parentId !== null}
           create={editing.create}
+          pages={pages}
           onClose={() => setEditing(null)}
           onSave={saveEditing}
+        />
+      )}
+
+      {sideEditing && (
+        <MenuSideButtonsDialog
+          initial={sideButtons}
+          onClose={() => setSideEditing(false)}
+          onSave={(next) => {
+            onSideButtonsChange(next);
+            setSideEditing(false);
+          }}
         />
       )}
     </>

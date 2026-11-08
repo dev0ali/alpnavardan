@@ -17,6 +17,10 @@ import {
   Mountain,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/admin-auth-client";
+import { useSettings } from "@/lib/use-settings";
+import { parseWeatherDisplay } from "@/lib/site-settings";
+import { MfWeatherCards } from "@/components/site/mf-weather-cards";
 import {
   DEFAULT_WEATHER_CONFIG,
   sanitizeWeatherConfig,
@@ -111,25 +115,65 @@ function WeatherTile({ w }: { w: WeatherItem }) {
 }
 
 export function HomeWeatherBand() {
-  // کانفیگ بخش از پنل (ارائه‌دهنده + قله‌ها) — پیش‌فرض همان ۴ قلهٔ شاخص
+  // کانفیگ بخش از پنل (قله‌ها) — ارائه‌دهنده از تنظیمات سایت (نمایش آب و هوا) می‌آید
   const { data: homeCfg } = useQuery({
     queryKey: ["home-config"],
     queryFn: () => fetch("/api/home-config").then((r) => r.json() as Promise<HomeConfig>),
     staleTime: 5 * 60 * 1000,
   });
+  const settings = useSettings();
+  const session = useAuth((s) => s.user);
+  const wx = parseWeatherDisplay(settings.weatherDisplay);
+  // گیت «فقط اعضا» برای دادهٔ دقیق (خواستهٔ کاربر — انتخاب: مخفی کامل):
+  // میهمان در حالت روشن، به‌جای کارت‌های mountain-forecast همان کاشی‌های
+  // عمومی Open-Meteo را می‌بیند.
+  const mfAllowed = !wx.precise.membersOnly || !!session;
+  const homeProvider = wx.home.provider === "mountain-forecast" && !mfAllowed ? "open-meteo" : wx.home.provider;
   const wcfg = homeCfg
     ? sanitizeWeatherConfig(homeCfg.sections.find((s) => s.key === "weather")?.config)
     : DEFAULT_WEATHER_CONFIG;
   const peaksKey = wcfg.peaks.join(",");
 
   const { data, isError } = useQuery({
-    queryKey: ["weather", "home-band", peaksKey, wcfg.provider],
+    queryKey: ["weather", "home-band", peaksKey, homeProvider],
     queryFn: () =>
-      fetch(`/api/weather?peaks=${encodeURIComponent(peaksKey)}&provider=${wcfg.provider}`).then(
+      fetch(`/api/weather?peaks=${encodeURIComponent(peaksKey)}&provider=${homeProvider === "openweathermap" || homeProvider === "meteosource" ? homeProvider : wcfg.provider}`).then(
         (r) => r.json() as Promise<{ items: WeatherItem[] }>
       ),
     staleTime: 10 * 60 * 1000,
+    // در حالت mountain-forecast باکس جدولی رندر می‌شود — این کوئری لازم نیست
+    enabled: homeProvider !== "mountain-forecast" && peaksKey.length > 0,
   });
+
+  // ارائه‌دهندهٔ mountain-forecast (کرولر) — باکس‌های نمایشی جدول دقیق با کش خودکار
+  if (homeProvider === "mountain-forecast") {
+    return (
+      <section
+        aria-label="پنجرهٔ صعود هفته — پیش‌بینی دقیق قله‌های شاخص"
+        className="border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
+      >
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-[22px] md:text-2xl text-forest-ink flex items-center gap-2">
+                <CloudSun className="size-5.5 text-lake" />
+                پنجرهٔ صعود هفته
+              </h2>
+              <p className="text-sm text-smoke mt-1">پیش‌بینی دقیق قله‌های شاخص از جدول mountain-forecast</p>
+            </div>
+            <Link
+              href="/peaks"
+              className="text-sm font-medium text-forest-ink hover:text-forest-ink-strong transition-colors inline-flex items-center gap-1"
+            >
+              همهٔ قله‌ها و جزئیات هوا
+              <Wind className="size-4" />
+            </Link>
+          </div>
+          <MfWeatherCards section="home" />
+        </div>
+      </section>
+    );
+  }
 
   if (isError) return null;
   const items = data?.items ?? [];

@@ -3,9 +3,10 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getClientIp } from "@/lib/client-ip";
 import { addUniqueHit, banIp } from "@/lib/abuse";
-import { sendGate } from "@/lib/send-gate";
+import { smsCooldownGate, smsCooldownRecord, smsDevice, withSmsDevice } from "@/lib/sms-cooldown";
 import { issueVerifyCode, VerifyError, VERIFY_TTL_SEC } from "@/lib/verify";
 import { sendSms } from "@/lib/messaging";
+import { renderSecurityMessage } from "@/lib/notify-dispatch";
 import { isValidPhone, normalizeDigits, toFa } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/auth/phone/request — {phone, captcha?} → کد ۶ رقمی پیامکی (۱۰ دقیقه).
  * نشست معتبر الزامی است. شماره نباید متعلق به حساب دیگری باشد.
- * سیاست ضد بمبر با مسیر OTP مشترک است (همان سطل IP + سقف روزانه + شماره‌های یکتا).
+ * سیاست ضد بمبر با مسیرهای OTP مشترک: کول‌داون تدریجی IP + نشست + سقف روزانه + شماره‌های یکتا.
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionUser(req);
@@ -29,7 +30,9 @@ export async function POST(req: NextRequest) {
   }
 
   const ip = getClientIp(req);
-  const gate = sendGate({ bucket: "otpsend", windowMs: 10 * 60_000, ip, captcha: body?.captcha });
+  // کول‌داون تدریجی پیامک (IP + نشست مرورگر) — شمارنده با مسیرهای ورود/ثبت‌نام مشترک است
+  const dev = smsDevice(req);
+  const gate = smsCooldownGate(ip, dev);
   if (gate) return gate;
 
   // شماره نباید متعلق به حساب دیگری باشد (تغییر شمارهٔ خودِ کاربر با کد تازه آزاد است)
@@ -75,16 +78,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "خطای سرور؛ دوباره تلاش کنید." }, { status: 500 });
   }
 
+  // قالب پیامک از باکس «نوع ارسال پیام‌ها» (پنل اعلان‌ها)
+  const tpl = await renderSecurityMessage("phone-verify", issued.code, "۱۰");
   const result = await sendSms({
     to: phone,
-    message: `کد تأیید موبایل آلپ نوردان: ${issued.code} — اعتبار ۱۰ دقیقه`,
+    message: tpl.sms,
+    section: "تایید شماره موبایل",
   });
   if (result.ok) {
-    return NextResponse.json({ ok: true, expiresInSec: VERIFY_TTL_SEC });
+    smsCooldownRecord(ip, dev);
+    return withSmsDevice(NextResponse.json({ ok: true, expiresInSec: VERIFY_TTL_SEC }), dev);
   }
   if (result.skipped && process.env.NODE_ENV !== "production") {
     console.log(`[verify] DEV-ONLY phone code for ${phone}: ${issued.code}`);
-    return NextResponse.json({ ok: true, expiresInSec: VERIFY_TTL_SEC });
+    smsCooldownRecord(ip, dev);
+    return withSmsDevice(NextResponse.json({ ok: true, expiresInSec: VERIFY_TTL_SEC }), dev);
   }
   return NextResponse.json({ ok: false, error: result.message }, { status: 503 });
 }

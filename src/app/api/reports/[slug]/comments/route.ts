@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { toFa, faTodayShort } from "@/lib/fa";
+import { decodePathSegment } from "@/lib/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = await params;
+  const { slug: slugRaw } = await params;
+  // مسیر فارسی Percent-Encoded می‌رسد — دقیقاً یک‌بار decode (ضد Double Encoding)
+  const slug = decodePathSegment(slugRaw);
   const body = await req.json().catch(() => null);
   const name = String(body?.name ?? "").trim();
   const text = String(body?.body ?? "").trim();

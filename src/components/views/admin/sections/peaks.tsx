@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  CloudSun,
   Image as ImageIcon,
   ImagePlus,
   Info,
@@ -41,6 +42,7 @@ import {
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { adminApi } from "@/components/admin/api";
+import { isValidMountainForecastUrl } from "@/lib/mountain-forecast-shared";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +63,8 @@ interface PeakRow {
   lng: number;
   programsCount: number;
   trackSlug: string;
+  forecastUrl: string;
+  forecastCacheHours: number;
   simorgh: boolean;
 }
 
@@ -80,6 +84,9 @@ interface PeakForm {
   lat: number;
   lng: number;
   trackSlug: string;
+  forecastUrl: string;
+  /** بازهٔ کش پیش‌بینی دقیق به ساعت — آپشن زیر لینک؛ پیش‌فرض ۶ */
+  forecastCacheHours: number;
   simorgh: boolean;
   programsCount: number;
 }
@@ -90,6 +97,7 @@ const STATUS_OPTIONS = ["منتشرشده", "پیش‌نویس"] as const;
 const PEAK_TABS: EditorTabDef[] = [
   { key: "basic", label: "اطلاعات پایه", icon: Info },
   { key: "media", label: "توضیحات و تصویر", icon: ImageIcon },
+  { key: "weather", label: "اطلاعات آب و هوا", icon: CloudSun },
   { key: "map", label: "موقعیت روی نقشه", icon: MapPin },
   { key: "tracks", label: "مسیرهای GPS", icon: Route },
 ];
@@ -125,6 +133,8 @@ const emptyForm = (): PeakForm => ({
   lat: 0,
   lng: 0,
   trackSlug: "",
+  forecastUrl: "",
+  forecastCacheHours: 6,
   simorgh: false,
   programsCount: 0,
 });
@@ -147,6 +157,8 @@ const formOf = (p: PeakRow): PeakForm => ({
   lat: p.lat ?? 0,
   lng: p.lng ?? 0,
   trackSlug: p.trackSlug,
+  forecastUrl: p.forecastUrl ?? "",
+  forecastCacheHours: p.forecastCacheHours ?? 6,
   simorgh: p.simorgh ?? false,
   programsCount: p.programsCount,
 });
@@ -336,6 +348,10 @@ function PeakEditor({
       toast.error("نام و ارتفاع قله الزامی است.");
       return;
     }
+    if (f.forecastUrl.trim() && !isValidMountainForecastUrl(f.forecastUrl)) {
+      toast.error("لینک هواشناسی دقیق باید یک نشانی معتبر mountain-forecast.com/peaks/… باشد.");
+      return;
+    }
     setBusy(true);
     const payload = {
       id: f.id,
@@ -353,6 +369,8 @@ function PeakEditor({
       lat: Number(f.lat) || 0,
       lng: Number(f.lng) || 0,
       trackSlug: f.trackSlug.trim(),
+      forecastUrl: f.forecastUrl.trim(),
+      forecastCacheHours: Math.min(168, Math.max(1, Math.round(f.forecastCacheHours || 6))),
       simorgh: f.simorgh,
       programsCount: f.programsCount,
     };
@@ -410,8 +428,55 @@ function PeakEditor({
       );
     }
 
+    if (activeKey === "weather") {
+      /* ── تب ۳: اطلاعات آب و هوا — لینک هواشناسی دقیق کوهستان ── */
+      const url = f.forecastUrl.trim();
+      const urlBad = url !== "" && !isValidMountainForecastUrl(url);
+      return (
+        <SectionCard
+          title="هواشناسی دقیق کوهستان"
+          desc="لینک پیش‌بینی ۶ روزهٔ mountain-forecast برای این قله"
+          icon={CloudSun}
+        >
+          <Field
+            label="لینک صفحهٔ قله در mountain-forecast.com"
+            hint="مثال: https://www.mountain-forecast.com/peaks/Alvand/forecasts/latest — جدول ارتفاعِ قله (بالاترین ارتفاع) نمایش داده می‌شود."
+          >
+            <Input
+              value={f.forecastUrl}
+              onChange={(e) => set("forecastUrl", e.target.value)}
+              placeholder="https://www.mountain-forecast.com/peaks/Alvand/forecasts/latest"
+              dir="ltr"
+              className="text-left text-[13px]"
+              aria-label="لینک mountain-forecast قله"
+            />
+          </Field>
+          <div className="mt-3 max-w-56">
+            <NumField
+              label="بازهٔ به‌روزرسانی کش (ساعت)"
+              value={f.forecastCacheHours || 6}
+              onChange={(v) => set("forecastCacheHours", v)}
+              hint="جدول دقیق تا این چند ساعت از کش خوانده می‌شود (۱ تا ۱۶۸؛ پیش‌فرض ۶)."
+            />
+          </div>
+          <div className="mt-2 space-y-2">
+            {urlBad ? (
+              <p className="rounded-xl border border-bad/30 bg-bad/10 px-3 py-2.5 text-xs leading-6 text-bad">
+                نشانی واردشده معتبر نیست — لینک باید به شکل mountain-forecast.com/peaks/…/forecasts/… باشد.
+              </p>
+            ) : null}
+            <p className="rounded-xl bg-sand px-3 py-2.5 text-xs leading-6 text-smoke">
+              با ثبت لینک، تب «هواشناسی دقیق کوهستان» در صفحهٔ قله فعال می‌شود و فقط اعضای واردشده جدول ۶ روزه
+              (وضعیت، باد، بارش و دماها) را می‌بینند؛ میهمان پیام ورود می‌بیند. اگر خالی بماند آن تب اصلاً نمایش داده نمی‌شود.
+              داده‌ها فقط با درخواست کاربرِ عضو و پس از انقضای بازهٔ کشِ انتخابی (پیش‌فرض هر ۶ ساعت یک‌بار) از سایت منبع گرفته می‌شود.
+            </p>
+          </div>
+        </SectionCard>
+      );
+    }
+
     if (activeKey === "map") {
-      /* ── تب ۳: موقعیت روی نقشه ── */
+      /* ── تب ۴: موقعیت روی نقشه ── */
       return (
         <SectionCard title="جای نشان روی نقشه" desc="مختصات قله روی نقشه گوگل و نقشهٔ تعاملی قله‌ها" icon={MapPin}>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -452,7 +517,7 @@ function PeakEditor({
     }
 
     if (activeKey === "tracks") {
-      /* ── تب ۴: مسیرهای GPS (اتصال چندمسیره) + پیوند legacy ── */
+      /* ── تب ۵: مسیرهای GPS (اتصال چندمسیره) + پیوند legacy ── */
       return (
         <div className="space-y-4">
           <PeakTracksTab peakName={form.name} peakId={form.id} />

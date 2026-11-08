@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = (await req.json().catch(() => null)) as
-    | { firstName?: string; lastName?: string; fullName?: string; bio?: string; avatar?: string; notifyNewProgram?: boolean; notifyNewProgramSms?: boolean; notifyReminder?: boolean }
+    | { firstName?: string; lastName?: string; fullName?: string; bio?: string; avatar?: string; notifyNewProgram?: boolean; notifyNewProgramSms?: boolean; notifyReminder?: boolean; notifyChannelTelegram?: boolean; notifyChannelBale?: boolean }
     | null;
   let firstName = typeof body?.firstName === "string" ? body.firstName.trim() : undefined;
   let lastName = typeof body?.lastName === "string" ? body.lastName.trim() : undefined;
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (lastName === undefined) lastName = split.lastName;
   }
 
-  if (firstName === undefined && lastName === undefined && !legacyFull && bio === undefined && avatar === undefined && body?.notifyNewProgram === undefined && body?.notifyNewProgramSms === undefined && body?.notifyReminder === undefined) {
+  if (firstName === undefined && lastName === undefined && !legacyFull && bio === undefined && avatar === undefined && body?.notifyNewProgram === undefined && body?.notifyNewProgramSms === undefined && body?.notifyReminder === undefined && body?.notifyChannelTelegram === undefined && body?.notifyChannelBale === undefined) {
     return NextResponse.json({ ok: false, error: "چیزی برای ذخیره ارسال نشده است." }, { status: 400 });
   }
   if (firstName !== undefined && firstName.length < 2) {
@@ -66,6 +66,8 @@ export async function POST(req: NextRequest) {
       ...(typeof body?.notifyNewProgram === "boolean" ? { notifyNewProgram: body.notifyNewProgram } : {}),
       ...(typeof body?.notifyNewProgramSms === "boolean" ? { notifyNewProgramSms: body.notifyNewProgramSms } : {}),
       ...(typeof body?.notifyReminder === "boolean" ? { notifyReminder: body.notifyReminder } : {}),
+      ...(typeof body?.notifyChannelTelegram === "boolean" ? { notifyChannelTelegram: body.notifyChannelTelegram } : {}),
+      ...(typeof body?.notifyChannelBale === "boolean" ? { notifyChannelBale: body.notifyChannelBale } : {}),
     },
   });
 
@@ -90,6 +92,8 @@ export async function POST(req: NextRequest) {
       notifyNewProgram: member.notifyNewProgram,
       notifyNewProgramSms: member.notifyNewProgramSms,
       notifyReminder: member.notifyReminder,
+      notifyChannelTelegram: member.notifyChannelTelegram,
+      notifyChannelBale: member.notifyChannelBale,
     },
   });
 }

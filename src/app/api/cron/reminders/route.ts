@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
-import { isValidPhone } from "@/lib/fa";
 import { PROGRAM_CANCELLED } from "@/lib/status";
-import { sendSms } from "@/lib/messaging";
+import { dispatchNotify } from "@/lib/notify-dispatch";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/cron/reminders?key=CRON_SECRET — پیامک یادآوری ۸ ساعت پیش از آغاز.
+ * GET /api/cron/reminders?key=CRON_SECRET — یادآوری ۸ ساعت پیش از آغاز (کانال‌ها از «نوع ارسال پیام‌ها»).
  *
  * - فقط ثبت‌نام‌های لغونشدهٔ برنامه‌هایی که شروع‌شان در ۸ ساعت آینده است و
  *   هنوز یادآوری نگرفته‌اند (reminderSentAt) — ضد تکرار در اجراهای بعدی.
@@ -85,7 +84,8 @@ export async function GET(req: NextRequest) {
       skipped += 1;
       continue;
     }
-    if (!isValidPhone((b.phone ?? "").trim())) {
+    if (!(b.phone ?? "").trim() && !(b.memberId ?? "").trim()) {
+      // بدون موبایل و بدون حساب — هیچ کانالی ممکن نیست
       skipped += 1;
       continue;
     }
@@ -112,11 +112,23 @@ export async function GET(req: NextRequest) {
       skipped += 1;
       continue;
     }
-    const result = await sendSms({
-      to: b.phone.trim(),
-      message: `یادآوری آلپ نوردان: برنامهٔ «${program.title}» ${program.startDateLabel} آغاز می‌شود. کد پیگیری: ${b.trackingCode}`,
+    // کانال‌ها و قالب از باکس «نوع ارسال پیام‌ها» — موفقیت هر کانالی کافی است
+    const memberId = b.memberId?.trim() || "";
+    const res = await dispatchNotify({
+      typeKey: "booking-reminder",
+      target: { memberId: memberId || undefined, phone: b.phone, email: b.email },
+      vars: {
+        "نام_کوچک": b.fullName.trim().split(/\s+/)[0] || "",
+        "نام_برنامه": program.title,
+        "تاریخ_رفت_برنامه": program.startDateLabel,
+        "کدپیگیری_رزرو_کاربر": b.trackingCode,
+      },
+      link: `/programs/${b.programSlug}`,
+      icon: "alarm-clock",
+      level: "info",
+      actor: "یادآور خودکار",
     });
-    if (result.ok) {
+    if (res.inbox || res.sms === "sent" || res.email === "sent") {
       sent += 1;
       await db.booking.update({ where: { id: b.id }, data: { reminderSentAt: new Date() } });
     } else {

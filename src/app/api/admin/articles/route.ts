@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { crudHandlers, guard, parseJson, type FieldSpec } from "@/lib/admin-helpers";
+import { db } from "@/lib/db";
+import { recordSlugChange, clearSlugRedirects, takeSlugAddress } from "@/lib/slug-redirect";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +58,23 @@ const handlers = crudHandlers({
       ? "عنوان و اسلاگ مقاله الزامی است."
       : null,
   duplicateMsg: "اسلاگ تکراری است — برای این مقاله نشانی دیگری انتخاب کنید.",
+  // رکورد سئو همراه مقاله — با حذف مقاله پاک می‌شود و با تغییر اسلاگ همراهش می‌ماند
+  afterDelete: async (slug) => {
+    await db.seoMeta.deleteMany({ where: { contentType: "article", contentId: slug } });
+    await clearSlugRedirects("article", slug);
+  },
+  afterUpdate: async (oldSlug, item) => {
+    const slug = String(item.slug ?? "");
+    if (slug && slug !== oldSlug) {
+      await db.seoMeta.updateMany({ where: { contentType: "article", contentId: oldSlug }, data: { contentId: slug } });
+      // ریدایرکت دائمی نشانی قدیمی → جدید (بدون زنجیره) — نشانی قدیمی هرگز ۴۰۴ نمی‌شود
+      await recordSlugChange("article", oldSlug, slug);
+    }
+  },
+  // محتوای جدید نشانی را تصاحب می‌کند — ریدایرکت مانده از قبلِ همین نشانی برداشته می‌شود
+  afterCreate: async (item) => {
+    await takeSlugAddress("article", String(item.slug ?? ""));
+  },
 });
 
 export async function GET(req: NextRequest) {

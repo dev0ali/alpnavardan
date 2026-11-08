@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -22,6 +22,7 @@ import {
   Plus,
   Route,
   Search,
+  SearchCheck,
   TriangleAlert,
   UserRound,
   Wand2,
@@ -76,6 +77,8 @@ import {
   useAuthorFromSession,
 } from "@/components/admin/admin-ui";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
+import { SeoTab, useSeoRecord } from "@/components/admin/seo-tab";
+import { EMPTY_SEO, type SeoData } from "@/lib/seo";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { MediaPicker } from "@/components/admin/media-picker";
@@ -511,7 +514,8 @@ const EDITOR_TABS: EditorTabDef[] = [
   { key: "meta", label: "جزئیات گزارش", icon: CalendarDays },
   { key: "content", label: "متن گزارش", icon: FileText },
   { key: "route", label: "روزشمار و مسیر", icon: Route },
-  { key: "media", label: "تصاویر و آمار", icon: Images },
+  /* تب «تصاویر و آمار» حذف شد — همهٔ اطلاعاتش (آمار صعود + گالری تصاویر) به تب «جزئیات گزارش» منتقل شده است */
+  { key: "seo", label: "SEO", icon: SearchCheck },
 ];
 
 function ReportEditor({
@@ -527,6 +531,15 @@ function ReportEditor({
   const [busy, setBusy] = useState(false);
   const [coverPicker, setCoverPicker] = useState(false);
   const [galleryPicker, setGalleryPicker] = useState(false);
+  /* تنظیمات سئو (تب SEO) — مدل مشترک مقالات (SeoMeta، contentType=report؛ contentId = id گزارش) */
+  const [seo, setSeo] = useState<SeoData>(EMPTY_SEO);
+  const seoRecord = useSeoRecord("report", form.id);
+  // الگوی رسمی React «تنظیم state هنگام رسیدن دادهٔ جدید» — بدون افکت
+  const [lastSeo, setLastSeo] = useState<SeoData | null>(null);
+  if (seoRecord.seo && seoRecord.seo !== lastSeo) {
+    setLastSeo(seoRecord.seo);
+    setSeo(seoRecord.seo);
+  }
   const [confirmPublish, setConfirmPublish] = useState(false);
   /** تأییدیهٔ انتشار یک‌بار صادر شده — جلوگیری از حلقهٔ بازشدن مجدد دیالوگ */
   const publishArmed = useRef(false);
@@ -796,7 +809,14 @@ function ReportEditor({
         body: { reportSlug: "" },
       });
     }
+    // تنظیمات سئو (تب SEO) — گزارش جدید id خود را از پاسخ POST می‌گیرد
+    const createdId = (res as { item?: { id?: string } } | null)?.item?.id ?? f.id;
+    const seoRes = await adminApi("/api/admin/seo", {
+      method: "PUT",
+      body: { contentType: "report", contentId: createdId ?? f.slug.trim(), ...seo },
+    });
     setBusy(false);
+    if (!seoRes) return;
     toast.success(f.id ? "گزارش سفر به‌روزرسانی شد." : "گزارش سفر جدید ثبت شد.");
     onSaved();
   };
@@ -907,6 +927,40 @@ function ReportEditor({
                   options={[...WATER_SOURCE_OPTIONS]}
                   hint="پیش‌فرض: نامشخص"
                 />
+              </div>
+            </SectionCard>
+
+            {/* آمار صعود + گالری تصاویر — از تب حذف‌شدهٔ «تصاویر و آمار» به همین‌جا (جزئیات گزارش) منتقل شد؛ بدون هیچ تغییری در فیلدها و داده‌ها */}
+            <SectionCard title="آمار صعود" desc="شاخص‌های کلیدی سفر — دقیقاً همان‌طور که در صفحه گزارش نمایش داده می‌شود" icon={Coins}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <TextField label="مجموع پیمایش رفت و برگشت" value={f.stats.distance} onChange={(v) => setStat("distance", v)} placeholder="۴۲ کیلومتر" />
+                <TextField label="ارتفاع نقطه شروع" value={f.stats.startAltitude} onChange={(v) => setStat("startAltitude", v)} placeholder="۲٬۲۰۰ متر" />
+                <TextField label="ارتفاع قله" value={f.stats.altitude} onChange={(v) => setStat("altitude", v)} placeholder="۴٬۸۱۱ متر" />
+              </div>
+            </SectionCard>
+
+            <SectionCard title="گالری تصاویر گزارش" desc="چندتصویر انتخابی از کتابخانه رسانه — ترتیب همان ترتیب نمایش است" icon={Images}>
+              <div className="flex flex-wrap gap-2">
+                {f.images.map((url) => (
+                  <span key={url} className="group relative flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-4 pr-1">
+                    <img src={url} alt="تصویر گزارش" className="size-7 rounded-full object-cover" />
+                    <span className="max-w-44 truncate text-[11px] text-smoke" dir="ltr">
+                      {url.split("/").pop() || url}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="حذف تصویر از گزارش"
+                      onClick={() => set("images", f.images.filter((u) => u !== url))}
+                      className="text-bad transition-colors hover:text-bad/70"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </span>
+                ))}
+                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setGalleryPicker(true)}>
+                  <Plus className="size-4" />
+                  افزودن تصاویر
+                </Button>
               </div>
             </SectionCard>
 
@@ -1156,43 +1210,22 @@ function ReportEditor({
           );
         }
 
-      case "media":
-        /* زمان حرکت/قله/برگشت و تعداد اعضا به تب «زمانبندی گزارش» منتقل شده‌اند */
+      case "seo":
+        /* ── تب SEO — دقیقاً همان کامپوننت و مدل مشترک مقالات (هیچ تفاوتی در ساختار فیلدها نیست) ── */
         return (
-          <div className="space-y-4">
-            <SectionCard title="آمار صعود" desc="شاخص‌های کلیدی سفر — دقیقاً همان‌طور که در صفحه گزارش نمایش داده می‌شود" icon={Coins}>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <TextField label="مجموع پیمایش رفت و برگشت" value={f.stats.distance} onChange={(v) => setStat("distance", v)} placeholder="۴۲ کیلومتر" />
-                <TextField label="ارتفاع نقطه شروع" value={f.stats.startAltitude} onChange={(v) => setStat("startAltitude", v)} placeholder="۲٬۲۰۰ متر" />
-                <TextField label="ارتفاع قله" value={f.stats.altitude} onChange={(v) => setStat("altitude", v)} placeholder="۴٬۸۱۱ متر" />
-              </div>
-            </SectionCard>
-
-            <SectionCard title="گالری تصاویر گزارش" desc="چندتصویر انتخابی از کتابخانه رسانه — ترتیب همان ترتیب نمایش است" icon={Images}>
-              <div className="flex flex-wrap gap-2">
-                {f.images.map((url) => (
-                  <span key={url} className="group relative flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-4 pr-1">
-                    <img src={url} alt="تصویر گزارش" className="size-7 rounded-full object-cover" />
-                    <span className="max-w-44 truncate text-[11px] text-smoke" dir="ltr">
-                      {url.split("/").pop() || url}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="حذف تصویر از گزارش"
-                      onClick={() => set("images", f.images.filter((u) => u !== url))}
-                      className="text-bad transition-colors hover:text-bad/70"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </span>
-                ))}
-                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setGalleryPicker(true)}>
-                  <Plus className="size-4" />
-                  افزودن تصاویر
-                </Button>
-              </div>
-            </SectionCard>
-          </div>
+          <SeoTab
+            contentType="report"
+            contentId={form.id}
+            value={seo}
+            onChange={setSeo}
+            fallbackTitle={f.title}
+            fallbackDesc={f.subtitle || f.excerpt}
+            fallbackImage={f.cover}
+            slug={f.slug}
+            contentHtml={f.content}
+            published={f.published}
+            pathPrefix="/reports"
+          />
         );
 
       /* basic */
@@ -1376,6 +1409,10 @@ export function ReportsSection() {
 
   const remove = async (r: ReportRow) => {
     const res = await adminApi(`/api/admin/reports?id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
+    if (res) {
+      // رکورد سئوی گزارش هم پاک شود (مدل مشترک SeoMeta — همان مقالات)
+      void adminApi(`/api/admin/seo?contentType=report&contentId=${encodeURIComponent(r.id)}`, { method: "DELETE" });
+    }
     if (!res) return;
     toast.success(`گزارش «${r.title}» حذف شد.`);
     void refetch();

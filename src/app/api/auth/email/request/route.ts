@@ -5,6 +5,7 @@ import { getClientIp } from "@/lib/client-ip";
 import { sendGate } from "@/lib/send-gate";
 import { issueVerifyCode, VerifyError, VERIFY_TTL_SEC } from "@/lib/verify";
 import { sendMail } from "@/lib/messaging";
+import { renderSecurityMessage } from "@/lib/notify-dispatch";
 import { isValidEmail, normalizeDigits, toFa } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
@@ -64,10 +65,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "خطای سرور؛ دوباره تلاش کنید." }, { status: 500 });
   }
 
+  // قالب ایمیل از باکس «نوع ارسال پیام‌ها» + قالب HTML ایمیل (تنظیمات)
+  const tpl = await renderSecurityMessage("email-verify", issued.code, "۱۰", 6);
   const result = await sendMail({
     to: email,
-    subject: "کد تأیید ایمیل آلپ نوردان",
-    text: `کد ۶ رقمی تأیید ایمیل شما: ${issued.code}\nاعتبار: ۱۰ دقیقه. اگر شما این درخواست را نداده‌اید، این پیام را نادیده بگیرید.`,
+    subject: tpl.title,
+    text: tpl.body,
+    html: tpl.html,
+    section: "تایید ایمیل",
   });
   if (result.ok) {
     return NextResponse.json({ ok: true, expiresInSec: VERIFY_TTL_SEC });

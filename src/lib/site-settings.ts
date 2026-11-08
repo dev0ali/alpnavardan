@@ -6,14 +6,15 @@
  * Admin > تنظیمات سایت. The public /api/settings endpoint returns the merged
  * object; components consume it via the useSettings() hook or server helpers.
  */
+import { IMAGES } from "@/lib/images";
+import { sanitizeSlugUniversal } from "@/lib/slug";
+
 export interface SiteSettings {
   clubName: string;
   clubShortName: string;
   slogan: string;
   logo: string;
   favicon: string;
-  shortDescription: string;
-  fullDescription: string;
   supervisorName: string;
   phone: string;
   email: string;
@@ -27,7 +28,11 @@ export interface SiteSettings {
   otherSocials: string;
   footerDescription: string;
   copyright: string;
+  /** @deprecated نسخهٔ قدیمی عنوان سئو (متن آزاد) — دیگر از پنل ویرایش نمی‌شود؛
+   *  فقط برای سازگاری ردیف‌های دیتابیس قبلی نگه داشته شده. به‌جای آن از seoTitleMode استفاده کنید. */
   seoTitle: string;
+  /** قالب «عنوان نمایشی سایت» — کلید یکی از SEO_TITLE_MODES (تب SEO پنل) */
+  seoTitleMode: string;
   seoDescription: string;
   domain: string;
   articleHeader: string;
@@ -44,8 +49,36 @@ export interface SiteSettings {
   pagePrivacySlug: string;
   /** آیتم‌های منوی اصلی سایت — آرایهٔ JSON (مدیریت از پنل: صفحه اصلی ← منوی سایت)؛ خالی = پیش‌فرض */
   siteMenu: string;
+  /** دکمه‌های کنار منو — JSON از MenuSideButtons (سفارشی‌سازی سایت ← منوی سایت)؛ خالی = پیش‌فرض‌ها */
+  menuSideButtons: string;
+  /** لاین پایانی فوتر (کنار کپی‌رایت) — خالی = نمایش داده نمی‌شود */
+  footerTagline: string;
+  /** آیکون کنار لاین پایانی فوتر — کلید از FOOTER_TAGLINE_ICONS؛ نامعتبر = کوه */
+  footerTaglineIcon: string;
   /** پیکربندی ۴ ستون فوتر — آرایهٔ JSON (مدیریت از پنل: صفحه اصلی ← فوتر)؛ خالی = پیش‌فرض */
   footerConfig: string;
+  /** ترجمه‌گر «خلاصه وضعیت هوا» — laratranslate یا google (تب هواشناسی پنل) */
+  weatherTranslateProvider: string;
+  /** پیکربندی هیرو صفحات — آرایهٔ JSON از {page, icon, title, subtitle, image, imageAlt}؛ خالی = پیش‌فرض‌ها */
+  pageHeroes: string;
+  /** صفحات ایستای دستی — آرایهٔ JSON از {id, title, slug, html}؛ خالی = هیچ صفحهٔ دستی‌ای نیست */
+  customPages: string;
+  /** شناسهٔ دسترسی ترجمه‌گر (Access Key ID) — هرگز به API عمومی نمی‌رود */
+  weatherTranslateId: string;
+  /** رمز ترجمه‌گر (Access Key Secret) — هرگز به API عمومی/کلاینت نمی‌رود */
+  weatherTranslateSecret: string;
+  /** کلیدهای ۲–۴ Lara (پشتیبان/لودبالانسر) — آرایهٔ JSON از {id, secret}؛ خالی = فقط کلید ۱ */
+  weatherTranslateKeys: string;
+  /** پیکربندی «نمایش آب و هوا» (تب هواشناسی پنل) — JSON از WeatherDisplayConfig */
+  weatherDisplay: string;
+  /** سیاست‌های عمومی سئو (تنظیمات سایت ← SEO) — JSON از SeoPolicy؛ خالی = پیش‌فرض‌ها */
+  seoPolicy: string;
+  /** محتوای سفارشی robots.txt — خالی = فایل پیش‌فرض خودکار (با خط Sitemap) */
+  robotsTxt: string;
+  /** چکیدهٔ صفحات ایستا — توضیح خلاصه و fallback توضیحات متا */
+  pageAboutExcerpt: string;
+  pageTermsExcerpt: string;
+  pagePrivacyExcerpt: string;
 }
 
 export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
@@ -54,10 +87,6 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   slogan: "به بلندای آرزوها صعود کن",
   logo: "/logo.svg",
   favicon: "/favicon.svg",
-  shortDescription:
-    "گروه کوهنوردی و طبیعت‌گردی آلپ نوردان تهران — برگزارکننده برنامه‌های صعود قله، اردوهای آموزشی و سفرهای طبیعت‌گردی در سراسر ایران.",
-  fullDescription:
-    "گروه کوهنوردی آلپ نوردان تهران با سرپرستی سید آرمین دریاباری، از سال ۱۳۸۸ برنامه‌های صعود قله‌های ایران، اردوهای آموزشی کوهنوردی و سفرهای طبیعت‌گردی را با راهنمایان مجرب فدراسیون برگزار می‌کند. امنیت، آموزش اصولی و احترام به طبیعت، سه ستون اصلی فعالیت ماست.",
   supervisorName: "سید آرمین دریاباری",
   phone: "0916279454",
   email: "info@alpnavardan.ir",
@@ -72,6 +101,8 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
     "آلپ نوردان تهران، گروه کوهنوردی و طبیعت‌گردی ایران است؛ کنار شما در مسیرها، از پای کوه تا قله.",
   copyright: "© {year} آلپ نوردان تهران — تمامی حقوق محفوظ است.",
   seoTitle: "آلپ نوردان تهران | به بلندای آرزوها صعود کن",
+  // قالب عنوان نمایشی — پیش‌فرض: «{نام کامل گروه} | {عنوان صفحه}» که همان نمایش همیشگی است
+  seoTitleMode: "full-first",
   seoDescription:
     "گروه کوهنوردی و طبیعت‌گردی آلپ نوردان تهران — برنامه‌های صعود قله، آموزش کوهنوردی و سفرهای طبیعت‌گردی در سراسر ایران.",
   domain: "alpnavardan.ir",
@@ -91,12 +122,298 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   pagePrivacySlug: "privacy",
   // منوی اصلی سایت — خالی یعنی همان ۹ آیتم پیش‌فرض (DEFAULT_SITE_MENU)
   siteMenu: "",
+  // دکمه‌های کنار منو — JSON؛ خالی یعنی پیش‌فرض‌ها (جستجو خاموش، تم روشن، علاقه‌مندی روشن)
+  menuSideButtons: "",
+  // لاین پایانی فوتر — همان شعار همیشگی؛ از پنل: صفحه اصلی ← فوتر ← متن‌های پایانی
+  footerTagline: "به بلندای آرزوها صعود کن",
+  // آیکون کنار لاین پایانی فوتر — پیش‌فرض کوه
+  footerTaglineIcon: "mountain",
   // پیکربندی ۴ ستون فوتر — خالی یعنی همان چیدمان پیش‌فرض (DEFAULT_FOOTER_CONFIG)
   footerConfig: "",
+  // سیستم ترجمهٔ «خلاصه وضعیت هوا» (تب هواشناسی پنل) — پیش‌فرض: گوگل (خودکار مرورگر).
+  // مدارک واقعی در DB نشسته‌اند (اسکریپت scripts/seed-weather-translate.ts) و به‌عنوان
+  // پشتیبان در .env (WEATHER_TRANSLATE_ID/SECRET) هم هستند — عمداً در سورس خالی‌اند
+  // تا Secret در باندل کلاینت/API عمومی لو نرود.
+  weatherTranslateProvider: "google",
+  weatherTranslateId: "",
+  weatherTranslateSecret: "",
+  // کلیدهای ۲–۴ Lara — عمداً در سورس خالی؛ از پنل (تب هواشناسی) پر می‌شوند
+  weatherTranslateKeys: "",
+  // پیکربندی «نمایش آب و هوا» — JSON؛ خالی = پیش‌فرض‌ها (همه Open-Meteo + کش ۴ ساعته)
+  // (تعریف DEFAULT_WEATHER_DISPLAY_CONFIG پایین‌تر است — پارسر parseWeatherDisplay خالی را پیش‌فرض می‌گیرد)
+  weatherDisplay: "",
+  // هیرو صفحات — خالی یعنی همهٔ صفحات با پیش‌فرض‌های PAGE_HERO_DEFS رندر می‌شوند
+  pageHeroes: "",
+  // صفحات ایستای دستی (مقالات/صفحات ← افزودن صفحهٔ جدید) — پیش‌فرض خالی
+  customPages: "",
+  // سیاست‌های عمومی سئو — خالی = همهٔ محتواهای منتشرشده ایندکس و در Sitemap (JSON از SeoPolicy)
+  seoPolicy: "",
+  // robots.txt سفارشی — خالی = تولید خودکار پیش‌فرض؛ ویرایش از تنظیمات سایت ← SEO ← Robots.txt
+  robotsTxt: "",
+  // چکیدهٔ صفحات ایستا — در فرم جدید صفحات ویرایش می‌شود؛ fallback توضیحات متا
+  pageAboutExcerpt: "",
+  pageTermsExcerpt: "",
+  pagePrivacyExcerpt: "",
 };
+
+/** کلیدهای مجاز آیکون لاین پایانی فوتر — کامپوننت‌ها در footer.tsx نگه داشته می‌شوند */
+export const FOOTER_TAGLINE_ICON_KEYS = [
+  "mountain",
+  "flag",
+  "compass",
+  "sunrise",
+  "footprints",
+  "tent",
+] as const;
+
+export type FooterTaglineIconKey = (typeof FOOTER_TAGLINE_ICON_KEYS)[number];
+
+/** برچسب فارسی هر آیکون — برای پیکر آدمین */
+export const FOOTER_TAGLINE_ICON_LABELS: Record<FooterTaglineIconKey, string> = {
+  mountain: "کوه",
+  flag: "پرچم قله",
+  compass: "قطب‌نما",
+  sunrise: "طلوع",
+  footprints: "ردپا",
+  tent: "چادر",
+};
+
+/** نرمال‌سازی کلید آیکون — نامعتبر/خالی = کوه */
+export function footerTaglineIconKey(raw: string | undefined | null): FooterTaglineIconKey {
+  const k = (raw ?? "").trim();
+  return (FOOTER_TAGLINE_ICON_KEYS as readonly string[]).includes(k)
+    ? (k as FooterTaglineIconKey)
+    : "mountain";
+}
 
 /** Keys the admin UI may write (guards against arbitrary row injection). */
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTINGS_DEFAULTS) as (keyof SiteSettings)[];
+
+/** کلیدهای محرمانه — هرگز از API عمومی/به سمت کلاینت نمی‌روند (فقط پنل ادمین). */
+const PRIVATE_SETTING_KEYS: (keyof SiteSettings)[] = [
+  "weatherTranslateId",
+  "weatherTranslateSecret",
+  "weatherTranslateKeys",
+];
+
+/* ── کلیدهای ۲–۴ Lara (لودبالانسر ترجمه‌گر) ── */
+
+/** یک جفت مدارک Lara — ID + Secret؛ هر دو باید پُر باشند تا کلید معتبر باشد. */
+export interface WeatherTranslateKeyPair {
+  id: string;
+  secret: string;
+}
+
+/** حداکثر جفت مدارک Lara که لودبالانسر استفاده می‌کند (کلید ۱ در فیلدهای جدا است). */
+export const WEATHER_TRANSLATE_MAX_KEYS = 4;
+
+/**
+ * پارس آرایهٔ JSON کلیدهای ۲–۴ — tolerant؛ دادهٔ خراب = فقط کلید ۱.
+ * همیشه آرایه‌ای به طول ثابتِ ۳ برمی‌گرداند (جفت‌های خالی = "") تا UI پایدار بماند.
+ */
+export function parseWeatherTranslateKeys(raw: string | undefined | null): WeatherTranslateKeyPair[] {
+  const out: WeatherTranslateKeyPair[] = [];
+  try {
+    const v = JSON.parse(raw ?? "");
+    if (Array.isArray(v)) {
+      for (const e of v.slice(0, WEATHER_TRANSLATE_MAX_KEYS - 1)) {
+        const r = (e ?? {}) as Record<string, unknown>;
+        out.push({
+          id: typeof r.id === "string" ? r.id.trim() : "",
+          secret: typeof r.secret === "string" ? r.secret.trim() : "",
+        });
+      }
+    }
+  } catch {
+    /* JSON خراب → فقط کلید ۱ */
+  }
+  while (out.length < WEATHER_TRANSLATE_MAX_KEYS - 1) out.push({ id: "", secret: "" });
+  return out;
+}
+
+/* ── نمایش آب و هوا (تب هواشناسی پنل) — ارائه‌دهندهٔ سه باکس سایت ──
+ * سه بخش: قله‌های نمایشی صفحهٔ اصلی (پنجرهٔ صعود — قله‌ها از بخش‌های صفحهٔ
+ * اصلی می‌آیند)، قله‌های نمایشی صفحهٔ قله‌ها (انتخاب ۵ قله همین‌جا) و باکس
+ * وضعیت آب و هوا (صفحهٔ قله و برنامه). ارائه‌دهندهٔ «mountain-forecast»
+ * یعنی کرولر مستقیمِ همان سایت — با کش خودکار زمان‌بندی‌شده و بدون ترجمهٔ
+ * حین کرول (ترجمه فقط هنگام نمایش برای کاربر انجام می‌شود). */
+
+export type WeatherDisplayProvider = "open-meteo" | "openweathermap" | "meteosource" | "mountain-forecast";
+
+/** گزینه‌های ارائه‌دهنده — به همان ترتیب نمایش در پنل. */
+export const WEATHER_DISPLAY_PROVIDERS: { value: WeatherDisplayProvider; label: string; hint: string }[] = [
+  { value: "open-meteo", label: "Open-Meteo — API رایگان (بدون کلید)", hint: "پیش‌فرض؛ پیش‌بینی زندهٔ نقطه‌ای" },
+  { value: "openweathermap", label: "OpenWeatherMap — API (نیازمند کلید)", hint: "کلید از دیالوگ ویرایش بخش پنجرهٔ صعود" },
+  { value: "meteosource", label: "MeteoSource — API (نیازمند کلید)", hint: "کلید از دیالوگ ویرایش بخش پنجرهٔ صعود" },
+  {
+    value: "mountain-forecast",
+    label: "mountain-forecast — کرولر مستقیم (کش خودکار)",
+    hint: "جدول دقیق ۶ روزه با کرول خودکار زمان‌بندی‌شده — بدون API",
+  },
+];
+
+export interface WeatherDisplaySectionCfg {
+  provider: WeatherDisplayProvider;
+  /** بازهٔ کش/کرول خودکار به ساعت — فقط در حالت mountain-forecast مصرف می‌شود */
+  cacheHours: number;
+}
+
+export interface WeatherDisplayConfig {
+  /** صفحهٔ اصلی (پنجرهٔ صعود) — قله‌ها از بخش‌های صفحهٔ اصلی */
+  home: WeatherDisplaySectionCfg;
+  /** صفحهٔ قله‌ها — انتخاب ۵ قله در همین پنل */
+  peaksPage: WeatherDisplaySectionCfg & { peaks: string[] };
+  /** باکس وضعیت آب و هوا — صفحهٔ قله و برنامه */
+  detail: { provider: WeatherDisplayProvider };
+  /** تب «هواشناسی دقیق کوهستان» — دسترسی و نمای پیش‌فرض (خواستهٔ کاربر) */
+  precise: {
+    /** فقط اعضای سایت — پیش‌فرض روشن */
+    membersOnly: boolean;
+    /** نمای پیش‌فرض وقتی هر دو تب موجودند — پیش‌فرض دقیق */
+    defaultView: "precise" | "general";
+  };
+}
+
+/** سقف قله‌های نمایشی صفحهٔ قله‌ها */
+export const WEATHER_DISPLAY_PEAKS_MAX = 5;
+
+export const DEFAULT_WEATHER_DISPLAY_CONFIG: WeatherDisplayConfig = {
+  home: { provider: "open-meteo", cacheHours: 4 },
+  peaksPage: { provider: "open-meteo", cacheHours: 4, peaks: [] },
+  detail: { provider: "open-meteo" },
+  precise: { membersOnly: true, defaultView: "precise" },
+};
+
+/** بازهٔ کش معتبر — ۱ تا ۱۶۸ ساعت */
+export function clampWeatherDisplayCacheHours(v: unknown): number {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n < 1 || n > 168) return 4;
+  return n;
+}
+
+function parseDisplayProvider(raw: unknown): WeatherDisplayProvider {
+  return raw === "openweathermap" || raw === "meteosource" || raw === "mountain-forecast"
+    ? raw
+    : "open-meteo";
+}
+
+/** پارس tolerant پیکربندی «نمایش آب و هوا» — دادهٔ خراب/قدیمی = پیش‌فرض‌ها. */
+export function parseWeatherDisplay(raw: string | undefined | null): WeatherDisplayConfig {
+  let o: Record<string, unknown> = {};
+  try {
+    const v = JSON.parse(raw ?? "");
+    if (v && typeof v === "object") o = v as Record<string, unknown>;
+  } catch {
+    /* JSON خراب → پیش‌فرض */
+  }
+  const sec = (key: string): WeatherDisplaySectionCfg => {
+    const s = (o[key] && typeof o[key] === "object" ? o[key] : {}) as Record<string, unknown>;
+    return { provider: parseDisplayProvider(s.provider), cacheHours: clampWeatherDisplayCacheHours(s.cacheHours) };
+  };
+  const pp = (o.peaksPage && typeof o.peaksPage === "object" ? o.peaksPage : {}) as Record<string, unknown>;
+  const peaksRaw = Array.isArray(pp.peaks) ? pp.peaks : [];
+  const peaks = peaksRaw
+    .filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+    .map((p) => p.trim())
+    .slice(0, WEATHER_DISPLAY_PEAKS_MAX);
+  const pr = (o.precise && typeof o.precise === "object" ? o.precise : {}) as Record<string, unknown>;
+  return {
+    home: sec("home"),
+    peaksPage: { ...sec("peaksPage"), peaks },
+    detail: { provider: parseDisplayProvider((o.detail as Record<string, unknown> | undefined)?.provider) },
+    precise: {
+      // دادهٔ قدیمی/خراب = پیش‌فرض‌ها: فقط اعضا + نمای پیش‌فرضِ دقیق
+      membersOnly: pr.membersOnly !== false,
+      defaultView: pr.defaultView === "general" ? "general" : "precise",
+    },
+  };
+}
+
+/** نسخهٔ امن تنظیمات برای API عمومی — مدارک ترجمه‌گر حذف می‌شود. */
+export function publicSiteSettings(s: SiteSettings): SiteSettings {
+  const out = { ...s };
+  for (const k of PRIVATE_SETTING_KEYS) delete (out as Record<string, unknown>)[k];
+  return out;
+}
+
+/* ── عنوان نمایشی سایت (تب SEO) — قالب‌های آمادهٔ عنوان صفحات ──
+ * نام کامل گروه و نام کوتاه از تب «هویت برند» همان تنظیمات می‌آیند و
+ * پیش‌نمایش هر گزینه با همین مقادیر زنده در لیست کشویی پنل رندر می‌شود. */
+
+export type SeoTitleMode =
+  /** {نام کامل گروه} | {عنوان صفحه} — نمایش همیشگی */
+  | "full-first"
+  /** {عنوان صفحه} | {نام کامل گروه} */
+  | "page-first-full"
+  /** {عنوان صفحه} — بدون نام گروه */
+  | "page-only"
+  /** {نام کوتاه گروه} | {عنوان صفحه} */
+  | "short-first"
+  /** {عنوان صفحه} | {نام کوتاه گروه} */
+  | "page-first-short";
+
+/** گزینه‌های منوی آبشاری «عنوان نمایشی سایت» — به همان ترتیب نمایش در پنل. */
+export const SEO_TITLE_MODES: { key: SeoTitleMode; label: string }[] = [
+  { key: "full-first", label: "{نام کامل گروه} | {عنوان صفحه}" },
+  { key: "page-first-full", label: "{عنوان صفحه} | {نام کامل گروه}" },
+  { key: "page-only", label: "{عنوان صفحه}" },
+  { key: "short-first", label: "{نام کوتاه گروه} | {عنوان صفحه}" },
+  { key: "page-first-short", label: "{عنوان صفحه} | {نام کوتاه گروه}" },
+];
+
+const SEO_TITLE_MODE_KEYS: readonly string[] = SEO_TITLE_MODES.map((m) => m.key);
+
+/** نرمال‌سازی قالب انتخابی — نامعتبر/خالی = حالت پیش‌فرض «نام کامل | صفحه». */
+export function seoTitleModeKey(raw: string | undefined | null): SeoTitleMode {
+  const k = (raw ?? "").trim();
+  return (SEO_TITLE_MODE_KEYS.includes(k) ? k : "full-first") as SeoTitleMode;
+}
+
+/**
+ * عنوان نمایشی هر صفحه بر اساس قالب انتخاب‌شده در پنل (خواستهٔ کاربر:
+ * «از اینجا بشه تغییرش داد و اثر داشته باشه»).
+ *  - عنوان صفحهٔ خالی (صفحهٔ اصلی) → جای «عنوان صفحه» شعار گروه می‌نشیند تا
+ *    عنوان خانه مثل همیشه «آلپ نوردان تهران | به بلندای آرزوها صعود کن» بماند
+ *    (و در حالت «فقط عنوان صفحه»، نام گروه نمایش داده شود).
+ */
+export function formatSeoTitle(
+  s: Pick<SiteSettings, "clubName" | "clubShortName" | "slogan" | "seoTitleMode">,
+  pageTitle: string
+): string {
+  const brand = s.clubName.trim() || SITE_SETTINGS_DEFAULTS.clubName;
+  const short = s.clubShortName.trim() || brand;
+  const slogan = s.slogan.trim() || SITE_SETTINGS_DEFAULTS.slogan;
+  const page = pageTitle.trim();
+  const mode = seoTitleModeKey(s.seoTitleMode);
+  if (!page) {
+    switch (mode) {
+      case "page-first-full":
+        return `${slogan} | ${brand}`;
+      case "page-first-short":
+        return `${slogan} | ${short}`;
+      case "page-only":
+        return brand;
+      case "short-first":
+        return `${short} | ${slogan}`;
+      case "full-first":
+      default:
+        return `${brand} | ${slogan}`;
+    }
+  }
+  switch (mode) {
+    case "page-first-full":
+      return `${page} | ${brand}`;
+    case "page-first-short":
+      return `${page} | ${short}`;
+    case "page-only":
+      return page;
+    case "short-first":
+      return `${short} | ${page}`;
+    case "full-first":
+    default:
+      return `${brand} | ${page}`;
+  }
+}
 
 /** آیتم منوی اصلی سایت — حداکثر یک سطح زیرمنو (زیرمنو خودش فرزند ندارد). */
 export interface SiteMenuChild {
@@ -161,6 +478,40 @@ export function parseSiteMenu(raw: string | undefined | null): SiteMenuItem[] {
   }
 }
 
+/* ── دکمه‌های کنار منو (سفارشی‌سازی سایت ← منوی سایت) ── */
+
+/** سه دکمهٔ آیکنی کنار نوار منو — هرکدام از پنل قابل خاموش‌کردن است. */
+export interface MenuSideButtons {
+  /** آیکون جستجو در نوار منو — پیش‌فرض غیرفعال */
+  search: boolean;
+  /** آیکون تم روز/شب — پیش‌فرض فعال */
+  theme: boolean;
+  /** آیکون علاقه‌مندی‌ها — پیش‌فرض فعال؛ خاموش = نشان قلب همهٔ کارت‌های سایت هم مخفی می‌شود */
+  favorites: boolean;
+}
+
+/** پیش‌فرض‌های دکمه‌های کنار منو — خواستهٔ کاربر: جستجو خاموش، تم و علاقه‌مندی روشن. */
+export const DEFAULT_MENU_SIDE_BUTTONS: MenuSideButtons = {
+  search: false,
+  theme: true,
+  favorites: true,
+};
+
+/** پارس تنظیم دکمه‌های کنار منو — tolerant؛ خالی/خراب = پیش‌فرض‌ها. */
+export function parseMenuSideButtons(raw: string | undefined | null): MenuSideButtons {
+  try {
+    const v = JSON.parse(raw ?? "") as Record<string, unknown>;
+    if (!v || typeof v !== "object") return { ...DEFAULT_MENU_SIDE_BUTTONS };
+    return {
+      search: typeof v.search === "boolean" ? v.search : DEFAULT_MENU_SIDE_BUTTONS.search,
+      theme: typeof v.theme === "boolean" ? v.theme : DEFAULT_MENU_SIDE_BUTTONS.theme,
+      favorites: typeof v.favorites === "boolean" ? v.favorites : DEFAULT_MENU_SIDE_BUTTONS.favorites,
+    };
+  } catch {
+    return { ...DEFAULT_MENU_SIDE_BUTTONS };
+  }
+}
+
 /* ── فوتر — پیکربندی ۴ ستون (مدیریت از پنل: صفحه اصلی ← فوتر) ── */
 
 /** کلید شبکه‌های اجتماعی فوتر — لینک‌ها از تنظیمات سایت ← شبکه‌های اجتماعی خوانده می‌شوند */
@@ -201,6 +552,62 @@ export interface FooterLinksColumn {
 export type FooterContactKey = "address" | "phone" | "email" | "domain" | "hours";
 
 export const FOOTER_CONTACT_KEYS: FooterContactKey[] = ["address", "phone", "email", "domain", "hours"];
+
+/* ── اعتبارسنجی شمارهٔ تماس ایران ──
+ * شمارهٔ ناقص (مثلاً ۱۰ رقمی به‌جای ۱۱) قبلاً بی‌هشدار ذخیره می‌شد و در
+ * فوتر هم لینک tel: و واتس‌اپِ خراب می‌ساخت. */
+
+/** شمارهٔ تماس معتبر ایران؟ — موبایل ۰۹XXXXXXXXX یا ثابت ۰ + کد شهر + ۸ رقم */
+export function isValidIranPhone(raw: string | undefined | null): boolean {
+  const v = (raw ?? "").replace(/[\s()\u2013\u2014-]/g, "");
+  if (!v) return false;
+  return /^09\d{9}$/.test(v) || /^0[1-8]\d{9}$/.test(v);
+}
+
+/** پیام خطای فارسیِ شمارهٔ نامعتبر — برای هشدار فیلد شماره در پنل */
+export function iranPhoneProblem(raw: string | undefined | null): string {
+  const v = (raw ?? "").trim();
+  if (!v) return "";
+  if (isValidIranPhone(v)) return "";
+  const digits = v.replace(/\D/g, "");
+  if (digits.length < 11) {
+    return `شماره ناقص است — ${toFaDigits(digits.length)} رقم وارد شده؛ موبایل ایران ۱۱ رقم است (مثل ۰۹۱۲۳۴۵۶۷۸۹).`;
+  }
+  if (digits.length > 11) {
+    return `شماره طولانی است — ${toFaDigits(digits.length)} رقم وارد شده؛ موبایل ایران ۱۱ رقم است.`;
+  }
+  return "شماره با فرمت درست ایران شروع نمی‌شود — موبایل با ۰۹ و ثابت با کد شهر (مثل ۰۲۱) شروع می‌شود.";
+}
+
+/** شمارهٔ واتس‌اپ را از لینک بیرون می‌کشد — https://wa.me/989123456789 → 09123456789
+ *  شمارهٔ ناقص هم بیرون می‌آید (تا در اعتبارسنجی رد شود): wa.me/98916279454 → 0916279454 */
+export function waNumberFrom(raw: string | undefined | null): string {
+  const v = (raw ?? "").trim();
+  const m = v.match(/(?:wa\.me|api\.whatsapp\.com)\/(?:send\/?\?)?(?:phone=)?\+?(\d{6,15})/);
+  if (!m) return "";
+  let digits = m[1];
+  if (digits.startsWith("98")) digits = digits.slice(2);
+  else if (digits.startsWith("0")) digits = digits.slice(1);
+  return `0${digits}`;
+}
+
+/**
+ * لینک واتس‌اپ قابل نمایش است؟ — لینک‌های شماره‌دار فقط وقتی معتبرند که
+ * شماره‌شان کامل باشد (لینک ناقص به چتِ شمارهٔ ناموجود می‌رود). لینک‌های
+ * بی‌شماره (دعوت گروهی chat.whatsapp.com و…) قابل بررسی نیستند → معتبر.
+ */
+export function whatsappHrefUsable(raw: string | undefined | null): boolean {
+  const v = (raw ?? "").trim();
+  if (!/^https?:\/\//.test(v)) return false;
+  if (!/(?:wa\.me|api\.whatsapp\.com)/.test(v)) return true; // لینک گروهی/کнула
+  const num = waNumberFrom(v);
+  return num ? isValidIranPhone(num) : true;
+}
+
+/** تبدیل ارقام لاتین به فارسی برای پیام‌های هشدار پنل */
+function toFaDigits(n: number | string): string {
+  return String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+}
 
 /** ستون چهارم — تماس با ما؛ هر سطر جداگانه قابل مخفی‌شدن است */
 export interface FooterContactColumn {
@@ -391,8 +798,292 @@ export function staticPageSlug(
 ): string {
   const key =
     page === "about" ? "pageAboutSlug" : page === "terms" ? "pageTermsSlug" : "pagePrivacySlug";
-  const slug = (settings[key] ?? "").trim().replace(/^\/+|\/+$/g, "").replace(/[^a-zA-Z0-9-]/g, "");
-  return slug || page;
+  const slug = (settings[key] ?? "").trim().replace(/^\/+|\/+$/g, "");
+  // استاندارد اسلاگ سایت — فارسی و لاتین هر دو مجاز (sanitizeSlugUniversal)
+  return sanitizeSlugUniversal(slug) || page;
+}
+
+/* ── هیرو صفحات — ساختار یکسان با هیرو «تقویم برنامه سفر» (خواستهٔ کاربر) ──
+ * هر صفحهٔ اصلی یک آیتم اختیاری دارد: آیکون بالای عنوان، عنوان، زیرعنوان،
+ * تصویر پس‌زمینه و Alt — هر فیلد خالی یعنی همان پیش‌فرض تعریف صفحه. */
+
+/** یک پیکربندی هیرو برای یک صفحه (همهٔ فیلدها اختیاری — خالی = پیش‌فرض). */
+export interface PageHeroItem {
+  icon: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  imageAlt: string;
+}
+
+/** تعریف یک صفحهٔ صاحب‌هیرو — برچسب پنل + مسیر + مقادیر پیش‌فرض هیرو. */
+export interface PageHeroDef {
+  /** کلید ذخیره‌سازی — برای صفحات دستی «custom:{id}» است */
+  key: string;
+  label: string;
+  href: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  image: string;
+  imageAlt: string;
+}
+
+/** تعریف صفحاتی که در پنل «هیرو صفحات» ویرایش می‌شوند — به همان ترتیب پنل. */
+export function pageHeroDefs(
+  settings: Pick<SiteSettings, "pageAboutSlug" | "pageTermsSlug" | "pagePrivacySlug">
+): PageHeroDef[] {
+  const about = staticPageSlug(settings, "about");
+  const terms = staticPageSlug(settings, "terms");
+  const privacy = staticPageSlug(settings, "privacy");
+  return [
+    {
+      key: "programs",
+      label: "برنامه‌ها",
+      href: "/programs",
+      title: "برنامه‌های صعود",
+      subtitle: "با ما قله‌های ایران را فتح کنید",
+      icon: "mountain",
+      image: IMAGES.programs.sabalan,
+      imageAlt: "کوهنوردان در مسیر صعود",
+    },
+    {
+      key: "calendar",
+      label: "تقویم سفرها",
+      href: "/calendar",
+      title: "تقویم برنامه سفر",
+      subtitle: "نگاهی ماهانه به اعزام‌های گروه — برنامه‌ریزی کنید و جای خود را رزرو کنید",
+      icon: "calendar",
+      image: IMAGES.calendarHero,
+      imageAlt: "قله دماوند در سپیده‌دم",
+    },
+    {
+      key: "reports",
+      label: "گزارش سفرها",
+      href: "/reports",
+      title: "گزارش سفرها",
+      subtitle: "روایت‌های واقعی از کوهنوردی و طبیعت‌گردی، از قلم همراهان و سرپرستان",
+      icon: "book-open",
+      image: IMAGES.reports.alamkuhWinter,
+      imageAlt: "گزارش صعود کوهستان",
+    },
+    {
+      key: "peaks",
+      label: "قله‌ها",
+      href: "/peaks",
+      title: "قله‌های ایران",
+      subtitle: "بانک اطلاعات قله‌های ایران — مسیرها، ارتفاع‌ها و وضعیت هوا",
+      icon: "mountain-snow",
+      image: IMAGES.peaks.damavand,
+      imageAlt: "قله‌های ایران",
+    },
+    {
+      key: "articles",
+      label: "مقالات",
+      href: "/articles",
+      title: "مقالات آموزشی",
+      subtitle: "دانش کوهستان، پیش از پا گذاشتن بر مسیر",
+      icon: "newspaper",
+      image: IMAGES.articles.layers,
+      imageAlt: "آموزش کوهنوردی",
+    },
+    {
+      key: "gallery",
+      label: "گالری تصاویر",
+      href: "/gallery",
+      title: "گالری تصاویر",
+      subtitle: "لحظه‌هایی از ارتفاع، ثبت‌شده توسط همراهان",
+      icon: "images",
+      image: IMAGES.galleryHero,
+      imageAlt: "گالری تصاویر کوهستان",
+    },
+    {
+      key: "about",
+      label: "درباره ما",
+      href: `/${about}`,
+      title: "درباره ما",
+      subtitle: "پانزده سال هم‌قدم، از پای کوه تا قله.",
+      icon: "info",
+      image: IMAGES.aboutHero,
+      imageAlt: "اعضای گروه آلپ نوردان در مسیر",
+    },
+    {
+      key: "contact",
+      label: "تماس",
+      href: "/contact",
+      title: "تماس با ما",
+      subtitle: "پاسخ‌گوی شما هستیم",
+      icon: "phone",
+      image: IMAGES.aboutHero,
+      imageAlt: "تماس با گروه آلپ نوردان",
+    },
+    {
+      key: "terms",
+      label: "شرایط استفاده",
+      href: `/${terms}`,
+      title: "شرایط استفاده",
+      subtitle: "مقررات حاکم بر استفاده از وب‌سایت، عضویت و ثبت‌نام در برنامه‌های گروه",
+      icon: "file-text",
+      image: IMAGES.reports.damavandGroup,
+      imageAlt: "قوانین و مقررات گروه",
+    },
+    {
+      key: "privacy",
+      label: "حریم خصوصی",
+      href: `/${privacy}`,
+      title: "حریم خصوصی",
+      subtitle: "شفافیت کامل دربارهٔ اطلاعاتی که جمع‌آوری می‌کنیم و چگونگی نگهداری آن‌ها",
+      icon: "shield-check",
+      image: IMAGES.reports.varzin,
+      imageAlt: "حریم خصوصی کاربران",
+    },
+  ];
+}
+
+/** کلیدهای مجاز آیکون هیرو صفحات — برچسب فارسی برای پنل ادمین. */
+export const PAGE_HERO_ICON_KEYS = [
+  "mountain",
+  "mountain-snow",
+  "calendar",
+  "book-open",
+  "newspaper",
+  "images",
+  "info",
+  "phone",
+  "file-text",
+  "shield-check",
+  "flag",
+  "compass",
+  "tent",
+  "sunrise",
+  "footprints",
+  "users",
+] as const;
+
+export type PageHeroIconKey = (typeof PAGE_HERO_ICON_KEYS)[number];
+
+export const PAGE_HERO_ICON_LABELS: Record<PageHeroIconKey, string> = {
+  mountain: "کوه",
+  "mountain-snow": "قلهٔ برفی",
+  calendar: "تقویم",
+  "book-open": "کتاب باز",
+  newspaper: "روزنامه",
+  images: "تصاویر",
+  info: "اطلاعات",
+  phone: "تلفن",
+  "file-text": "سند",
+  "shield-check": "سپر",
+  flag: "پرچم قله",
+  compass: "قطب‌نما",
+  tent: "چادر",
+  sunrise: "طلوع",
+  footprints: "ردپا",
+  users: "اعضا",
+};
+
+/** نرمال‌سازی کلید آیکون هیرو — نامعتبر/خالی = کوه */
+export function pageHeroIconKey(raw: string | undefined | null): PageHeroIconKey {
+  const k = (raw ?? "").trim();
+  return (PAGE_HERO_ICON_KEYS as readonly string[]).includes(k) ? (k as PageHeroIconKey) : "mountain";
+}
+
+/** حداکثر طول مجاز فیلدهای متنی هیرو */
+const HERO_FIELD_MAX = 200;
+
+/**
+ * پارس پیکربندی هیرو صفحات (آرایهٔ JSON از {page, ...}) — tolerant؛
+ * خروجی: نگاشت کلید صفحه → آیتم پاک‌سازی‌شده. دادهٔ خراب نادیده گرفته می‌شود.
+ */
+export function parsePageHeroes(raw: string | undefined | null): Record<string, PageHeroItem> {
+  const out: Record<string, PageHeroItem> = {};
+  try {
+    const v = JSON.parse(raw ?? "");
+    if (Array.isArray(v)) {
+      for (const e of v.slice(0, 40)) {
+        const r = (e ?? {}) as Record<string, unknown>;
+        const page = typeof r.page === "string" ? r.page.trim() : "";
+        if (!page || out[page]) continue;
+        const str = (k: string): string => {
+          const s = r[k];
+          return typeof s === "string" ? s.trim().slice(0, HERO_FIELD_MAX) : "";
+        };
+        out[page] = {
+          icon: str("icon"),
+          title: str("title"),
+          subtitle: str("subtitle"),
+          image: typeof r.image === "string" ? r.image.trim().slice(0, 500) : "",
+          imageAlt: str("imageAlt"),
+        };
+      }
+    }
+  } catch {
+    /* JSON خراب → همه پیش‌فرض */
+  }
+  return out;
+}
+
+/* ── صفحات ایستای دستی — «مقالات/صفحات ← افزودن صفحهٔ جدید» با اسلاگ دستی ── */
+
+/** یک صفحهٔ دستی ساختهٔ ادمین — محتوای HTML + نشانی اختصاصی.
+ *  فیلدهای excerpt/published/updatedAt در بازطراحی فرم صفحات (SEO Manager)
+ *  اضافه شدند؛ دادهٔ قدیمی این فیلدها را ندارد → پیش‌فرض‌ها استفاده می‌شود. */
+export interface CustomPage {
+  id: string;
+  title: string;
+  slug: string;
+  html: string;
+  /** چکیدهٔ صفحه — خلاصهٔ کوتاه و fallback توضیحات متا */
+  excerpt?: string;
+  /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی و Sitemap نمایش داده نمی‌شود */
+  published?: boolean;
+  /** تاریخ آخرین بروزرسانی مهم صفحه (ISO) — به‌هنگام ذخیره به‌روز می‌شود */
+  updatedAt?: string;
+}
+
+/** حداکثر تعداد صفحات دستی (محافظ حجم Setting) */
+export const MAX_CUSTOM_PAGES = 30;
+
+/**
+ * پاک‌سازی اسلاگ صفحات دستی — فارسی و لاتین هر دو مجاز (استاندارد سایت).
+ * نیم‌فاصله → خط تیره؛ کاراکترهای نامعتبر حذف؛ idempotent برای اسلاگ‌های ذخیره‌شده.
+ */
+export function sanitizeSlug(raw: string): string {
+  return sanitizeSlugUniversal(raw);
+}
+
+/**
+ * پارس فهرست صفحات دستی (آرایهٔ JSON) — tolerant؛ آیتم‌های بی‌عنوان/بی‌اسلاگ
+ * و تکراری‌ها حذف می‌شوند. ترتیب ذخیره‌شده حفظ می‌شود. فیلدهای جدید
+ * (excerpt/published/updatedAt) در دادهٔ قدیمی نیستند → پیش‌فرض منطقی.
+ */
+export function parseCustomPages(raw: string | undefined | null): CustomPage[] {
+  const out: CustomPage[] = [];
+  try {
+    const v = JSON.parse(raw ?? "");
+    if (!Array.isArray(v)) return out;
+    for (const e of v.slice(0, MAX_CUSTOM_PAGES)) {
+      const r = (e ?? {}) as Record<string, unknown>;
+      const id = typeof r.id === "string" ? r.id.trim().slice(0, 40) : "";
+      const title = typeof r.title === "string" ? r.title.trim().slice(0, 120) : "";
+      const slug = sanitizeSlug(typeof r.slug === "string" ? r.slug : "");
+      const html = typeof r.html === "string" ? r.html.slice(0, 200_000) : "";
+      if (!id || !title || !slug) continue;
+      if (out.some((p) => p.slug === slug || p.id === id)) continue;
+      out.push({
+        id,
+        title,
+        slug,
+        html,
+        // دادهٔ قدیمی این فیلدها را ندارد — چکیدهٔ خالی، منتشرشده و بدون تاریخ
+        excerpt: typeof r.excerpt === "string" ? r.excerpt.slice(0, 1000) : "",
+        published: r.published !== false,
+        updatedAt: typeof r.updatedAt === "string" ? r.updatedAt.slice(0, 30) : "",
+      });
+    }
+  } catch {
+    /* JSON خراب → فهرست خالی */
+  }
+  return out;
 }
 
 /** Replace the {year} placeholder in copyright-like strings. */

@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 const KINDS = new Set(["program", "report"]);
 
 /**
- * GET /api/ratings?kind=program&slug=damavand-south&user=…
+ * GET /api/ratings?kind=program&slug=damavand-south
  * میانگین و تعداد امتیازهای ثبت‌شده برای یک برنامه یا گزارش + امتیاز خود کاربر.
+ * «امتیاز خود کاربر» از روی نشست سرور تشخیص داده می‌شود (کوکی cg_session)؛
+ * هیچ پارامتری از مرورگر برای هویت پذیرفته نمی‌شود.
  */
 export async function GET(req: NextRequest) {
   const kind = req.nextUrl.searchParams.get("kind") ?? "";
@@ -15,10 +18,10 @@ export async function GET(req: NextRequest) {
   if (!KINDS.has(kind) || !slug) {
     return NextResponse.json({ error: "پارامترهای kind و slug الزامی است." }, { status: 400 });
   }
-  const user = req.nextUrl.searchParams.get("user");
+  const session = await getSessionUser(req);
   const [agg, mine] = await Promise.all([
     db.rating.aggregate({ where: { kind, slug }, _avg: { value: true }, _count: { _all: true } }),
-    user ? db.rating.findFirst({ where: { kind, slug, userName: user } }) : null,
+    session ? db.rating.findFirst({ where: { kind, slug, userName: session.id } }) : null,
   ]);
   return NextResponse.json({
     avg: agg._avg.value ? Math.round(agg._avg.value * 10) / 10 : 0,
@@ -29,11 +32,19 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/ratings — ثبت/به‌روزرسانی امتیاز (۱ تا ۵) برای کاربر لاگین‌شده.
- * Gate ورود سمت کلاینت با requireAuth (منوی شناور ورود/ثبت‌نام) انجام می‌شود؛
- * اینجا اعتبار داده و وجود رکورد هدف بررسی می‌شود.
+ *
+ * امنیت: هویت رأی‌دهنده «فقط» از نشست معتبر سمت سرور (getSessionUser) گرفته
+ * می‌شود و شناسهٔ یکتای عضو (session.id) در دیتابیس ذخیره می‌گردد — مقدار user
+ * ارسالی از مرورگر کاملاً نادیده گرفته می‌شود تا ثبت امتیاز به نام دیگران
+ * یا دست‌کاری میانگین‌ها ممکن نباشد.
  */
 export async function POST(req: NextRequest) {
-  let body: { kind?: string; slug?: string; user?: string; value?: number };
+  const session = await getSessionUser(req);
+  if (!session) {
+    return NextResponse.json({ error: "برای ثبت امتیاز ابتدا وارد حساب خود شوید." }, { status: 401 });
+  }
+
+  let body: { kind?: string; slug?: string; value?: number };
   try {
     body = await req.json();
   } catch {
@@ -42,10 +53,9 @@ export async function POST(req: NextRequest) {
 
   const kind = (body.kind ?? "").trim();
   const slug = (body.slug ?? "").trim();
-  const user = (body.user ?? "").trim();
   const value = Math.round(Number(body.value));
 
-  if (!KINDS.has(kind) || !slug || !user) {
+  if (!KINDS.has(kind) || !slug) {
     return NextResponse.json({ error: "اطلاعات امتیاز ناقص است." }, { status: 400 });
   }
   if (!(value >= 1 && value <= 5)) {
@@ -61,8 +71,8 @@ export async function POST(req: NextRequest) {
   }
 
   const saved = await db.rating.upsert({
-    where: { kind_slug_userName: { kind, slug, userName: user } },
-    create: { kind, slug, userName: user.slice(0, 60), value },
+    where: { kind_slug_userName: { kind, slug, userName: session.id } },
+    create: { kind, slug, userName: session.id, value },
     update: { value },
   });
 

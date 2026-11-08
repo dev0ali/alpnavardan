@@ -2,18 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { guardAdmin, apiErr } from "@/lib/admin-helpers";
+import { docsDir } from "@/lib/data-dir";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/admin/users/docs — آپلود مدرک کاربر (PDF یا تصویر).
- * فایل در public/uploads/docs ذخیره می‌شود و URL آن برگردده می‌شود؛
+ * فایل در فضای خصوصی (کنار دیتابیس، خارج از public) ذخیره می‌شود و فقط از
+ * مسیر احراز هویت‌شدهٔ /api/auth/docs/[name] برای مالکش یا نقش پنل سرو می‌گردد؛
  * خود فهرست مدارک در Member.docsJson نگهداری می‌شود.
  */
 
 const MAX_SIZE = 8 * 1024 * 1024; // ۸ مگابایت
 const ALLOWED_EXT = new Set(["pdf", "jpg", "jpeg", "png", "webp"]);
-const DOCS_ROOT = path.join(process.cwd(), "public", "uploads", "docs");
+// فضای خصوصی — خارج از public؛ سرو فقط از مسیر احراز هویت‌شدهٔ /api/auth/docs/[name]
+const DOCS_ROOT = docsDir();
 
 const MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf",
@@ -69,7 +72,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    url: `/uploads/docs/${encodeURIComponent(fileName)}`,
+    url: `/api/auth/docs/${encodeURIComponent(fileName)}`,
     ext,
     name: stemBase,
   });

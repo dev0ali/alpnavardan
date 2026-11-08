@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { BadgeCheck, ImagePlus, KeyRound, Loader2, Mail, Pencil, Phone, Save, Trash2, UserRound } from "lucide-react";
+import { BadgeCheck, ImagePlus, Loader2, Mail, Pencil, Phone, Save, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,9 +15,10 @@ import { InitialsAvatar } from "@/components/site/ui-bits";
 import { normalizeDigits, toFa } from "@/lib/fa";
 
 /**
- * تنظیمات حساب در پنل کاربری — تغییر عکس پروفایل، نام نمایشی و رمز عبور.
+ * تنظیمات حساب در پنل کاربری — تغییر عکس پروفایل، نام نمایشی، موبایل و ایمیل.
  * همه‌چیز با کوکی نشست cg_session به /api/auth/* می‌رود؛ رمزها هش scrypt
  * سمت سرور ذخیره می‌شوند و آواتار به‌صورت dataURL فشرده (≤۳۰۰KB) نگه داشته می‌شود.
+ * تغییر رمز عبور و ابزارهای امنیتی در تب «امنیت» کنار همین تب‌اند.
  */
 
 function applyProfile(user: SessionUser) {
@@ -35,9 +36,6 @@ export function AccountSettings() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [savingPw, setSavingPw] = useState(false);
   // موبایل/ایمیل + تأیید کد (کپچا فقط وقتی سرور دروازه بگذارد)
   // هر کدام با دکمهٔ «ویرایش» باز می‌شوند و تغییرشان با کد ۶ رقمی تازه تأیید می‌شود
   const [phone, setPhone] = useState(session?.phone ?? "");
@@ -59,7 +57,7 @@ export function AccountSettings() {
       <div className="rounded-xl bg-sand border border-line px-4 py-5 text-center">
         <UserRound className="size-6 text-smoke mx-auto" />
         <p className="mt-2 text-sm leading-7 text-smoke">
-          تنظیمات حساب (عکس پروفایل و رمز عبور) به حساب واقعی شما نیاز دارد.
+          تنظیمات حساب (عکس پروفایل، موبایل و ایمیل) به حساب واقعی شما نیاز دارد.
           از دکمهٔ «ورود / ثبت‌نام» وارد شوید — با ثبت‌نام، حساب واقعی با رمز عبور برایتان ساخته می‌شود.
         </p>
       </div>
@@ -150,38 +148,6 @@ export function AccountSettings() {
       toast.success("مشخصات به‌روزرسانی شد.");
     } finally {
       setSavingProfile(false);
-    }
-  };
-
-  const savePassword = async () => {
-    // رمز فعلی اختیاری است — اگر کاربر یادش نباشد، فقط رمز تازه کافی است
-    // (نشست معتبر، خودش احراز هویت است)
-    if (next.length < 8) {
-      toast.error("رمز عبور جدید باید دست‌کم ۸ نویسه باشد.");
-      return;
-    }
-    if (next !== confirm) {
-      toast.error("تکرار رمز عبور با رمز جدید یکسان نیست.");
-      return;
-    }
-    setSavingPw(true);
-    try {
-      const res = await fetch("/api/auth/password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ next }),
-      });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null;
-      if (!res.ok || !data?.ok) {
-        toast.error(data?.error ?? "تغییر رمز انجام نشد.");
-        return;
-      }
-      toast.success(data.message ?? "رمز عبور به‌روزرسانی شد.");
-      setNext("");
-      setConfirm("");
-      useAuth.getState().setUser({ ...session, hasPassword: true });
-    } finally {
-      setSavingPw(false);
     }
   };
 
@@ -347,12 +313,9 @@ export function AccountSettings() {
 
   return (
     <div className="space-y-4">
-      {/* شناسنامه حساب */}
+      {/* شناسنامه حساب — فقط سطح دسترسی (راست‌چین)؛ ایمیل پایین‌تر در بخش «موبایل و ایمیل» هست و تکرار نمی‌شود */}
       <div className="rounded-xl border border-line bg-card px-4 py-3.5 flex flex-wrap items-center gap-3">
         <BadgeCheck className="size-5 text-ok" />
-        <div className="min-w-0 flex-1 text-xs text-smoke">
-          <span dir="ltr" className="block truncate text-left">{session.email || session.phone || "بدون ایمیل/موبایل"}</span>
-        </div>
         <span className="rounded-full bg-forest-tint px-2.5 py-1 text-[11px] font-bold text-forest-ink">
           سطح دسترسی: {ROLE_FA[session.role as PanelRole] ?? session.role}
         </span>
@@ -551,42 +514,6 @@ export function AccountSettings() {
             {captchaFor === "email" ? <CaptchaBox onChange={setCaptcha} resetKey={captchaKey} /> : null}
           </div>
         )}
-      </div>
-
-      {/* رمز عبور */}
-      <div className="rounded-xl border border-line bg-card p-4">
-        <h3 className="font-bold text-[15px]">{session.hasPassword ? "تغییر رمز عبور" : "تنظیم رمز عبور"}</h3>
-        <p className="text-xs text-smoke mt-0.5">
-          {session.hasPassword
-            ? "رمز تازه را وارد و تأیید کنید."
-            : "حساب شما رمز ندارد (ورود با کد نمایشی) — با تنظیم رمز، ورود با رمز عبور فعال می‌شود."}
-        </p>
-        <div className="mt-3 space-y-2.5">
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Input
-              type="password"
-              dir="ltr"
-              className="text-left h-10"
-              placeholder="رمز عبور جدید (دست‌کم ۸ نویسه)"
-              value={next}
-              onChange={(e) => setNext(e.target.value)}
-              autoComplete="new-password"
-            />
-            <Input
-              type="password"
-              dir="ltr"
-              className="text-left h-10"
-              placeholder="تکرار رمز عبور جدید"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-            />
-          </div>
-          <Button size="sm" className="gap-1.5" onClick={() => void savePassword()} disabled={savingPw}>
-            {savingPw ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
-            {session.hasPassword ? "تغییر رمز" : "تنظیم رمز"}
-          </Button>
-        </div>
       </div>
     </div>
   );

@@ -1,6 +1,0 @@
-# موتورهای جستجو — پنل مدیریت و APIها ایندکس/خزش نشوند
-User-agent: *
-Allow: /
-Disallow: /cgpanel
-Disallow: /admin
-Disallow: /api/

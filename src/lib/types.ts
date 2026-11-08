@@ -38,6 +38,8 @@ export interface CrewMember {
 }
 
 export interface GuideInfo {
+  /** شناسهٔ عضو سرپرست — برای بازیابی مستقیم انتخاب در ویرایش برنامه (داده‌های قدیمی این فیلد را ندارند) */
+  id?: string;
   /** نام سرپرست برنامه */
   name: string;
   /** نقش سرپرست — از رابط کاربری حذف شده؛ فقط برای سازگاری داده‌های قدیمی */
@@ -90,6 +92,8 @@ export interface Program {
   published?: boolean;
   /** پین‌شده — ابتدای فهرست + نشان پین روی کارت (حداکثر ۳ برنامه) */
   pinned?: boolean;
+  /** لینک پیش‌بینی دقیق mountain-forecast — در API جزئیات برنامه مقدار resolve‌شده (خود لینک یا لینک قلهٔ هم‌نام) برمی‌گردد */
+  forecastUrl?: string;
 }
 
 export interface ProgramListResponse {
@@ -129,6 +133,8 @@ export interface Peak {
   trackSlug?: string;
   /** قله سیمرغی — نشان «سیمرغی» روی صفحات عمومی (جایگزین «ویژه»). */
   simorgh?: boolean;
+  /** لینک پیش‌بینی دقیق mountain-forecast — خالی = تب دقیق در صفحهٔ قله نمایش داده نمی‌شود */
+  forecastUrl?: string;
 }
 
 export interface Article {

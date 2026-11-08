@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
@@ -8,7 +8,7 @@ import {
   CalendarDays, Clock3, Mountain, MapPin, Check, Minus, X, Star, History,
   Share2, Send, MessageCircle, Link2, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
   Loader2, CircleCheck, BadgeCheck, Printer, PackageCheck,
-  Sunrise, Sunset, TriangleAlert, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Snowflake, Undo2, BellRing, Tag,
+  TriangleAlert, Undo2, BellRing, Tag,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Progress } from "@/components/ui/progress";
@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
+import { WeatherSection } from "@/components/site/weather-panel";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { AppLink as Link } from "@/components/site/app-link";
 import { programFallbackImage, ProgramCard, ProgramMiniCard } from "@/components/site/cards";
@@ -44,10 +45,15 @@ import { useSettings } from "@/lib/use-settings";
 import { staticPageSlug } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import type { Program, Report } from "@/lib/types";
+import { useSeoMeta } from "@/lib/use-seo-meta";
+import { navigate } from "@/hooks/use-hash-route";
+import { decodePathSegment, encodePathSegment } from "@/lib/slug";
+import { type SeoData } from "@/lib/seo";
 
 interface DetailPayload {
   program: Program;
   similar: Program[];
+  seo?: SeoData | null;
 }
 
 /** آیا کاربر واردشده قبلاً در این برنامه ثبت‌نام فعال (غیرلغوشده) دارد؟ */
@@ -154,132 +160,44 @@ function PastEditions({ peakName, currentSlug }: { peakName: string; currentSlug
   );
 }
 
-interface AdvisoryItem {
-  peak: string;
-  tempFa: string;
-  snowLineFa: string;
-  sunrise?: string;
-  sunset?: string;
-  advisory?: { level: "good" | "caution" | "danger"; title: string; text: string };
-  source?: "open-meteo" | "mock";
-  daily?: { label: string; icon: string; tMaxFa: string; tMinFa: string }[];
-}
-
-const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
-  sun: Sun,
-  "cloud-sun": CloudSun,
-  "cloud-fog": CloudFog,
-  wind: Wind,
-  cloud: Cloud,
-  "cloud-rain": CloudRain,
-  snow: CloudSnow,
-  storm: CloudLightning,
-};
-
-/**
- * پیش‌بینی هوا و هشدار ایمنی — shares /api/weather with peaks.
- * Shows a mountain-safety banner (storm/snow/rain/fog/wind) + sunrise/sunset
- * and snow-line chips + the 5-day mini outlook for the program's peak.
- */
-function WeatherAdvisory({ peakName }: { peakName: string }) {
-  const hasPeak = peakName.trim() !== "";
-  const { data, isLoading } = useQuery({
-    queryKey: ["weather", peakName],
-    queryFn: () =>
-      fetch(`/api/weather?peaks=${encodeURIComponent(peakName)}`).then((r) => r.json() as Promise<{ items: AdvisoryItem[] }>),
-    enabled: hasPeak,
-  });
-  if (!hasPeak) return null;
-  const w = data?.items?.[0];
-  const a = w?.advisory;
-
-  return (
-    <section aria-labelledby="weather" className="print:hidden">
-      <h2 id="weather" className="text-2xl text-forest-ink mb-4">وضعیت هوا و ایمنی صعود</h2>
-      <div className="rounded-2xl border border-line bg-card shadow-card p-5">
-        {isLoading || !w ? (
-          <div className="h-28 rounded-xl skeleton-fa" />
-        ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-stretch">
-              {a && (
-                <div
-                  className={cn(
-                    "rounded-xl border p-4 flex items-start gap-3",
-                    a.level === "danger" && "border-bad/30 bg-bad/10",
-                    a.level === "caution" && "border-sun/40 bg-sun/10",
-                    a.level === "good" && "border-ok/30 bg-ok/10"
-                  )}
-                  role="status"
-                >
-                  {a.level === "danger" ? (
-                    <TriangleAlert className="size-6 shrink-0 text-bad mt-0.5" />
-                  ) : a.level === "caution" ? (
-                    <CloudSun className="size-6 shrink-0 text-[#a8760c] mt-0.5" />
-                  ) : (
-                    <BadgeCheck className="size-6 shrink-0 text-ok mt-0.5" />
-                  )}
-                  <div>
-                    <div
-                      className={cn(
-                        "font-bold text-[15px]",
-                        a.level === "danger" && "text-bad",
-                        a.level === "caution" && "text-[#8a5f0a]",
-                        a.level === "good" && "text-ok"
-                      )}
-                    >
-                      {a.title}
-                    </div>
-                    <p className="text-[13.5px] text-ink/80 leading-7 mt-1">{a.text}</p>
-                  </div>
-                </div>
-              )}
-              <div className="grid grid-cols-3 md:grid-cols-1 lg:grid-cols-3 gap-2 md:w-[260px]">
-                {[
-                  { icon: Sunrise, label: "طلوع خورشید", value: w.sunrise ?? "—" },
-                  { icon: Sunset, label: "غروب خورشید", value: w.sunset ?? "—" },
-                  { icon: Snowflake, label: "خط برف", value: w.snowLineFa },
-                ].map(({ icon: I, label, value }) => (
-                  <div key={label} className="rounded-xl border border-line bg-background/60 py-3 px-2 text-center">
-                    <I className="size-4.5 text-sun mx-auto" />
-                    <div className="text-[13px] font-bold text-ink mt-1" dir="ltr">{value}</div>
-                    <div className="text-[10.5px] text-smoke mt-0.5">{label}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {w.daily && w.daily.length > 0 && (
-              <div className="grid grid-cols-5 gap-2">
-                {w.daily.map((d) => {
-                  const DIcon = WICON[d.icon] ?? Sun;
-                  return (
-                    <div key={d.label} className="text-center rounded-lg border border-line bg-background/60 py-2" title={`${d.label}: بیشینه ${d.tMaxFa} · کمینه ${d.tMinFa}`}>
-                      <span className="block text-[10px] font-medium text-smoke leading-none">{d.label}</span>
-                      <DIcon className="size-4.5 mx-auto mt-1.5 text-lake" />
-                      <span className="block text-[11px] font-bold text-ink mt-1.5 leading-none" dir="ltr">
-                        {d.tMaxFa} / {d.tMinFa}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <p className="text-[11px] text-smoke flex items-center gap-1.5">
-              <Sun className="size-3.5 text-sun" />
-              پیش‌بینی ۵ روزه برای قله {peakName} — {w.source === "open-meteo" ? "دادهٔ زندهٔ Open-Meteo" : "داده نمایشی"}
-            </p>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
 export function ProgramDetailView({ slug }: { slug: string }) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["program", slug],
     queryFn: () => fetch(`/api/programs/${slug}`).then((r) => r.json() as Promise<DetailPayload>),
   });
+  // سئوی صفحه — WebPage + Event (فقط با اطلاعات رویداد واقعی) در ناوبری درون‌برنامه‌ای
+  const prog = data?.program;
+  // اسلاگ زندهٔ برنامه — ورود از نشانی قدیمی (ریدایرکت‌شده) → canonical اصلاح می‌شود
+  const seoPath = `/programs/${encodePathSegment(prog?.slug ?? slug)}`;
+  useSeoMeta({
+    type: "program",
+    seo: data?.seo,
+    title: prog?.title || slug,
+    description: prog?.summary || "",
+    image: prog?.image,
+    path: seoPath,
+    breadcrumbTrail: prog
+      ? [
+          { name: "خانه", url: "/" },
+          { name: "برنامه‌ها", url: "/programs" },
+          { name: prog.title, url: seoPath },
+        ]
+      : undefined,
+    schema: prog
+      ? {
+          kind: "program",
+          startDate: prog.startISO,
+          endDate: prog.endISO || undefined,
+          status: prog.status,
+          province: prog.province,
+          cityRegion: prog.cityRegion,
+        }
+      : undefined,
+  });
+  // نشانی قدیمی در نوار آدرس → جایگزینی بی‌صدا با نشانی نهایی
+  useEffect(() => {
+    if (prog && decodePathSegment(slug) !== prog.slug) navigate(seoPath, { replace: true });
+  }, [prog, slug, seoPath]);
 
   if (isLoading) {
     return (
@@ -567,7 +485,7 @@ function ProgramRating({ slug, avg: avgProp, count: countProp }: { slug: string;
   const { data } = useQuery({
     queryKey: cacheKey,
     queryFn: () =>
-      fetch(`/api/ratings?kind=program&slug=${encodeURIComponent(slug)}&user=${encodeURIComponent(user?.name ?? "")}`).then(
+      fetch(`/api/ratings?kind=program&slug=${encodeURIComponent(slug)}`).then(
         (r) => r.json() as Promise<{ avg: number; count: number; myRating: number }>
       ),
     enabled: authHydrated,
@@ -580,12 +498,12 @@ function ProgramRating({ slug, avg: avgProp, count: countProp }: { slug: string;
 
   const rate = (e: React.MouseEvent, value: number) => {
     if (!requireAuth(e, "امتیاز به برنامه")) return;
-    const name = user?.name ?? "";
     setPending(value); // optimistic fill
+    // هویت رأی‌دهنده از نشست سرور خوانده می‌شود — بدنه user ندارد
     fetch("/api/ratings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "program", slug, user: name, value }),
+      body: JSON.stringify({ kind: "program", slug, value }),
     })
       .then((r) => r.json() as Promise<{ ok: boolean; avg: number; count: number; myRating: number; error?: string }>)
       .then((d) => {
@@ -650,8 +568,14 @@ function Main({ program: p }: { program: Program }) {
         />
       </section>
 
-      {/* وضعیت هوا و هشدار ایمنی — live Open-Meteo advisory */}
-      <WeatherAdvisory peakName={p.peakName} />
+      {/* وضعیت آب و هوا — پنل واحد دوتبه (عمومی + دقیقِ اعضا) */}
+      <WeatherSection
+        peakName={p.peakName ?? ""}
+        forecastUrl={p.forecastUrl}
+        context={{ type: "program", slug: p.slug }}
+        headingId="weather"
+        hideOnPrint
+      />
 
       {/* روزشمار برنامه — فقط وقتی حداقل یک روز محتوا دارد رندر می‌شود — timeline markers on the RIGHT */}
       {p.itinerary.some((d) => d.title.trim() || d.desc.trim()) && (
@@ -1098,6 +1022,10 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
   const [hasVehicle, setHasVehicle] = useState(false);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
+  /** کلید یکتایی ثبت‌نام — یک‌بار برای هر «نیت ثبت‌نام» ساخته می‌شود؛
+   *  تکرار/Retry با همان کلید به سرور می‌رود و ثبت‌نام دوباره نمی‌سازد.
+   *  پس از موفقیت، کلید تازه‌سازی می‌شود تا ثبت‌نام بعدی نیت جدید باشد. */
+  const bookingIdemKey = useRef("");
   const [done, setDone] = useState<string | null>(null);
   const [copiedCard, setCopiedCard] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1175,9 +1103,10 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
     }
     setLoading(true);
     try {
+      if (!bookingIdemKey.current) bookingIdemKey.current = crypto.randomUUID();
       const res = await fetch("/api/booking", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": bookingIdemKey.current },
         body: JSON.stringify({
           programSlug: p.slug,
           firstName: firstName.trim(),
@@ -1199,6 +1128,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
       const data = (await res.json().catch(() => null)) as { ok?: boolean; trackingCode?: string; message?: string; error?: string } | null;
       if (data?.ok && data.trackingCode) {
         setDone(data.trackingCode);
+        bookingIdemKey.current = ""; // ثبت‌نام بعدی = نیت جدید
         void qc.invalidateQueries({ queryKey: ["bookings"] });
         toast.success(data.message ?? "ثبت‌نام شما با موفقیت انجام شد.");
       } else {

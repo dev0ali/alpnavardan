@@ -11,6 +11,7 @@ import { HomeWeatherBand } from "@/components/site/home-weather";
 import { GalleryLightbox } from "@/components/site/gallery-lightbox";
 import { HERO_IMG } from "@/lib/images";
 import { DEFAULT_HOME_HERO, parseHeroTitle, sanitizeArticlesConfig, sanitizeNewsletterConfig, sanitizePeaksConfig, sanitizeProgramsConfig, sanitizeReportsConfig, sanitizeTeamConfig, sanitizeTestimonialsConfig, type ArticlesSectionConfig, type HomeConfig, type HomeSectionKey, type ProgramsSectionConfig, type ReportsSectionConfig } from "@/lib/home-config";
+import { usePageTitle } from "@/lib/use-page-title";
 import { statIcon } from "@/lib/stats-icons";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, toFa } from "@/lib/fa";
@@ -82,6 +83,9 @@ function pickHomeReports(items: Report[], cfg: ReportsSectionConfig, headerSlug?
 }
 
 export function HomeView() {
+
+  // عنوان تب مرورگر — صفحهٔ اصلی از عنوان پیش‌فرض سئو استفاده می‌کند
+  usePageTitle("");
   // لایت‌باکس گالری صفحه اصلی — ایندکس تصویر باز (null = بسته)
   const [galleryOpen, setGalleryOpen] = useState<number | null>(null);
   // دکمهٔ «ثبت‌نام در گروه» جعبهٔ CTA — مودال ورود/ثبت‌نام روی تب ثبت‌نام

@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { crudHandlers, guard, parseJson, type FieldSpec } from "@/lib/admin-helpers";
+import { db } from "@/lib/db";
+import { recordSlugChange, clearSlugRedirects, takeSlugAddress } from "@/lib/slug-redirect";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +87,20 @@ const handlers = crudHandlers({
           ? "استان و شهر / منطقه گزارش الزامی است."
           : null,
   duplicateMsg: "اسلاگ تکراری است — برای این گزارش نشانی دیگری انتخاب کنید.",
+  // حذف رکورد سئو همراه با حذف گزارش — دادهٔ یتیم در جدول SeoMeta نماند
+  afterDelete: async (_id, gone) => {
+    await db.seoMeta.deleteMany({ where: { contentType: "report", contentId: _id } });
+    await clearSlugRedirects("report", String(gone.slug ?? ""));
+  },
+  // تغییر اسلاگ گزارش → ریدایرکت دائمی قدیمی → جدید (رکورد سئو با id ثابت است و جابه‌جا نمی‌شود)
+  afterUpdate: async (_id, item, prev) => {
+    const slug = String(item.slug ?? "");
+    const old = String(prev.slug ?? "");
+    if (slug && old && slug !== old) await recordSlugChange("report", old, slug);
+  },
+  afterCreate: async (item) => {
+    await takeSlugAddress("report", String(item.slug ?? ""));
+  },
 });
 
 export async function GET(req: NextRequest) {

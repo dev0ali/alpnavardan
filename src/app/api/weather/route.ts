@@ -503,5 +503,9 @@ export async function GET(req: NextRequest) {
     })
   );
 
-  return NextResponse.json({ items });
+  // خودِ API سمت سرور ۲۰ دقیقه کش می‌شود؛ این هدر فقط به مرورگر اجازه می‌دهد
+  // ۵ دقیقه از پاسخ استفاده کند تا جابجایی بین صفحات درخواست تکراری نزند
+  return NextResponse.json({ items }, {
+    headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=600" },
+  });
 }

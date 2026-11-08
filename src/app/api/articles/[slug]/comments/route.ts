@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { faTodayShort, toFa } from "@/lib/fa";
 import { memberAvatarsById } from "@/lib/author-profile";
+import { decodePathSegment } from "@/lib/slug";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,9 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = await params;
+  const { slug: slugRaw } = await params;
+  // مسیر فارسی Percent-Encoded می‌رسد — دقیقاً یک‌بار decode (ضد Double Encoding)
+  const slug = decodePathSegment(slugRaw);
   try {
     const rows = await db.comment.findMany({
       where: { articleSlug: slug, approved: true },
@@ -55,7 +58,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = await params;
+  const { slug: slugRaw } = await params;
+  // مسیر فارسی Percent-Encoded می‌رسد — دقیقاً یک‌بار decode (ضد Double Encoding)
+  const slug = decodePathSegment(slugRaw);
   const body = await req.json().catch(() => null);
   const name = String(body?.name ?? "").trim();
   const text = String(body?.body ?? "").trim();

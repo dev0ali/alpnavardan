@@ -59,7 +59,6 @@ import {
   MAX_HOME_PEAKS,
   MAX_HOME_TEAM,
   MAX_HOME_TESTIMONIALS,
-  WEATHER_PROVIDERS,
   normalizeYearsInput,
   parseHeroTitle,
   sanitizeArticlesConfig,
@@ -81,10 +80,24 @@ import {
   type WeatherProvider,
   type WeatherSectionConfig,
 } from "@/lib/home-config";
+import { PageHeroesEditor } from "@/components/views/admin/sections/page-heroes";
 import { SiteMenuManager, loadStoredMenu } from "@/components/views/admin/sections/site-menu";
 import { FooterManager } from "@/components/views/admin/sections/footer-manager";
 import { StatsManager } from "@/components/views/admin/sections/home-stats";
-import { parseFooterConfig, SITE_SETTINGS_DEFAULTS, type FooterConfig, type SiteMenuItem, type SiteSettings } from "@/lib/site-settings";
+import {
+  parseCustomPages,
+  parseFooterConfig,
+  parseMenuSideButtons,
+  parsePageHeroes,
+  pageHeroDefs,
+  SITE_SETTINGS_DEFAULTS,
+  type CustomPage,
+  type FooterConfig,
+  type MenuSideButtons,
+  type PageHeroItem,
+  type SiteMenuItem,
+  type SiteSettings,
+} from "@/lib/site-settings";
 import type { SiteStats } from "@/lib/types";
 import { refreshSettings } from "@/lib/use-settings";
 import { cn } from "@/lib/utils";
@@ -451,7 +464,9 @@ function SectionEditDialog({
   const isNewsletter = initial.key === "newsletter";
   const [enabled, setEnabled] = useState(initial.enabled);
   const weatherCfg = initial.config as WeatherSectionConfig | undefined;
-  const [provider, setProvider] = useState<WeatherProvider>(weatherCfg?.provider ?? "open-meteo");
+  // ارائه‌دهنده از تنظیمات سایت (هواشناسی ← نمایش آب و هوا) انتخاب می‌شود —
+  // این دیالوگ فقط قله‌ها را مدیریت می‌کند (خواستهٔ کاربر)؛ مقدار قبلی حفظ می‌شود
+  const weatherProvider: WeatherProvider = weatherCfg?.provider ?? "open-meteo";
   const [peaks, setPeaks] = useState<string[]>(weatherCfg?.peaks ?? [...DEFAULT_WEATHER_CONFIG.peaks]);
   const programsCfg = sanitizeProgramsConfig(isPrograms ? initial.config : undefined);
   const reportsCfg = sanitizeReportsConfig(isReports ? initial.config : undefined);
@@ -490,8 +505,6 @@ function SectionEditDialog({
   // اگر هنوز چیزی ذخیره نشده، همان ۴ قله‌ای که صفحه اصلی الان خودکار نشان می‌دهد
   // (۴ قلهٔ اول بانک، به ترتیب ارتفاع) از قبل انتخاب‌شده می‌آیند
   const [prefilled, setPrefilled] = useState(peaksCfg.peaks.length > 0);
-  const [owmKey, setOwmKey] = useState("");
-  const [msKey, setMsKey] = useState("");
   const [busy, setBusy] = useState(false);
 
   // فهرست کاربران برای انتخاب اعضای تیم (نام + عکس پروفایل) — همان منبع سرپرست و مسئولین برنامه‌ها
@@ -558,18 +571,6 @@ function SectionEditDialog({
       }
     }
   }
-  const keysQuery = useQuery({
-    queryKey: ["admin-weather-keys"],
-    queryFn: () =>
-      adminApi<{
-        keys: {
-          weatherOwmKey: { set: boolean; hint: string };
-          weatherMsKey: { set: boolean; hint: string };
-        };
-      }>("/api/admin/weather-keys").then((d) => d?.keys),
-    enabled: isWeather,
-  });
-  const stored = keysQuery.data;
 
   const save = async () => {
     if (isPeaks) {
@@ -657,31 +658,11 @@ function SectionEditDialog({
       toast.error("حداقل یک قله انتخاب کنید.");
       return;
     }
-    if (provider === "openweathermap" && !owmKey.trim() && !stored?.weatherOwmKey.set) {
-      toast.error("برای OpenWeatherMap کلید API الزامی است.");
-      return;
-    }
-    if (provider === "meteosource" && !msKey.trim() && !stored?.weatherMsKey.set) {
-      toast.error("برای MeteoSource کلید API الزامی است.");
-      return;
-    }
-    setBusy(true);
-    const body: Record<string, string> = {};
-    if (owmKey.trim()) body.weatherOwmKey = owmKey.trim();
-    if (msKey.trim()) body.weatherMsKey = msKey.trim();
-    if (Object.keys(body).length > 0) {
-      const kres = await adminApi<{ ok: boolean }>("/api/admin/weather-keys", { method: "PUT", body });
-      if (!kres) {
-        setBusy(false);
-        return;
-      }
-    }
-    setBusy(false);
-    onSave({ ...initial, enabled, config: { provider, peaks } });
+    // ارائه‌دهنده از پنل تنظیمات (هواشناسی ← نمایش آب و هوا) مدیریت می‌شود؛
+    // کلیدهای API قبلی (weatherOwmKey/weatherMsKey) از قبل ثبت‌شده باقی می‌مانند
+    onSave({ ...initial, enabled, config: { provider: weatherProvider, peaks } });
     onClose();
   };
-
-  const providerEntry = WEATHER_PROVIDERS.find((p) => p.value === provider) ?? WEATHER_PROVIDERS[0];
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -805,36 +786,11 @@ function SectionEditDialog({
             </>
           ) : isWeather ? (
             <>
-              <SelectField
-                label="ارائه‌دهندهٔ پیش‌بینی"
-                value={providerEntry.label}
-                onChange={(v) => {
-                  const found = WEATHER_PROVIDERS.find((p) => p.label === v);
-                  if (found) setProvider(found.value);
-                }}
-                options={WEATHER_PROVIDERS.map((p) => p.label)}
-                hint={providerEntry.hint}
-              />
-              {provider === "openweathermap" && (
-                <TextField
-                  label="کلید API اوپن‌ودرمپ"
-                  value={owmKey}
-                  onChange={setOwmKey}
-                  placeholder="••••••••"
-                  dir="ltr"
-                  hint={stored?.weatherOwmKey.set ? `کلید ثبت شده (${stored.weatherOwmKey.hint}) — برای تغییر، کلید تازه را وارد کنید.` : "از داشبورد openweathermap.org یک کلید رایگان بسازید."}
-                />
-              )}
-              {provider === "meteosource" && (
-                <TextField
-                  label="کلید API متیوسورس"
-                  value={msKey}
-                  onChange={setMsKey}
-                  placeholder="••••••••"
-                  dir="ltr"
-                  hint={stored?.weatherMsKey.set ? `کلید ثبت شده (${stored.weatherMsKey.hint}) — برای تغییر، کلید تازه را وارد کنید.` : "کلید رایگان/پرداختی از meteosource.com"}
-                />
-              )}
+              <p className="rounded-xl bg-sand/70 px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
+                ارائه‌دهندهٔ پیش‌بینی (Open-Meteo، OpenWeatherMap، MeteoSource یا
+                mountain-forecast با کرول خودکار) از پنل تنظیمات سایت ← هواشناسی ←
+                باکس «نمایش آب و هوا» انتخاب می‌شود — این‌جا فقط قله‌های نمایشی انتخاب می‌شوند.
+              </p>
               <PeakPicker
                 label={`قله‌های نمایشی (${toFa(peaks.length)})`}
                 hint="قله‌های نوار پیش‌بینی هوای صفحه اصلی"
@@ -1372,31 +1328,56 @@ function HomeEditor({
   initialHero,
   initialSections,
   initialMenu,
+  initialSideButtons,
   initialStats,
   initialFooter,
   initialFooterDescription,
+  initialCopyright,
+  initialFooterTagline,
+  initialFooterTaglineIcon,
   initialSettings,
+  initialPageHeroes,
+  initialCustomPages,
 }: {
   initialHero: HomeHeroConfig;
   initialSections: HomeSectionItem[];
   initialMenu: SiteMenuItem[];
+  initialSideButtons: MenuSideButtons;
   initialStats: HomeStatsConfig;
   initialFooter: FooterConfig;
   initialFooterDescription: string;
+  initialCopyright: string;
+  initialFooterTagline: string;
+  initialFooterTaglineIcon: string;
   initialSettings: SiteSettings;
+  initialPageHeroes: Record<string, PageHeroItem>;
+  initialCustomPages: CustomPage[];
 }) {
   const [hero, setHero] = useState<HomeHeroConfig>(initialHero);
   const [sections, setSections] = useState<HomeSectionItem[]>(initialSections);
   const queryClient = useQueryClient();
   const [menu, setMenu] = useState<SiteMenuItem[]>(initialMenu);
+  const [sideButtons, setSideButtons] = useState<MenuSideButtons>(initialSideButtons);
   const [stats, setStats] = useState<HomeStatsConfig>(initialStats);
   const [footer, setFooter] = useState<FooterConfig>(initialFooter);
   const [footerDescription, setFooterDescription] = useState(initialFooterDescription);
+  const [copyright, setCopyright] = useState(initialCopyright);
+  const [footerTagline, setFooterTagline] = useState(initialFooterTagline);
+  const [footerTaglineIcon, setFooterTaglineIcon] = useState(initialFooterTaglineIcon);
+  const [pageHeroes, setPageHeroes] = useState<Record<string, PageHeroItem>>(initialPageHeroes);
+  const [pageHeroesDirty, setPageHeroesDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [menuDirty, setMenuDirty] = useState(false);
+  const [sideButtonsDirty, setSideButtonsDirty] = useState(false);
   const [statsDirty, setStatsDirty] = useState(false);
   const [footerDirty, setFooterDirty] = useState(false);
+  // فهرست صفحات سایت برای «ویرایش هدر» — صفحات اصلی + صفحات دستی (خواستهٔ کاربر:
+  // «در صورتی که صفحه‌ای در این قسمت اضافه شد، در قسمت ویرایش هدر دیده بشه»)
+  const sitePages: { label: string; href: string }[] = [
+    ...pageHeroDefs(initialSettings).map((d) => ({ label: d.label, href: d.href })),
+    ...initialCustomPages.map((p) => ({ label: p.title, href: `/${p.slug}` })),
+  ];
 
   const save = async () => {
     if (!hero.title.trim()) {
@@ -1420,6 +1401,19 @@ function HomeEditor({
         refreshSettings();
       }
     }
+    // دکمه‌های کنار منو — همان مسیر تنظیمات؛ با همان «ذخیره تغییرات» پایین صفحه
+    let sideOk = true;
+    if (sideButtonsDirty) {
+      const bres = await adminApi<{ ok: boolean }>("/api/admin/settings", {
+        method: "PUT",
+        body: { menuSideButtons: JSON.stringify(sideButtons) },
+      });
+      sideOk = !!bres;
+      if (sideOk) {
+        setSideButtonsDirty(false);
+        refreshSettings();
+      }
+    }
     let statsOk = true;
     if (statsDirty) {
       const sres = await adminApi<{ ok: boolean }>("/api/admin/home-stats", {
@@ -1429,10 +1423,29 @@ function HomeEditor({
       statsOk = !!sres;
       if (statsOk) setStatsDirty(false);
     }
+    let heroesOk = true;
+    if (pageHeroesDirty) {
+      const hres = await adminApi<{ ok: boolean; settings: SiteSettings }>("/api/admin/settings", {
+        method: "PUT",
+        body: {
+          pageHeroes: JSON.stringify(
+            Object.entries(pageHeroes).map(([page, item]) => ({ page, ...item }))
+          ),
+        },
+      });
+      heroesOk = !!hres;
+      if (heroesOk) {
+        setPageHeroesDirty(false);
+        refreshSettings();
+      }
+    }
     let footerOk = true;
     if (footerDirty) {
       const body: Record<string, string> = { footerConfig: JSON.stringify(footer) };
       if (footerDescription !== initialFooterDescription) body.footerDescription = footerDescription;
+      if (copyright !== initialCopyright) body.copyright = copyright;
+      if (footerTagline !== initialFooterTagline) body.footerTagline = footerTagline;
+      if (footerTaglineIcon !== initialFooterTaglineIcon) body.footerTaglineIcon = footerTaglineIcon;
       const fres = await adminApi<{ ok: boolean }>("/api/admin/settings", { method: "PUT", body });
       footerOk = !!fres;
       if (footerOk) {
@@ -1441,7 +1454,7 @@ function HomeEditor({
       }
     }
     setBusy(false);
-    if (!res || !menuOk || !statsOk || !footerOk) return;
+    if (!res || !menuOk || !sideOk || !statsOk || !heroesOk || !footerOk) return;
     toast.success("تغییرات ذخیره شد.");
     setDirty(false);
     // کش «admin-home» را تازه کن — تا بازگشت از تب دیگر، state از دادهٔ ذخیره‌شده مقدار‌دهی شود
@@ -1458,6 +1471,24 @@ function HomeEditor({
           setDirty(true);
         }}
       />
+      {/* بخش‌های صفحه اصلی — بالای باکس هیرو صفحات (خواستهٔ کاربر) */}
+      <SectionsManager
+        sections={sections}
+        onChange={(s) => {
+          setSections(s);
+          setDirty(true);
+        }}
+      />
+      <PageHeroesEditor
+        defs={pageHeroDefs(initialSettings)}
+        customPages={initialCustomPages}
+        value={pageHeroes}
+        onChange={(next) => {
+          setPageHeroes(next);
+          setPageHeroesDirty(true);
+          setDirty(true);
+        }}
+      />
       <StatsManager
         value={stats}
         onChange={(s) => {
@@ -1467,15 +1498,15 @@ function HomeEditor({
         }}
       />
       <HomeGalleryManager />
-      <SectionsManager
-        sections={sections}
-        onChange={(s) => {
-          setSections(s);
-          setDirty(true);
-        }}
-      />
       <SiteMenuManager
         items={menu}
+        pages={sitePages}
+        sideButtons={sideButtons}
+        onSideButtonsChange={(v) => {
+          setSideButtons(v);
+          setSideButtonsDirty(true);
+          setDirty(true);
+        }}
         onChange={(m) => {
           setMenu(m);
           setMenuDirty(true);
@@ -1488,6 +1519,24 @@ function HomeEditor({
         description={footerDescription}
         onDescriptionChange={(v) => {
           setFooterDescription(v);
+          setFooterDirty(true);
+          setDirty(true);
+        }}
+        copyright={copyright}
+        onCopyrightChange={(v) => {
+          setCopyright(v);
+          setFooterDirty(true);
+          setDirty(true);
+        }}
+        tagline={footerTagline}
+        onTaglineChange={(v) => {
+          setFooterTagline(v);
+          setFooterDirty(true);
+          setDirty(true);
+        }}
+        taglineIcon={footerTaglineIcon}
+        onTaglineIconChange={(v) => {
+          setFooterTaglineIcon(v);
           setFooterDirty(true);
           setDirty(true);
         }}
@@ -1522,7 +1571,7 @@ export function HomeSection() {
   const menuQuery = useQuery({
     queryKey: ["admin-site-menu"],
     queryFn: () =>
-      adminApi<{ settings: { siteMenu?: string; footerConfig?: string; footerDescription?: string } }>("/api/admin/settings").then(
+      adminApi<{ settings: { siteMenu?: string; menuSideButtons?: string; footerConfig?: string; footerDescription?: string; copyright?: string; footerTagline?: string; footerTaglineIcon?: string; pageHeroes?: string; customPages?: string } }>("/api/admin/settings").then(
         (d) => d?.settings ?? {}
       ),
   });
@@ -1543,7 +1592,7 @@ export function HomeSection() {
       <div className="rounded-2xl border border-line bg-card shadow-card">
         <EmptyHint
           icon={Mountain}
-          title="بارگذاری تنظیمات صفحه اصلی ناموفق بود."
+          title="بارگذاری سفارشی‌سازی سایت ناموفق بود."
           desc="اتصال را بررسی کنید و دوباره تلاش کنید."
         />
         <div className="flex justify-center pb-8">
@@ -1574,10 +1623,16 @@ export function HomeSection() {
       initialHero={sanitizeHero(data.hero)}
       initialSections={sanitizeSections(data.sections)}
       initialMenu={loadStoredMenu(menuQuery.data?.siteMenu)}
+      initialSideButtons={parseMenuSideButtons(menuQuery.data?.menuSideButtons)}
       initialStats={initialStats}
       initialFooter={parseFooterConfig(menuQuery.data?.footerConfig)}
       initialFooterDescription={menuQuery.data?.footerDescription ?? SITE_SETTINGS_DEFAULTS.footerDescription}
+      initialCopyright={menuQuery.data?.copyright ?? SITE_SETTINGS_DEFAULTS.copyright}
+      initialFooterTagline={menuQuery.data?.footerTagline ?? SITE_SETTINGS_DEFAULTS.footerTagline}
+      initialFooterTaglineIcon={menuQuery.data?.footerTaglineIcon ?? SITE_SETTINGS_DEFAULTS.footerTaglineIcon}
       initialSettings={initialSettings}
+      initialPageHeroes={parsePageHeroes(menuQuery.data?.pageHeroes)}
+      initialCustomPages={parseCustomPages(menuQuery.data?.customPages)}
     />
   );
 }

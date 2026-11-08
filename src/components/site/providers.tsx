@@ -8,6 +8,7 @@ import { useRecent } from "@/lib/recent";
 import { useReading } from "@/lib/reading";
 import { useAuth } from "@/lib/admin-auth-client";
 import { AchievementWatcher } from "./achievement-watcher";
+import { VisitTracker } from "./visit-tracker";
 
 /** App-level providers: theme (light/dark) + TanStack Query + session rehydration. */
 export function SiteProviders({ children }: { children: React.ReactNode }) {
@@ -62,6 +63,7 @@ export function SiteProviders({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={client}>
         {children}
         <AchievementWatcher />
+        <VisitTracker />
       </QueryClientProvider>
     </ThemeProvider>
   );

@@ -75,7 +75,7 @@ export async function PUT(req: NextRequest) {
       update: { value: sectionsValue },
       create: { key: HOME_SECTIONS_SETTING_KEY, value: sectionsValue },
     });
-    await logAudit("مدیر", "update", "صفحه اصلی", "home", "ذخیره هیرو و ترتیب بخش‌های صفحه اصلی");
+    await logAudit("مدیر", "update", "سفارشی‌سازی سایت", "home", "ذخیره سفارشی‌سازی صفحهٔ اول سایت (هیرو و ترتیب بخش‌ها)");
     return NextResponse.json({ ok: true, hero, sections });
   } catch (e) {
     return dbError(e);

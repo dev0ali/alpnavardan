@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
-import { isValidPhone } from "@/lib/fa";
-import { sendSms } from "@/lib/messaging";
+import { dispatchNotify } from "@/lib/notify-dispatch";
+import { resolveBookingMemberId } from "@/lib/program-notify";
 import { PROGRAM_CANCELLED } from "@/lib/status";
 
 /** وضعیت‌های فعال ثبت‌نام که با لغو برنامه باید لغو شوند */
@@ -24,15 +24,18 @@ const ZEROS: ProgramCancelResult = {
   skipped: 0,
 };
 
+/** نام کوچک ثبت‌نام‌کننده — اولین واژهٔ نام کامل. */
+const firstNameOf = (fullName: string): string => fullName.trim().split(/\s+/)[0] || "";
+
 /**
  * لغو دسته‌جمعی ثبت‌نام‌های فعال یک برنامهٔ لغوشده.
  *
  * - ثبت‌نام‌های «در حال بررسی» و «تاییدشده» → «لغوشده» (+ cancelledAt).
  * - ظرفیت اشغال‌شده آزاد می‌شود (booked کفِ صفر).
- * - برای موبایل هر ثبت‌نام‌کننده پیامک لغو ارسال می‌شود (best-effort).
+ * - برای هر ثبت‌نام‌کننده اعلان «لغو برنامه» طبق کانال‌ها و قالب «نوع ارسال
+ *   پیام‌ها» ارسال می‌شود (اعلان صندوق + پیامک/ایمیل در صورت فعال بودن).
  *
- * هرگز throw نمی‌کند تا مسیر ذخیرهٔ ادمین را خراب نکند — مناسب برای تست
- * پیامکی بعدی (فقط سرویس پیامک باید در تنظیمات فعال باشد).
+ * هرگز throw نمی‌کند تا مسیر ذخیرهٔ ادمین را خراب نکند.
  */
 export async function cancelProgramBookings(
   programSlug: string,
@@ -44,7 +47,7 @@ export async function cancelProgramBookings(
   try {
     const targets = await db.booking.findMany({
       where: { programSlug: slug, status: { in: ACTIVE_BOOKING_STATUSES } },
-      select: { id: true, phone: true, guests: true, trackingCode: true },
+      select: { id: true, memberId: true, phone: true, email: true, guests: true, trackingCode: true, fullName: true },
     });
     if (targets.length === 0) return { ...ZEROS };
 
@@ -74,21 +77,29 @@ export async function cancelProgramBookings(
     let failed = 0;
     let skipped = 0;
     for (const t of targets) {
-      const to = (t.phone ?? "").trim();
-      if (!isValidPhone(to)) {
+      // کانال‌ها و قالب متن (اعلان/پیامک/ایمیل) از باکس «نوع ارسال پیام‌ها»
+      const memberId = await resolveBookingMemberId(t);
+      if (!memberId && !(t.phone ?? "").trim()) {
         skipped += 1;
         continue;
       }
-      try {
-        const res = await sendSms({
-          to,
-          message: `آلپ نوردان: برنامهٔ «${title}» لغو شد؛ ثبت‌نام شما (کد پیگیری ${t.trackingCode}) لغو گردید.`,
-        });
-        if (res.ok) sent += 1;
-        else failed += 1;
-      } catch {
-        failed += 1;
-      }
+      const res = await dispatchNotify({
+        typeKey: "program-cancel",
+        target: { memberId: memberId || undefined, phone: t.phone ?? "", email: t.email ?? "" },
+        vars: {
+          "نام_کوچک": firstNameOf(t.fullName),
+          "نام_برنامه": title,
+          "کدپیگیری_رزرو_کاربر": t.trackingCode,
+          "لینک_برنامه": `/programs/${slug}`,
+        },
+        link: `/programs/${slug}`,
+        icon: "calendar-x",
+        level: "warning",
+        kind: "program",
+        dedupeKey: `program-cancel-booking:${t.id}`,
+      });
+      if (res.inbox || res.sms === "sent" || res.email === "sent") sent += 1;
+      else failed += 1;
     }
 
     return { checked: targets.length, cancelled: targets.length, freedSeats, sent, failed, skipped };

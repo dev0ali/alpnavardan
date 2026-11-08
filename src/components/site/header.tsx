@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AppLink as Link } from "@/components/site/app-link";
 import { useTheme } from "next-themes";
 import { useUi } from "@/lib/store";
@@ -9,16 +10,17 @@ import { isPanelRole, ROLE_FA } from "@/lib/roles";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Menu, ChevronDown, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon, ShieldCheck } from "lucide-react";
+import { Menu, ChevronDown, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon, ShieldCheck, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/hooks/use-hash-route";
 import { LoginModal } from "./login-modal";
 import { SearchDialog } from "./search-dialog";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationBell } from "./notification-bell";
 import { useWishlist } from "@/lib/wishlist";
 import { toFa } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
-import { parseSiteMenu, staticPageSlug } from "@/lib/site-settings";
+import { parseSiteMenu, parseMenuSideButtons, staticPageSlug } from "@/lib/site-settings";
 
 /** آیتم‌های منوی اصلی — از پنل (صفحه اصلی ← منوی سایت)؛ پیش‌فرض همان ۹ آیتم همیشگی. */
 
@@ -88,8 +90,27 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   const panelUser = isPanelRole(session?.role) ? session : null;
   const wishCount = useWishlist((s) => s.slugs.length);
   const settings = useSettings();
+  /** شمارندهٔ نخواندهٔ صندوق اعلان — همان کش زنگوله (react-query)؛ برای نشان قرمز منوی موبایل */
+  const { data: notifData } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () =>
+      fetch("/api/notifications?limit=1")
+        .then(async (r) => {
+          if (r.status === 401) return { unread: 0 };
+          const d = (await r.json()) as { unread?: number };
+          return { unread: d.unread ?? 0 };
+        })
+        .catch(() => ({ unread: 0 })),
+    enabled: !!user,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 15_000,
+  });
+  const unreadCount = notifData?.unread ?? 0;
   /** آیتم‌های فعال منو — از پنل می‌آیند؛ غیرفعال‌ها نمایش داده نمی‌شوند */
   const menu = useMemo(() => parseSiteMenu(settings.siteMenu).filter((m) => m.enabled), [settings.siteMenu]);
+  /** دکمه‌های کنار منو (جستجو/تم/علاقه‌مندی) — از پنل: سفارشی‌سازی سایت ← منوی سایت */
+  const sideBtns = useMemo(() => parseMenuSideButtons(settings.menuSideButtons), [settings.menuSideButtons]);
 
   /** هدر روی هیرؤ عکس‌دار شفاف است و با اسکرول کدر می‌شود (رفرنس alpnavardan.ai.studio) */
   const onHero = pathHasHero(currentPath) && !scrolled;
@@ -215,9 +236,14 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
           {/* Auth + hamburger — یک گروهِ انتهایی تا در عرض‌های md…xl پروفایل وسط هدر نیفتد */}
           <div className="flex items-center gap-2.5 shrink-0">
             <div className="hidden md:flex items-center gap-2.5">
-            {/* دکمه‌های آیکنی فقط در صفحه خیلی عریض (100٪ بدون زوم)؛ با کوچک‌ترین زوم مخفی‌اند تا منو جا شود */}
-            <div className="hidden items-center gap-2.5 min-[1800px]:flex">
-              <ThemeToggle onHero={onHero} />
+            {/* دکمه‌های آیکنی — همان لحظه‌ای که منوی دسکتاپ پیدا می‌شود (xl / ۱۲۸۰px به بالا).
+                قبلاً از ۱۸۰۰px بود و روی لپ‌تاپ‌های رایج (۱۳۶۶/۱۴۴۰/۱۶۰۰) هرگز دیده نمی‌شدند؛
+                چون عرض محتوا همان ۱۲۰۰px است جا دارند. نمایش هر دکمه از پنل
+                (سفارشی‌سازی سایت ← منوی سایت ← دکمه‌های کنار منو) کنترل می‌شود */}
+            {sideBtns.theme || sideBtns.search || sideBtns.favorites ? (
+            <div className="hidden items-center gap-2.5 xl:flex">
+              {sideBtns.theme && <ThemeToggle onHero={onHero} />}
+              {sideBtns.search && (
               <button
                 onClick={() => setSearchOpen(true)}
                 aria-label="جستجو در سایت (Ctrl+K)"
@@ -231,6 +257,8 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
               >
                 <Search className="size-4.5" />
               </button>
+              )}
+              {sideBtns.favorites && (
               <Link
                 href="/favorites"
                 aria-label={`علاقه‌مندی‌ها (${toFa(wishCount)})`}
@@ -250,22 +278,17 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                   </span>
                 )}
               </Link>
+              )}
             </div>
+            ) : null}
             {!authHydrated ? (
               <div className={cn("h-9 w-24 rounded-full animate-pulse", onHero ? "bg-white/15" : "bg-sand")} aria-hidden="true" />
             ) : user ? (
               <>
-                {panelUser && (
-                  <Button
-                    size="sm"
-                    className="hidden md:inline-flex gap-1.5 !bg-[#0060B2] text-white hover:!bg-[#00589E] dark:!bg-[#1a76c9] dark:hover:!bg-[#2a8ada]"
-                    onClick={() => navigate("/cgpanel")}
-                    title="ورود به پنل مدیریت"
-                  >
-                    <ShieldCheck className="size-4" />
-                    پنل ادمین
-                  </Button>
-                )}
+                {/* دکمهٔ مستقل «پنل ادمین» از کنار پروفایل حذف شد — آیتم آن در منوی کاربر بالای «پروفایل من» است (خواستهٔ کاربر) */}
+                {/* زنگولهٔ صندوق اعلانات — کنار نام کاربری، فقط بعد از ورود (خواستهٔ کاربر)؛
+                    نقش‌های پنلی اعلان‌های مدیران (مثل هشدار هواشناسی) را هم می‌بینند */}
+                <NotificationBell onHero={onHero} />
                 {/* غیرمودال: قفل اسکرول body در حالت مودال، هدرِ sticky را از چسبندگی
                     می‌اندازد و با اسکرول، نوار بالا ناپدید می‌شود */}
                 <DropdownMenu dir="rtl" modal={false}>
@@ -291,6 +314,11 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       <DropdownMenuItem className="text-[11px] text-smoke pointer-events-none">
                         <ShieldCheck className="size-4 text-forest" />
                         {ROLE_FA[panelUser.role as keyof typeof ROLE_FA] ?? panelUser.role}
+                      </DropdownMenuItem>
+                    )}
+                    {panelUser && (
+                      <DropdownMenuItem onClick={() => navigate("/cgpanel")} className="font-bold text-[#0060B2] dark:text-[#5aabef]">
+                        <ShieldCheck className="size-4" /> پنل ادمین
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onClick={() => navigate("/profile")}>
@@ -406,6 +434,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                   );
                 })}
                 <div className="mt-4 border-t border-line pt-4 flex flex-col gap-2">
+                  {sideBtns.search && (
                   <button
                     onClick={() => {
                       setDrawerOpen(false);
@@ -418,7 +447,9 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       Ctrl + K
                     </span>
                   </button>
-                  <DrawerThemeRow />
+                  )}
+                  {sideBtns.theme && <DrawerThemeRow />}
+                  {sideBtns.favorites && (
                   <Link
                     href="/favorites"
                     onClick={() => setDrawerOpen(false)}
@@ -432,6 +463,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                     </span>
                     <Heart className="size-4 text-bad" />
                   </Link>
+                  )}
                   {user ? (
                     <>
                       {panelUser && (
@@ -456,6 +488,26 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       >
                         پروفایل من
                         <UserRound className="size-4" />
+                      </Button>
+                      {/* صندوق اعلان‌ها در موبایل — زنگوله فقط از md به بالاست؛
+                          بدون این آیتم کاربر موبایلی راهی به اعلان‌هایش نداشت */}
+                      <Button
+                        variant="outline"
+                        className="justify-between"
+                        onClick={() => {
+                          setDrawerOpen(false);
+                          navigate("/notifications");
+                        }}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          اعلان‌های من
+                          {unreadCount > 0 && (
+                            <span className="rounded-full bg-bad px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {toFa(unreadCount > 99 ? "۹۹+" : unreadCount)}
+                            </span>
+                          )}
+                        </span>
+                        <Bell className="size-4" />
                       </Button>
                       <Button
                         variant="outline"

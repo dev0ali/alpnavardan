@@ -20,6 +20,10 @@ import { useAuth } from "@/lib/admin-auth-client";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import { useReading } from "@/lib/reading";
 import type { Report, CommentItem, GalleryPhoto, ReportDetails } from "@/lib/types";
+import { useSeoMeta } from "@/lib/use-seo-meta";
+import { navigate } from "@/hooks/use-hash-route";
+import { decodePathSegment, encodePathSegment } from "@/lib/slug";
+import { type SeoData } from "@/lib/seo";
 
 interface Payload {
   report: Report;
@@ -57,7 +61,7 @@ function ReportRating({ slug, avg: avgProp }: { slug: string; avg: number }) {
   const { data } = useQuery({
     queryKey: cacheKey,
     queryFn: () =>
-      fetch(`/api/ratings?kind=report&slug=${encodeURIComponent(slug)}&user=${encodeURIComponent(user?.name ?? "")}`).then(
+      fetch(`/api/ratings?kind=report&slug=${encodeURIComponent(slug)}`).then(
         (r) => r.json() as Promise<{ avg: number; count: number; myRating: number }>
       ),
     enabled: authHydrated,
@@ -70,12 +74,12 @@ function ReportRating({ slug, avg: avgProp }: { slug: string; avg: number }) {
 
   const rate = (e: React.MouseEvent, value: number) => {
     if (!requireAuth(e, "امتیاز به گزارش")) return;
-    const name = user?.name ?? "";
     setPending(value); // optimistic fill
+    // هویت رأی‌دهنده از نشست سرور خوانده می‌شود — بدنه user ندارد
     fetch("/api/ratings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "report", slug, user: name, value }),
+      body: JSON.stringify({ kind: "report", slug, value }),
     })
       .then((r) => r.json() as Promise<{ ok: boolean; avg: number; count: number; myRating: number; error?: string }>)
       .then((d) => {
@@ -219,6 +223,30 @@ export function ReportDetailView({ slug }: { slug: string }) {
     queryKey: ["report", slug],
     queryFn: () => fetch(`/api/reports/${slug}`).then((r) => r.json() as Promise<Payload>),
   });
+  // سئوی صفحه — مدل مشترک مقالات (contentType=report) + اسکیمای Article
+  const rep = data?.report;
+  // اسلاگ زندهٔ گزارش — ورود از نشانی قدیمی (ریدایرکت‌شده) → canonical اصلاح می‌شود
+  const seoPath = `/reports/${encodePathSegment(rep?.slug ?? slug)}`;
+  useSeoMeta({
+    type: "report",
+    seo: (data as { seo?: SeoData | null } | undefined)?.seo,
+    title: rep?.title || slug,
+    description: rep?.subtitle || rep?.excerpt || "",
+    image: rep?.cover,
+    path: seoPath,
+    breadcrumbTrail: rep
+      ? [
+          { name: "خانه", url: "/" },
+          { name: "گزارش سفرها", url: "/reports" },
+          { name: rep.title, url: seoPath },
+        ]
+      : undefined,
+    schema: rep ? { kind: "article", datePublished: rep.dateISO || undefined, authorName: rep.author } : undefined,
+  });
+  // نشانی قدیمی در نوار آدرس → جایگزینی بی‌صدا با نشانی نهایی
+  useEffect(() => {
+    if (rep && decodePathSegment(slug) !== rep.slug) navigate(seoPath, { replace: true });
+  }, [rep, slug, seoPath]);
   const recordReportRead = useReading((s) => s.recordReport);
   const user = useUi((s) => s.user);
   const session = useAuth((st) => st.user);

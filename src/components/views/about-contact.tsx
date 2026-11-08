@@ -9,14 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { SectionHeaderlessHero } from "./view-helpers";
+import { PageHero } from "./view-helpers";
 import { RichHtml } from "@/components/site/rich-html";
 import { CaptchaBox, type CaptchaValue } from "@/components/site/captcha-box";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { toFa, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { IMAGES } from "@/lib/images";
 import { useSettings } from "@/lib/use-settings";
-import type { SiteSettings } from "@/lib/site-settings";
+import { whatsappHrefUsable, type SiteSettings } from "@/lib/site-settings";
 
 /* ── About ── */
 const STORY = [
@@ -33,12 +33,13 @@ const VALUES = [
   { Icon: Leaf, title: "احترام به طبیعت", text: "اثر پا از خود به جا نمی‌گذاریم." },
 ];
 
-/** Social links from تنظیمات سایت — empty entries dropped. */
+/** Social links from تنظیمات سایت — empty entries dropped.
+ *  واتس‌اپ با شمارهٔ ناقص حذف می‌شود (چت شمارهٔ ناموجود باز نمی‌شود). */
 function socialLinks(s: SiteSettings): { Icon: typeof Instagram; label: string; href: string }[] {
   const links = [
     { Icon: Instagram, label: "اینستاگرام", href: s.instagram.trim() },
     { Icon: Send, label: "تلگرام", href: s.telegram.trim() },
-    { Icon: MessageCircle, label: "واتس‌اپ", href: s.whatsapp.trim() },
+    { Icon: MessageCircle, label: "واتس‌اپ", href: whatsappHrefUsable(s.whatsapp) ? s.whatsapp.trim() : "" },
   ];
   if (/^https?:\/\//.test(s.otherSocials.trim())) {
     links.push({ Icon: Globe, label: "سایر شبکه‌ها", href: s.otherSocials.trim() });
@@ -51,7 +52,7 @@ export function AboutView() {
   return (
     <div className="animate-in-fa">
       <PageBreadcrumb items={[HOME_CRUMB, { label: `درباره ${settings.clubName}` }]} />
-      <SectionHeaderlessHero title={`درباره ${settings.clubName}`} subtitle="پانزده سال هم‌قدم، از پای کوه تا قله." imageKey="aboutHero" />
+      <PageHero pageKey="about" defaultTitle={`درباره ${settings.clubName}`} />
 
       {settings.pageAbout.trim() ? (
         <section className="mx-auto max-w-[900px] px-4 md:px-6 pt-10">
@@ -188,7 +189,7 @@ export function ContactView() {
   return (
     <div className="animate-in-fa">
       <PageBreadcrumb items={[HOME_CRUMB, { label: "تماس با ما" }]} />
-      <SectionHeaderlessHero title="تماس با ما" subtitle={`پاسخ‌گوی شما هستیم؛ ${settings.workingHours}`} imageKey="contactHero" />
+      <PageHero pageKey="contact" defaultSubtitle={`پاسخ‌گوی شما هستیم؛ ${settings.workingHours}`} />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-10 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
         {/* Form 60% (right) */}

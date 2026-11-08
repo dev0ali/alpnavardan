@@ -3,6 +3,9 @@
 import { AppLink as Link } from "@/components/site/app-link";
 import {
   Clock3,
+  Compass,
+  Flag,
+  Footprints,
   Globe,
   Instagram,
   Mail,
@@ -12,12 +15,18 @@ import {
   Mountain,
   Phone,
   Send,
+  Sunrise,
+  Tent,
   ChevronLeft,
+  type LucideIcon,
 } from "lucide-react";
 import { faToday, toFa } from "@/lib/fa";
 import {
+  footerTaglineIconKey,
+  isValidIranPhone,
   parseFooterConfig,
   renderTemplate,
+  whatsappHrefUsable,
   type FooterColumn,
   type FooterContactKey,
   type FooterLinksColumn,
@@ -27,16 +36,27 @@ import {
 import { useSettings } from "@/lib/use-settings";
 import { BrandLogo } from "./header";
 
+/** آیکون‌های لاین پایانی فوتر — همان کلیدهای FOOTER_TAGLINE_ICON_KEYS */
+const TAGLINE_ICONS: Record<string, LucideIcon> = {
+  mountain: Mountain,
+  flag: Flag,
+  compass: Compass,
+  sunrise: Sunrise,
+  footprints: Footprints,
+  tent: Tent,
+};
+
 /* ── Footer body ── */
 
 type SocialEntry = { key: FooterSocialKey; Icon: typeof Instagram; label: string; href: string };
 
-/** Social links built from تنظیمات سایت — empty entries are dropped. */
+/** Social links built from تنظیمات سایت — empty entries are dropped.
+ *  لینک واتس‌اپ با شمارهٔ ناقص حذف می‌شود (به چت شمارهٔ ناموجود نمی‌رود). */
 function socialLinks(s: SiteSettings): SocialEntry[] {
   const links: SocialEntry[] = [
     { key: "instagram", Icon: Instagram, label: "اینستاگرام", href: s.instagram.trim() },
     { key: "telegram", Icon: Send, label: "تلگرام", href: s.telegram.trim() },
-    { key: "whatsapp", Icon: MessageCircle, label: "واتس‌اپ", href: s.whatsapp.trim() },
+    { key: "whatsapp", Icon: MessageCircle, label: "واتس‌اپ", href: whatsappHrefUsable(s.whatsapp) ? s.whatsapp.trim() : "" },
     { key: "bale", Icon: MessagesSquare, label: "بله", href: s.bale.trim() },
   ];
   if (/^https?:\/\//.test(s.otherSocials.trim())) {
@@ -171,12 +191,20 @@ export function SiteFooter() {
                           );
                         }
                         if (r.key === "phone") {
+                          // شمارهٔ ناقص/نامعتبر → متن ساده بدون لینک تماس (لینک خراب بدتر است)
+                          const dialable = isValidIranPhone(r.value);
                           return (
                             <li key={r.key} className="flex items-center gap-2.5">
                               <Phone className="size-4 text-sun shrink-0" />
-                              <a href={`tel:${r.value}`} dir="ltr" className="hover:text-sun transition-colors">
-                                {toFa(r.value)}
-                              </a>
+                              {dialable ? (
+                                <a href={`tel:${r.value}`} dir="ltr" className="hover:text-sun transition-colors">
+                                  {toFa(r.value)}
+                                </a>
+                              ) : (
+                                <span dir="ltr" title="شماره کامل نیست — از پنل مدیریت اصلاح شود">
+                                  {toFa(r.value)}
+                                </span>
+                              )}
                             </li>
                           );
                         }
@@ -222,11 +250,14 @@ export function SiteFooter() {
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-[1200px] px-4 md:px-6 h-16 flex flex-col sm:flex-row items-center justify-between gap-2 py-3 sm:py-0">
           <p className="text-[13px] text-white/60">{copyright}</p>
-          {settings.slogan.trim() && (
+          {settings.footerTagline.trim() && (
             <div className="flex items-center gap-4 text-[13px] text-white/60">
               <span className="flex items-center gap-1.5">
-                <Mountain className="size-3.5 text-sun" />
-                {settings.slogan}
+                {(() => {
+                  const TagIcon = TAGLINE_ICONS[footerTaglineIconKey(settings.footerTaglineIcon)] ?? Mountain;
+                  return <TagIcon className="size-3.5 text-sun" />;
+                })()}
+                {settings.footerTagline}
               </span>
             </div>
           )}

@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { effectiveStatus } from "@/lib/status";
 import { applyGuideLabels } from "@/lib/guide-label";
 import { applyTrackAltitudes } from "@/lib/track-altitude";
+import { storedSeo } from "@/lib/seo-server";
+import { decodePathSegment, encodePathSegment } from "@/lib/slug";
+import { findRedirect } from "@/lib/slug-redirect";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +24,17 @@ const hydrate = (r: Record<string, unknown>) => ({
 
 /** GET /api/programs/[slug] — single program + similar programs. */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = await params;
+  const { slug: slugRaw } = await params;
+  // مسیر فارسی Percent-Encoded می‌رسد — دقیقاً یک‌بار decode (ضد Double Encoding)
+  const slug = decodePathSegment(slugRaw);
   const program = await db.program.findUnique({ where: { slug } });
   if (!program || program.published === false) {
+    // نشانی قدیمی (اسلاگ تغییرکرده) → ریدایرکت دائمی به نشانی جدید — نه ۴۰۴
+    const to = await findRedirect("program", slug);
+    if (to) return NextResponse.redirect(new URL(`/api/programs/${encodePathSegment(to)}`, req.url), 301);
     return NextResponse.json({ error: "برنامه یافت نشد" }, { status: 404 });
   }
   const similarRows = await db.program.findMany({
@@ -37,5 +45,20 @@ export async function GET(
   const [programHydrated, ...similar] = await applyTrackAltitudes(
     await applyGuideLabels([hydrate(program), ...similarRows.map(hydrate)])
   );
-  return NextResponse.json({ program: programHydrated, similar });
+  // لینک هواشناسی دقیق — لینک اختصاصی برنامه؛ اگر خالی بود از قلهٔ هم‌نام ارث می‌برد
+  let forecastUrl = program.forecastUrl?.trim() ?? "";
+  if (!forecastUrl && program.peakName.trim()) {
+    const peak = await db.peak.findFirst({
+      where: { name: program.peakName.trim() },
+      select: { forecastUrl: true },
+    });
+    forecastUrl = peak?.forecastUrl?.trim() ?? "";
+  }
+  // تنظیمات سئوی برنامه (تب SEO) — برای head سمت کلاینت در ناوبری درون‌برنامه‌ای
+  const seo = await storedSeo("program", program.id);
+  return NextResponse.json({
+    program: { ...programHydrated, forecastUrl, ownForecastUrl: program.forecastUrl ?? "" },
+    similar,
+    seo,
+  });
 }

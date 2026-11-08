@@ -1,7 +1,8 @@
 "use client";
 
-import { type ComponentType, type ReactNode } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -191,7 +192,16 @@ export function SelectField({
   );
 }
 
-/** Titled section card used inside the big editors. */
+/** Titled section card used inside the big editors.
+ *
+ * سه حالت دارد:
+ *  ۱) ساده (پیش‌فرض) — محتوا همیشه باز و مستقیم رندر می‌شود (ادیتورهای بزرگ)
+ *  ۲) کنترل‌شده — onHeaderToggle + headerExpanded از فراخواننده می‌آید (الگوی قدیمی)؛
+ *     محتوا مستقیم رندر می‌شود و فراخواننده خودش جمع/باز می‌کند
+ *  ۳) خودکار — فقط collapsible بدهید؛ وضعیت باز/بسته داخلی مدیریت می‌شود و
+ *     محتوا با انیمیشن grid-rows باز/بسته می‌شود. پیش‌فرض «بسته» است
+ *     (defaultOpen=false) — خواستهٔ کاربر برای باکس‌های SEO و اعلان‌ها.
+ */
 export function SectionCard({
   title,
   desc,
@@ -201,6 +211,8 @@ export function SectionCard({
   className = "",
   onHeaderToggle,
   headerExpanded,
+  collapsible = false,
+  defaultOpen = false,
 }: {
   title: string;
   desc?: string;
@@ -212,21 +224,33 @@ export function SectionCard({
   /** وقتی ست شود، کل هدر باکس کلیک‌خور می‌شود (باز/بسته آکاردئونی) */
   onHeaderToggle?: () => void;
   headerExpanded?: boolean;
+  /** حالت آکاردئونی خودکار — وضعیت داخلی؛ محتوا هنگام بسته‌شدن جمع می‌شود */
+  collapsible?: boolean;
+  /** شروع وضعیت حالت خودکار — پیش‌فرض بسته */
+  defaultOpen?: boolean;
 }) {
+  const [innerOpen, setInnerOpen] = useState(defaultOpen);
+  const isCollapsible = collapsible || !!onHeaderToggle;
+  const expanded = onHeaderToggle ? (headerExpanded ?? false) : innerOpen;
+  const toggle = onHeaderToggle ?? (() => setInnerOpen((v) => !v));
   return (
-    <div className={`rounded-2xl border border-line bg-sand/60 p-4 ${className}`}>
+    <div className={cn("rounded-2xl border border-line bg-sand/60 p-4", isCollapsible && "bg-card/40", className)}>
       <div
-        className={`mb-3 flex items-center gap-2.5 ${onHeaderToggle ? "cursor-pointer select-none" : ""}`}
-        {...(onHeaderToggle
+        className={cn(
+          "flex items-center gap-2.5",
+          isCollapsible && "cursor-pointer select-none",
+          !collapsible && "mb-3"
+        )}
+        {...(isCollapsible
           ? {
               role: "button",
               tabIndex: 0,
-              "aria-expanded": headerExpanded ?? false,
-              onClick: onHeaderToggle,
+              "aria-expanded": expanded,
+              onClick: toggle,
               onKeyDown: (e: React.KeyboardEvent) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  onHeaderToggle();
+                  toggle();
                 }
               },
             }
@@ -241,23 +265,41 @@ export function SectionCard({
           <h4 className="text-sm font-bold text-forest-ink">{title}</h4>
           {desc ? <p className="text-[11px] leading-4 text-smoke">{desc}</p> : null}
         </div>
-        {onHeaderToggle ? (
+        {isCollapsible ? (
           <ChevronDown
             aria-hidden="true"
-            className={`size-4 shrink-0 text-smoke transition-transform ${headerExpanded ? "rotate-180" : ""}`}
+            className={cn("size-4 shrink-0 text-smoke transition-transform", expanded && "rotate-180")}
           />
         ) : null}
         {action ? (
           <div
             className="ms-auto shrink-0"
-            onClick={onHeaderToggle ? (e) => e.stopPropagation() : undefined}
-            onKeyDown={onHeaderToggle ? (e) => e.stopPropagation() : undefined}
+            onClick={isCollapsible ? (e) => e.stopPropagation() : undefined}
+            onKeyDown={isCollapsible ? (e) => e.stopPropagation() : undefined}
           >
             {action}
           </div>
         ) : null}
       </div>
-      {children}
+      {/* محتوا — سه حالت:
+          ۱) کارت ساده (نه collapsible و نه کنترل‌شده) → محتوا همیشه مستقیم و باز رندر می‌شود
+          ۲) کنترل‌شده (onHeaderToggle) → مستقیم؛ فراخواننده خودش جمع/باز می‌کند (الگوی قدیمی)
+          ۳) آکاردئونی خودکار (collapsible) → با grid-rows انیمیت باز/بسته می‌شود (پیش‌فرض بسته) */}
+      {isCollapsible && !onHeaderToggle ? (
+        <div
+          aria-hidden={!expanded}
+          className={cn(
+            "grid transition-all duration-300 ease-in-out",
+            expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className={expanded ? "pt-3" : ""}>{children}</div>
+          </div>
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 }

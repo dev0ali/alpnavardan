@@ -6,12 +6,16 @@ import { Search, LayoutGrid, Table2, Sun, CloudSun, CloudFog, Wind, Cloud, Cloud
 import { Input } from "@/components/ui/input";
 import { PeakCard } from "@/components/site/cards";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
-import { SectionHeaderlessHero } from "./view-helpers";
+import { PageHero } from "./view-helpers";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { IranMap, PeakTable } from "@/components/site/iran-map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
+import { useSettings } from "@/lib/use-settings";
+import { useAuth } from "@/lib/admin-auth-client";
+import { parseWeatherDisplay } from "@/lib/site-settings";
+import { MfWeatherCards } from "@/components/site/mf-weather-cards";
 import type { Peak } from "@/lib/types";
 
 interface WeatherItem {
@@ -22,9 +26,18 @@ interface WeatherItem {
   windFa: string;
   humidityFa: string;
   snowLineFa: string;
-  source?: "open-meteo" | "mock";
+  source?: "open-meteo" | "openweathermap" | "meteosource" | "mock";
   daily?: { label: string; icon: string; tMaxFa: string; tMinFa: string }[];
 }
+
+/** برچسب منبع نوار قله‌ها — OWM/MeteoSource هم «زنده» هستند؛ قبلاً دادهٔ زندهٔ
+ *  این دو زیر برچسب «داده نمایشی» می‌رفت (باگ). */
+const STRIP_SOURCE_FA: Record<string, string> = {
+  "open-meteo": "دادهٔ زندهٔ Open-Meteo",
+  openweathermap: "دادهٔ زندهٔ OpenWeatherMap",
+  meteosource: "دادهٔ زندهٔ MeteoSource",
+  mock: "داده نمایشی — به‌روزرسانی روزانه",
+};
 
 const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
   sun: Sun,
@@ -39,12 +52,39 @@ const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
 
 /** Weather strip — deterministic per-day forecast chips for the loaded peaks. */
 function WeatherStrip({ peaks }: { peaks: Peak[] }) {
+  const settings = useSettings();
+  const session = useAuth((s) => s.user);
+  const wx = parseWeatherDisplay(settings.weatherDisplay);
+  // گیت «فقط اعضا» برای دادهٔ دقیق (خواستهٔ کاربر — انتخاب: مخفی کامل):
+  // میهمان در حالت روشن، به‌جای کارت‌های mountain-forecast همان چیپ‌های
+  // عمومی Open-Meteo را می‌بیند.
+  const mfAllowed = !wx.precise.membersOnly || !!session;
+  const provider = wx.peaksPage.provider === "mountain-forecast" && !mfAllowed ? "open-meteo" : wx.peaksPage.provider;
   const names = useMemo(() => peaks.slice(0, 5).map((p) => p.name).join(","), [peaks]);
   const { data } = useQuery({
     queryKey: ["weather", names],
-    queryFn: () => fetch(`/api/weather?peaks=${encodeURIComponent(names)}`).then((r) => r.json() as Promise<{ items: WeatherItem[] }>),
-    enabled: names.length > 0,
+    queryFn: () => fetch(`/api/weather?peaks=${encodeURIComponent(names)}&provider=${provider === "openweathermap" || provider === "meteosource" ? provider : "open-meteo"}`).then((r) => r.json() as Promise<{ items: WeatherItem[] }>),
+    // ارائه‌دهندهٔ mountain-forecast — کارت‌های جدولی رندر می‌شوند؛ این کوئری لازم نیست
+    enabled: names.length > 0 && provider !== "mountain-forecast",
   });
+  // ارائه‌دهندهٔ mountain-forecast (کرولر مستقیم) — کارت‌های جدول دقیق با کش خودکار؛
+  // قله‌های نمایشی از پنل (تنظیمات ← هواشناسی ← نمایش آب و هوا) می‌آیند
+  if (provider === "mountain-forecast") {
+    return (
+      <section aria-label="وضعیت هوا در قله‌ها" className="mb-8">
+        <div className="bg-gradient-to-l from-lake-tint via-white to-lake-tint/40 rounded-2xl border border-line p-5">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <h2 className="font-bold text-forest-ink flex items-center gap-2">
+              <Thermometer className="size-5 text-lake" />
+              وضعیت هوا در قله‌ها
+            </h2>
+            <span className="text-xs text-smoke">جدول دقیق mountain-forecast — کرول خودکار</span>
+          </div>
+          <MfWeatherCards section="peaks" compact />
+        </div>
+      </section>
+    );
+  }
   if (!data?.items.length) return null;
 
   return (
@@ -57,10 +97,10 @@ function WeatherStrip({ peaks }: { peaks: Peak[] }) {
           </h2>
           <span className="text-xs text-smoke flex items-center gap-1.5">
             <span
-              className={cn("size-1.5 rounded-full", data.items[0]?.source === "open-meteo" ? "bg-ok animate-pulse" : "bg-sun")}
+              className={cn("size-1.5 rounded-full", data.items[0]?.source === "mock" ? "bg-sun" : "bg-ok animate-pulse")}
               aria-hidden="true"
             />
-            {data.items[0]?.source === "open-meteo" ? "دادهٔ زندهٔ Open-Meteo" : "داده نمایشی — به‌روزرسانی روزانه"}
+            {STRIP_SOURCE_FA[data.items[0]?.source ?? "mock"] ?? "دادهٔ زنده"}
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -144,7 +184,7 @@ export function PeaksView() {
   return (
     <div className="animate-in-fa">
       <PageBreadcrumb items={[HOME_CRUMB, { label: "قله‌ها" }]} />
-      <SectionHeaderlessHero title="قله‌های ایران" subtitle={`${toFa(peaks.length)} قله در برنامه‌مان موجود است`} imageKey="peaksHero" />
+      <PageHero pageKey="peaks" defaultSubtitle={`${toFa(peaks.length)} قله در برنامه‌مان موجود است`} />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
         {/* Iran map — جستجو و زوم داخل خود نقشه؛ قله‌ها به صفحهٔ قله لینک می‌شوند */}

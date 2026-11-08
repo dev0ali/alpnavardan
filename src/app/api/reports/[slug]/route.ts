@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { parseJson } from "@/lib/admin-helpers";
 import { authorProfiles, memberAvatarsById } from "@/lib/author-profile";
 import { getReportDetails } from "@/lib/report-details";
+import { storedSeo } from "@/lib/seo-server";
+import { decodePathSegment, encodePathSegment } from "@/lib/slug";
+import { findRedirect } from "@/lib/slug-redirect";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +19,17 @@ const hydrate = (r: Record<string, unknown>) => ({
 
 /** GET /api/reports/[slug] — report detail + comments + related. */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = await params;
+  const { slug: slugRaw } = await params;
+  // مسیر فارسی Percent-Encoded می‌رسد — دقیقاً یک‌بار decode (ضد Double Encoding)
+  const slug = decodePathSegment(slugRaw);
   const report = await db.report.findUnique({ where: { slug } });
   if (!report || report.published === false) {
+    // نشانی قدیمی (اسلاگ تغییرکرده) → ریدایرکت دائمی به نشانی جدید — نه ۴۰۴
+    const to = await findRedirect("report", slug);
+    if (to) return NextResponse.redirect(new URL(`/api/reports/${encodePathSegment(to)}`, req.url), 301);
     return NextResponse.json({ error: "گزارش یافت نشد" }, { status: 404 });
   }
   const stats = JSON.parse(String(report.stats || "{}")) as Record<string, string>;
@@ -56,5 +64,7 @@ export async function GET(
     details,
     comments: comments.map((c) => ({ ...c, avatar: commentAvatars.get(c.ownerId ?? "") ?? "" })),
     related: related.map((r) => ({ ...hydrate(r), reviewsCount: counts.get(r.slug) ?? 0, rating: avgBySlug.get(r.slug) ?? 0 })),
+    // تنظیمات سئوی گزارش (تب SEO — همان مدل مشترک مقالات) برای head کلاینت
+    seo: await storedSeo("report", report.id),
   });
 }

@@ -1,17 +1,21 @@
 import { db } from "@/lib/db";
-import { isValidEmail, isValidPhone } from "@/lib/fa";
-import { sendMail, sendSms } from "@/lib/messaging";
+import { dispatchNotify } from "@/lib/notify-dispatch";
 
 /**
- * اطلاع‌رسانی «شروع ثبت‌نام» به کاربرانی که در حالت «به‌زودی» درخواست داده‌اند.
+ * اطلاع‌رسانی رویدادهای برنامه — هستهٔ مشترک مسیرهای ادمین.
  *
- * - فقط درخواست‌های ارسال‌نشدهٔ همان برنامه (notifiedAt = null) → ضد تکرار.
- * - کانال ارسال: پیامک (اگر شمارهٔ معتبر باشد) و در صورت ناموفق/نبودِ شماره، ایمیل.
- * - درخواستِ صریحِ کاربر بر ترجیحات عمومی «برنامه‌های جدید» اولویت دارد؛ فقط
- *   حساب غیرفعال نادیده گرفته می‌شود.
+ * ۱) «شروع ثبت‌نام» به کاربرانی که در حالت «به‌زودی» درخواست داده‌اند.
+ * ۲) «لغو برنامه» به درخواست‌دهنده‌های اطلاع‌رسانی (تیک‌خورده‌ها).
+ * ۳) «تغییر تاریخ برنامه» به ثبت‌نام‌شده‌های فعال.
  *
- * best-effort است: هرگز throw نمی‌کند تا مسیر ذخیرهٔ ادمین را خراب نکند.
+ * همه از dispatchNotify می‌گذرند: کانال‌ها (اعلان/پیامک/ایمیل) و قالب متن
+ * هر کانال از باکس «نوع ارسال پیام‌ها» (پنل اعلان‌ها) خوانده می‌شود.
+ * همه best-effort هستند: هرگز throw نمی‌کنند تا مسیر ذخیرهٔ ادمین خراب نشود.
  */
+
+/** وضعیت‌های فعال ثبت‌نام — همین‌ها مخاطب اطلاع‌رسانی تاریخ/لغو هستند. */
+const ACTIVE_BOOKING_STATUSES = ["در حال بررسی", "تاییدشده"];
+
 export async function notifyProgramRegistrationOpened(slug: string): Promise<{
   checked: number;
   sent: number;
@@ -48,25 +52,21 @@ export async function notifyProgramRegistrationOpened(slug: string): Promise<{
         continue;
       }
 
-      const phone = (member.phone ?? "").trim();
-      const email = (member.email ?? "").trim();
-      const message = `آلپ نوردان: ثبت‌نام برنامهٔ «${program.title}» آغاز شد. برای ثبت‌نام به صفحهٔ برنامه مراجعه کنید.`;
+      // کانال‌ها و قالب‌ها از «نوع ارسال پیام‌ها» — موفقیت هر کانالی کافی است
+      const res = await dispatchNotify({
+        typeKey: "program-open",
+        target: { memberId: req.memberId, phone: member.phone, email: member.email },
+        vars: {
+          "نام_برنامه": program.title,
+          "لینک_برنامه": `/programs/${program.slug}`,
+        },
+        link: `/programs/${program.slug}`,
+        icon: "bell-ring",
+        level: "info",
+        dedupeKey: `program-open:${programSlug}:${req.memberId}`,
+      });
 
-      let ok = false;
-      if (isValidPhone(phone)) {
-        const res = await sendSms({ to: phone, message });
-        ok = res.ok;
-      }
-      if (!ok && isValidEmail(email)) {
-        const res = await sendMail({
-          to: email,
-          subject: `شروع ثبت‌نام برنامهٔ ${program.title}`,
-          text: message,
-        });
-        ok = res.ok;
-      }
-
-      if (ok) {
+      if (res.inbox || res.sms === "sent" || res.email === "sent") {
         sent += 1;
         await db.programNotifyRequest.update({ where: { id: req.id }, data: { notifiedAt: new Date() } });
       } else {
@@ -77,5 +77,124 @@ export async function notifyProgramRegistrationOpened(slug: string): Promise<{
     return { checked: requests.length, sent, skipped, failed };
   } catch {
     return { checked: 0, sent: 0, skipped: 0, failed: 0 };
+  }
+}
+
+/** یافتن حساب کاربرِ یک ثبت‌نام — با شناسهٔ حساب یا تطبیق موبایل/ایمیل (ثبت‌نام‌های قدیمی). */
+export async function resolveBookingMemberId(b: {
+  memberId?: string | null;
+  phone?: string;
+  email?: string;
+}): Promise<string> {
+  const direct = (b.memberId ?? "").trim();
+  if (direct) return direct;
+  const phone = (b.phone ?? "").trim();
+  const email = (b.email ?? "").trim().toLowerCase();
+  if (!phone && !email) return "";
+  try {
+    const m = await db.member.findFirst({
+      where: {
+        OR: [
+          ...(phone ? [{ phone }] : []),
+          ...(email ? [{ email }] : []),
+        ],
+      },
+      select: { id: true },
+    });
+    return m?.id ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** نام کوچک ثبت‌نام‌کننده — اولین واژهٔ نام کامل. */
+const firstNameOf = (fullName: string): string => fullName.trim().split(/\s+/)[0] || "";
+
+/**
+ * «لغو برنامه» به کاربرانی که برایش درخواست اطلاع‌رسانی داده‌اند (تیک‌خورده‌ها).
+ * شامل درخواست‌های قبلاً ارسال‌شده هم هست — لغو رویداد تازه‌ای است؛ ضدتکرار
+ * با dedupeKey اختصاصی لغو انجام می‌شود.
+ */
+export async function notifyProgramCancelledToRequesters(slug: string, title?: string): Promise<number> {
+  const programSlug = (slug ?? "").trim();
+  if (!programSlug) return 0;
+  const programTitle = (title ?? "").trim() || programSlug;
+
+  try {
+    const requests = await db.programNotifyRequest.findMany({
+      where: { programSlug },
+      select: { memberId: true },
+    });
+    let created = 0;
+    for (const req of requests) {
+      const res = await dispatchNotify({
+        typeKey: "program-cancel",
+        target: { memberId: req.memberId },
+        vars: { "نام_برنامه": programTitle, "لینک_برنامه": `/programs/${programSlug}` },
+        link: `/programs/${programSlug}`,
+        icon: "calendar-x",
+        level: "warning",
+        dedupeKey: `program-cancel-notify:${programSlug}:${req.memberId}`,
+      });
+      if (res.inbox || res.sms === "sent" || res.email === "sent") created += 1;
+    }
+    return created;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * «تغییر تاریخ برنامه» به ثبت‌نام‌شده‌های فعال همان برنامه.
+ * ضدتکرار با تاریخ جدید: ذخیره‌های تکراریِ یک تاریخ، اعلان دوم نمی‌سازند؛
+ * هر تغییر تاریخ تازه، یک اعلان تازه می‌گیرد.
+ */
+export async function notifyProgramDateChanged(
+  slug: string,
+  title: string,
+  newDateLabel: string,
+  endDateLabel?: string
+): Promise<number> {
+  const programSlug = (slug ?? "").trim();
+  if (!programSlug) return 0;
+  const programTitle = (title ?? "").trim() || programSlug;
+  const label = (newDateLabel ?? "").trim();
+  if (!label) return 0;
+
+  try {
+    const bookings = await db.booking.findMany({
+      where: { programSlug, status: { in: ACTIVE_BOOKING_STATUSES } },
+      select: { id: true, memberId: true, phone: true, email: true, fullName: true },
+    });
+    if (bookings.length === 0) return 0;
+
+    let created = 0;
+    for (const b of bookings) {
+      const memberId = await resolveBookingMemberId(b);
+      if (!memberId) continue;
+      const res = await dispatchNotify({
+        typeKey: "program-date",
+        target: { memberId, phone: b.phone, email: b.email },
+        vars: {
+          "نام_کوچک": firstNameOf(b.fullName),
+          "نام_برنامه": programTitle,
+          "تاریخ_رفت_برنامه": label,
+          ...(endDateLabel?.trim() ? { "تاریخ_برگشت_برنامه": endDateLabel.trim() } : {}),
+          "لینک_برنامه": `/programs/${programSlug}`,
+        },
+        link: `/programs/${programSlug}`,
+        icon: "calendar-clock",
+        level: "warning",
+        kind: "program",
+        // کلید ضدتکرار باید «به ازای هر عضو» یکتا باشد — dedupeKey سراسری
+        // است؛ بدون memberId فقط اولین عضو اعلان می‌گرفت و بقیه بی‌خبر
+        // می‌ماندند (باگ). الگوی همانند بقیهٔ اعلان‌های همین فایل.
+        dedupeKey: `program-date:${programSlug}:${memberId}:${label}`,
+      });
+      if (res.inbox || res.sms === "sent" || res.email === "sent") created += 1;
+    }
+    return created;
+  } catch {
+    return 0;
   }
 }

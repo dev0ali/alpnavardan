@@ -23,6 +23,7 @@ import {
   Plus,
   Route,
   Search,
+  SearchCheck,
   TriangleAlert,
   UserRound,
   UtensilsCrossed,
@@ -71,6 +72,8 @@ import {
 import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
+import { SeoTab, useSeoRecord } from "@/components/admin/seo-tab";
+import { EMPTY_SEO, type SeoData } from "@/lib/seo";
 import { PresetLibraryButton, type FaqDraft, type GearDraft } from "@/components/admin/preset-library";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { TrackLinkSelect } from "@/components/views/admin/sections/tracks";
@@ -143,6 +146,8 @@ interface ProgramRow {
   departureTime?: string;
   returnTime?: string;
   trackSlug?: string;
+  forecastUrl?: string;
+  forecastCacheHours?: number;
   /** وضعیت انتشار — خاموش = پیش‌نویس */
   published: boolean;
 }
@@ -170,6 +175,11 @@ interface ProgramForm {
   returnTime: string;
   /** ساعت حرکت در گروه اعلام می‌شود — ورودی ساعت قفل و در صفحه برنامه «در گروه اعلام می‌شود» نمایش داده می‌شود */
   timeTBD: boolean;
+  /** تاریخ شروع/بازگشت ذخیره‌شده — مبنای هشدار «تغییر تاریخ با ثبت‌نام فعال» (فقط فرم) */
+  origStartISO: string;
+  origEndISO: string;
+  /** تعداد ثبت‌نام فعلی — برای هشدار اطلاع‌رسانی تغییر تاریخ (فقط فرم) */
+  bookedCount: number;
   priceMember: number;
   priceGuest: number;
   maxAlt: number;
@@ -195,6 +205,10 @@ interface ProgramForm {
   /** سمت هر مسئول در این برنامه — هم‌موقعیت با crewIds، پیش‌فرض «مسئول برنامه» */
   crewRoles: string[];
   trackSlug: string;
+  /** لینک هواشناسی دقیق mountain-forecast — تب ویرایش حذف شده؛ فقط برای حفظ مقدار قدیمی در ذخیرهٔ مجدد (جدیدها خالی = ارث‌بری از قلهٔ هم‌نام) */
+  forecastUrl: string;
+  /** بازهٔ کش پیش‌بینی دقیق به ساعت — همانند بالا فقط برای حفظ مقدار قبلی در round-trip ذخیره */
+  forecastCacheHours: number;
   /** وضعیت انتشار — پیش‌فرض روشن (منتشرشده) */
   published: boolean;
 }
@@ -220,6 +234,9 @@ function emptyForm(): ProgramForm {
     departureTime: "",
     returnTime: "",
     timeTBD: false,
+    origStartISO: "",
+    origEndISO: "",
+    bookedCount: 0,
     priceMember: 0,
     priceGuest: 0,
     maxAlt: 0,
@@ -240,6 +257,8 @@ function emptyForm(): ProgramForm {
     crewIds: [],
     crewRoles: [CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT, CREW_ROLE_DEFAULT],
     trackSlug: "",
+    forecastUrl: "",
+    forecastCacheHours: 6,
     published: true,
   };
 }
@@ -267,6 +286,9 @@ function toForm(p: ProgramRow): ProgramForm {
     departureTime: p.departureTime ?? "",
     returnTime: p.returnTime ?? "",
     timeTBD: (p.departureTime ?? "") === DEPARTURE_TIME_TBD,
+    origStartISO: p.startISO ?? "",
+    origEndISO: p.endISO ?? "",
+    bookedCount: p.booked ?? 0,
     priceMember: p.priceMember,
     priceGuest: p.priceGuest,
     maxAlt: p.maxAlt,
@@ -289,12 +311,14 @@ function toForm(p: ProgramRow): ProgramForm {
     faq: Array.isArray(p.faq) ? p.faq : [],
     includes: Array.isArray(p.includes) ? p.includes : [],
     excludes: Array.isArray(p.excludes) ? p.excludes : [],
-    guideId: "",
+    guideId: p.guide?.id ?? "",
     guideRole: p.guide?.role?.trim() || GUIDE_ROLE_DEFAULT,
     guideLegacyName: p.guide?.name ?? "",
     crewIds: (p.guide?.crew ?? []).map((c) => c.id).filter(Boolean),
     crewRoles: [0, 1, 2].map((i) => p.guide?.crew?.[i]?.label?.trim() || CREW_ROLE_DEFAULT),
     trackSlug: p.trackSlug ?? "",
+    forecastUrl: p.forecastUrl ?? "",
+    forecastCacheHours: p.forecastCacheHours ?? 6,
     published: p.published ?? true,
   };
 }
@@ -440,9 +464,11 @@ const EDITOR_TABS: EditorTabDef[] = [
   { key: "basic", label: "اطلاعات پایه", icon: Info },
   { key: "schedule", label: "تاریخ و ظرفیت", icon: CalendarClock },
   { key: "media", label: "تصویر و معرفی", icon: ImageIcon },
+  // تب «اطلاعات آب و هوا» حذف شد — آب‌وهوا فقط از قلهٔ هم‌نام برنامه ارث می‌برد و یک‌بار در مدیریت قله‌ها ثبت می‌شود
   { key: "route", label: "روزشمار و مسیر", icon: Route },
   { key: "stay", label: "اقامت و تجهیزات", icon: Backpack },
   { key: "costs", label: "هزینه و سوالات", icon: Coins },
+  { key: "seo", label: "SEO", icon: SearchCheck },
 ];
 
 function ProgramEditor({
@@ -458,6 +484,15 @@ function ProgramEditor({
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  /* تنظیمات سئو (تب SEO) — مدل مشترک همهٔ محتواها (contentType=program؛ contentId = id برنامه) */
+  const [seo, setSeo] = useState<SeoData>(EMPTY_SEO);
+  const seoRecord = useSeoRecord("program", form.id ?? null);
+  // الگوی رسمی React «تنظیم state هنگام رسیدن دادهٔ جدید» — بدون افکت
+  const [lastSeo, setLastSeo] = useState<SeoData | null>(null);
+  if (seoRecord.seo && seoRecord.seo !== lastSeo) {
+    setLastSeo(seoRecord.seo);
+    setSeo(seoRecord.seo);
+  }
   /** تأییدیهٔ انتشار یک‌بار صادر شده — جلوگیری از حلقهٔ بازشدن مجدد دیالوگ */
   const publishArmed = useRef(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -476,15 +511,20 @@ function ProgramEditor({
     .filter((m) => m.fullName?.trim())
     .map((m) => ({ id: m.id, name: m.fullName, avatar: m.avatar ?? "" }));
   const memberById = new Map(memberOptions.map((m) => [m.id, m]));
-  /* دادهٔ قدیمی: سرپرستِ ثبت‌شده فقط نام دارد — با ورود لیست اعضا، عضوِ هم‌نام خودکار پیش‌انتخاب می‌شود.
+  /* دادهٔ قدیمی: سرپرستِ ثبت‌شدهٔ قدیمی فقط نام دارد — با ورود لیست اعضا، عضوِ هم‌نام خودکار پیش‌انتخاب می‌شود.
+     مقدار اولیه ‎-1‎ (نه طول فعلی) تا وقتی لیست اعضا از کش react-query هم‌زمان با رندر اول آماده است،
+     پیش‌انتخاب حتماً یک‌بار اجرا شود — وگرنه فیلد سرپرست در باز کردن دوم ادیتور خالی می‌ماند.
      تنظیم state حین رندر (الگوی رسمی React) به‌جای setState داخل افکت */
-  const [lastMembersLen, setLastMembersLen] = useState(memberOptions.length);
-  if (memberOptions.length !== lastMembersLen) {
+  const [lastMembersLen, setLastMembersLen] = useState(-1);
+  // گارد «لیست غیرخالی»: با لیست خالی، فیلتر crewIds همهٔ مسئولین را قبل از بارگذاری اعضا پاک می‌کند
+  if (memberOptions.length > 0 && memberOptions.length !== lastMembersLen) {
     setLastMembersLen(memberOptions.length);
     setF((prev) => {
       let guideId = prev.guideId;
-      if (!guideId && prev.guideLegacyName) {
-        guideId = memberOptions.find((m) => m.name === prev.guideLegacyName)?.id ?? "";
+      // ۱) id ذخیره‌شدهٔ سرپرست معتبر است → همان می‌ماند
+      // ۲) عضوِ هم‌نامِ نامِ legacy (دادهٔ قدیمی بدون id یا عضو حذف‌شده از گروه) → پیش‌انتخاب با نام
+      if ((!guideId || !memberById.get(guideId)) && prev.guideLegacyName) {
+        guideId = memberOptions.find((m) => m.name === prev.guideLegacyName)?.id ?? guideId;
       }
       const crewIds = prev.crewIds.filter((id) => memberById.has(id));
       if (guideId === prev.guideId && crewIds.length === prev.crewIds.length) return prev;
@@ -793,6 +833,8 @@ function ProgramEditor({
       // سرپرست از لیست اعضای گروه + سمت قابل ویرایش هر نفر در همین برنامه؛
       // مسئولین (نفر دوم به بعد) با آواتار و سمت ذخیره می‌شوند
       guide: {
+        // id عضو سرپرست ذخیره می‌شود تا در ویرایش مجدد، فیلد بدون اتکا به تطبیق نام بازیابی شود
+        id: f.guideId,
         name: memberById.get(f.guideId)?.name ?? f.guideLegacyName ?? "",
         role: f.guideRole.trim() || GUIDE_ROLE_DEFAULT,
         initials: initialsFrom(memberById.get(f.guideId)?.name ?? f.guideLegacyName ?? ""),
@@ -833,12 +875,41 @@ function ProgramEditor({
         body: { programSlug: "" },
       });
     }
+    // تنظیمات سئو (تب SEO) — برنامهٔ جدید id خود را از پاسخ POST می‌گیرد
+    const createdId = (res as { item?: { id?: string } } | null)?.item?.id ?? f.id;
+    const seoRes = await adminApi("/api/admin/seo", {
+      method: "PUT",
+      body: { contentType: "program", contentId: createdId ?? f.slug.trim(), ...seo },
+    });
     setBusy(false);
+    if (!seoRes) return;
     toast.success(f.id ? "برنامه با موفقیت به‌روزرسانی شد." : "برنامه جدید با موفقیت ثبت شد.");
     onSaved();
   };
 
   const renderTab = (activeKey: string) => {
+    if (activeKey === "seo") {
+      /* ── تب SEO — همان کامپوننت مشترک مقالات/گزارش‌ها/صفحات ──
+       * قوانین اختصاصی برنامه‌ها در خود SeoTab و سمت سرور اعمال می‌شود:
+       * برنامه‌های اجراشده فقط به‌خاطر پایان تاریخ Noindex نمی‌شوند و آرشیو
+       * ارزشمند می‌مانند؛ «به‌زودی» و لغوشده بدون زمان‌بندی‌اند و مثل همیشه
+       * فقط محتوای منتشرشدهٔ معتبر ایندکس می‌شود. */
+      return (
+        <SeoTab
+          contentType="program"
+          contentId={form.id ?? null}
+          value={seo}
+          onChange={setSeo}
+          fallbackTitle={f.title}
+          fallbackDesc={f.summary}
+          fallbackImage={f.image}
+          slug={f.slug}
+          contentHtml={f.description}
+          published={f.published}
+          pathPrefix="/programs"
+        />
+      );
+    }
     if (activeKey === "schedule") {
       /* ── تب ۲: تاریخ و ظرفیت ── */
       const noSchedule = f.status === "به‌زودی" || f.status === "لغو شده";
@@ -856,6 +927,16 @@ function ProgramEditor({
             ) : f.status === "پایان یافته" ? (
               <p className="rounded-lg bg-forest-tint px-3 py-2 text-[11px] font-bold leading-5 text-forest-ink">
                 برنامهٔ پایان‌یافته: تاریخ رفت/برگشت حفظ می‌شود و در تقویم و صفحهٔ برنامه نمایش داده می‌شود. پایان‌یافته کردن برنامه‌ای که تاریخ بازگشتش هنوز نرسیده مجاز نیست.
+              </p>
+            ) : null}
+            {f.bookedCount > 0 && !noSchedule &&
+             ((f.startISO.slice(0, 10) && f.startISO.slice(0, 10) !== f.origStartISO.slice(0, 10)) ||
+              (f.endISO.slice(0, 10) && f.endISO.slice(0, 10) !== f.origEndISO.slice(0, 10))) ? (
+              <p className="flex items-start gap-1.5 rounded-lg bg-warn-tint px-3 py-2 text-[11px] font-bold leading-5 text-warn">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  این برنامه {toFa(f.bookedCount)} ثبت‌نام فعال دارد و تاریخ آن نسبت به نسخهٔ ذخیره‌شده تغییر کرده — پس از ذخیره، تاریخ جدید به‌صورت خودکار در صندوق اعلانات ثبت‌نام‌شده‌ها اعلام می‌شود.
+                </span>
               </p>
             ) : null}
             <JalaliDateField
@@ -1751,6 +1832,8 @@ export function ProgramsSection() {
   const remove = async (p: ProgramRow) => {
     const res = await adminApi(`/api/admin/programs?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
     if (!res) return;
+    // رکورد سئوی برنامه هم پاک شود (مدل مشترک SeoMeta)
+    void adminApi(`/api/admin/seo?contentType=program&contentId=${encodeURIComponent(p.id)}`, { method: "DELETE" });
     toast.success(`برنامه «${p.title}» حذف شد.`);
     void refetch();
   };

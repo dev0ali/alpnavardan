@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ReportCard } from "@/components/site/cards";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
-import { SectionHeaderlessHero } from "./view-helpers";
+import { PageHero } from "./view-helpers";
 import { EmptyState, GridSkeleton, PaginationRTL } from "@/components/site/ui-bits";
 import { FilterChipRow, type FilterChipOption } from "@/components/site/filter-chip-row";
 import { iconFor } from "@/lib/category-icons";
@@ -63,11 +63,7 @@ export function ReportsListView() {
   return (
     <div className="animate-in-fa">
       <PageBreadcrumb items={[HOME_CRUMB, { label: "گزارش‌ها" }]} />
-      <SectionHeaderlessHero
-        title="گزارش سفرها"
-        subtitle="روایت‌های واقعی از کوهنوردی و طبیعت‌گردی، از قلم همراهان و سرپرستان"
-        imageKey="reportsHero"
-      />
+      <PageHero pageKey="reports" />
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8 pb-12">
         {/* B4 — نوع گزارش: تب‌های مشابه صفحه «برنامه‌ها» (FilterChipRow مشترک) */}
         <FilterChipRow

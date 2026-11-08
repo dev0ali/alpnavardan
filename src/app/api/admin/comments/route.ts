@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { apiErr, apiOk, dbError, guard } from "@/lib/admin-helpers";
+import { apiErr, apiOk, dbError, guard, auditActor } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
+import { dispatchNotify } from "@/lib/notify-dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  *  DELETE ?id=      → حذف
  */
 
-const check = (s: unknown) => String(s === true || s === "true" || s === 1 || s === "1" ? true : false);
+const check = (s: unknown): boolean => s === true || s === "true" || s === 1 || s === "1";
 
 async function loadOne(id: string) {
   return db.comment.findUnique({ where: { id } });
@@ -44,6 +45,45 @@ export async function POST(req: NextRequest) {
       data: approve ? { approved: true, approvedAt: new Date() } : { approved: false, approvedAt: null },
     });
     await logAudit("مدیر", "update", "دیدگاه", id, approve ? `دیدگاه «${previous.name}» تایید شد` : `دیدگاه «${previous.name}» رد شد`);
+
+    // تایید/رد دیدگاه ← اعلان به نویسندهٔ دیدگاه (اگر حساب کاربری دارد) —
+    // کانال‌ها و قالب از باکس «نوع ارسال پیام‌ها»؛ فقط وقتی وضعیت واقعاً عوض
+    // شده باشد (خواستهٔ کاربر). best-effort و بی‌اثر بر نتیجهٔ ذخیره.
+    if (previous.ownerId.trim() && previous.approved !== approve) {
+      try {
+        const actor = await auditActor(req).catch(() => "مدیر");
+        const member = await db.member.findUnique({
+          where: { id: previous.ownerId },
+          select: { firstName: true, lastName: true, fullName: true, phone: true, email: true },
+        });
+        // عنوان محتوایی که دیدگاه روی آن است — گزارش یا مقاله
+        let contentTitle = previous.reportSlug || previous.articleSlug || "سایت";
+        if (previous.reportSlug) {
+          const r = await db.report.findUnique({ where: { slug: previous.reportSlug }, select: { title: true } });
+          if (r?.title) contentTitle = r.title;
+        } else if (previous.articleSlug) {
+          const a = await db.article.findUnique({ where: { slug: previous.articleSlug }, select: { title: true } });
+          if (a?.title) contentTitle = a.title;
+        }
+        const first = (member?.firstName || member?.fullName || "").trim().split(/\s+/)[0] || "";
+        await dispatchNotify({
+          typeKey: "comment-status",
+          target: { memberId: previous.ownerId, phone: member?.phone ?? "", email: member?.email ?? "" },
+          vars: {
+            "نام_کوچک": first,
+            "وضعیت_دیدگاه": approve ? "تایید" : "رد",
+            "نام_محتوا": contentTitle,
+          },
+          icon: approve ? "badge-check" : "circle-x",
+          level: approve ? "info" : "warning",
+          dedupeKey: `comment-status:${id}:${approve ? "approved" : "rejected"}`,
+          actor,
+        });
+      } catch {
+        /* ignore — اطلاع‌رسانی نباید تایید/رد را خراب کند */
+      }
+    }
+
     return apiOk();
   } catch (e) {
     return dbError(e);
