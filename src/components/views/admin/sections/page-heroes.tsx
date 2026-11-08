@@ -53,6 +53,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { previewSrc } from "@/lib/media-preview";
 
 const ICON_MAP: Record<string, LucideIcon> = {
   mountain: Mountain,
@@ -159,7 +160,7 @@ function PageHeroDialog({
             <div className="flex flex-wrap items-center gap-2">
               {image ? (
                 <div className="relative">
-                  <img src={image} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                  <img src={previewSrc(image)} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
                   <button
                     type="button"
                     onClick={() => setImage("")}

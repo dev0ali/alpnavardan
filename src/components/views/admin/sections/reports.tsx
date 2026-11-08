@@ -95,6 +95,7 @@ import {
   MAX_WEATHER_LEN,
   weatherConditionsWithDefaults,
 } from "@/lib/weather-conditions";
+import { previewSrc } from "@/lib/media-preview";
 
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
 const PROVINCE_OPTIONS: string[] = [...PROVINCES];
@@ -943,7 +944,7 @@ function ReportEditor({
               <div className="flex flex-wrap gap-2">
                 {f.images.map((url) => (
                   <span key={url} className="group relative flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-4 pr-1">
-                    <img src={url} alt="تصویر گزارش" className="size-7 rounded-full object-cover" />
+                    <img src={previewSrc(url)} alt="تصویر گزارش" className="size-7 rounded-full object-cover" />
                     <span className="max-w-44 truncate text-[11px] text-smoke" dir="ltr">
                       {url.split("/").pop() || url}
                     </span>
@@ -1011,7 +1012,7 @@ function ReportEditor({
                       <div className="flex items-center gap-2">
                         {sel ? (
                           sel.avatar ? (
-                            <img src={sel.avatar} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
+                            <img src={previewSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
                           ) : (
                             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-[11px] font-bold text-white">
                               {initialsFrom(sel.name)}
@@ -1087,7 +1088,7 @@ function ReportEditor({
                 <TextField label="آدرس کاور" value={f.cover} onChange={(v) => set("cover", v)} placeholder="https://…" className="flex-1" />
                 <div className="flex items-end gap-2">
                   {f.cover ? (
-                    <img src={f.cover} alt="پیش‌نمایش کاور گزارش" className="size-14 rounded-xl border border-line object-cover" />
+                    <img src={previewSrc(f.cover)} alt="پیش‌نمایش کاور گزارش" className="size-14 rounded-xl border border-line object-cover" />
                   ) : null}
                   <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setCoverPicker(true)}>
                     <ImageIcon className="size-4" />

@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { previewSrc } from "@/lib/media-preview";
 
 interface GalleryItem {
   id: string;
@@ -475,7 +476,7 @@ export function MediaPicker({
                         overflow-hidden روی آیتم گرید min-height خودکار را صفر و ردیف‌ها را زیر max-h له می‌کند */}
                     <div className="relative w-full overflow-hidden rounded-t-xl" style={{ height: 150 }}>
                       <img
-                        src={it.url}
+                        src={previewSrc(it.url)}
                         alt={it.title || "تصویر گالری"}
                         className="transition-transform duration-300 group-hover:scale-105"
                         style={{

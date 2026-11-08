@@ -91,6 +91,7 @@ import {
   type SiteSettings,
 } from "@/lib/site-settings";
 import { refreshSettings } from "@/lib/use-settings";
+import { previewSrc } from "@/lib/media-preview";
 
 const DEFAULT_CATEGORY = "عمومی";
 
@@ -615,7 +616,7 @@ function ArticleEditor({
                 <TextField label="آدرس کاور" value={f.cover} onChange={(v) => set("cover", v)} placeholder="https://…" className="flex-1" />
                 <div className="flex items-end gap-2">
                   {f.cover ? (
-                    <img src={f.cover} alt="پیش‌نمایش کاور" className="size-14 rounded-xl border border-line object-cover" />
+                    <img src={previewSrc(f.cover)} alt="پیش‌نمایش کاور" className="size-14 rounded-xl border border-line object-cover" />
                   ) : null}
                   <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
                     <ImageIcon className="size-4" />

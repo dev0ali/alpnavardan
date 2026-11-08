@@ -42,6 +42,7 @@ import {
   type SeoContentType,
   type SeoData,
 } from "@/lib/seo";
+import { previewSrc } from "@/lib/media-preview";
 
 /* ─────────────────── بارگذاری رکورد سئو (فرم‌های محتوا) ─────────────────── */
 
@@ -124,7 +125,7 @@ function GooglePreview({
       </p>
       {mobile && image ? (
         <div className="mt-2 overflow-hidden rounded-lg border border-line">
-          <img src={image} alt="" className="h-36 w-full object-cover" />
+          <img src={previewSrc(image)} alt="" className="h-36 w-full object-cover" />
         </div>
       ) : null}
       <p className={cn("mt-1 leading-normal", mobile ? "text-[14px] line-clamp-3" : "text-[14px] line-clamp-2")} style={{ color: "#4d5156" }}>
@@ -430,7 +431,7 @@ export function SeoTab({
                 انتخاب از رسانه‌ها
               </Button>
             </div>
-            {ogImage ? <img src={ogImage} alt="پیش‌نمایش تصویر OG" className="mt-2 max-h-36 rounded-xl border border-line object-cover" /> : null}
+            {ogImage ? <img src={previewSrc(ogImage)} alt="پیش‌نمایش تصویر OG" className="mt-2 max-h-36 rounded-xl border border-line object-cover" /> : null}
           </Field>
         </div>
       </SectionCard>

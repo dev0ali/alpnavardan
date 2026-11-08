@@ -101,6 +101,7 @@ import {
 import type { SiteStats } from "@/lib/types";
 import { refreshSettings } from "@/lib/use-settings";
 import { cn } from "@/lib/utils";
+import { previewSrc } from "@/lib/media-preview";
 
 /* ── Hero editor ── */
 
@@ -123,7 +124,7 @@ function HeroPreview({ hero }: { hero: HomeHeroConfig }) {
   return (
     <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-line shadow-card">
       {hero.image ? (
-        <img src={hero.image} alt={hero.imageAlt || "پیش‌نمایش هیرو"} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={previewSrc(hero.image)} alt={hero.imageAlt || "پیش‌نمایش هیرو"} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <div className="absolute inset-0 bg-forest-tint" />
       )}
@@ -252,7 +253,7 @@ function HeroEditor({
               <div className="flex flex-wrap items-center gap-2">
                 {hero.image ? (
                   <div className="relative">
-                    <img src={hero.image} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                    <img src={previewSrc(hero.image)} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
                     <button
                       type="button"
                       onClick={() => set("image", "")}
@@ -844,7 +845,7 @@ function SectionEditDialog({
                         <div className="flex items-center gap-2">
                           {sel ? (
                             sel.avatar ? (
-                              <img src={sel.avatar} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
+                              <img src={previewSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
                             ) : (
                               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-[11px] font-bold text-white">
                                 {initialsFrom(sel.name)}
@@ -941,7 +942,7 @@ function SectionEditDialog({
                             aria-label={`انتخاب نظر ${t.name}`}
                           />
                           {t.avatar ? (
-                            <img src={t.avatar} alt="" className="size-8 shrink-0 rounded-full border border-line object-cover" />
+                            <img src={previewSrc(t.avatar)} alt="" className="size-8 shrink-0 rounded-full border border-line object-cover" />
                           ) : (
                             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-forest-tint text-[10px] font-bold text-forest-ink">
                               {initialsFrom(t.name)}
@@ -972,7 +973,7 @@ function SectionEditDialog({
                 <div className="flex flex-wrap items-center gap-2">
                   {newsImage ? (
                     <div className="relative">
-                      <img src={newsImage} alt="تصویر فعلی جعبه" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                      <img src={previewSrc(newsImage)} alt="تصویر فعلی جعبه" className="h-16 w-28 rounded-lg border border-line object-cover" />
                       <button
                         type="button"
                         onClick={() => setNewsImage("")}
@@ -1246,7 +1247,7 @@ function HomeGalleryManager() {
             <div key={m.id} className="overflow-hidden rounded-xl border border-line bg-card">
               <div className="relative">
                 <img
-                  src={m.url}
+                  src={previewSrc(m.url)}
                   alt={m.alt || m.title || "تصویر گالری"}
                   className="aspect-[4/3] w-full object-cover"
                   loading="lazy"

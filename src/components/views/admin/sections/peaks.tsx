@@ -45,6 +45,7 @@ import { adminApi } from "@/components/admin/api";
 import { isValidMountainForecastUrl } from "@/lib/mountain-forecast-shared";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
+import { previewSrc } from "@/lib/media-preview";
 
 interface PeakRow {
   id: string;
@@ -391,7 +392,7 @@ function PeakEditor({
             <div className="flex flex-wrap items-center gap-3">
               {f.image ? (
                 <div className="relative">
-                  <img src={f.image} alt={`تصویر ${f.name || "قله"}`} className="h-24 w-36 rounded-xl border border-line object-cover" />
+                  <img src={previewSrc(f.image)} alt={`تصویر ${f.name || "قله"}`} className="h-24 w-36 rounded-xl border border-line object-cover" />
                   <button
                     type="button"
                     onClick={() => set("image", "")}
@@ -697,7 +698,7 @@ export function PeaksSection() {
               className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap"
             >
               {p.image ? (
-                <img src={p.image} alt={`تصویر ${p.name}`} className="size-14 shrink-0 rounded-xl border border-line object-cover" />
+                <img src={previewSrc(p.image)} alt={`تصویر ${p.name}`} className="size-14 shrink-0 rounded-xl border border-line object-cover" />
               ) : (
                 <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-forest-tint text-forest-ink">
                   <MountainSnow className="size-6" />

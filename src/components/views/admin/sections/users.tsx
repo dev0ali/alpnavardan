@@ -65,6 +65,7 @@ import { ROLE_FA, type PanelRole } from "@/lib/roles";
 import { toFa, faDateParts } from "@/lib/fa";
 import { AvatarCropDialog } from "@/components/admin/avatar-crop-dialog";
 import { cn } from "@/lib/utils";
+import { previewSrc } from "@/lib/media-preview";
 
 /**
  * بخش «کاربران» — فقط مدیر سایت (سمت سرور guardAdmin).
@@ -324,7 +325,7 @@ function ProfileTab({
       <SectionCard title="عکس پروفایل" desc="تصویر را داخل دایره بکشید و بزرگ‌نمایی کنید — خروجی ۵۱۲×۵۱۲" icon={ImagePlus}>
         <div className="flex flex-wrap items-center gap-4">
           {f.avatar ? (
-            <img src={f.avatar} alt="" className="size-20 rounded-full border border-line object-cover" />
+            <img src={previewSrc(f.avatar)} alt="" className="size-20 rounded-full border border-line object-cover" />
           ) : (
             <span className="grid size-20 place-items-center rounded-full bg-forest-tint text-xl font-extrabold text-forest-ink">
               {`${f.firstName} ${f.lastName}`.trim().charAt(0) || "؟"}
@@ -692,7 +693,7 @@ function BookingsTab({ userId }: { userId: string }) {
             <div key={b.id} className={cn("rounded-xl border border-line bg-card px-3 py-2.5", cancelled && "opacity-70")}>
               <div className="flex flex-wrap items-center gap-3">
                 {b.programImage ? (
-                  <img src={b.programImage} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
+                  <img src={previewSrc(b.programImage)} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
                 ) : (
                   <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
                     <Mountain className="size-4.5" />
@@ -1056,7 +1057,7 @@ export function UsersSection() {
             return (
               <div key={u.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap">
                 {u.avatar ? (
-                  <img src={u.avatar} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
+                  <img src={previewSrc(u.avatar)} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
                 ) : (
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-[13px] font-bold text-forest-ink">
                     {displayNameOf(u).trim().charAt(0) || "؟"}

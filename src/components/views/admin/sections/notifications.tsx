@@ -26,6 +26,7 @@ import { NotifyChannelsBox } from "@/components/admin/notify-channels";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import { smsCharCount, smsParts } from "@/lib/notify-config";
+import { previewSrc } from "@/lib/media-preview";
 
 /**
  * بخش «اعلان‌ها» پنل — ارسال پیام مدیر به کاربران + باکس «پیام‌های ارسالی».
@@ -323,7 +324,7 @@ export function NotificationsSection() {
                         <SelectItem key={m.id} value={m.id}>
                           <span className="flex items-center gap-2">
                             {m.avatar ? (
-                              <img src={m.avatar} alt="" className="size-6 rounded-full border border-line object-cover" />
+                              <img src={previewSrc(m.avatar)} alt="" className="size-6 rounded-full border border-line object-cover" />
                             ) : (
                               <span className="grid size-6 place-items-center rounded-full bg-forest text-[9px] font-bold text-white">
                                 {initialsFrom(m.name)}
@@ -344,7 +345,7 @@ export function NotificationsSection() {
                         className="flex items-center gap-1.5 rounded-full border border-line bg-sand/60 py-1 ps-1 pe-2"
                       >
                         {m.avatar ? (
-                          <img src={m.avatar} alt="" className="size-6 rounded-full border border-line object-cover" />
+                          <img src={previewSrc(m.avatar)} alt="" className="size-6 rounded-full border border-line object-cover" />
                         ) : (
                           <span className="grid size-6 place-items-center rounded-full bg-forest text-[9px] font-bold text-white">
                             {initialsFrom(m.name)}

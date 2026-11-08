@@ -60,6 +60,7 @@ import { adminApi } from "@/components/admin/api";
 import { uploadMediaFiles } from "@/components/admin/media-picker";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
+import { previewSrc } from "@/lib/media-preview";
 
 const PAGE_SIZE = 24;
 const DEFAULT_FOLDER = "عمومی";
@@ -153,7 +154,7 @@ function MediaPreviewDialog({ item, onClose }: { item: MediaItem; onClose: () =>
           <DialogDescription>{item.caption || item.alt || "پیش‌نمایش تصویر کتابخانه رسانه"}</DialogDescription>
         </DialogHeader>
         <img
-          src={item.url}
+          src={previewSrc(item.url)}
           alt={item.alt || item.title || "تصویر رسانه"}
           className="max-h-[55vh] w-full rounded-xl border border-line bg-sand object-contain"
         />
@@ -316,7 +317,7 @@ export function MediaEditDialog({
 
         <div className="flex items-start gap-3">
           <img
-            src={item.url}
+            src={previewSrc(item.url)}
             alt={f.alt || f.title || "تصویر رسانه"}
             className="size-20 shrink-0 rounded-xl border border-line bg-sand object-cover"
           />
@@ -1054,17 +1055,17 @@ function FolderTile({ info, total, onOpen }: { info: FolderInfo; total: number; 
             <FolderOpen className="size-9 text-smoke/50" aria-hidden />
           </div>
         ) : thumbs.length === 1 ? (
-          <img src={thumbs[0]} alt="" className="size-full rounded-xl object-cover" loading="lazy" />
+          <img src={previewSrc(thumbs[0])} alt="" className="size-full rounded-xl object-cover" loading="lazy" />
         ) : thumbs.length === 2 ? (
           <div className="grid size-full grid-cols-2 gap-1.5">
             {thumbs.map((u) => (
-              <img key={u} src={u} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
+              <img key={u} src={previewSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
             ))}
           </div>
         ) : (
           <div className="grid size-full grid-cols-2 grid-rows-2 gap-1.5">
             {thumbs.map((u) => (
-              <img key={u} src={u} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
+              <img key={u} src={previewSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
             ))}
           </div>
         )}
@@ -1385,7 +1386,7 @@ export function MediaSection() {
                   {/* جعبهٔ تصویر با ارتفاع قطعی inline — فرونریختن بندانگشتی غیرممکن می‌شود */}
                   <div className="relative w-full overflow-hidden" style={{ height: 190 }}>
                     <img
-                      src={m.url}
+                      src={previewSrc(m.url)}
                       alt={m.alt || m.title || "تصویر رسانه"}
                       className="block"
                       style={{

@@ -46,6 +46,7 @@ import { TracksSection } from "@/components/views/admin/sections/tracks";
 import { AuditSection } from "@/components/views/admin/sections/audit";
 import { UsersSection } from "@/components/views/admin/sections/users";
 import { NotificationsSection } from "@/components/views/admin/sections/notifications";
+import { previewSrc } from "@/lib/media-preview";
 
 /** No-op external store subscription (hydration detection via useSyncExternalStore). */
 const emptySubscribe = () => () => {};
@@ -310,7 +311,7 @@ export default function AdminView() {
                 {/* کارت مدیر */}
                 <div className="mt-2 flex items-center gap-2.5 rounded-2xl bg-card/80 px-3 py-1.5">
                   {user.avatar ? (
-                    <img src={user.avatar} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+                    <img src={previewSrc(user.avatar)} alt="" className="size-8 shrink-0 rounded-full object-cover" />
                   ) : (
                     <InitialsAvatar name={user.fullName} size={32} className="shrink-0" />
                   )}

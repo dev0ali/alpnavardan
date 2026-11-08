@@ -86,6 +86,7 @@ import { MAX_PINNED_PROGRAMS, parsePinnedPrograms } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import type { FaqItem, GearGroup, GuideInfo, ItineraryDay, MealRow } from "@/lib/types";
 import { PROVINCES as PROVINCE_LIST } from "@/lib/provinces";
+import { previewSrc } from "@/lib/media-preview";
 
 /* ── Options ── */
 
@@ -1030,7 +1031,7 @@ function ProgramEditor({
               <TextField label="آدرس تصویر" value={f.image} onChange={(v) => set("image", v)} placeholder="https://…" className="flex-1" />
               <div className="flex items-end gap-2">
                 {f.image ? (
-                  <img src={f.image} alt="پیش‌نمایش تصویر برنامه" className="size-14 rounded-xl border border-line object-cover" />
+                  <img src={previewSrc(f.image)} alt="پیش‌نمایش تصویر برنامه" className="size-14 rounded-xl border border-line object-cover" />
                 ) : null}
                 <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
                   <ImageIcon className="size-4" />
@@ -1494,7 +1495,7 @@ function ProgramEditor({
                     <div className="flex items-center gap-2">
                       {sel ? (
                         sel.avatar ? (
-                          <img src={sel.avatar} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
+                          <img src={previewSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
                         ) : (
                           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-[11px] font-bold text-white">
                             {initialsFrom(sel.name)}
