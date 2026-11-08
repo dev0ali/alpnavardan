@@ -66,7 +66,18 @@ const handlers = crudHandlers({
   afterUpdate: async (oldSlug, item) => {
     const slug = String(item.slug ?? "");
     if (slug && slug !== oldSlug) {
-      await db.seoMeta.updateMany({ where: { contentType: "article", contentId: oldSlug }, data: { contentId: slug } });
+      // همهٔ داده‌های وابسته به اسلاگ همراه مقاله جابه‌جا می‌شوند — هر مرحله
+      // مستقل است تا خطای یکی بقیه را متوقف نکند (best-effort)
+      await Promise.allSettled([
+        // رکورد سئو همراه مقاله
+        db.seoMeta.updateMany({ where: { contentType: "article", contentId: oldSlug }, data: { contentId: slug } }),
+        // دیدگاه‌های مقاله
+        db.comment.updateMany({ where: { articleSlug: oldSlug }, data: { articleSlug: slug } }),
+        // امتیازهای ثبت‌شدهٔ مقاله
+        db.rating.updateMany({ where: { kind: "article", slug: oldSlug }, data: { slug } }),
+        // مقالهٔ پین‌شدهٔ بالای صفحهٔ مقالات — نشانی‌اش در تنظیمات ذخیره می‌شود
+        db.setting.updateMany({ where: { key: "articleHeader", value: oldSlug }, data: { value: slug } }),
+      ]);
       // ریدایرکت دائمی نشانی قدیمی → جدید (بدون زنجیره) — نشانی قدیمی هرگز ۴۰۴ نمی‌شود
       await recordSlugChange("article", oldSlug, slug);
     }

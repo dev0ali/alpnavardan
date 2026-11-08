@@ -55,8 +55,6 @@ ls -lah
 
 DEFAULT_PACKAGED_DB_PATH="/app/db/custom.db"
 DEFAULT_PACKAGED_DATABASE_URL="file:$DEFAULT_PACKAGED_DB_PATH"
-# 构建产物里的数据库只是「种子」(seed)：仅当 /app/db 尚无数据库时才用于初始化。
-SEED_DB_PATH="/app/db-seed/custom.db"
 
 # Python 依赖在构建阶段安装进部署产物，不复用 Sandbox 的 /home/z/.venv。
 # Next.js 及其启动的子进程都会继承这组路径。
@@ -80,23 +78,13 @@ if [ -f "./next-service-dist/server.js" ]; then
     export DATABASE_URL="${DATABASE_URL:-$DEFAULT_PACKAGED_DATABASE_URL}"
 
     if [ "$DATABASE_URL" = "$DEFAULT_PACKAGED_DATABASE_URL" ]; then
-        # 保护生产数据：已存在的 /app/db/custom.db 永远不被构建产物覆盖；
-        # 种子只在首次启动（数据卷为空）时复制一次。
-        mkdir -p /app/db
-        if [ -f "$DEFAULT_PACKAGED_DB_PATH" ]; then
-            echo "🗄️  检测到已有生产数据库，保留现有数据（不被构建产物覆盖）: $DEFAULT_PACKAGED_DB_PATH"
-        elif [ -f "$SEED_DB_PATH" ]; then
-            echo "🗄️  生产数据库不存在，从构建产物种子初始化..."
-            cp "$SEED_DB_PATH" "$DEFAULT_PACKAGED_DB_PATH"
-        fi
-
         if [ ! -f "$DEFAULT_PACKAGED_DB_PATH" ]; then
-            echo "❌ 未找到数据库文件 $DEFAULT_PACKAGED_DB_PATH 且无种子可用"
+            echo "❌ 未找到打包后的数据库文件 $DEFAULT_PACKAGED_DB_PATH"
             echo "   为避免生产环境启动到空数据库，启动已终止"
             exit 1
         fi
 
-        echo "🗄️  当前使用数据库: $DEFAULT_PACKAGED_DB_PATH"
+        echo "🗄️  当前使用打包数据库: $DEFAULT_PACKAGED_DB_PATH"
     else
         echo "🗄️  当前使用外部指定数据库: $DATABASE_URL"
     fi

@@ -133,6 +133,8 @@ interface UserRow {
   hasPassword: boolean;
 }
 
+export type { UserRow, UserDoc, DocFile, BookingRow as UserBookingRow };
+
 interface UserForm {
   id: string;
   firstName: string;
@@ -203,12 +205,12 @@ const MIN_PASSWORD_LEN = 8;
 const MAX_BIO_LEN = 300;
 
 /** نام نمایشی از روی فیلدهای جدا — برای ردیف‌های قدیمی بدون نام جدا. */
-const displayNameOf = (u: { fullName?: string; firstName?: string; lastName?: string }) => {
+export const displayNameOf = (u: { fullName?: string; firstName?: string; lastName?: string }) => {
   const joined = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim().replace(/\s+/g, " ");
   return joined || u.fullName || "";
 };
 
-const formOf = (u: UserRow): UserForm => {
+export const formOf = (u: UserRow): UserForm => {
   let firstName = u.firstName?.trim() ?? "";
   let lastName = u.lastName?.trim() ?? "";
   if (!firstName && !lastName && u.fullName) {
@@ -249,9 +251,10 @@ function BasicTab({ f, set, isMe }: { f: UserForm; set: <K extends keyof UserFor
           value={f.password}
           onChange={(v) => set("password", v)}
           placeholder="خالی بماند = بدون تغییر"
-          hint={`دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه — با ثبت، رمز قبلی جایگزین می‌شود.`}
+          hint={`دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه — با ثبت، رمز قبلی جایگزین می‌شود. خالی بماند یعنی رمز عوض نمی‌شود.`}
           dir="ltr"
           type="password"
+          autoComplete="new-password"
           className="[&_input]:text-left"
         />
         <TextField
@@ -262,6 +265,7 @@ function BasicTab({ f, set, isMe }: { f: UserForm; set: <K extends keyof UserFor
           hint="باید دقیقاً با رمز عبور یکسان باشد."
           dir="ltr"
           type="password"
+          autoComplete="new-password"
           className="[&_input]:text-left"
         />
         <Field label="سطح دسترسی" hint={isMe ? "نقش حساب خودتان قابل تغییر نیست." : ROLE_OPTIONS.find((o) => o.value === f.role)?.hint}>
@@ -481,8 +485,9 @@ function DocsTab({
           return "";
         }
       })();
+      // برچسب نمایشی = نام خود مدرک — نام اصلی فایل آپلودی ذخیره نمی‌شود (پچ ۲۰۲۶-۱۱-۰۸)
       patch(doc.id, {
-        adminFile: { name: file.name.replace(/\.[^.]+$/, "").slice(0, 60), url: out.url, ext: out.ext ?? "", dateLabel },
+        adminFile: { name: doc.name, url: out.url, ext: out.ext ?? "", dateLabel },
       });
       toast.success("فایل آپلود شد — با «ذخیره» برای کاربر ثبت می‌شود.");
     } finally {
@@ -753,7 +758,18 @@ function BookingsTab({ userId }: { userId: string }) {
 }
 
 /* ── ادیتور تب‌دار کاربر ── */
-function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () => void; onSaved: () => void }) {
+export function UserEditor({
+  form,
+  initialTab,
+  onClose,
+  onSaved,
+}: {
+  form: UserForm;
+  /** تب آغازین — مثلاً "docs" وقتی از بخش «مدارک ارسالی» باز می‌شود */
+  initialTab?: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [f, setF] = useState<UserForm>(form);
   const [busy, setBusy] = useState(false);
   const me = useAuth((s) => s.user);
@@ -873,6 +889,7 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
       title={`ویرایش کاربر: ${displayNameOf(f)}`}
       description="اطلاعات کاربر را در تب‌های زیر کامل کنید — همهٔ تغییرها با «ذخیره» ثبت می‌شوند."
       tabs={EDITOR_TABS}
+      initialTab={initialTab}
       footer={
         <>
           <Button type="button" onClick={() => void save()} disabled={busy} className="min-w-32 gap-2">
@@ -946,8 +963,8 @@ function AddUserDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenC
             <TextField label="موبایل *" value={f.phone} onChange={(v) => setF((p) => ({ ...p, phone: v }))} placeholder="09123456789" dir="ltr" className="[&_input]:text-left" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextField label={`رمز عبور (دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه) *`} value={f.password} onChange={(v) => setF((p) => ({ ...p, password: v }))} placeholder="••••••••" dir="ltr" type="password" className="[&_input]:text-left" />
-            <TextField label="تکرار رمز عبور *" value={f.confirmPassword} onChange={(v) => setF((p) => ({ ...p, confirmPassword: v }))} placeholder="••••••••" dir="ltr" type="password" className="[&_input]:text-left" />
+            <TextField label={`رمز عبور (دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه) *`} value={f.password} onChange={(v) => setF((p) => ({ ...p, password: v }))} placeholder="••••••••" dir="ltr" type="password" autoComplete="new-password" className="[&_input]:text-left" />
+            <TextField label="تکرار رمز عبور *" value={f.confirmPassword} onChange={(v) => setF((p) => ({ ...p, confirmPassword: v }))} placeholder="••••••••" dir="ltr" type="password" autoComplete="new-password" className="[&_input]:text-left" />
           </div>
           {f.confirmPassword && f.password !== f.confirmPassword ? (
             <p className="text-[11px] font-bold text-bad">تکرار رمز عبور با رمز عبور یکسان نیست.</p>

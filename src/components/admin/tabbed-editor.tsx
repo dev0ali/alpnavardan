@@ -24,6 +24,7 @@ export function TabbedEditorDialog({
   tabs,
   footer,
   children,
+  initialTab,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -32,15 +33,17 @@ export function TabbedEditorDialog({
   tabs: EditorTabDef[];
   footer?: ReactNode;
   children: (activeKey: string) => ReactNode;
+  /** تب آغازین — پیش‌فرض تب نخست؛ مثلاً «مدارک» هنگام باز شدن از بخش مدارک ارسالی */
+  initialTab?: string;
 }) {
-  const [internal, setInternal] = useState(tabs[0]?.key ?? "");
+  const [internal, setInternal] = useState(initialTab ?? tabs[0]?.key ?? "");
   const active = tabs.some((t) => t.key === internal) ? internal : (tabs[0]?.key ?? "");
-  // باز شدن هر بار ادیتور روی تب نخست — تنظیم state حین رندر (الگوی رسمی React
+  // باز شدن هر بار ادیتور روی تب آغازین — تنظیم state حین رندر (الگوی رسمی React
   // برای «تنظیم state هنگام تغییر prop») به‌جای setState داخل افکت
   const [lastOpen, setLastOpen] = useState(open);
   if (open !== lastOpen) {
     setLastOpen(open);
-    if (open) setInternal(tabs[0]?.key ?? "");
+    if (open) setInternal(initialTab ?? tabs[0]?.key ?? "");
   }
 
   return (

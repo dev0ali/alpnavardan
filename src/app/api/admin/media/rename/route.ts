@@ -3,6 +3,7 @@ import { access, rename as fsRename } from "node:fs/promises";
 import path from "node:path";
 import { db } from "@/lib/db";
 import { guard, apiErr } from "@/lib/admin-helpers";
+import { finglishFileBase } from "@/lib/filename";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -50,21 +51,12 @@ const DB_TARGETS: [table: string, column: string][] = [
   ["Member", "docsJson"],
 ];
 
-/** پاک‌سازی نام فایل — همان قواعد آپلود (فارسی‌پسند؛ بدون نویسهٔ مسیر/کنترلی). */
+/** پاک‌سازی نام جدید فایل — فینگلیش (پچ ۲۰۲۶-۱۱-۰۸): حروف فارسی به لاتین
+ *  برگردانده می‌شوند و هر نویسهٔ غیر انگلیسی حذف؛ نام ذخیره‌شده همیشه فقط
+ *  لاتین/رقم/خط تیره است (هماهنگ با آپلود). */
 function sanitizeStem(raw: string): string {
   const base = raw.split(/[\\/]/).pop() ?? "";
-  const dot = base.lastIndexOf(".");
-  let stem = dot > 0 ? base.slice(0, dot) : base;
-  stem = stem
-    .replace(/[\u0000-\u001F\u007F]/g, "")
-    .replace(/[/\\?%*:|"<>'`$;&{}]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[.\-]+/, "")
-    .replace(/[.\-]+$/, "")
-    .slice(0, 80)
-    .trim();
-  return stem;
+  return finglishFileBase(base, "", 80);
 }
 
 async function fileExists(p: string): Promise<boolean> {

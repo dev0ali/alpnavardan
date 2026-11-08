@@ -139,6 +139,9 @@ interface ArticleRow {
 
 interface ArticleForm {
   slug: string; // primary key — null id means "create new"
+  /** اسلاگ اصلی رکورد هنگام بارگذاری — PUT با این شناسه خطاب می‌شود تا
+      تغییر اسلاگ در همان فرم، رکورد را «یافت‌نشد» نکند */
+  origSlug: string;
   isNew: boolean;
   title: string;
   excerpt: string;
@@ -172,6 +175,7 @@ function todayISO(): string {
 function emptyForm(kind: string): ArticleForm {
   return {
     slug: "",
+    origSlug: "",
     isNew: true,
     title: "",
     excerpt: "",
@@ -206,6 +210,7 @@ function toEditorContent(raw: string): string {
 function toForm(a: ArticleRow): ArticleForm {
   return {
     slug: a.slug,
+    origSlug: a.slug,
     isNew: false,
     title: a.title,
     excerpt: a.excerpt,
@@ -536,7 +541,9 @@ function ArticleEditor({
   const [confirmPublish, setConfirmPublish] = useState(false);
   /* تنظیمات سئو (تب SEO) — مدل مشترک همهٔ محتواها؛ برای مقاله contentId = slug */
   const [seo, setSeo] = useState<SeoData>(EMPTY_SEO);
-  const seoRecord = useSeoRecord("article", form.isNew ? null : form.slug);
+  // رکورد سئو تا پیش از ذخیره زیر اسلاگ «اصلی» زندگی می‌کند — جابه‌جایی به
+  // اسلاگ جدید در پس‌پردازش سرور (afterUpdate) انجام می‌شود
+  const seoRecord = useSeoRecord("article", form.isNew ? null : (form.origSlug || form.slug));
   // الگوی رسمی React «تنظیم state هنگام رسیدن دادهٔ جدید» — بدون افکت
   const [lastSeo, setLastSeo] = useState<SeoData | null>(null);
   if (seoRecord.seo && seoRecord.seo !== lastSeo) {
@@ -564,7 +571,9 @@ function ArticleEditor({
     }
     setBusy(true);
     const payload = {
-      id: f.slug, // Article PK = slug
+      // هنگام ویرایش، رکورد با اسلاگ «اصلی» (زمان باز شدن فرم) خطاب می‌شود —
+      // اسلاگ جدید در فیلد slug می‌رود و سرور رکورد را تغییر‌نام می‌دهد
+      id: f.isNew ? f.slug : (f.origSlug || f.slug),
       slug: f.slug,
       title: f.title,
       excerpt: f.excerpt,
@@ -654,7 +663,7 @@ function ArticleEditor({
             {/* تنظیمات سئوی مشترک — همان کامپوننت و مدل گزارش‌های سفر و برنامه‌ها و صفحات */}
             <SeoTab
               contentType="article"
-              contentId={form.isNew ? null : form.slug}
+              contentId={form.isNew ? null : (form.origSlug || form.slug)}
               value={seo}
               onChange={setSeo}
               fallbackTitle={f.title}
@@ -1424,6 +1433,7 @@ export function ArticlesSection() {
     setForm({
       ...base,
       slug: "",
+      origSlug: "",
       isNew: true,
       title: `${a.title} (کپی)`,
       published: false,
@@ -1665,7 +1675,7 @@ export function ArticlesSection() {
 
       {editorOpen ? (
         <ArticleEditor
-          key={form.slug || "new"}
+          key={form.origSlug || form.slug || "new"}
           form={form}
           categories={categories}
           onManageCategories={() => setCatMgrOpen(true)}

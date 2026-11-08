@@ -4,6 +4,7 @@ import path from "node:path";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { normalizeDocs, type DocFile, type UserDoc } from "@/lib/user-docs";
+import { randomDocFileName } from "@/lib/filename";
 import { dispatchNotify } from "@/lib/notify-dispatch";
 import { apiErr } from "@/lib/admin-helpers";
 import { docsDir } from "@/lib/data-dir";
@@ -74,16 +75,10 @@ export async function POST(req: NextRequest) {
     return apiErr("این مدرک توسط گروه ارسال می‌شود و آپلودی از شما ندارد.");
   }
 
-  // ذخیره فایل — نام یکتا با شناسه کاربر تا مدارک کاربران قاطی نشود
-  const stemBase = rawName
-    .slice(0, dot > 0 ? dot : rawName.length)
-    .replace(/[\u0000-\u001F\u007F]/g, "")
-    .replace(/[/\\?%*:|"<>'`$;&{}]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 50)
-    .trim() || "مدرک";
-  const fileName = `${session.id.slice(0, 8)}-${stemBase}-${Date.now().toString(36)}.${ext}`;
+  // ذخیره فایل — نام کاملاً تصادفی (پچ ۲۰۲۶-۱۱-۰۸): نام اصلی کاربر نه در نام
+  // فایل می‌نشیند، نه در URL و نه در docsJson؛ از روی نام فایل نمی‌توان هویت
+  // یا محتوای مدرک را حدس زد. پیشوند ۸ نویسه‌ای فقط برای دسته‌بندی فایل‌هاست.
+  const fileName = randomDocFileName(ext, session.id.slice(0, 8));
   try {
     await mkdir(DOCS_ROOT, { recursive: true });
     await writeFile(path.join(DOCS_ROOT, fileName), bytes);
@@ -99,7 +94,8 @@ export async function POST(req: NextRequest) {
       return "";
     }
   })();
-  const userFile: DocFile = { name: stemBase, url: `/api/auth/docs/${encodeURIComponent(fileName)}`, ext, dateLabel };
+  // برچسب نمایشی = نام خود مدرک (مثل «کارت ملی») — نام اصلی فایل ذخیره نمی‌شود
+  const userFile: DocFile = { name: entry.name, url: `/api/auth/docs/${encodeURIComponent(fileName)}`, ext, dateLabel };
   entry.userFile = userFile;
   entry.userStatus = "pending";
 

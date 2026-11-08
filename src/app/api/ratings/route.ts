@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const KINDS = new Set(["program", "report"]);
+const KINDS = new Set(["program", "report", "article"]);
 
 /**
  * GET /api/ratings?kind=program&slug=damavand-south
@@ -65,7 +65,9 @@ export async function POST(req: NextRequest) {
   const exists =
     kind === "program"
       ? await db.program.findUnique({ where: { slug }, select: { slug: true } })
-      : await db.report.findUnique({ where: { slug }, select: { slug: true } });
+      : kind === "article"
+        ? await db.article.findUnique({ where: { slug }, select: { slug: true } })
+        : await db.report.findUnique({ where: { slug }, select: { slug: true } });
   if (!exists) {
     return NextResponse.json({ error: "مورد موردنظر یافت نشد." }, { status: 404 });
   }
@@ -83,13 +85,14 @@ export async function POST(req: NextRequest) {
   });
 
   // میانگین زنده روی خود رکورد ذخیره می‌شود تا کارت‌ها هم به‌روز باشند
+  // (مقاله فیلد امتیاز ندارد — فقط پاسخ زنده برمی‌گردد)
   const avg = agg._avg.value ? Math.round(agg._avg.value * 10) / 10 : 0;
   if (kind === "program") {
     await db.program.update({
       where: { slug },
       data: { rating: avg, reviewsCount: agg._count._all },
     });
-  } else {
+  } else if (kind === "report") {
     await db.report.update({
       where: { slug },
       data: { rating: avg },

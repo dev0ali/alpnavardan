@@ -99,6 +99,7 @@ export function TextField({
   className,
   type = "text",
   dir,
+  autoComplete,
 }: {
   label: string;
   value: string;
@@ -109,6 +110,8 @@ export function TextField({
   type?: string;
   /** جهت ورودی — برای دادهٔ لاتین (ایمیل/موبایل/رمز/اسلاگ) حتماً "ltr" تا کرسر قفل نشود */
   dir?: "ltr" | "rtl" | "auto";
+  /** خاموش‌کردن autocomplete مرورگر — برای فیلدهای رمز "new-password" تا رمز ذخیره‌شدهٔ مرورگر بی‌اجازه پر نشود */
+  autoComplete?: string;
 }) {
   return (
     <Field label={label} hint={hint} className={className}>
@@ -118,6 +121,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
       />
     </Field>
   );

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, Eye, MessageSquare, Pencil } from "lucide-react";
+import { Check, Eye, MessageSquare, Pencil, Star } from "lucide-react";
 import { AdminLoading, AdminPager, DeleteButton, EmptyHint, Field, MiniIconBtn } from "@/components/admin/admin-ui";
+import { TestimonialsSection } from "@/components/views/admin/sections/testimonials";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -320,6 +321,62 @@ export function CommentsSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/* ── دیدگاه/نظرسنجی — ادغام دو بخش قدیمی در یک صفحهٔ دوتبه (۲۰۲۶-۱۱-۰۸) ── */
+
+/**
+ * CommentsPollsSection — آیتم واحد سایدبار «دیدگاه/نظرسنجی»:
+ * تب اول دیدگاه‌های سایت (بازبینی/ویرایش) و تب دوم نظرسنجی کوهنوردان.
+ * پیش‌فرض همان تب اول است؛ نشان قرمز دیدگاه‌های خوانده‌نشده سر جایش می‌ماند.
+ */
+export function CommentsPollsSection() {
+  const [tab, setTab] = useState<"comments" | "polls">("comments");
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-card">
+        <div role="tablist" aria-label="دیدگاه/نظرسنجی" className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "comments"}
+            onClick={() => setTab("comments")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[12px] font-bold transition-colors",
+              tab === "comments"
+                ? "border-forest bg-forest text-white"
+                : "border-line bg-card text-smoke hover:text-forest-ink"
+            )}
+          >
+            <MessageSquare className="size-3.5" />
+            دیدگاه‌ها
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "polls"}
+            onClick={() => setTab("polls")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[12px] font-bold transition-colors",
+              tab === "polls"
+                ? "border-forest bg-forest text-white"
+                : "border-line bg-card text-smoke hover:text-forest-ink"
+            )}
+          >
+            <Star className="size-3.5" />
+            نظرسنجی‌ها
+          </button>
+        </div>
+        <p className="text-[11px] text-smoke">
+          {tab === "comments"
+            ? "بازبینی و ویرایش دیدگاه‌های گزارش‌ها و مقاله‌ها"
+            : "نظرات امتیازدار کوهنوردان — همان نظرسنجی‌های قدیمی"}
+        </p>
+      </div>
+      {tab === "comments" ? <CommentsSection /> : <TestimonialsSection />}
     </div>
   );
 }

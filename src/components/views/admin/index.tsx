@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   Bell,
   BookOpen,
+  FileCheck2,
   FolderOpen,
   History,
   Home,
@@ -21,7 +22,6 @@ import {
   Route as RouteIcon,
   Settings as SettingsIcon,
   ShieldCheck,
-  Star,
   Ticket,
   UserCog,
   type LucideIcon,
@@ -36,8 +36,8 @@ import { ArticlesSection } from "@/components/views/admin/sections/articles";
 import { ReportsSection } from "@/components/views/admin/sections/reports";
 import { BookingsSection } from "@/components/views/admin/sections/bookings";
 import { MessagesSection } from "@/components/views/admin/sections/messages";
-import { CommentsSection } from "@/components/views/admin/sections/comments";
-import { TestimonialsSection } from "@/components/views/admin/sections/testimonials";
+import { CommentsPollsSection } from "@/components/views/admin/sections/comments";
+import { UserDocsSection } from "@/components/views/admin/sections/user-docs";
 import { SettingsSection } from "@/components/views/admin/sections/settings";
 import { PeaksSection } from "@/components/views/admin/sections/peaks";
 import { HomeSection } from "@/components/views/admin/sections/home";
@@ -62,8 +62,8 @@ export type AdminSectionKey =
   | "media"
   | "users"
   | "bookings"
+  | "userdocs"
   | "comments"
-  | "testimonials"
   | "messages"
   | "notifications"
   | "settings"
@@ -80,8 +80,8 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon;
   { key: "media", label: "رسانه‌ها", sub: "کتابخانه مرکزی رسانه سایت — پوشه‌ها، تصاویر و دسته‌ها", icon: FolderOpen, group: "محتوا" },
   { key: "users", label: "کاربران", sub: "حساب‌ها، نقش‌ها و سطوح دسترسی", icon: UserCog, group: "کاربران و رزروها" },
   { key: "bookings", label: "ثبت‌نام‌ها", sub: "ثبت‌نام‌های برنامه‌ها", icon: Ticket, group: "کاربران و رزروها" },
-  { key: "comments", label: "دیدگاه‌ها", sub: "بازبینی دیدگاه‌های سایت", icon: MessageSquare, group: "کاربران و رزروها" },
-  { key: "testimonials", label: "نظرسنجی‌ها", sub: "نظرات کوهنوردان", icon: Star, group: "کاربران و رزروها" },
+  { key: "userdocs", label: "مدارک ارسالی", sub: "مدارک دریافتی از کاربران و ارسال فایل برای آن‌ها", icon: FileCheck2, group: "کاربران و رزروها" },
+  { key: "comments", label: "دیدگاه/نظرسنجی", sub: "بازبینی دیدگاه‌های سایت و نظرسنجی کوهنوردان", icon: MessageSquare, group: "کاربران و رزروها" },
   { key: "messages", label: "پیام‌ها", sub: "صندوق تماس با ما", icon: Inbox, group: "کاربران و رزروها" },
   { key: "notifications", label: "اعلان‌ها", sub: "پیام به کاربران و ربات‌ها", icon: Bell, group: "تنظیمات و فعالیت‌ها" },
   { key: "settings", label: "تنظیمات سایت", sub: "هویت برند، تماس و SEO", icon: SettingsIcon, group: "تنظیمات و فعالیت‌ها" },
@@ -89,8 +89,8 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon;
 ];
 
 /** بخش‌های فقط-مدیر — ویرایشگر نمی‌بیند (سمت سرور هم با guardAdmin قفل است). */
-// پیام‌ها (صندوق تماس) هم فقط مدیر — پچ ۲۰۲۶-۱۱-۰۸ (API با guardAdmin قفل است)
-const ADMIN_ONLY: AdminSectionKey[] = ["users", "settings", "audit", "notifications", "messages"];
+// پیام‌ها (صندوق تماس) و مدارک ارسالی هم فقط مدیر — پچ ۲۰۲۶-۱۱-۰۸ (API با guardAdmin قفل است)
+const ADMIN_ONLY: AdminSectionKey[] = ["users", "userdocs", "settings", "audit", "notifications", "messages"];
 
 function navForRole(role: string | undefined) {
   return NAV.filter((item) => isPanelRole(role) && (role === "admin" || !ADMIN_ONLY.includes(item.key)));
@@ -264,8 +264,8 @@ export default function AdminView() {
     home: HomeSection,
     users: UsersSection,
     bookings: BookingsSection,
-    comments: CommentsSection,
-    testimonials: TestimonialsSection,
+    userdocs: UserDocsSection,
+    comments: CommentsPollsSection,
     messages: MessagesSection,
     notifications: NotificationsSection,
     settings: SettingsSection,

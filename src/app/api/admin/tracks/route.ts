@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile, access, rename as fsRename } from "node:fs/promises";
 import path from "node:path";
 import { db } from "@/lib/db";
 import { guard, apiErr, dbError, parseJson } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
 import { computeStats, parseTrackFile, simplify, type TrackPoint, type TrackWaypoint } from "@/lib/gpx";
+import { finglishFileBase } from "@/lib/filename";
 import type { ParkingLocation } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -33,23 +34,28 @@ function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
 }
 
-/** Sanitize an original filename into a safe on-disk basename (keeps latin/digits/dash). */
+/** نام پایهٔ امن برای ذخیره — فینگلیش (پچ ۲۰۲۶-۱۱-۰۸): حروف فارسی حرف‌به‌حرف
+ *  به لاتین برگردانده می‌شوند و هر نویسهٔ غیر انگلیسی حذف می‌شود. */
 function safeBaseName(original: string): string {
-  const base = original.split(/[\\/]/).pop() ?? "track";
-  const stem = base.replace(/\.[^.]+$/, "");
-  const cleaned = stem
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, 60);
-  return cleaned || "track";
+  return finglishFileBase(original, "track", 60);
 }
 
 /** Absolute filesystem path for a stored fileUrl (best-effort unlink support). */
 function fsPathForUrl(fileUrl: string): string | null {
   if (!fileUrl.startsWith(`/${TRACK_DIR}/`)) return null;
   return path.join(process.cwd(), "public", fileUrl);
+}
+
+/** آیا فایل اصلی این مسیر روی دیسک هست؟ — برای نشان دادن هشدار ۴۰۴ در پنل (پچ ۲۰۲۶-۱۱-۰۸). */
+async function fileExistsFor(fileUrl: string): Promise<boolean> {
+  const p = fsPathForUrl(fileUrl);
+  if (!p) return false;
+  try {
+    await access(p);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** GET /api/admin/tracks            → list (heavy payloads stripped)
@@ -77,13 +83,14 @@ export async function GET(req: NextRequest) {
 
   try {
     const rows = await db.track.findMany({ orderBy: { createdAt: "desc" } });
-    return NextResponse.json({
-      items: rows.map((row) => ({
+    const items = await Promise.all(
+      rows.map(async (row) => ({
         ...stripHeavy(row),
         hasParkingLocation: (row.parkingLocationJson ?? "{}") !== "{}",
-      })),
-      total: rows.length,
-    });
+        fileExists: await fileExistsFor(row.fileUrl),
+      }))
+    );
+    return NextResponse.json({ items, total: rows.length });
   } catch (e) {
     return dbError(e);
   }
@@ -125,7 +132,19 @@ export async function POST(req: NextRequest) {
     await mkdir(dir, { recursive: true });
     const base = safeBaseName(file.name);
     const ext = parsed.fileType;
-    const fileName = `${base}.${ext}`;
+    // نام یکتا — هم دیسک، هم ردیف‌های موجود (پسوند -2، -3… مثل رسانه‌ها) تا
+    // آپلود هم‌نام، فایل مسیر قبلی را بازنویسی نکند.
+    let fileName = `${base}.${ext}`;
+    for (let n = 2; ; n++) {
+      if (n > 999) {
+        fileName = `${base}-${Date.now().toString(36)}.${ext}`;
+        break;
+      }
+      let taken = false;
+      try { await access(path.join(dir, fileName)); taken = true; } catch { taken = false; }
+      if (!taken && (await db.track.findFirst({ where: { fileUrl: `/${TRACK_DIR}/${ym}/${fileName}` }, select: { id: true } })) === null) break;
+      fileName = `${base}-${n}.${ext}`;
+    }
     const fileUrl = `/${TRACK_DIR}/${ym}/${fileName}`;
     await writeFile(path.join(dir, fileName), buffer);
 
@@ -155,7 +174,8 @@ export async function POST(req: NextRequest) {
         pointsCount: stats.pointsCount,
         pointsJson: JSON.stringify(simplified),
         waypointsJson: JSON.stringify(parsed.waypoints ?? []),
-        originalName: file.name,
+        // نام ذخیره‌شده = نام امن فینگلیش (نام اصلی با حروف غیر انگلیسی ذخیره نمی‌شود)
+        originalName: fileName,
         fileType: ext,
         fileUrl,
         published: true,
@@ -163,7 +183,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await logAudit("مدیر", "create", "مسیر", row.id, `«${name}» — ${file.name}`);
+    await logAudit("مدیر", "create", "مسیر", row.id, `«${name}» — ${fileName}`);
     return NextResponse.json({ ok: true, item: withWaypoints(row) });
   } catch (e) {
     if (e instanceof Error && /فایل|فرمت/.test(e.message)) return apiErr(e.message, 400);
@@ -294,11 +314,51 @@ export async function PUT(req: NextRequest) {
     }
   }
 
-  if (Object.keys(data).length === 0) return apiErr("تغییری برای ذخیره ارسال نشده است.");
+  // fileName هم یک تغییر مجاز است (تغییر نام فایل در تب «اطلاعات مسیر») —
+  // پردازشش پایین‌تر بعد از خواندن ردیف فعلی انجام می‌شود.
+  if (Object.keys(data).length === 0 && !("fileName" in body)) return apiErr("تغییری برای ذخیره ارسال نشده است.");
 
   try {
     const current = await db.track.findUnique({ where: { id } });
     if (!current) return apiErr("مسیر مورد نظر یافت نشد.", 404);
+
+    // تغییر نام فایل ذخیره‌شده (تب «اطلاعات مسیر» — پچ ۲۰۲۶-۱۱-۰۸):
+    // نام فینگلیش می‌شود، فایل روی دیسک در همان پوشه rename می‌شود و fileUrl
+    // به‌روز می‌شود؛ پسوند حفظ می‌شود و در تداخل نام، پسوند -2، -3… اضافه می‌شود.
+    if ("fileName" in body) {
+      const stem = finglishFileBase(String(body.fileName ?? ""), "", 60);
+      if (!stem) return apiErr("نام فایل معتبر نیست — حداقل یک حرف یا رقم انگلیسی لازم است.");
+      if (!current.fileUrl.startsWith(`/${TRACK_DIR}/`)) {
+        return apiErr("این مسیر فایل ذخیره‌شده ندارد؛ نام فایل قابل تغییر نیست.");
+      }
+      const oldPath = fsPathForUrl(current.fileUrl);
+      if (!oldPath) return apiErr("مسیر فایل معتبر نیست.", 400);
+      const curName = current.fileUrl.split("/").pop() ?? "";
+      const dot = curName.lastIndexOf(".");
+      const ext = dot > 0 ? curName.slice(dot + 1).toLowerCase() : "";
+      const curStem = dot > 0 ? curName.slice(0, dot) : curName;
+      const dirUrl = current.fileUrl.split("/").slice(0, -1).join("/");
+      if (stem !== curStem) {
+        const dirPath = path.dirname(oldPath);
+        let target = ext ? `${stem}.${ext}` : stem;
+        for (let n = 2; ; n++) {
+          if (n > 999) return apiErr("نام‌های هم‌شکل زیادند؛ نام دیگری انتخاب کنید.", 409);
+          let taken = false;
+          try { await access(path.join(dirPath, target)); taken = true; } catch { taken = false; }
+          if (!taken && (await db.track.findFirst({ where: { fileUrl: `${dirUrl}/${target}` }, select: { id: true } })) === null) break;
+          target = `${stem}-${n}.${ext}`;
+        }
+        try {
+          await fsRename(oldPath, path.join(dirPath, target));
+        } catch {
+          return apiErr("تغییر نام فایل روی سرور انجام نشد.", 500);
+        }
+        data.fileUrl = `${dirUrl}/${target}`;
+        data.originalName = target;
+        await logAudit("مدیر", "update", "مسیر", id, `تغییر نام فایل: ${curName} → ${target}`);
+      }
+    }
+
     const row = await db.track.update({ where: { id }, data: { ...data, updatedAt: new Date() } });
     await logAudit("مدیر", "update", "مسیر", id, `«${row.name}»`);
     return NextResponse.json({ ok: true, item: withWaypoints(row) });

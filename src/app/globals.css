@@ -1013,3 +1013,34 @@ body:has(.cg-admin) [data-slot="select-trigger"],
 body:has(.cg-admin) select:not([data-slot="select-trigger"]):not([data-slot="select-value"]) {
   background-color: var(--card);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ARTICLE STORY PAGE — دیزاین مرجع صفحهٔ مقاله
+   (الگوی weather-report-story: تیترهای فشردهٔ ۹۰۰ با رنگ سبز، نقل‌قول
+   کهربایی با خط ضخیم سمت راست) — فقط داخل متن مقاله اعمال می‌شود.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.article-story-scope h2 {
+  font-size: 18px;
+  font-weight: 900;
+  margin: 1.7em 0 0.65em;
+  color: var(--color-forest);
+  scroll-margin-top: 6.5rem;
+}
+.article-story-scope h3 {
+  font-size: 16px;
+  font-weight: 900;
+  margin: 1.4em 0 0.55em;
+  color: var(--color-forest-ink);
+  scroll-margin-top: 6.5rem;
+}
+.article-story-scope blockquote {
+  border: none;
+  border-inline-start: 4px solid var(--color-sun);
+  background: var(--color-sun-tint);
+  border-radius: 0.75rem;
+  padding: 1em 1.15em;
+  margin: 1em 0;
+  font-weight: 500;
+  font-style: normal;
+  color: color-mix(in srgb, var(--color-warn) 42%, var(--color-ink));
+}

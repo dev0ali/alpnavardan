@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { guard, apiErr, parseJson } from "@/lib/admin-helpers";
 import { logAudit, auditDetail } from "@/lib/audit";
 import { mimeToRegenFormat, regenerateImage } from "@/lib/image-regen";
+import { finglishFileBase } from "@/lib/filename";
 
 export const dynamic = "force-dynamic";
 
@@ -33,24 +34,16 @@ const ERR_SIZE = "حجم فایل بیش از حد مجاز است (۸ مگاب�
 
 /* ── Helpers ── */
 
-/** Clean a filename: strip path/control chars, keep unicode (Persian-safe) letters,
- *  replace spaces with dashes. Returns the stem + a safe lowercased extension. */
+/** Clean a filename for storage: path/control chars stripped, Persian letters
+ *  transliterated to Finglish (پچ ۲۰۲۶-۱۱-۰۸) — the stored name is always
+ *  lowercase latin/digits/dashes only. Returns stem + a safe lowercased ext. */
 function sanitizeName(raw: string): { stem: string; ext: string } {
   const base = raw.split(/[\\/]/).pop() ?? "";
   const dot = base.lastIndexOf(".");
-  let stem = dot > 0 ? base.slice(0, dot) : base;
-  const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-  stem = stem
-    .replace(/[\u0000-\u001F\u007F]/g, "")
-    .replace(/[/\\?%*:|"<>'`$;&{}]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[.\-]+/, "")
-    .replace(/[.\-]+$/, "")
-    .slice(0, 80)
-    .trim();
-  if (!stem) stem = "تصویر";
-  return { stem, ext: ALLOWED_EXT.has(ext) ? ext : "" };
+  const rawExt = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+  // فینگلیش + حذف هر نویسهٔ غیر انگلیسی؛ جایگزین = image
+  const stem = finglishFileBase(base, "image", 80);
+  return { stem, ext: ALLOWED_EXT.has(rawExt) ? rawExt : "" };
 }
 
 /** Basic magic-byte sniff (jpeg/png/gif/webp + svg text head). */

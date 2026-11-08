@@ -6,6 +6,8 @@ import {
   Check,
   ChevronsUpDown,
   Download,
+  FileText,
+  FileWarning,
   Flag,
   Loader2,
   MapPin,
@@ -50,6 +52,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { finglishFileBase } from "@/lib/finglish";
 import {
   AdminLoading,
   AdminPager,
@@ -111,6 +114,8 @@ interface TrackRow {
   originalName: string;
   fileType: string;
   fileUrl: string;
+  /** آیا فایل اصلی روی دیسک هست؟ (undefined = قدیمی/نامشخص) */
+  fileExists?: boolean;
   peakName: string;
   programSlug: string;
   reportSlug: string;
@@ -1020,6 +1025,8 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
   const [selectedWp, setSelectedWp] = useState<number | null>(null);
   /* مختصات محل پارک خودرو — null یعنی دست‌نخورده، undefined یعنی حذف‌شده */
   const [parking, setParking] = useState<ParkingLocation | null | undefined>(undefined);
+  /* نام فایل ذخیره‌شده — null یعنی دست‌نخورده؛ با ذخیره، فایل روی سرور هم rename می‌شود */
+  const [fileName, setFileName] = useState<string | null>(null);
 
   /* آمار خودکار از نقاط فعلی (پس از برش، زنده به‌روز می‌شود) — مبنای پیش‌فرض فیلدهای قابل ویرایش */
   const autoStats = useMemo(
@@ -1064,6 +1071,12 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
   const park: ParkingLocation | null | undefined =
     parking !== undefined ? parking : item.parkingLocation ?? undefined;
   const set = <K extends keyof MetaForm>(k: K, v: MetaForm[K]) => setF({ ...meta, [k]: v });
+  /* نام فایل ذخیره‌شدهٔ مسیر (قابل ویرایش در تب «اطلاعات مسیر») */
+  const fileBase = item.fileUrl ? decodeURIComponent(item.fileUrl.split("/").pop() ?? "") : "";
+  const fileDot = fileBase.lastIndexOf(".");
+  const curStem = fileDot > 0 ? fileBase.slice(0, fileDot) : fileBase;
+  const fileExt = fileDot > 0 ? fileBase.slice(fileDot + 1) : "";
+  const nameVal = fileName ?? curStem;
 
   /* اعمال آرایهٔ نقاط تازه + پاک‌سازی نشانگرهای دورافتاده از مسیر جدید */
   const applyPoints = (next: EditPoint[], select: number | null = null) => {
@@ -1151,7 +1164,12 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(meta.name.trim() || item.name || "track").replace(/[\\/:*?"<>|]/g, "-")}.gpx`;
+    // نام فایل خروجی = نام فایل ذخیره‌شدهٔ فینگلیش (نه نام فارسی مسیر) — پچ ۲۰۲۶-۱۱-۰۸:
+    // دکمهٔ دانلود داخل دیالوگ و دکمهٔ زیر کارت هم‌نام می‌شوند تا کاربر سردرگم نشود.
+    const exportStem =
+      curStem ||
+      finglishFileBase(`${meta.name.trim() || item.name || "track"}.gpx`, "track", 60);
+    a.download = `${exportStem}.gpx`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1175,6 +1193,7 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
     }
     setSaving(true);
     const body: Record<string, unknown> = { ...meta, waypoints: wps };
+    if (fileBase && nameVal.trim() && nameVal.trim() !== curStem) body.fileName = nameVal.trim();
     if (points !== null) body.points = pts;
     if (park !== undefined) body.parkingLocation = park;
     const res = await adminApi(`/api/admin/tracks?id=${encodeURIComponent(item.id)}`, {
@@ -1183,7 +1202,7 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
     });
     setSaving(false);
     if (!res) return;
-    toast.success("تغییرات مسیر ذخیره شد.");
+    toast.success(body.fileName ? "تغییرات مسیر ذخیره شد — نام فایل هم به‌روز شد." : "تغییرات مسیر ذخیره شد.");
     onSaved();
   };
 
@@ -1228,6 +1247,23 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
                     <div className="mt-0.5 text-[11px] text-smoke">{s.label}</div>
                   </div>
                 ))}
+              </div>
+              <div className="rounded-2xl border border-line bg-sand/50 p-3.5">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink">
+                  <FileText className="size-4 text-forest-ink" />
+                  نام فایل ذخیره‌شده{fileExt ? ` (.${fileExt})` : ""}
+                </p>
+                <Input
+                  value={nameVal}
+                  onChange={(e) => setFileName(e.target.value)}
+                  placeholder="masir-janubi-damavand"
+                  className="bg-white font-mono text-xs"
+                  dir="ltr"
+                  disabled={!fileBase}
+                />
+                <p className="mt-1.5 text-[11px] leading-5 text-smoke">
+                  فقط حروف انگلیسی، رقم و خط تیره — حروف فارسی هنگام ذخیره خودکار فینگلیش می‌شوند. با ذخیره، فایل روی سرور هم‌نام می‌شود و نشانی قبلی از کار می‌افتد.
+                </p>
               </div>
               <MetaFields f={meta} set={set} />
             </>
@@ -1462,15 +1498,25 @@ export function TracksSection() {
                 </div>
                 <div className="mr-auto flex items-center gap-1">
                   {t.fileUrl ? (
-                    <a
-                      href={t.fileUrl}
-                      download={t.originalName || true}
-                      title="دانلود فایل اصلی"
-                      aria-label="دانلود فایل اصلی"
-                      className="inline-flex size-8 items-center justify-center rounded-lg text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink"
-                    >
-                      <Download className="size-4" />
-                    </a>
+                    t.fileExists === false ? (
+                      <span
+                        title="فایل اصلی این مسیر روی سرور یافت نمی‌شود و دانلود آن خطای ۴۰۴ می‌دهد — فایل را دوباره بارگذاری کنید یا در ویرایش، نام فایل را اصلاح کنید."
+                        className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2 py-0.5 text-[10px] font-bold text-bad"
+                      >
+                        <FileWarning className="size-3" />
+                        فایل یافت نشد
+                      </span>
+                    ) : (
+                      <a
+                        href={t.fileUrl}
+                        download={t.originalName || true}
+                        title="دانلود فایل اصلی"
+                        aria-label="دانلود فایل اصلی"
+                        className="inline-flex size-8 items-center justify-center rounded-lg text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink"
+                      >
+                        <Download className="size-4" />
+                      </a>
+                    )
                   ) : null}
                   <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => setEditingId(t.id)} />
                   <DeleteButton onConfirm={() => void remove(t)} message={`مسیر «${t.name}» برای همیشه حذف می‌شود و فایل اصلی آن نیز پاک خواهد شد. مطمئنید؟`} />
