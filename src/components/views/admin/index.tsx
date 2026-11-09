@@ -21,14 +21,12 @@ import {
   Newspaper,
   Route as RouteIcon,
   Settings as SettingsIcon,
-  ShieldCheck,
   Ticket,
   UserCog,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/admin-auth-client";
-import { ROLE_FA, isPanelRole } from "@/lib/roles";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { isPanelRole } from "@/lib/roles";
 import { NotFoundView } from "@/components/views/view-helpers";
 import { DashboardSection } from "@/components/views/admin/sections/dashboard";
 import { ProgramsSection } from "@/components/views/admin/sections/programs";
@@ -46,7 +44,6 @@ import { TracksSection } from "@/components/views/admin/sections/tracks";
 import { AuditSection } from "@/components/views/admin/sections/audit";
 import { UsersSection } from "@/components/views/admin/sections/users";
 import { NotificationsSection } from "@/components/views/admin/sections/notifications";
-import { previewSrc } from "@/lib/media-preview";
 
 /** No-op external store subscription (hydration detection via useSyncExternalStore). */
 const emptySubscribe = () => () => {};
@@ -144,7 +141,7 @@ function NavButton({
         )}
         <span className="whitespace-nowrap">{item.label}</span>
         {badge ? (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-[10px] font-extrabold text-white tabular-fa" aria-label={`${toFa(badge)} مورد خوانده‌نشده`}>
+          <span className="ap-count grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-[10px] font-extrabold text-white tabular-fa" aria-label={`${toFa(badge)} مورد خوانده‌نشده`}>
             {toFa(badge)}
           </span>
         ) : null}
@@ -170,7 +167,7 @@ function NavButton({
       {badge ? (
         <span
           className={cn(
-            "ms-auto grid h-5 min-w-5 place-items-center rounded-md px-1 text-[10.5px] font-extrabold tabular-fa",
+            "ap-count ms-auto grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10.5px] font-extrabold tabular-fa",
             active ? "bg-white/95 text-forest" : "bg-forest text-white"
           )}
           aria-label={`${toFa(badge)} مورد خوانده‌نشده`}
@@ -238,6 +235,7 @@ export default function AdminView() {
 
   const nav = navForRole(user.role);
   const current = nav.find((n) => n.key === section) ?? nav[0];
+  const CurrentIcon = current.icon;
   const activeKey = current.key;
 
   const sections: Record<AdminSectionKey, ComponentType<{ go?: (s: AdminSectionKey) => void }>> = {
@@ -285,8 +283,8 @@ export default function AdminView() {
           {/* Desktop sidebar (RTL: first flex child sits on the right) — عین رفرنس */}
           <aside className="hidden w-[262px] shrink-0 lg:block">
             <div className="sticky top-20 flex max-h-[calc(100vh-5.5rem)] flex-col overflow-hidden rounded-[22px] border border-(--ap-sidebar-border) bg-(--ap-sidebar) shadow-card">
-              {/* لوگو + کارت مدیر — چیدمان درخواستی: پروفایل بالا کنار عنوان پنل */}
-              <div className="border-b border-line/70 px-3.5 pb-2.5 pt-3">
+              {/* لوگو و عنوان پنل */}
+              <div className="border-b border-line/70 px-3.5 pb-3 pt-3">
                 <div className="flex items-center gap-2.5 px-1">
                   <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-forest-tint">
                     <Mountain className="size-5 text-forest" />
@@ -296,32 +294,6 @@ export default function AdminView() {
                     <p className="text-[15px] font-extrabold leading-tight text-forest-ink">پنل مدیریت</p>
                     <p className="truncate text-[11px] leading-tight text-smoke">آلپ نوردان تهران</p>
                   </div>
-                </div>
-                {/* کارت مدیر */}
-                <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-line/70 bg-card px-3 py-1.5">
-                  {user.avatar ? (
-                    <img src={previewSrc(user.avatar)} alt="" className="size-8 shrink-0 rounded-full object-cover" />
-                  ) : (
-                    <InitialsAvatar name={user.fullName} size={32} className="shrink-0" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12.5px] font-bold leading-tight text-forest-ink">{user.fullName}</p>
-                    <p className="flex items-center gap-1 text-[10.5px] leading-tight text-smoke">
-                      {user.role === "admin" ? <ShieldCheck className="size-3 text-forest" /> : null}
-                      {ROLE_FA[user.role as keyof typeof ROLE_FA] ?? user.role}
-                    </p>
-                  </div>
-                  {user.role === "admin" ? (
-                    <button
-                      type="button"
-                      onClick={() => setSection("settings")}
-                      aria-label="تنظیمات سایت"
-                      title="تنظیمات سایت"
-                      className="grid size-8 shrink-0 place-items-center rounded-lg text-smoke transition-colors hover:bg-forest-tint hover:text-forest"
-                    >
-                      <SettingsIcon className="size-4" />
-                    </button>
-                  ) : null}
                 </div>
               </div>
 
@@ -345,9 +317,27 @@ export default function AdminView() {
           <div className="min-w-0 flex-1">
             {/* Top bar */}
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-4 shadow-card sm:px-6">
-              <div>
-                <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{current.label}</h1>
-                <p className="mt-0.5 text-[11px] text-smoke sm:text-xs">{current.sub}</p>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="hidden size-11 shrink-0 place-items-center rounded-xl border border-line bg-forest-tint text-forest sm:grid">
+                  <CurrentIcon className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{current.label}</h1>
+                  <p className="mt-0.5 text-[11px] text-smoke sm:text-xs">{current.sub}</p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {user.role === "admin" ? (
+                  <button
+                    type="button"
+                    onClick={() => setSection("settings")}
+                    aria-label="تنظیمات سایت"
+                    title="تنظیمات سایت"
+                    className="grid size-9 place-items-center rounded-xl border border-line bg-card text-smoke transition-colors hover:bg-forest-tint hover:text-forest"
+                  >
+                    <SettingsIcon className="size-4" />
+                  </button>
+                ) : null}
               </div>
             </div>
 

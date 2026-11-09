@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -239,10 +239,10 @@ export function NotifyChannelsBox() {
   const [saving, setSaving] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
 
-  const dirty = useMemo(
-    () => !!draft && !!data?.types && JSON.stringify(draft) !== JSON.stringify(data.types),
-    [draft, data?.types]
-  );
+  // محاسبهٔ سبک dirty بدون useMemo — کامپایلر React خودش در صورت نیاز
+  // میو‌سازی می‌کند (useQuery دستی با deps اختیاری قابل حفظ نبود)
+  const types0 = data?.types;
+  const dirty = !!draft && !!types0 && JSON.stringify(draft) !== JSON.stringify(types0);
 
   if (isPending) return <AdminLoading label="در حال بارگذاری انواع اعلان…" />;
   if (!data?.types) {

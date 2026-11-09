@@ -18,11 +18,23 @@ import { rateLimit, __resetRateLimitsForTests } from "../src/lib/rate-limit";
 
 const BASE = process.env.TEST_BASE_URL ?? "http://localhost:3000";
 
+/**
+ * IP یکتای هر اجرا — کول‌داون تدریجی پیامک و سقف «شماره‌های یکتا در ۲۴ ساعت»
+ * روی IP کلاینت کلید می‌خورند و در حافظهٔ سرور dev بین اجراها انباشته می‌شوند.
+ * با IP یکتا در هر اجرا، شمارنده‌ها همیشه صفر شروع می‌شوند و تست‌ها
+ * قطعی (deterministic) می‌مانند. (سرور dev بدون ALP_TRUSTED_PROXY_HOPS،
+ * اولین ورودی x-forwarded-for را IP کلاینت می‌گیرد.)
+ */
+const TEST_IP = `203.0.${100 + (Date.now() % 100)}.${1 + Math.floor(Math.random() * 254)}`;
+
 async function api(
   pathUrl: string,
   init: RequestInit & { headers?: Record<string, string> } = {}
 ): Promise<Response> {
-  return fetch(`${BASE}${pathUrl}`, { ...init, headers: { ...init.headers } });
+  return fetch(`${BASE}${pathUrl}`, {
+    ...init,
+    headers: { "x-forwarded-for": TEST_IP, ...init.headers },
+  });
 }
 
 const jsonHeaders = { "content-type": "application/json" };
@@ -71,6 +83,15 @@ afterAll(async () => {
   }
   for (const key of otpKeys.splice(0)) {
     await db.otpChallenge.deleteMany({ where: { identifierKey: key } }).catch(() => {});
+  }
+  // اعلان‌های جانبی ثبت‌نام/انصرافِ «SEC TEST» — تا پنل مدیر از نویز تست پر نشود
+  const secNotifs = await db.notification
+    .findMany({ where: { body: { contains: "SEC TEST" } }, select: { id: true } })
+    .catch(() => [] as { id: string }[]);
+  if (secNotifs.length > 0) {
+    const ids = secNotifs.map((n) => n.id);
+    await db.notificationRead.deleteMany({ where: { notificationId: { in: ids } } }).catch(() => {});
+    await db.notification.deleteMany({ where: { id: { in: ids } } }).catch(() => {});
   }
 });
 
@@ -132,13 +153,22 @@ describe("OTP core (lib)", () => {
 /* ── C. Integration: OTP HTTP surface ── */
 
 describe("OTP HTTP (integration)", () => {
+  // هر تستی که «درخواست کد» می‌دهد IP یکتای خودش را می‌گیرد — کول‌داون
+  // تدریجی پیامک (سیاست ۲۰۲۶-۱۱-۰۸) بعد از هر ارسال، همان IP را چند دقیقه
+  // قفل می‌کند؛ با IP تازه هر تست از صفر شروع می‌شود.
+  const freshIp = () => `198.51.${100 + (Date.now() % 100)}.${1 + Math.floor(Math.random() * 254)}`;
+  const noSessionCookie = (res: Response) => {
+    const cookies = res.headers.getSetCookie?.() ?? [];
+    return cookies.every((c) => !c.startsWith("cg_session="));
+  };
+
   test("request step never returns a session, user, or the code", async () => {
     const phone = uniquePhone();
     await makeMember(phone, "member", ""); // حساب بدون رمز
     otpKeys.push(phone);
     const res = await api("/api/auth/otp", {
       method: "POST",
-      headers: jsonHeaders,
+      headers: { ...jsonHeaders, "x-forwarded-for": freshIp() },
       body: JSON.stringify({ identifier: phone }),
     });
     expect(res.status).toBe(200); // dev delivery via server log
@@ -146,19 +176,27 @@ describe("OTP HTTP (integration)", () => {
     expect(body.ok).toBe(true);
     expect(body.user).toBeUndefined();
     expect(body.code).toBeUndefined();
-    expect(res.headers.get("set-cookie")).toBeNull();
+    // کوکی «دستگاه» ضد سوءاستفاده مجاز است؛ اما هیچ کوکی نشست نباید ست شود
+    expect(noSessionCookie(res)).toBe(true);
   });
 
-  test("password-protected account: request is refused, never a session", async () => {
+  test("password-protected account may request a code, but never gets a session", async () => {
     const phone = uniquePhone();
     await makeMember(phone, "member", "s1$aa$bb"); // حساب رمزدار
+    otpKeys.push(phone);
     const res = await api("/api/auth/otp", {
       method: "POST",
-      headers: jsonHeaders,
+      headers: { ...jsonHeaders, "x-forwarded-for": freshIp() },
       body: JSON.stringify({ identifier: phone }),
     });
-    expect(res.status).toBe(403);
-    expect(res.headers.get("set-cookie")).toBeNull();
+    // سیاست ۲۰۲۶-۱۱-۰۸: حساب‌های رمزدار هم می‌توانند کد بگیرند (انتخاب
+    // روش ورود با کاربر است)؛ مرز امنیتی همان است: نشست/کد لو نمی‌رود
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(true);
+    expect(body.user).toBeUndefined();
+    expect(body.code).toBeUndefined();
+    expect(noSessionCookie(res)).toBe(true);
   });
 
   test("verify with a wrong code → 401 and no cookie", async () => {

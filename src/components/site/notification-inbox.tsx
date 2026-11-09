@@ -135,10 +135,12 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
   const safePage = Math.min(page, pageCount - 1);
   const rows = items.slice(0, PAGE_SIZE);
 
-  // حذف‌های دستی ممکن است صفحهٔ آخر را خالی کنند — برگرد به آخرین صفحهٔ پر
-  useEffect(() => {
-    if (page > pageCount - 1) setPage(pageCount - 1);
-  }, [page, pageCount]);
+  // حذف‌های دستی ممکن است صفحهٔ آخر را خالی کنند — صفحهٔ مؤثر از تعداد
+  // صفحه‌ها مشتق و همان‌جا تنظیم می‌شود (الگوی رسمی «تنظیم state هنگام رندر»؛
+  // setState همگام داخل افکت ممنوع است). safePage همیشه مقدار صحیح نمایش می‌دهد.
+  if (page > pageCount - 1) {
+    setPage(pageCount - 1);
+  }
 
   /** دیدن = خواندن: بعد از رندر فهرست، اعلان‌های این صفحه خوانده می‌شوند (یک‌بار). */
   useEffect(() => {

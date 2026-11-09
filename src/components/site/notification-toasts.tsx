@@ -81,12 +81,24 @@ export function NotificationToasts() {
     staleTime: 15_000,
   });
 
+  // خروج/تعویض کاربر: پاک‌سازی توست‌ها با الگوی رسمی «تنظیم state هنگام
+  // رندر» (setState همگام داخل افکت ممنوع است)؛ ریست seenRef فقط داخل
+  // افکت انجام می‌شود (نوشتن ref در رندر مجاز نیست)
+  const [prevSession, setPrevSession] = useState(session);
+  if (session !== prevSession) {
+    setPrevSession(session);
+    setToasts([]);
+  }
+
+  const sessionRef = useRef(session);
   useEffect(() => {
+    const sessionChanged = sessionRef.current !== session;
+    sessionRef.current = session;
     if (!session) {
       seenRef.current = null;
-      setToasts([]);
       return;
     }
+    if (sessionChanged) seenRef.current = null;
     const items = data?.items ?? [];
     if (items.length === 0 && seenRef.current === null) return;
 

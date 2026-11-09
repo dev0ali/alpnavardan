@@ -234,13 +234,14 @@ function PasswordCard({ session, onChanged }: { session: SessionUser; onChanged?
 
 function SessionsCard() {
   const [rows, setRows] = useState<SessionRow[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  // شروع true چون همین اول بارگذاری انجام می‌شود؛ setLoading داخل افکتِ mount
+  // صدا زده نمی‌شود (قاعدهٔ react-hooks/set-state-in-effect)
+  const [loading, setLoading] = useState(true);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const mounted = useRef(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/auth/sessions");
       const data = (await res.json().catch(() => null)) as { ok?: boolean; sessions?: SessionRow[] } | null;
@@ -254,7 +255,10 @@ function SessionsCard() {
 
   useEffect(() => {
     mounted.current = true;
-    void load();
+    // فراخوانی از طریق IIFE async — قاعدهٔ react-hooks/set-state-in-effect
+    // فراخوانی مستقیمِ تابع useCallbackای حاوی setState را رد می‌کند؛ همهٔ
+    // setStateهای load بعد از اولین await (غیرهمگام) اجرا می‌شوند.
+    void (async () => { await load(); })();
     return () => {
       mounted.current = false;
     };
@@ -371,7 +375,16 @@ function SessionsCard() {
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={() => void load()} disabled={loading}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 gap-1.5"
+            disabled={loading}
+            onClick={() => {
+              setLoading(true);
+              void load();
+            }}
+          >
             {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCcw className="size-3.5" />}
             تازه‌سازی
           </Button>
@@ -423,7 +436,8 @@ function SessionsCard() {
 
 function TotpCard({ session, onChanged }: { session: SessionUser; onChanged?: () => void }) {
   const [status, setStatus] = useState<TotpStatus | null>(null);
-  const [loading, setLoading] = useState(false);
+  // شروع true چون همین اول بارگذاری انجام می‌شود
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const [qrSrc, setQrSrc] = useState<string | null>(null);
@@ -433,7 +447,6 @@ function TotpCard({ session, onChanged }: { session: SessionUser; onChanged?: ()
   const mounted = useRef(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/auth/totp");
       const data = (await res.json().catch(() => null)) as TotpStatus | null;
@@ -447,21 +460,25 @@ function TotpCard({ session, onChanged }: { session: SessionUser; onChanged?: ()
 
   useEffect(() => {
     mounted.current = true;
-    void load();
+    void (async () => { await load(); })();
     return () => {
       mounted.current = false;
     };
   }, [load]);
 
-  // QR از نشانی otpauth — همان الگوی کد پیگیری، سمت کلاینت
+  // QR از نشانی otpauth — همان الگوی کد پیگیری، سمت کلاینت.
+  // ریستِ qrSrc هنگام عوض‌شدن uri با الگوی رسمی «تنظیم state هنگام رندر»
+  // انجام می‌شود تا setState همگام داخل افکت نداشته باشیم.
+  const pendingUri = status?.pending?.otpauth ?? null;
+  const [qrForUri, setQrForUri] = useState<string | null>(null);
+  if (qrForUri !== pendingUri) {
+    setQrForUri(pendingUri);
+    setQrSrc(null);
+  }
   useEffect(() => {
     let alive = true;
-    const uri = status?.pending?.otpauth;
-    if (!uri) {
-      setQrSrc(null);
-      return;
-    }
-    QRCode.toDataURL(uri, {
+    if (!qrForUri) return;
+    QRCode.toDataURL(qrForUri, {
       width: 420,
       margin: 1,
       errorCorrectionLevel: "M",
@@ -474,7 +491,7 @@ function TotpCard({ session, onChanged }: { session: SessionUser; onChanged?: ()
     return () => {
       alive = false;
     };
-  }, [status?.pending?.otpauth]);
+  }, [qrForUri]);
 
   // شمارندهٔ تعویض کد (۳۰ ثانیه) — فقط برای نمایش
   useEffect(() => {
@@ -732,14 +749,15 @@ type TwoFactorStatus = {
 
 function TwoFactorCard({ tick, onChanged }: { tick: number; onChanged?: () => void }) {
   const [status, setStatus] = useState<TwoFactorStatus | null>(null);
-  const [loading, setLoading] = useState(false);
+  // شروع true چون همین اول بارگذاری انجام می‌شود؛ تازه‌سازی با tick هم
+  // بی‌صدا است تا اسپینر کل کارت چشمک نزند
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const [mode, setMode] = useState<"enable" | "disable" | null>(null);
   const mounted = useRef(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/auth/2fa");
       const data = (await res.json().catch(() => null)) as TwoFactorStatus | null;
@@ -753,7 +771,7 @@ function TwoFactorCard({ tick, onChanged }: { tick: number; onChanged?: () => vo
 
   useEffect(() => {
     mounted.current = true;
-    void load();
+    void (async () => { await load(); })();
     return () => {
       mounted.current = false;
     };

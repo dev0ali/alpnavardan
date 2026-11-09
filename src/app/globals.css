@@ -943,6 +943,16 @@
   --ap-hero-c: oklch(0.62 0.11 222);
   --ap-sky-tile: oklch(0.78 0.1 230);
 
+  /* ── سطوح پنل: پنل / باکس کشویی / کشویی تودرتو / فرورفتگی ── */
+  --ap-panel: #ffffff;
+  --ap-panel-border: oklch(0.92 0.012 250);
+  --ap-fold: oklch(0.945 0.032 256);
+  --ap-fold-border: oklch(0.865 0.042 256);
+  --ap-fold-nested: #ffffff;
+  --ap-fold-nested-border: oklch(0.79 0.055 256);
+  --ap-inset: oklch(0.968 0.015 256);
+  --ap-fold-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.05), 0 10px 24px -14px oklch(0.3 0.05 255 / 0.24);
+
   background-color: var(--background);
   color: var(--foreground);
 }
@@ -1010,6 +1020,15 @@
   --ap-hero-b: oklch(0.36 0.12 250);
   --ap-hero-c: oklch(0.44 0.12 235);
   --ap-sky-tile: oklch(0.62 0.12 235);
+
+  --ap-panel: #101a2b;
+  --ap-panel-border: #22324b;
+  --ap-fold: #16233a;
+  --ap-fold-border: #2b3f5e;
+  --ap-fold-nested: #0f1828;
+  --ap-fold-nested-border: #35507a;
+  --ap-inset: #0f1b2e;
+  --ap-fold-shadow: 0 1px 2px rgb(0 0 0 / 0.32), 0 12px 28px -14px rgb(0 0 0 / 0.55);
 }
 
 /* پورتال‌های Radix (دیالوگ/سلکت/پاپ‌اور) مستقیم به body منتقل می‌شوند و بیرونِ
@@ -1116,16 +1135,42 @@ body:has(.cg-admin) select:not([data-slot="select-trigger"]):not([data-slot="sel
 }
 
 /* ── سطوح و کارتها: شعاع ۲۲px، حاشیهٔ نازک و سایهٔ نرم یکدست ── */
-.cg-admin .rounded-2xl.border.border-line {
-  border-color: var(--line);
+.cg-admin [data-slot="card"],
+.cg-admin .rounded-2xl.border.border-line:not([data-ap-fold]) {
+  background-color: var(--ap-panel);
+  border-color: var(--ap-panel-border);
   border-radius: 22px;
   box-shadow: var(--ap-shadow);
 }
-.cg-admin [data-slot="card"] {
-  background-color: var(--card);
-  border-color: var(--line);
+/* باکس‌های کشویی — همه یک رنگ، یک فرم، یک سایه */
+.cg-admin [data-ap-fold] {
+  background-color: var(--ap-fold);
+  border-color: var(--ap-fold-border);
   border-radius: 22px;
-  box-shadow: var(--ap-shadow);
+  box-shadow: var(--ap-fold-shadow);
+}
+/* باکس کشویی داخلِ باکس کشویی — رنگِ متمایز (سفید با حاشیهٔ پررنگ‌تر) */
+.cg-admin [data-ap-fold] [data-ap-fold] {
+  background-color: var(--ap-fold-nested);
+  border-color: var(--ap-fold-nested-border);
+  box-shadow: none;
+}
+/* ردیف‌ها و باکس‌های داخلِ یک باکس کشویی — سطح سفیدِ یکدست */
+.cg-admin [data-ap-fold] .rounded-xl.border.border-line {
+  background-color: var(--ap-panel);
+  border-color: var(--ap-panel-border);
+}
+/* همان منطق داخلِ دیالوگ‌های پورتال‌شدهٔ Radix */
+body:has(.cg-admin) [data-ap-fold] {
+  background-color: var(--ap-fold);
+  border-color: var(--ap-fold-border);
+  border-radius: 22px;
+  box-shadow: var(--ap-fold-shadow);
+}
+body:has(.cg-admin) [data-ap-fold] [data-ap-fold] {
+  background-color: var(--ap-fold-nested);
+  border-color: var(--ap-fold-nested-border);
+  box-shadow: none;
 }
 /* سایدبار (اولین فرزند aside، همان div sticky فعلی) */
 .cg-admin aside > div {
@@ -1241,6 +1286,85 @@ body:has(.cg-admin) [data-slot="alert-dialog-content"] {
 }
 .cg-admin .scrollbar-slim::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
+}
+
+/* ── برچسب‌ها (Badge/Chip): یک شکل، یک اندازه، یک وزن ──
+   همهٔ چیپ‌های گردِ پنل — از هر بخش و هر رنگ‌بندی — هم‌اندازه و هم‌وزن می‌شوند
+   تا جدول‌ها و لیست‌ها یکدست دیده شوند؛ رنگِ معنایی دست‌نخورده می‌ماند. */
+.cg-admin [class*="rounded-full"][class*="px-"]:not([class*="size-"]):not(.ap-count) {
+  border-radius: 999px;
+  padding-block: 0.22rem;
+  padding-inline: 0.55rem;
+  font-size: 11px;
+  line-height: 1.55;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.cg-admin [data-slot="badge"] {
+  border-radius: 999px;
+  padding-block: 0.22rem;
+  padding-inline: 0.55rem;
+  font-size: 11px;
+  line-height: 1.55;
+  font-weight: 700;
+}
+/* شمارندهٔ خوانده‌نشده — فشرده و جدا از خانوادهٔ چیپ‌ها */
+.cg-admin .ap-count {
+  border-radius: 999px;
+  padding-block: 0.02rem;
+  padding-inline: 0.32rem;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+/* ── برچسبِ فیلدها: اندازه و وزن یکدست ── */
+.cg-admin [data-slot="label"] {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+/* ── هدرِ باکس کشویی: حالت شناور و فوکوسِ واضح ── */
+.cg-admin [data-ap-fold] > [role="button"] {
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.cg-admin [data-ap-fold] > [role="button"]:hover {
+  background-color: color-mix(in srgb, var(--ap-primary-soft) 75%, transparent);
+}
+.cg-admin [data-ap-fold] > [role="button"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ring) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* ── سطوح داخلی: همهٔ ترکیب‌های bg-sand/xx روی یک سطحِ فرورفتگیِ واحد ──
+   با انتخاب توکن دقیق (class~) حالت‌های hover دست‌نخورده می‌مانند. */
+.cg-admin [class~="bg-sand"],
+.cg-admin [class~="bg-sand/40"],
+.cg-admin [class~="bg-sand/50"],
+.cg-admin [class~="bg-sand/60"],
+.cg-admin [class~="bg-sand/70"] {
+  background-color: var(--ap-inset);
+}
+
+/* ── هدرِ کارت‌های بخش: جداکنندهٔ نازک زیر تیتر ── */
+.cg-admin [data-ap-card]:not([data-ap-fold]) [data-ap-card-head] {
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--ap-panel-border) 70%, transparent);
+}
+/* در باکس کشویی، جداکننده فقط وقتی باز است دیده شود */
+.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) [data-ap-card-head] {
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--ap-panel-border) 60%, transparent);
+}
+
+/* ── آیکنِ کارت: روی سطحِ رنگیِ کشویی، کاشیِ سفید خوانا ── */
+.cg-admin [data-ap-fold] [data-ap-card-icon] {
+  background-color: var(--ap-panel);
+  color: var(--primary);
+  border: 1px solid var(--ap-panel-border);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

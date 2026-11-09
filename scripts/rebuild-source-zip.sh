@@ -35,6 +35,8 @@ done
 # پاک‌سازی runtime از استیج
 rm -f "$STAGE/db/.auth-secret" "$STAGE/db/.admin-initial-password"
 rm -f "$STAGE/db/custom.db-wal" "$STAGE/db/custom.db-shm"
+# بسته‌های zip قدیمی داخل public/ هرگز وارد بستهٔ جدید نمی‌شوند (جلوگیری از تو در تو شدن)
+find "$STAGE/public" -maxdepth 1 -name "*.zip" -type f -delete 2>/dev/null || true
 find "$STAGE" \( -name "*.pid" -o -name "*.tsbuildinfo" -o -name "*.log" \) -type f -delete
 
 # دیتابیس = snapshot سازگار

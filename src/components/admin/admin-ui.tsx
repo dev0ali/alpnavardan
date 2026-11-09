@@ -238,11 +238,21 @@ export function SectionCard({
   const expanded = onHeaderToggle ? (headerExpanded ?? false) : innerOpen;
   const toggle = onHeaderToggle ?? (() => setInnerOpen((v) => !v));
   return (
-    <div className={cn("rounded-2xl border border-line bg-sand/60 p-4", isCollapsible && "bg-card/40", className)}>
+    <div
+      data-ap-card=""
+      data-ap-fold={isCollapsible ? "" : undefined}
+      className={cn(
+        "rounded-2xl border border-line p-4",
+        isCollapsible ? "bg-card/40" : "bg-card",
+        className
+      )}
+    >
       <div
+        data-ap-card-head=""
         className={cn(
           "flex items-center gap-2.5",
-          isCollapsible && "cursor-pointer select-none",
+          isCollapsible &&
+            "-mx-2 cursor-pointer select-none rounded-xl px-2 py-1.5 focus-visible:outline-none",
           !collapsible && "mb-3"
         )}
         {...(isCollapsible
@@ -261,7 +271,10 @@ export function SectionCard({
           : {})}
       >
         {Icon ? (
-          <span className="flex size-8 items-center justify-center rounded-lg bg-forest-tint text-forest-ink">
+          <span
+            data-ap-card-icon=""
+            className="flex size-8 items-center justify-center rounded-lg bg-forest-tint text-forest-ink"
+          >
             <Icon className="size-4" />
           </span>
         ) : null}
@@ -270,10 +283,15 @@ export function SectionCard({
           {desc ? <p className="text-[11px] leading-4 text-smoke">{desc}</p> : null}
         </div>
         {isCollapsible ? (
-          <ChevronDown
+          <span
             aria-hidden="true"
-            className={cn("size-4 shrink-0 text-smoke transition-transform", expanded && "rotate-180")}
-          />
+            className={cn(
+              "grid size-6 shrink-0 place-items-center rounded-full border border-line bg-card text-smoke transition-transform duration-200",
+              expanded && "rotate-180"
+            )}
+          >
+            <ChevronDown className="size-3.5" />
+          </span>
         ) : null}
         {action ? (
           <div

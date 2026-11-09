@@ -44,6 +44,13 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-useless-escape": "off",
   },
 }, {
+  // فایل‌های CommonJS (.cjs) — اسکریپت‌های ابزار QA و گزارش‌ساز که عمداً
+  // با require() نوشته شده‌اند (Node اجرای مستقیم، نه باندلر).
+  files: ["**/*.cjs"],
+  rules: {
+    "@typescript-eslint/no-require-imports": "off",
+  },
+}, {
   ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "site-extract/**", "qa-shots/**", "download/**", "upload/**"]
 }];
 
