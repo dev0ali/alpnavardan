@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   const settings = await getSettings();
   const headerSlug = settings.articleHeader.trim();
 
-  const [rows, popularRows, registry, distinctRows] = await Promise.all([
+  const [rows, popularRows, registry, distinctRows, agg, categoryRows] = await Promise.all([
     db.article.findMany({
       where,
       orderBy: [{ publishedISO: "desc" }],
@@ -34,6 +34,19 @@ export async function GET(req: NextRequest) {
     db.article.findMany({ where: { published: true }, orderBy: { views: "desc" }, take: 5 }),
     readArticleRegistry(),
     db.article.findMany({ where: { published: true }, distinct: ["category"], select: { category: true } }),
+    // آمار سراسری صفحه (مستقل از فیلتر دسته) — نوار آمار بالای فهرست
+    db.article.aggregate({
+      where: { published: true },
+      _count: { _all: true },
+      _sum: { views: true },
+      _avg: { readTime: true },
+    }),
+    // شمارندهٔ هر دسته — روی چیپ‌های فیلتر نمایش داده می‌شود
+    db.article.groupBy({
+      by: ["category"],
+      where: { published: true },
+      _count: { _all: true },
+    }),
   ]);
 
   const items = rows.map(hydrate);
@@ -50,12 +63,20 @@ export async function GET(req: NextRequest) {
     }
   }
   const categories = [...merged.values()].sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  const categoryCounts = new Map(categoryRows.map((r) => [r.category ?? "", r._count._all]));
 
   return NextResponse.json({
     items: ordered,
     popular: popularRows.map(hydrate),
     total: rows.length,
     headerSlug,
-    categories,
+    categories: categories.map((c) => ({ ...c, count: categoryCounts.get(c.name) ?? 0 })),
+    // آمار کلی (برای نوار آمار صفحه) — همیشه بر پایهٔ همهٔ مقالات منتشرشده
+    stats: {
+      articles: agg._count._all,
+      views: agg._sum.views ?? 0,
+      readTime: Math.round(agg._avg.readTime ?? 0),
+      categories: distinctRows.length,
+    },
   });
 }
