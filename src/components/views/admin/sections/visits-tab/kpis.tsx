@@ -138,6 +138,7 @@ export function KpiCards({ data, loading }: { data?: VisitsData; loading: boolea
           key={k.label}
           className={cn(
             "rounded-2xl border border-line bg-card px-4 py-3.5 shadow-sm transition-opacity",
+            k.tint === "text-warn" && "ap-soft-note",
             loading && "opacity-70"
           )}
         >

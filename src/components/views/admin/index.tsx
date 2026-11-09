@@ -157,33 +157,21 @@ function NavButton({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex w-full items-center gap-3 py-2 ps-2 pe-3 text-sm leading-tight transition-all",
+        "flex w-full items-center gap-2.5 rounded-[14px] px-3 py-2 text-[13.5px] leading-tight transition-colors duration-150",
         activeBlue
-          ? "rounded-full bg-primary font-semibold text-white shadow-card"
+          ? "bg-primary font-extrabold text-white shadow-card"
           : active
-            ? "rounded-xl bg-forest font-semibold text-white shadow-card"
-            : "rounded-xl font-normal text-forest-ink/85 hover:bg-card/80 hover:text-forest-ink"
+            ? "bg-forest font-extrabold text-white shadow-card"
+            : "font-medium text-forest-ink/80 hover:bg-forest-tint hover:text-forest-ink"
       )}
     >
-      {active ? (
-        <span
-          className={cn(
-            "grid size-7 shrink-0 place-items-center bg-white/95",
-            activeBlue ? "rounded-full text-primary" : "rounded-lg text-forest"
-          )}
-          aria-hidden
-        >
-          <Icon className="size-4" />
-        </span>
-      ) : (
-        <Icon className="size-4.5 shrink-0 text-slate-600 dark:text-slate-400" aria-hidden />
-      )}
+      <Icon className={cn("size-4 shrink-0", active ? "text-white" : "text-smoke")} aria-hidden />
       <span className="whitespace-nowrap">{item.label}</span>
       {badge ? (
         <span
           className={cn(
             "ms-auto grid h-5 min-w-5 place-items-center rounded-md px-1 text-[10.5px] font-extrabold tabular-fa",
-            active ? (activeBlue ? "bg-white text-primary" : "bg-white/95 text-forest") : "bg-forest text-white"
+            active ? "bg-white/95 text-forest" : "bg-forest text-white"
           )}
           aria-label={`${toFa(badge)} مورد خوانده‌نشده`}
         >
@@ -296,12 +284,12 @@ export default function AdminView() {
           {/* aside با stretch پیش‌فرض تا ارتفاع ردیف کش می‌آید و sticky داخلش جا برای حرکت دارد */}
           {/* Desktop sidebar (RTL: first flex child sits on the right) — عین رفرنس */}
           <aside className="hidden w-[262px] shrink-0 lg:block">
-            <div className="sticky top-20 flex max-h-[calc(100vh-5.5rem)] flex-col overflow-hidden rounded-[22px] bg-(--ap-sidebar) shadow-card">
+            <div className="sticky top-20 flex max-h-[calc(100vh-5.5rem)] flex-col overflow-hidden rounded-[22px] border border-(--ap-sidebar-border) bg-(--ap-sidebar) shadow-card">
               {/* لوگو + کارت مدیر — چیدمان درخواستی: پروفایل بالا کنار عنوان پنل */}
               <div className="border-b border-line/70 px-3.5 pb-2.5 pt-3">
                 <div className="flex items-center gap-2.5 px-1">
-                  <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-card shadow-sm">
-                    <Mountain className="size-5 text-forest dark:text-lake" />
+                  <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-forest-tint">
+                    <Mountain className="size-5 text-forest" />
                     <span className="absolute -left-1 -top-1 size-2.5 rounded-full bg-sun" aria-hidden />
                   </div>
                   <div className="min-w-0">
@@ -310,7 +298,7 @@ export default function AdminView() {
                   </div>
                 </div>
                 {/* کارت مدیر */}
-                <div className="mt-2 flex items-center gap-2.5 rounded-2xl bg-card/80 px-3 py-1.5">
+                <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-line/70 bg-card px-3 py-1.5">
                   {user.avatar ? (
                     <img src={previewSrc(user.avatar)} alt="" className="size-8 shrink-0 rounded-full object-cover" />
                   ) : (

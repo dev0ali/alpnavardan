@@ -124,7 +124,7 @@ export function BottomBoxes({
       </div>
 
       {/* ترافیک ربات‌ها — مستقل از فیلتر */}
-      <div className="rounded-2xl border border-line bg-card p-4 shadow-sm">
+      <div className="ap-soft-note rounded-2xl border border-line bg-card p-4 shadow-sm">
         <p className="flex items-center gap-2 text-[13px] font-bold text-forest-ink">
           <Bot className="size-4 text-warn" />
           ترافیک ربات‌ها و درخواست‌های خودکار

@@ -873,45 +873,74 @@
    بازنویسی می‌شوند تا همهٔ سکشن‌های پنل یکجا هماهنگ شوند.
    ═══════════════════════════════════════════════════════════════════════════ */
 .cg-admin {
-  /* شِمیائی shadcn داخل پنل */
-  --background: oklch(0.98 0.008 235);
-  --foreground: oklch(0.27 0.05 252);
-  --card: #ffffff;
-  --card-foreground: oklch(0.27 0.05 252);
-  --popover: #ffffff;
-  --popover-foreground: oklch(0.27 0.05 252);
-  --primary: oklch(0.48 0.16 250);
-  --primary-foreground: oklch(0.99 0.005 240);
-  --secondary: oklch(0.955 0.015 235);
-  --secondary-foreground: oklch(0.3 0.06 252);
-  --muted: oklch(0.965 0.012 238);
-  --muted-foreground: oklch(0.52 0.035 245);
-  --accent: oklch(0.945 0.025 240);
-  --accent-foreground: oklch(0.3 0.06 252);
-  --border: oklch(0.93 0.015 240);
-  --input: oklch(0.93 0.015 240);
-  --ring: oklch(0.55 0.15 250);
+  /* ── مقیاس شعاع: ۱۴px پایه، ۱۸px تبها، ۲۲px کارت‌ها (الگوی مرجع) ── */
+  --radius: 0.875rem;
 
-  /* توکن‌های برند سایت در محدودهٔ پنل — آبی رویال رفرنس */
-  --forest: oklch(0.48 0.16 250);
-  --forest-deep: oklch(0.42 0.15 252);
-  --forest-dark: oklch(0.38 0.14 252);
-  --forest-ink: oklch(0.27 0.05 252);
-  --forest-ink-strong: oklch(0.22 0.05 252);
-  --forest-tint: oklch(0.945 0.025 240);
-  --lake: oklch(0.52 0.15 248);
-  --lake-tint: oklch(0.955 0.02 235);
-  --cream: oklch(0.98 0.008 235);
-  --sand: oklch(0.965 0.012 238);
-  --ink: oklch(0.27 0.05 252);
-  --smoke: oklch(0.52 0.035 245);
-  --line: oklch(0.93 0.015 240);
+  /* شِمی shadcn داخل پنل — آبی رویال + سطوح سفید خنثی */
+  --background: oklch(0.975 0.008 245);
+  --foreground: oklch(0.24 0.04 255);
+  --card: #ffffff;
+  --card-foreground: oklch(0.24 0.04 255);
+  --popover: #ffffff;
+  --popover-foreground: oklch(0.24 0.04 255);
+  --primary: oklch(0.47 0.16 257);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.96 0.012 250);
+  --secondary-foreground: oklch(0.3 0.04 255);
+  --muted: oklch(0.965 0.01 250);
+  --muted-foreground: oklch(0.55 0.03 255);
+  --accent: oklch(0.95 0.025 250);
+  --accent-foreground: oklch(0.3 0.04 255);
+  --destructive: oklch(0.55 0.19 27);
+  --border: oklch(0.92 0.012 250);
+  --input: oklch(0.91 0.014 250);
+  --ring: oklch(0.6 0.12 257);
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: oklch(0.3 0.04 255);
+  --sidebar-primary: oklch(0.47 0.16 257);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.96 0.015 250);
+  --sidebar-accent-foreground: oklch(0.3 0.04 255);
+  --sidebar-border: oklch(0.93 0.01 250);
+
+  /* توکن‌های برند سایت در محدودهٔ پنل — فقط مقدار عوض شده، نام‌ها ثابت */
+  --forest: oklch(0.47 0.16 257);
+  --forest-deep: oklch(0.4 0.15 258);
+  --forest-dark: oklch(0.35 0.13 258);
+  --forest-ink: oklch(0.24 0.04 255);
+  --forest-ink-strong: oklch(0.19 0.04 255);
+  --forest-tint: oklch(0.95 0.03 250);
+  --lake: oklch(0.58 0.13 240);
+  --lake-tint: oklch(0.96 0.02 240);
+  --cream: oklch(0.975 0.008 245);
+  --sand: oklch(0.965 0.01 250);
+  --ink: oklch(0.24 0.04 255);
+  --smoke: oklch(0.55 0.03 255);
+  --line: oklch(0.92 0.012 250);
+  --ok: oklch(0.58 0.13 155);
+  --ok-tint: oklch(0.96 0.03 155);
+  --warn: oklch(0.68 0.14 65);
+  --warn-tint: oklch(0.97 0.035 80);
+  --bad: oklch(0.55 0.19 27);
+  --bad-tint: oklch(0.96 0.025 27);
+  --chart-grid: oklch(0.92 0.012 250);
+  --chart-1: oklch(0.47 0.16 257);
+  --chart-2: oklch(0.7 0.13 200);
 
   /* اختصاصی پنل */
-  --ap-sidebar: oklch(0.965 0.018 236);
-  --ap-hero-a: oklch(0.4 0.12 250);
-  --ap-hero-b: oklch(0.5 0.14 238);
-  --ap-hero-c: oklch(0.58 0.12 215);
+  --ap-sidebar: #ffffff;
+  --ap-sidebar-border: oklch(0.93 0.01 250);
+  --ap-primary-soft: oklch(0.95 0.03 250);
+  --ap-warning: oklch(0.72 0.15 65);
+  --ap-warning-soft: oklch(0.97 0.035 80);
+  --ap-warning-border: oklch(0.86 0.07 75);
+  --ap-warning-ink: oklch(0.45 0.1 55);
+  --ap-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.04), 0 4px 16px -6px oklch(0.3 0.05 255 / 0.08);
+  --ap-shadow-hover: 0 2px 4px oklch(0.3 0.05 255 / 0.06), 0 12px 28px -10px oklch(0.3 0.05 255 / 0.14);
+  --ap-hero-a: oklch(0.4 0.12 254);
+  --ap-hero-b: oklch(0.5 0.14 244);
+  --ap-hero-c: oklch(0.62 0.11 222);
   --ap-sky-tile: oklch(0.78 0.1 230);
 
   background-color: var(--background);
@@ -924,33 +953,59 @@
   --card-foreground: #e6eef7;
   --popover: #152238;
   --popover-foreground: #e6eef7;
-  --primary: oklch(0.62 0.17 250);
-  --primary-foreground: #ffffff;
+  --primary: oklch(0.66 0.15 257);
+  --primary-foreground: #0b1220;
   --secondary: #16233a;
   --secondary-foreground: #c7dff5;
   --muted: #14202f;
-  --muted-foreground: #94a6bc;
-  --accent: #17273d;
+  --muted-foreground: #9db0c8;
+  --accent: #1b2c46;
   --accent-foreground: #c7dff5;
-  --border: #1f2f47;
+  --destructive: oklch(0.65 0.18 25);
+  --border: #22324b;
   --input: #2a3d58;
-  --ring: oklch(0.62 0.17 250);
+  --ring: oklch(0.66 0.15 257);
 
-  --forest: oklch(0.45 0.15 252);
-  --forest-deep: oklch(0.4 0.14 252);
-  --forest-dark: oklch(0.36 0.13 252);
-  --forest-ink: #a5d8fb;
-  --forest-ink-strong: #c7e7fc;
-  --forest-tint: #16283f;
-  --lake: #38bdf8;
+  --sidebar: #101a2b;
+  --sidebar-foreground: #dce9f7;
+  --sidebar-primary: oklch(0.58 0.16 257);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1b2c46;
+  --sidebar-accent-foreground: #c7dff5;
+  --sidebar-border: #22324b;
+
+  --forest: oklch(0.58 0.16 257);
+  --forest-deep: oklch(0.5 0.15 258);
+  --forest-dark: oklch(0.44 0.14 258);
+  --forest-ink: #cfe6fa;
+  --forest-ink-strong: #e8f4ff;
+  --forest-tint: #1b2c46;
+  --lake: #5cc6f5;
   --lake-tint: #0e2438;
   --cream: #0b1220;
   --sand: #121d2e;
   --ink: #e6eef7;
-  --smoke: #94a6ba;
-  --line: #1f2f47;
+  --smoke: #9db0c8;
+  --line: #22324b;
+  --ok: oklch(0.7 0.14 155);
+  --ok-tint: #12271a;
+  --warn: oklch(0.78 0.14 70);
+  --warn-tint: #2b2210;
+  --bad: oklch(0.68 0.17 25);
+  --bad-tint: #33201d;
+  --chart-grid: #273243;
+  --chart-1: oklch(0.66 0.15 257);
+  --chart-2: oklch(0.72 0.12 200);
 
   --ap-sidebar: #101a2b;
+  --ap-sidebar-border: #22324b;
+  --ap-primary-soft: #1c3355;
+  --ap-warning: oklch(0.78 0.14 70);
+  --ap-warning-soft: #2b2210;
+  --ap-warning-border: #574220;
+  --ap-warning-ink: #f0d49a;
+  --ap-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 8px 24px -8px rgb(0 0 0 / 0.42);
+  --ap-shadow-hover: 0 2px 6px rgb(0 0 0 / 0.32), 0 14px 32px -10px rgb(0 0 0 / 0.5);
   --ap-hero-a: oklch(0.3 0.1 255);
   --ap-hero-b: oklch(0.36 0.12 250);
   --ap-hero-c: oklch(0.44 0.12 235);
@@ -967,16 +1022,19 @@ body:has(.cg-admin) [data-slot="popover-content"],
 body:has(.cg-admin) [data-slot="dropdown-menu-content"],
 body:has(.cg-admin) [data-slot="dropdown-menu-sub-content"],
 body:has(.cg-admin) [data-slot="command"] {
-  --primary: oklch(0.48 0.16 250);
-  --primary-foreground: oklch(0.99 0.005 240);
-  --ring: oklch(0.55 0.15 250);
-  --accent: oklch(0.945 0.025 240);
-  --accent-foreground: oklch(0.3 0.06 252);
-  --secondary: oklch(0.955 0.015 235);
-  --secondary-foreground: oklch(0.3 0.06 252);
-  --border: oklch(0.93 0.015 240);
-  --muted: oklch(0.965 0.012 238);
-  --muted-foreground: oklch(0.52 0.035 245);
+  --radius: 0.875rem;
+  --primary: oklch(0.47 0.16 257);
+  --primary-foreground: oklch(0.99 0 0);
+  --ring: oklch(0.6 0.12 257);
+  --accent: oklch(0.95 0.025 250);
+  --accent-foreground: oklch(0.3 0.04 255);
+  --secondary: oklch(0.96 0.012 250);
+  --secondary-foreground: oklch(0.3 0.04 255);
+  --border: oklch(0.92 0.012 250);
+  --muted: oklch(0.965 0.01 250);
+  --muted-foreground: oklch(0.55 0.03 255);
+  --foreground: oklch(0.24 0.04 255);
+  --card: #ffffff;
 }
 .dark body:has(.cg-admin) [data-slot="dialog-content"],
 .dark body:has(.cg-admin) [data-slot="alert-dialog-content"],
@@ -985,16 +1043,18 @@ body:has(.cg-admin) [data-slot="command"] {
 .dark body:has(.cg-admin) [data-slot="dropdown-menu-content"],
 .dark body:has(.cg-admin) [data-slot="dropdown-menu-sub-content"],
 .dark body:has(.cg-admin) [data-slot="command"] {
-  --primary: oklch(0.62 0.17 250);
-  --primary-foreground: #ffffff;
-  --ring: oklch(0.62 0.17 250);
-  --accent: #17273d;
+  --primary: oklch(0.66 0.15 257);
+  --primary-foreground: #0b1220;
+  --ring: oklch(0.66 0.15 257);
+  --accent: #1b2c46;
   --accent-foreground: #c7dff5;
   --secondary: #16233a;
   --secondary-foreground: #c7dff5;
-  --border: #1f2f47;
+  --border: #22324b;
   --muted: #14202f;
-  --muted-foreground: #94a6bc;
+  --muted-foreground: #9db0c8;
+  --foreground: #e6eef7;
+  --card: #101a2b;
 }
 
 /* گرادیان بنر خوش‌آمد داشبورد — عین رفرنس */
@@ -1012,6 +1072,175 @@ body:has(.cg-admin) [data-slot="textarea"],
 body:has(.cg-admin) [data-slot="select-trigger"],
 body:has(.cg-admin) select:not([data-slot="select-trigger"]):not([data-slot="select-value"]) {
   background-color: var(--card);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ADMIN VISUAL SYSTEM — «atlas-surface» (بازطراحی فقط-ظاهری پنل مدیریت)
+   ───────────────────────────────────────────────────────────────────────────
+   الگو: سایدبار سفیدِ حاشیه‌دار، عنوان بالا، نوار تب‌های حاشیه‌دار با پیل
+   آبی کم‌رنگ، جدول با هدر خاکستری و باکس یادداشت کهربایی نمونهٔ مرجع.
+   تمام قواعد یا با .cg-admin محدود شده‌اند یا با body:has(.cg-admin) روی
+   پورتال‌های Radix — سایت عمومی و چیدمان/منطق پنل دست‌نخورده می‌مانند.
+   هیچ selectorـی اندازه، موقعیت، ترتیب یا رفتار المانی را عوض نمیکند.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── تایپوگرافی: همان فونت self-host شده، سلسلهمراتب واضحتر + ارقام همتراز ── */
+.cg-admin {
+  font-family: var(--font-vazir);
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.cg-admin h1,
+.cg-admin h2,
+.cg-admin h3 {
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+.cg-admin h4,
+.cg-admin h5,
+.cg-admin h6 {
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.cg-admin [data-slot="card-title"],
+.cg-admin [data-slot="label"] {
+  font-weight: 700;
+}
+.cg-admin [dir="ltr"],
+.cg-admin .tabular-fa {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* ── سطوح و کارتها: شعاع ۲۲px، حاشیهٔ نازک و سایهٔ نرم یکدست ── */
+.cg-admin .rounded-2xl.border.border-line {
+  border-color: var(--line);
+  border-radius: 22px;
+  box-shadow: var(--ap-shadow);
+}
+.cg-admin [data-slot="card"] {
+  background-color: var(--card);
+  border-color: var(--line);
+  border-radius: 22px;
+  box-shadow: var(--ap-shadow);
+}
+/* سایدبار (اولین فرزند aside، همان div sticky فعلی) */
+.cg-admin aside > div {
+  border-color: var(--ap-sidebar-border);
+  border-radius: 22px;
+  box-shadow: var(--ap-shadow);
+}
+/* نوار عنوان بالای صفحه — وزن و رنگ تیتر/زیرتیتر طبق الگو */
+.cg-admin .rounded-2xl h1 {
+  color: var(--foreground);
+  font-weight: 800;
+}
+.cg-admin .rounded-2xl h1 + p {
+  color: var(--muted-foreground);
+}
+
+/* ── نوار تبها: ظرف حاشیهدار + پیل آبی کم رنگ برای تب فعال ── */
+.cg-admin [data-slot="tabs-list"] {
+  background-color: transparent;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: none;
+}
+.cg-admin [data-slot="tabs-trigger"] {
+  border-color: transparent;
+  border-radius: 14px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  box-shadow: none;
+}
+.cg-admin [data-slot="tabs-trigger"]:hover {
+  color: var(--foreground);
+  background-color: var(--muted);
+}
+.cg-admin [data-slot="tabs-trigger"][data-state="active"],
+.cg-admin [data-slot="tabs-trigger"][data-state="active"]:hover {
+  background-color: var(--ap-primary-soft);
+  color: var(--primary);
+  font-weight: 800;
+  box-shadow: none;
+}
+
+/* ── جداول: هدر خاکستری کم رنگ، ردیفها با خط جداکنندهٔ ظریف ── */
+.cg-admin thead {
+  background-color: color-mix(in srgb, var(--muted) 80%, var(--card));
+}
+.cg-admin th {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.cg-admin tbody tr {
+  border-color: color-mix(in srgb, var(--line) 88%, transparent);
+}
+.cg-admin tbody tr:hover {
+  background-color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.cg-admin [data-slot="table-head"] {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+/* ── فیلدها، دکمهها و برچسبها ── */
+.cg-admin [data-slot="button"] {
+  font-weight: 600;
+}
+.cg-admin [data-slot="input"],
+.cg-admin [data-slot="textarea"],
+.cg-admin [data-slot="select-trigger"] {
+  border-color: var(--input);
+}
+.cg-admin [data-slot="badge"] {
+  border-radius: 999px;
+  font-weight: 700;
+}
+.cg-admin :focus-visible {
+  outline-color: var(--ring);
+}
+
+/* ── نوارهای پیشرفت: شیار خنثی + پرشدگی آبی رویال (الگوی مرجع) ── */
+.cg-admin .h-1\.5.rounded-full.bg-sand {
+  background-color: var(--muted);
+}
+.cg-admin .rounded-full.bg-sky-brand {
+  background-color: var(--forest);
+}
+.cg-admin .rounded-full.bg-smoke\/50 {
+  background-color: var(--ap-warning);
+}
+
+/* ── باکس یادداشت کهربایی (الگوی «باکس کشویی پایین صفحه» مرجع) ──
+   فقط سطح و حاشیه؛ نه ساختار، نه رفتار، نه جای هیچ المانی. */
+.cg-admin .ap-soft-note.rounded-2xl.border.border-line {
+  background-color: var(--ap-warning-soft);
+  border-color: var(--ap-warning-border);
+}
+.cg-admin .ap-soft-note .text-warn {
+  color: var(--ap-warning-ink);
+}
+
+/* ── پورتالهای Radix: همان سطح نرم کارتها ── */
+body:has(.cg-admin) [data-slot="dialog-content"],
+body:has(.cg-admin) [data-slot="alert-dialog-content"] {
+  border-radius: 22px;
+  box-shadow: 0 24px 64px -16px rgb(15 23 42 / 0.28);
+}
+
+/* ── اسکرولبارهای داخلی پنل ── */
+.cg-admin .scrollbar-slim::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
+  border-radius: 999px;
+}
+.cg-admin .scrollbar-slim::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
