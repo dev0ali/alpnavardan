@@ -143,10 +143,10 @@ export interface Article {
   excerpt: string;
   content: string;
   cover: string;
-  category: string;
-  level: string;
   author: string;
   authorRole: string;
+  /** عکس پروفایل نویسنده — فقط وقتی نویسنده عضو ثبت‌نام‌شدهٔ سایت باشد (سمت سرور پر می‌شود) */
+  authorAvatar?: string;
   readTime: number;
   publishedLabel: string;
   publishedISO: string;

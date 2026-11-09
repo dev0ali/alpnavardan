@@ -11,7 +11,7 @@ import { SCHEDULE_SETTING_KEY } from "./keys";
  *  - notifyConfig / emailTemplate — باکس «نوع ارسال پیام‌ها» و قالب HTML
  *    ایمیل (پنل اعلان‌ها / تنظیمات ← ایمیل و SMS)
  *  - smtp.* / sms.* — پیکربندی ایمیل و پیامک (پنل تنظیمات ← ایمیل و SMS)
- *  - articleCategories / tripCategories — رجیستری دسته‌بندی مقالات و برنامه‌ها
+ *  - tripCategories — رجیستری دسته‌بندی برنامه‌ها
  *  - homeHero / homeSections / homeStats / homeGallery — سفارشی‌سازی صفحهٔ اصلی
  *  - mediaCategories / mediaFolders — دسته‌بندی و پوشه‌های رسانه‌ها
  *  - user_doc_templates — قالب مدارک کاربران
@@ -27,7 +27,6 @@ import { SCHEDULE_SETTING_KEY } from "./keys";
 export const EXTRA_BACKUP_SETTING_KEYS: readonly string[] = [
   "notifyConfig",
   "emailTemplate",
-  "articleCategories",
   "tripCategories",
   "homeHero",
   "homeSections",

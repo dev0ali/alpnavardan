@@ -1368,23 +1368,70 @@ body:has(.cg-admin) [data-slot="alert-dialog-content"] {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   ARTICLE STORY PAGE — دیزاین مرجع صفحهٔ مقاله
-   (الگوی weather-report-story: تیترهای فشردهٔ ۹۰۰ با رنگ سبز، نقل‌قول
-   کهربایی با خط ضخیم سمت راست) — فقط داخل متن مقاله اعمال می‌شود.
+   ARTICLE STORY PAGE — تایپوگرافی ادیتوریال صفحهٔ مقاله
+   (الگوی Editorial Grid / Magazine: تیترهای پرقدرت با خط تأکید، پاراگراف
+   معرفی، نقل‌قول کهربایی با خط ضخیم سمت راست، تصاویر گرد و جدول تمیز)
+   — فقط داخل متن مقاله اعمال می‌شود.
    ═══════════════════════════════════════════════════════════════════════════ */
 .article-story-scope h2 {
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 900;
-  margin: 1.7em 0 0.65em;
+  margin: 2em 0 0.7em;
   color: var(--color-forest);
-  scroll-margin-top: 6.5rem;
+  scroll-margin-top: 7.5rem;
+  line-height: 1.6;
+  padding-inline-start: 0.85rem;
+  border-inline-start: 4px solid var(--color-sun);
 }
 .article-story-scope h3 {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 900;
-  margin: 1.4em 0 0.55em;
+  margin: 1.6em 0 0.55em;
   color: var(--color-forest-ink);
-  scroll-margin-top: 6.5rem;
+  scroll-margin-top: 7.5rem;
+  line-height: 1.7;
+}
+.article-story-scope h4 {
+  font-size: 15px;
+  font-weight: 900;
+  margin: 1.3em 0 0.45em;
+  color: var(--color-forest-ink);
+  scroll-margin-top: 7.5rem;
+}
+/* پاراگراف معرفی — اولین پاراگرافِ متن، سایز و رنگ متمایز (الگوی لید) */
+.article-story-scope > p:first-of-type,
+.article-story-scope > div:first-of-type > p:first-of-type {
+  font-size: 1.06em;
+  font-weight: 600;
+  line-height: 1.95;
+  color: color-mix(in srgb, var(--color-ink) 92%, var(--color-forest));
+  margin-bottom: 1.3em;
+}
+.article-story-scope p {
+  margin: 0.85em 0;
+}
+.article-story-scope ul,
+.article-story-scope ol {
+  padding-inline-start: 1.6em;
+  margin: 0.9em 0;
+}
+.article-story-scope ul {
+  list-style: disc;
+}
+.article-story-scope ol {
+  list-style: decimal;
+}
+.article-story-scope li {
+  margin: 0.45em 0;
+  padding-inline-start: 0.25rem;
+}
+.article-story-scope li::marker {
+  color: var(--color-forest-ink);
+  font-weight: 700;
+}
+.article-story-scope strong {
+  font-weight: 800;
+  color: var(--color-ink);
 }
 .article-story-scope blockquote {
   border: none;
@@ -1392,8 +1439,66 @@ body:has(.cg-admin) [data-slot="alert-dialog-content"] {
   background: var(--color-sun-tint);
   border-radius: 0.75rem;
   padding: 1em 1.15em;
-  margin: 1em 0;
+  margin: 1.3em 0;
   font-weight: 500;
   font-style: normal;
   color: color-mix(in srgb, var(--color-warn) 42%, var(--color-ink));
+}
+/* برچسب «هشدار» داخل کادرهای ادیتور (کلاس text-warn روی warn-tint) —
+   رنگ پیش‌فرض تنوع ۲.۵:۱ دارد؛ با ترکیب با رنگ متن به ۴.۵:۱ می‌رسد.
+   (کلاس‌ها داخل HTML ذخیره‌شدهٔ مقاله‌اند، پس اصلاح باید در CSS باشد.) */
+.article-story-scope .text-warn {
+  color: color-mix(in srgb, var(--color-warn) 60%, var(--color-ink));
+}
+.article-story-scope img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  margin: 1.2em 0;
+  box-shadow: 0 10px 30px -14px rgb(15 23 42 / 0.35);
+}
+.article-story-scope a {
+  color: var(--color-forest-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, var(--color-lake) 55%, transparent);
+  transition: text-decoration-color 0.18s ease;
+}
+.article-story-scope a:hover {
+  text-decoration-color: var(--color-lake);
+}
+.article-story-scope hr {
+  border: none;
+  border-top: 1px solid var(--color-line);
+  margin: 2em 0;
+}
+/* جدول — گوشه‌های گرد و سرِ خوانا */
+.article-story-scope table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 0.85rem;
+  overflow: hidden;
+  margin: 1.3em 0;
+  font-size: 0.94em;
+}
+.article-story-scope th {
+  background: color-mix(in srgb, var(--color-forest) 10%, var(--card));
+  font-weight: 800;
+  color: var(--color-forest-ink);
+  text-align: start;
+}
+.article-story-scope th,
+.article-story-scope td {
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.7em 0.95em;
+}
+.article-story-scope tr:last-child td {
+  border-bottom: none;
+}
+.article-story-scope tbody tr:hover {
+  background: color-mix(in srgb, var(--color-sand) 60%, transparent);
 }

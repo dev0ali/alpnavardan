@@ -70,8 +70,8 @@ export const BACKUP_SECTIONS = [
   {
     key: "articles",
     label: "مقالات و صفحات",
-    description: "مقالات آموزشی و صفحات ایستا",
-    models: ["article"],
+    description: "مقالات آموزشی، صفحات ایستا و بازخورد خوانندگان روی مقاله‌ها",
+    models: ["article", "articleFeedback"],
     dirs: [],
     dataDirs: [],
   },

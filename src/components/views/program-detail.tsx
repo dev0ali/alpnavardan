@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import Image from "next/image";
 import {
   CalendarDays, Clock3, Mountain, MapPin, Check, Minus, X, Star, History,
-  Share2, Send, MessageCircle, Link2, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
-  Loader2, CircleCheck, BadgeCheck, Printer, PackageCheck,
+  Send, MessageCircle, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
+  Loader2, CircleCheck, BadgeCheck, PackageCheck,
   TriangleAlert, Undo2, BellRing, Tag,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -36,6 +36,7 @@ import { AppLink as Link } from "@/components/site/app-link";
 import { programFallbackImage, ProgramCard, ProgramMiniCard } from "@/components/site/cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
+import { ShareBox } from "@/components/site/share-box";
 import { Countdown } from "@/components/site/countdown";
 import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
 import { canRegister, hasDeparturePassed, isProgramEnded, DEPARTURE_TIME_TBD } from "@/lib/status";
@@ -748,7 +749,6 @@ function Main({ program: p }: { program: Program }) {
 
 function Sidebar({ program: p, similar }: { program: Program; similar: Program[] }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const { user, openLogin } = useUi();
   const filled = p.capacity > 0 ? Math.round((p.booked / p.capacity) * 100) : 0;
   const remaining = p.capacity - p.booked;
@@ -766,39 +766,6 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
 
   const pageUrl = typeof window !== "undefined" ? window.location.href : "";
   const shareText = `${p.title} | گروه کوهنوردی آلپ نوردان تهران`;
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(pageUrl);
-      setCopied(true);
-      toast.success("لینک برنامه کپی شد.");
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error("کپی لینک ممکن نشد.");
-    }
-  };
-
-  /** Web Share sheet — falls back to copying the link. */
-  const nativeShare = async () => {
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({ title: p.title, text: shareText, url: pageUrl });
-        return;
-      } catch {
-        return; // user dismissed the sheet
-      }
-    }
-    await copyLink();
-  };
-
-  const openShare = (url: string) => {
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  const printPage = () => {
-    toast.info("در پنجرهٔ چاپ، گزینهٔ «حالت پس‌زمینه» را روشن کنید تا تصاویر هم چاپ شوند.");
-    setTimeout(() => window.print(), 350);
-  };
 
   return (
     <aside className="space-y-6 lg:sticky lg:top-36 print:hidden">
@@ -926,59 +893,8 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
         </ul>
       </div>
 
-      {/* اشتراک‌گذاری — هر دکمه مقصد واقعی خودش را باز می‌کند */}
-      <div className="bg-card rounded-2xl border border-line shadow-card p-5">
-        <h3 className="font-bold text-forest-ink mb-3 flex items-center gap-2">
-          <Share2 className="size-5" />
-          اشتراک‌گذاری
-        </h3>
-        <div className="grid grid-cols-4 gap-2">
-          {[
-            {
-              Icon: Send,
-              label: "تلگرام",
-              cls: "hover:bg-lake-tint hover:text-lake",
-              go: () => openShare(`https://t.me/share/url?url=${encodeURIComponent(pageUrl)}&text=${encodeURIComponent(shareText)}`),
-            },
-            {
-              Icon: MessageCircle,
-              label: "واتساپ",
-              cls: "hover:bg-ok-tint hover:text-ok",
-              go: () => openShare(`https://wa.me/?text=${encodeURIComponent(`${shareText}\n${pageUrl}`)}`),
-            },
-            {
-              Icon: Share2,
-              label: "اشتراک‌گذاری",
-              cls: "hover:bg-sun-tint hover:text-sun-deep",
-              go: () => void nativeShare(),
-            },
-            {
-              Icon: Link2,
-              label: "کپی لینک",
-              cls: "hover:bg-forest-tint hover:text-forest-ink",
-              go: () => void copyLink(),
-            },
-          ].map(({ Icon, label, cls, go }) => (
-            <button
-              key={label}
-              onClick={go}
-              aria-label={label}
-              title={label}
-              className={cn("h-11 rounded-xl border border-line grid place-items-center text-smoke transition-colors", cls)}
-            >
-              <Icon className="size-5" />
-            </button>
-          ))}
-        </div>
-        {copied && <p className="text-xs text-ok mt-2.5 flex items-center gap-1"><CircleCheck className="size-3.5" /> لینک کپی شد</p>}
-        <button
-          onClick={printPage}
-          className="mt-2 w-full h-11 rounded-xl border border-line text-smoke hover:bg-sand hover:text-ink transition-colors flex items-center justify-center gap-2 text-sm font-medium"
-        >
-          <Printer className="size-4.5" />
-          چاپ برنامه (PDF)
-        </button>
-      </div>
+      {/* اشتراک‌گذاری — باکس مشترک با صفحهٔ مقاله */}
+      <ShareBox title={p.title} text={shareText} url={pageUrl} />
 
       {/* برنامه‌های مشابه */}
       {similar.length > 0 && (

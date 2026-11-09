@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       where: {
         OR: [{ title: { contains: q } }, { excerpt: { contains: q } }, { tags: { contains: q } }],
       },
-      select: { slug: true, title: true, cover: true, category: true, readTime: true },
+      select: { slug: true, title: true, cover: true, readTime: true },
       orderBy: { publishedISO: "desc" },
       take: 4,
     }),

@@ -337,11 +337,6 @@ export function ArticleCard({ article, featured = false, pinned = false }: { art
       </span>
     </>
   );
-  const categoryChip = (
-    <span className="inline-flex items-center rounded-full bg-forest-tint text-forest-ink px-2.5 py-0.5 text-xs font-bold h-6">
-      {article.category}
-    </span>
-  );
 
   if (featured) {
     return (
@@ -363,10 +358,6 @@ export function ArticleCard({ article, featured = false, pinned = false }: { art
           )}
         </Link>
         <div className="p-6 md:p-8 flex flex-col flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-3">
-            {categoryChip}
-            <span className="text-xs text-smoke">{article.level}</span>
-          </div>
           <h3 className="text-xl md:text-2xl font-bold text-ink group-hover:text-forest-ink transition-colors leading-9">
             <Link href={`/articles/${article.slug}`}>{article.title}</Link>
           </h3>
@@ -385,18 +376,14 @@ export function ArticleCard({ article, featured = false, pinned = false }: { art
         ) : (
           <span className="absolute inset-0 bg-sand" aria-hidden="true" />
         )}
-        <span className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-          {pinned ? (
-            <span
-              className="grid size-6 place-items-center rounded-full bg-sun text-ink-on-sun shadow-sm"
-              title="مقالهٔ پین‌شده"
-              aria-label="مقالهٔ پین‌شده"
-            >
-              <Pin className="size-3.5" />
-            </span>
-          ) : null}
-          {categoryChip}
-        </span>
+        {pinned ? (
+          <span className="absolute top-2.5 right-2.5 grid size-6 place-items-center rounded-full bg-sun text-ink-on-sun shadow-sm"
+            title="مقالهٔ پین‌شده"
+            aria-label="مقالهٔ پین‌شده"
+          >
+            <Pin className="size-3.5" />
+          </span>
+        ) : null}
       </Link>
       <div className="p-5 flex flex-col flex-1">
         <h3 className="text-[17px] font-bold text-ink leading-snug group-hover:text-forest-ink transition-colors line-clamp-2">

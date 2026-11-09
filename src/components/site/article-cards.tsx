@@ -12,14 +12,14 @@
  * «مربع سفیدِ شکسته»، پس‌زمینهٔ گرادیانی برند با نقشه‌راه کوهستان داشته باشد.
  *
  * راهنمای بصری: الگوی «Editorial Grid / Magazine» — سلسله‌مراتب تیپوگرافی
- * قوی، بای‌لاین (نویسنده/تاریخ)، تصاویر بزرگ و بازهٔ سفید متعادل.
+ * قوی، بای‌لاین (نویسنده با عکس پروفایل)، تصاویر بزرگ و بازهٔ سفید متعادل.
  */
 
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
-import { ArrowLeft, BookOpen, CalendarDays, Clock3, Eye, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, Clock3, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { faNumber, toFa } from "@/lib/fa";
+import { toFa } from "@/lib/fa";
 import { InitialsAvatar } from "@/components/site/ui-bits";
 import type { Article } from "@/lib/types";
 
@@ -84,12 +84,6 @@ export function ArticleFeaturedCard({ article, pinned = false }: { article: Arti
           {/* لایهٔ تیره‌کننده — متن روی پنل رنگی است، فقط تصویر را آرام می‌کند */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent md:bg-gradient-to-l md:from-black/25 md:to-transparent" />
 
-          {/* نشان بازدید — روی گوشهٔ تصویر */}
-          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-            <Eye className="size-3.5" aria-hidden="true" />
-            {faNumber(article.views)} بازدید
-          </span>
-
           {pinned ? (
             <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-[11px] font-black text-ink-on-sun shadow-sm">
               <Sparkles className="size-3.5" aria-hidden="true" />
@@ -117,14 +111,6 @@ export function ArticleFeaturedCard({ article, pinned = false }: { article: Arti
           </svg>
 
           <div className="relative flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-white/15 px-3 py-1 font-bold text-white backdrop-blur-sm">
-              {article.category}
-            </span>
-            {article.level ? (
-              <span className="rounded-full bg-white/15 px-3 py-1 font-bold text-white backdrop-blur-sm">
-                {article.level}
-              </span>
-            ) : null}
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-bold text-white backdrop-blur-sm">
               <Clock3 className="size-3.5" aria-hidden="true" />
               {toFa(article.readTime)} دقیقه مطالعه
@@ -146,12 +132,8 @@ export function ArticleFeaturedCard({ article, pinned = false }: { article: Arti
 
           <div className="relative mt-1 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-white/85">
             <span className="inline-flex items-center gap-2">
-              <InitialsAvatar name={article.author} size={30} className="ring-2 ring-white/25" />
+              <InitialsAvatar name={article.author} size={30} src={article.authorAvatar} className="ring-2 ring-white/25" />
               <span className="font-bold text-white">{article.author}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3.5" aria-hidden="true" />
-              {article.publishedLabel}
             </span>
             <Link
               href={`/articles/${article.slug}`}
@@ -168,8 +150,8 @@ export function ArticleFeaturedCard({ article, pinned = false }: { article: Arti
 }
 
 /* ── کارت شبکه‌ای استاندارد ───────────────────────────────
-   چیپ دسته/سطح روی کاور + خلاصه + بای‌لاین (نویسنده، تاریخ) +
-   نوار متا (زمان مطالعه، بازدید) + برچسب‌ها. */
+   چیپ دسته روی کاور + خلاصه + بای‌لاین نویسنده +
+   نوار متا (زمان مطالعه) + برچسب‌ها. */
 
 export function ArticleGridCard({ article }: { article: Article }) {
   const tags = (article.tags ?? []).slice(0, 2);
@@ -182,16 +164,6 @@ export function ArticleGridCard({ article }: { article: Article }) {
         className="img-sweep relative block aspect-[16/10] overflow-hidden"
       >
         <ArticleCover article={article} sizes="(max-width:768px) 100vw, (max-width:1280px) 50vw, 380px" />
-        {/* چیپ دسته — بالای شروع خط در RTL */}
-        <span className="absolute top-3 right-3 rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-bold text-forest-ink shadow-sm backdrop-blur">
-          {article.category}
-        </span>
-        {/* سطح — بالای پایان خط */}
-        {article.level ? (
-          <span className="absolute top-3 left-3 rounded-full bg-ink/55 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-            {article.level}
-          </span>
-        ) : null}
         {/* دکمهٔ «خواندن» — روی hover ظاهر می‌شود */}
         <span
           aria-hidden="true"
@@ -223,23 +195,17 @@ export function ArticleGridCard({ article }: { article: Article }) {
           </div>
         ) : null}
 
-        {/* بای‌لاین — نویسنده و تاریخ */}
+        {/* بای‌لاین — نویسنده (با عکس پروفایل، اگر عضو سایت باشد) */}
         <div className="mt-auto flex items-center gap-2 pt-4 text-[12px] text-smoke">
-          <InitialsAvatar name={article.author} size={24} />
+          <InitialsAvatar name={article.author} size={24} src={article.authorAvatar} />
           <span className="font-bold text-ink/85">{article.author}</span>
-          <span className="opacity-40">|</span>
-          <span>{article.publishedLabel}</span>
         </div>
 
-        {/* نوار متا — زمان مطالعه و بازدید */}
+        {/* نوار متا — زمان مطالعه */}
         <div className="mt-2.5 flex items-center gap-4 border-t border-line pt-3 text-[12px] text-smoke">
           <span className="inline-flex items-center gap-1.5">
             <Clock3 className="size-3.5 text-lake" aria-hidden="true" />
-            {toFa(article.readTime)} دقیقه
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Eye className="size-3.5 text-lake" aria-hidden="true" />
-            {faNumber(article.views)} بازدید
+            {toFa(article.readTime)} دقیقه مطالعه
           </span>
         </div>
       </div>
@@ -258,7 +224,7 @@ export function ArticleMiniRow({
   article: Article;
   /** رتبه (۱، ۲، ۳…) — اگر داده نشود، شماره نشان داده نمی‌شود */
   rank?: number;
-  /** متن فراداده (مثلاً «۱٬۸۹۸ بازدید» یا تاریخ انتشار) */
+  /** متن فراداده (اختیاری) */
   meta?: React.ReactNode;
   /** رنگ نشان رتبه */
   rankClass?: string;
@@ -286,61 +252,6 @@ export function ArticleMiniRow({
         {meta ? <span className="mt-1 flex items-center gap-1 text-[11px] text-smoke">{meta}</span> : null}
       </div>
     </Link>
-  );
-}
-
-/* ── ریل دسته‌بندی با شمارنده ──────────────────────────────
-   چیپ‌های فیلتر صفحهٔ مقالات: هر دسته با آیکون و تعداد مقاله.
-   چیپ‌ها در موبایل به‌صورت افقی اسکرول می‌شوند تا صفحه نشکند. */
-
-export function ArticleCategoryRail({
-  value,
-  options,
-  onChange,
-  total,
-}: {
-  value: string;
-  options: { value: string; Icon?: LucideIcon; count: number }[];
-  onChange: (v: string) => void;
-  /** شمار کل مقالات (برای چیپ «همه») */
-  total: number;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="دسته‌بندی مقالات"
-      className="no-scrollbar -mx-4 flex snap-x snap-mandatory items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
-    >
-      {options.map(({ value: v, Icon, count }) => {
-        const active = value === v;
-        return (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(v)}
-            className={cn(
-              "inline-flex h-10 shrink-0 snap-start cursor-pointer items-center gap-1.5 rounded-full border px-4 text-sm font-bold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
-              active
-                ? "border-forest bg-forest text-white shadow-card"
-                : "border-line bg-card text-smoke hover:-translate-y-0.5 hover:border-forest/40 hover:text-forest-ink"
-            )}
-          >
-            {Icon ? <Icon className={cn("size-4", active ? "text-sun" : "text-sun-deep")} aria-hidden="true" /> : null}
-            {v}
-            <span
-              className={cn(
-                "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-fa",
-                active ? "bg-white/20 text-white" : "bg-sand text-smoke"
-              )}
-            >
-              {toFa(v === "همه" ? total : count)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

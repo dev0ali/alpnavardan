@@ -24,8 +24,9 @@ export async function GET(
     return NextResponse.json({ error: "مقاله یافت نشد" }, { status: 404 });
   }
   await db.article.update({ where: { slug }, data: { views: { increment: 1 } } });
+  // مقالات مرتبط — تازه‌ترین‌ها (به‌جز خود مقاله) + تکمیل با پربازدیدترین‌ها
   const related = await db.article.findMany({
-    where: { slug: { not: slug }, published: true, category: article.category },
+    where: { slug: { not: slug }, published: true },
     take: 3,
     orderBy: { publishedISO: "desc" },
   });
@@ -39,5 +40,19 @@ export async function GET(
       : [];
   // تنظیمات سئوی مقاله (تب SEO) — برای head سمت کلاینت در ناوبری درون‌برنامه‌ای
   const seo = await storedSeo("article", article.slug);
-  return NextResponse.json({ article: hydrate(article), related: [...related, ...fallback].map(hydrate), seo });
+  /* عکس پروفایل نویسنده — نویسندهٔ عضو سایت است؟ دایرهٔ کنار نامش عکسش می‌شود */
+  const members = await db.member.findMany({ select: { fullName: true, avatar: true } });
+  const avatarOf = new Map<string, string>();
+  for (const m of members) {
+    if (m.fullName?.trim() && m.avatar) avatarOf.set(m.fullName.trim(), m.avatar);
+  }
+  const withAvatar = (a: Record<string, unknown>) => ({
+    ...a,
+    authorAvatar: avatarOf.get(String(a.author ?? "").trim()) ?? null,
+  });
+  return NextResponse.json({
+    article: withAvatar(hydrate(article)),
+    related: [...related, ...fallback].map(hydrate).map(withAvatar),
+    seo,
+  });
 }

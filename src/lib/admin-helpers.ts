@@ -160,6 +160,8 @@ export interface CrudConfig {
   auditLabel?: string;
   /** پس از حذف موفق — پاک‌سازی جداول وابسته (مانند رکورد سئو). خطای پاک‌سازی، حذف اصلی را باطل نمی‌کند. */
   afterDelete?: (id: string, gone: Row) => Promise<void>;
+  /** غنی‌سازی ردیف‌ها در GET — مثلاً افزودن شمارش بازخورد به رکورد مقاله. */
+  enrich?: (rows: Row[]) => Promise<Row[]> | Row[];
 }
 
 export function crudHandlers(cfg: CrudConfig) {
@@ -168,8 +170,10 @@ export function crudHandlers(cfg: CrudConfig) {
 
   const GET = async () => {
     const rows = await table.findMany(cfg.orderBy ? { orderBy: cfg.orderBy } : undefined);
+    const mapped = rows.map((r) => (cfg.transformOut ? cfg.transformOut(r) : r));
+    const out = cfg.enrich ? await cfg.enrich(mapped) : mapped;
     return NextResponse.json({
-      items: rows.map((r) => (cfg.transformOut ? cfg.transformOut(r) : r)),
+      items: out,
       total: rows.length,
     });
   };

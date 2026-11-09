@@ -13,7 +13,7 @@ import { useSettings } from "@/lib/use-settings";
 interface SearchPayload {
   programs: { slug: string; title: string; image: string; province: string; cityRegion: string; peakName: string; difficulty: string; priceMember: number }[];
   peaks: { name: string; height: number; province: string; range: string; image: string; difficulty: string }[];
-  articles: { slug: string; title: string; cover: string; category: string; readTime: number }[];
+  articles: { slug: string; title: string; cover: string; readTime: number }[];
   reports: { slug: string; title: string; cover: string; author: string; dateLabel: string }[];
 }
 
@@ -172,7 +172,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                       <span className="flex-1 min-w-0">
                         <span className="block text-[14px] font-bold text-ink truncate">{a.title}</span>
                         <span className="block text-xs text-smoke mt-0.5">
-                          {a.category} · {toFa(a.readTime)} دقیقه مطالعه
+                          {toFa(a.readTime)} دقیقه مطالعه
                         </span>
                       </span>
                       <BookOpen className="size-4 text-smoke/60" />

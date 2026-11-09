@@ -8,6 +8,7 @@ import { upsertMemberIp } from "@/lib/member-ip";
 import { ownReferrerDomains, EXCLUDED_MEMBER_PATHS } from "@/lib/visit-filters";
 import { createHash, randomUUID } from "node:crypto";
 import { isVisitBot, parseVisitBotName, parseVisitBrowser, parseVisitDevice, parseVisitReferrer } from "@/lib/visit-agent";
+import { VID_COOKIE, VID_MAX_AGE, visitorCookieOptions } from "@/lib/visitor-id";
 
 export const dynamic = "force-dynamic";
 
@@ -40,10 +41,7 @@ export const dynamic = "force-dynamic";
  */
 
 /** نام کوکی‌ها — اول‌شخص، بدون وابستگی به IP. */
-const VID_COOKIE = "alenord_vid";
 const SID_COOKIE = "alenord_sid";
-/** عمر شناسهٔ بازدیدکننده — سقف قانونی کوکی‌ها (۴۰۰ روز IETF 6265bis). */
-const VID_MAX_AGE = 400 * 24 * 3600;
 /** پنجرهٔ نشست — ۳۰ دقیقه غیرفعالی. */
 const SESSION_WINDOW = 30 * 60;
 
@@ -151,12 +149,7 @@ export async function POST(req: NextRequest) {
 
   const res = NextResponse.json({ ok: true });
   if (!bot) {
-    const common = {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-    } as const;
+    const common = visitorCookieOptions;
     if (freshVid) {
       res.cookies.set(VID_COOKIE, vid, { ...common, maxAge: VID_MAX_AGE });
     }

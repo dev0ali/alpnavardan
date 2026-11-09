@@ -4,14 +4,17 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
+  ChevronsUpDown,
   Copy,
   FileCode2,
   FileText,
   Image as ImageIcon,
   Info,
   Loader2,
+  Lock,
   Newspaper,
   Pencil,
   Pin,
@@ -21,6 +24,8 @@ import {
   SearchCheck,
   Tag,
   Tags,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   Wand2,
   X,
@@ -66,14 +71,24 @@ import {
   SelectField,
   SectionCard,
   TextField,
-  LockedAuthorFields,
-  useAuthorFromSession,
 } from "@/components/admin/admin-ui";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+import { InitialsAvatar } from "@/components/site/ui-bits";
+import { useAuth } from "@/lib/admin-auth-client";
+import { authorRoleFor } from "@/lib/roles";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { SeoTab, useSeoRecord } from "@/components/admin/seo-tab";
 import { EMPTY_SEO, type SeoData } from "@/lib/seo";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
-import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
@@ -93,8 +108,6 @@ import {
 import { refreshSettings } from "@/lib/use-settings";
 import { previewSrc } from "@/lib/media-preview";
 
-const DEFAULT_CATEGORY = "عمومی";
-
 /** صفحات ایستای سایت — ویرایش محتوا و نشانی از تب «صفحات» (در Settings ذخیره می‌شود) */
 const STATIC_PAGES: {
   key: "pageAbout" | "pageTerms" | "pagePrivacy";
@@ -110,12 +123,6 @@ const STATIC_PAGES: {
   { key: "pagePrivacy", slugKey: "pagePrivacySlug", excerptKey: "pagePrivacyExcerpt", seed: "privacy", title: "حریم خصوصی", desc: "توضیح شفاف داده‌ها و حقوق کاربران" },
 ];
 
-interface CategoryInfo {
-  name: string;
-  icon: string;
-  count: number;
-}
-
 interface ArticleRow {
   id: string;
   slug: string;
@@ -123,8 +130,6 @@ interface ArticleRow {
   excerpt: string;
   content: string;
   cover: string;
-  category: string;
-  level: string;
   author: string;
   authorRole: string;
   readTime: number;
@@ -135,6 +140,10 @@ interface ArticleRow {
   kind: string;
   /** وضعیت انتشار — خاموش = پیش‌نویس */
   published: boolean;
+  /** شمارش رأی مثبت بازخورد («آیا این مقاله برای شما مفید بود؟») */
+  feedbackUp: number;
+  /** شمارش رأی منفی بازخورد */
+  feedbackDown: number;
 }
 
 interface ArticleForm {
@@ -147,8 +156,6 @@ interface ArticleForm {
   excerpt: string;
   content: string;
   cover: string;
-  category: string;
-  level: string;
   author: string;
   authorRole: string;
   readTime: number;
@@ -181,8 +188,6 @@ function emptyForm(kind: string): ArticleForm {
     excerpt: "",
     content: "",
     cover: "",
-    category: "",
-    level: "مبتدی",
     author: "",
     authorRole: "",
     readTime: 6,
@@ -216,8 +221,6 @@ function toForm(a: ArticleRow): ArticleForm {
     excerpt: a.excerpt,
     content: toEditorContent(a.content),
     cover: a.cover,
-    category: a.category,
-    level: a.level,
     author: a.author,
     authorRole: a.authorRole,
     readTime: a.readTime,
@@ -238,300 +241,167 @@ const EDITOR_TABS: EditorTabDef[] = [
   { key: "seo", label: "SEO", icon: SearchCheck },
 ];
 
-/* ── Category manager — ساخت / تغییر نام / حذف دسته‌های محتوا ── */
+/* ── Editor dialog ── */
 
-function ArticleCategoryManagerDialog({
-  open,
-  onOpenChange,
-  categories,
-  onChanged,
+/** نویسندهٔ قابل انتخاب — نام + نقش نمایشی (از لیبل کاربر) + عکس پروفایل */
+interface AuthorOption {
+  name: string;
+  role: string;
+  avatar: string;
+}
+
+/**
+ * کمبوباکس جستجودار نویسنده — فقط برای مدیر:
+ *  - جعبهٔ جستجوی کاربر بالای فهرست (جستجو روی نام و نقش)
+ *  - چیدمان راست‌چین و فونت عادی (بدون بولد)
+ */
+function AuthorCombobox({
+  value,
+  options,
+  onChange,
 }: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  categories: CategoryInfo[];
-  onChanged: () => void;
+  value: string;
+  options: AuthorOption[];
+  onChange: (name: string, role: string) => void;
 }) {
-  const [newName, setNewName] = useState("");
-  const [newIcon, setNewIcon] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
-  const [iconEditing, setIconEditing] = useState<string | null>(null);
-  const [iconValue, setIconValue] = useState("");
-
-  const create = async () => {
-    const name = newName.trim();
-    if (!name) {
-      toast.error("نام دسته را وارد کنید.");
-      return;
-    }
-    setBusy(true);
-    const res = await adminApi("/api/admin/articles/categories", {
-      method: "POST",
-      body: { name, icon: newIcon.trim() },
-    });
-    setBusy(false);
-    if (!res) return;
-    toast.success(`دستهٔ «${name}» ساخته شد.`);
-    setNewName("");
-    setNewIcon("");
-    onChanged();
-  };
-
-  const saveIcon = async (name: string) => {
-    setBusy(true);
-    const res = await adminApi("/api/admin/articles/categories", {
-      method: "PUT",
-      body: { name, icon: iconValue.trim() },
-    });
-    setBusy(false);
-    if (!res) return;
-    toast.success(`آیکون «${name}» ذخیره شد.`);
-    setIconEditing(null);
-    setIconValue("");
-    onChanged();
-  };
-
-  const rename = async (from: string) => {
-    const to = renameValue.trim();
-    if (!to) {
-      toast.error("نام تازهٔ دسته را وارد کنید.");
-      return;
-    }
-    setBusy(true);
-    const res = await adminApi("/api/admin/articles/categories", { method: "POST", body: { name: from, renameTo: to } });
-    setBusy(false);
-    if (!res) return;
-    toast.success(`دستهٔ «${from}» به «${to}» تغییر نام یافت.`);
-    setRenaming(null);
-    setRenameValue("");
-    onChanged();
-  };
-
-  const remove = async (name: string) => {
-    const res = await adminApi(`/api/admin/articles/categories?name=${encodeURIComponent(name)}`, { method: "DELETE" });
-    if (!res) return;
-    toast.success(`دستهٔ «${name}» حذف شد و محتواهای آن به «${DEFAULT_CATEGORY}» منتقل شد.`);
-    onChanged();
-  };
-
+  const [open, setOpen] = useState(false);
+  const current = options.find((a) => a.name === value);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-[calc(100%-2rem)] min-[32rem]:max-w-md overflow-y-auto" dir="rtl">
-        <DialogHeader className="text-right">
-          <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest-ink">
-            <Tags className="size-5 text-forest" />
-            مدیریت دسته‌بندی‌های محتوا
-          </DialogTitle>
-          <DialogDescription>
-            دسته‌ها در ویرایش مقاله و صفحه و فیلترهای محتوا استفاده می‌شوند.
-          </DialogDescription>
-        </DialogHeader>
-
-        {/* ساخت دستهٔ جدید — نام + آیکون اختیاری */}
-        <div className="flex gap-2 rounded-xl border border-dashed border-line bg-sand/50 p-2.5">
-          <Input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="نام دستهٔ جدید — مثال: تجهیزات"
-            aria-label="نام دستهٔ جدید"
-            className="flex-1"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void create();
-              }
-            }}
-          />
-          <Input
-            value={newIcon}
-            onChange={(e) => setNewIcon(e.target.value)}
-            placeholder="آیکون (اختیاری) — مثل Mountain"
-            aria-label="آیکون دستهٔ جدید"
-            dir="ltr"
-            className="w-40 shrink-0 sm:w-52"
-          />
-          <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={create} disabled={busy}>
-            <Plus className="size-4" />
-            ایجاد
-          </Button>
-        </div>
-
-        <div className="scrollbar-slim max-h-[46vh] space-y-2 overflow-y-auto pl-1">
-          {categories.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-smoke">
-              هنوز دسته‌ای ثبت نشده است.
-            </p>
-          ) : (
-            categories.map((c) => {
-              const isProtected = c.name === DEFAULT_CATEGORY;
-              const isRenaming = renaming === c.name;
-              const isIconEditing = iconEditing === c.name;
-              return (
-                <div key={c.name} className="rounded-xl border border-line bg-card p-2.5 shadow-card">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sun-tint text-sun-deep">
-                      <Tag className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-forest-ink">{c.name}</p>
-                      <p className="text-[11px] text-smoke">
-                        {c.count > 0 ? `${toFa(c.count)} محتوا` : "بدون محتوا"}
-                        {isProtected ? " · دستهٔ پیش‌فرض" : ""}
-                      </p>
-                    </div>
-                    {isRenaming ? null : (
-                      <>
-                        {/* آیکون */}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          title="ویرایش آیکون"
-                          aria-label={`ویرایش آیکون ${c.name}`}
-                          disabled={busy}
-                          onClick={() => {
-                            setIconEditing(c.name);
-                            setIconValue(c.icon);
-                          }}
-                          className="size-8 shrink-0 rounded-lg text-smoke hover:bg-forest-tint hover:text-forest-ink"
-                        >
-                          <ImageIcon className="size-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          title="تغییر نام دسته"
-                          aria-label={`تغییر نام دسته ${c.name}`}
-                          disabled={busy || isProtected}
-                          onClick={() => {
-                            setRenaming(c.name);
-                            setRenameValue(c.name);
-                          }}
-                          className="size-8 shrink-0 rounded-lg text-smoke hover:bg-forest-tint hover:text-forest-ink"
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              title="حذف دسته"
-                              aria-label={`حذف دسته ${c.name}`}
-                              disabled={busy || isProtected}
-                              className="size-8 shrink-0 rounded-lg text-bad hover:bg-bad-tint hover:text-bad"
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent dir="rtl">
-                            <AlertDialogHeader>
-                              <AlertDialogTitle className="text-forest-ink">دستهٔ «{c.name}» حذف شود؟</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                دسته حذف می‌شود و {c.count > 0 ? `${toFa(c.count)} محتوای آن` : "هر محتوایی که در آن باشد"} به
-                                «{DEFAULT_CATEGORY}» منتقل می‌شود. محتواها حذف نمی‌شوند.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>انصراف</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => void remove(c.name)} className="bg-bad text-white hover:bg-bad/90">
-                                بله، حذف کن
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </>
-                    )}
-                  </div>
-                  {/* ردیف ویرایش آیکون */}
-                  {isIconEditing ? (
-                    <div className="mt-2 flex gap-2 border-t border-line pt-2.5">
-                      <Input
-                        value={iconValue}
-                        onChange={(e) => setIconValue(e.target.value)}
-                        placeholder="نام آیکون lucide — مثل Mountain"
-                        dir="ltr"
-                        aria-label={`آیکون دستهٔ ${c.name}`}
-                        className="flex-1"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            void saveIcon(c.name);
-                          }
-                        }}
-                      />
-                      <Button type="button" size="sm" className="shrink-0" onClick={() => void saveIcon(c.name)} disabled={busy}>
-                        ذخیره
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="shrink-0"
-                        onClick={() => {
-                          setIconEditing(null);
-                          setIconValue("");
-                        }}
-                      >
-                        انصراف
-                      </Button>
-                    </div>
-                  ) : null}
-                  {isRenaming ? (
-                    <div className="mt-2 flex gap-2 border-t border-line pt-2.5">
-                      <Input
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        aria-label="نام تازهٔ دسته"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            void rename(c.name);
-                          }
-                        }}
-                      />
-                      <Button type="button" size="sm" className="shrink-0" onClick={() => void rename(c.name)} disabled={busy}>
-                        تایید
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="shrink-0"
-                        onClick={() => {
-                          setRenaming(null);
-                          setRenameValue("");
-                        }}
-                      >
-                        انصراف
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <Popover open={open} onOpenChange={setOpen} modal>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          aria-label="انتخاب نویسنده"
+          className="h-10 w-full justify-between px-3 font-normal"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            {current ? (
+              <>
+                <InitialsAvatar name={current.name} size={22} src={current.avatar || undefined} />
+                <span className="truncate text-right font-normal">{current.name}</span>
+              </>
+            ) : (
+              <span className="text-smoke">انتخاب نویسنده…</span>
+            )}
+          </span>
+          <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0"
+        align="start"
+        dir="rtl"
+      >
+        <Command
+          dir="rtl"
+          /* تطبیق زیررشتهٔ دقیق (نه فازی) — جستجوی نام/نقش بدون نتیجهٔ اضافی */
+          filter={(v, search) => {
+            const norm = (s: string) => s.trim().toLowerCase();
+            return norm(v).includes(norm(search)) ? 1 : 0;
+          }}
+        >
+          <CommandInput placeholder="جستجوی کاربر…" />
+          <CommandList className="max-h-64">
+            <CommandEmpty>کاربری یافت نشد.</CommandEmpty>
+            <CommandGroup>
+              {options.map((a) => (
+                <CommandItem
+                  key={a.name}
+                  value={`${a.name} ${a.role}`.trim()}
+                  onSelect={() => {
+                    onChange(a.name, a.role);
+                    setOpen(false);
+                  }}
+                  className="font-normal"
+                >
+                  <Check
+                    className={cn("size-4 shrink-0", value === a.name ? "opacity-100" : "opacity-0")}
+                  />
+                  <InitialsAvatar name={a.name} size={22} src={a.avatar || undefined} />
+                  <span className="min-w-0 flex-1 truncate text-right font-normal">{a.name}</span>
+                  {a.role ? <span className="shrink-0 text-[11px] text-smoke">— {a.role}</span> : null}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 
-/* ── Editor dialog ── */
+/**
+ * انتخابگر نویسندهٔ محتوا:
+ *  - مدیر: از لیست کاربران سایت انتخاب می‌کند؛ نقش نویسنده از «لیبل» کنار نام
+ *    کاربر برداشته می‌شود و همان در سایت نمایش داده می‌شود.
+ *  - ویرایشگر: روی حساب خودش قفل است و نمی‌تواند تغییرش دهد.
+ */
+function AuthorPicker({
+  value,
+  authors,
+  lockedName,
+  lockedRole,
+  onChange,
+}: {
+  value: string;
+  authors: AuthorOption[];
+  /** نام قفل‌شده — فقط برای ویرایشگر پر می‌شود */
+  lockedName?: string;
+  lockedRole?: string;
+  onChange: (name: string, role: string) => void;
+}) {
+  /* ویرایشگر → قفل روی حساب خودش */
+  if (lockedName !== undefined) {
+    return (
+      <>
+        <Field
+          label="نویسنده"
+          hint={
+            <span className="inline-flex items-center gap-1">
+              <Lock className="size-3" /> قفل — ویرایشگر فقط با حساب خودش محتوا منتشر می‌کند.
+            </span>
+          }
+        >
+          <Input value={lockedName} readOnly disabled aria-readonly="true" />
+        </Field>
+        <Field label="نقش نویسنده (خودکار از پروفایل)">
+          <Input value={lockedRole ?? ""} readOnly disabled aria-readonly="true" />
+        </Field>
+      </>
+    );
+  }
+
+  /* مدیر → انتخاب از لیست کاربران؛ نویسندهٔ فعلیِ غیرعضو هم به‌عنوان گزینه می‌ماند */
+  const options = [...authors];
+  if (value && !options.some((a) => a.name === value)) {
+    options.unshift({ name: value, role: "", avatar: "" });
+  }
+  const current = options.find((a) => a.name === value);
+  return (
+    <>
+      <Field
+        label="نویسنده"
+        hint="از لیست کاربران سایت انتخاب کنید — نقش نویسنده از لیبل کاربر برداشته می‌شود و در سایت نمایش داده می‌شود."
+        className="sm:col-span-2"
+      >
+        <AuthorCombobox value={value} options={options} onChange={onChange} />
+      </Field>
+      <Field label="نقش نویسنده (خودکار از لیبل کاربر)" className="sm:col-span-2">
+        <Input value={current?.role ?? ""} readOnly disabled aria-readonly="true" placeholder="با انتخاب نویسنده پر می‌شود" />
+      </Field>
+    </>
+  );
+}
 
 function ArticleEditor({
   form,
-  categories,
-  onManageCategories,
   onClose,
   onSaved,
 }: {
   form: ArticleForm;
-  categories: CategoryInfo[];
-  onManageCategories: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -552,7 +422,17 @@ function ArticleEditor({
   }
   /** تأییدیهٔ انتشار یک‌بار صادر شده — جلوگیری از حلقهٔ بازشدن مجدد دیالوگ */
   const publishArmed = useRef(false);
-  const authorLock = useAuthorFromSession();
+  /* نویسنده — مدیر از لیست کاربران انتخاب می‌کند؛ ویرایشگر روی خودش قفل است */
+  const me = useAuth((s) => s.user);
+  const isAdmin = me?.role === "admin";
+  const myRole = me?.label?.trim() || authorRoleFor(me?.role, me?.teamRole);
+  const { data: authorsData } = useQuery({
+    queryKey: ["admin-article-authors"],
+    queryFn: () =>
+      adminApi<{ authors: AuthorOption[] }>("/api/admin/articles/authors").then((d) => d?.authors ?? []),
+    enabled: isAdmin,
+  });
+  const authors = authorsData ?? [];
 
   const set = <K extends keyof ArticleForm>(key: K, value: ArticleForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
@@ -579,10 +459,9 @@ function ArticleEditor({
       excerpt: f.excerpt,
       content: f.content,
       cover: f.cover,
-      category: f.category.trim() || DEFAULT_CATEGORY,
-      level: f.level,
-      author: authorLock.name,
-      authorRole: authorLock.role,
+      // نویسنده — مدیر: انتخابی؛ ویرایشگر: همیشه حساب خودش (قفل)
+      author: isAdmin ? f.author : (me?.fullName ?? f.author),
+      authorRole: isAdmin ? f.authorRole : myRole,
       readTime: f.readTime,
       publishedISO: f.publishedISO,
       publishedLabel: faDateParts(f.publishedISO)?.yearLabel ?? "",
@@ -611,15 +490,6 @@ function ArticleEditor({
       case "publish":
         return (
           <div className="space-y-4">
-            <SectionCard title="زمان انتشار" desc="تاریخ شمسی انتشار — برچسب نمایشی خودکار ساخته می‌شود" icon={CalendarDays}>
-              <JalaliDateField
-                label="تاریخ انتشار"
-                value={f.publishedISO}
-                onChange={(iso) => set("publishedISO", iso)}
-                hint="تاریخ شمسی را انتخاب کنید؛ در فهرست مقالات همان تاریخ نمایش داده می‌شود."
-              />
-            </SectionCard>
-
             <SectionCard title="کاور" desc="تصویر شاخص محتوا" icon={ImageIcon}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <TextField label="آدرس کاور" value={f.cover} onChange={(v) => set("cover", v)} placeholder="https://…" className="flex-1" />
@@ -712,7 +582,7 @@ function ArticleEditor({
       /* basic */
       default:
         return (
-          <SectionCard title="اطلاعات محتوا" desc="عنوان، نشانی و دسته‌بندی" icon={Newspaper}>
+          <SectionCard title="اطلاعات محتوا" desc="عنوان و نشانی" icon={Newspaper}>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="عنوان" value={f.title} onChange={(v) => set("title", v)} placeholder="تجهیزات ضروری برای صعود زمستانی" className="sm:col-span-2" />
               <Field label="اسلاگ (نشانی)" hint={f.isNew ? "فارسی یا لاتین، بدون فاصله — با دکمهٔ کنارش از عنوان تولید می‌شود" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."}>
@@ -750,31 +620,17 @@ function ArticleEditor({
                   </Button>
                 </div>
               </Field>
-              {/* دسته‌بندی — فقط از لیست مدیریت‌شده (عین گزارش سفر و برنامه‌ها) */}
-              <div className="flex items-start gap-2">
-                <SelectField
-                  label="دسته‌بندی"
-                  value={f.category}
-                  onChange={(v) => set("category", v)}
-                  options={categories.map((c) => c.name)}
-                  className="flex-1"
-                />
-                <div className="pt-[26px]">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0 gap-1.5"
-                    title="مدیریت دسته‌بندی‌ها"
-                    aria-label="مدیریت دسته‌بندی‌ها"
-                    onClick={onManageCategories}
-                  >
-                    <Tags className="size-4" />
-                    دسته‌بندی
-                  </Button>
-                </div>
-              </div>
-              <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} />
+              {/* نویسنده — مدیر انتخاب می‌کند، ویرایشگر قفل روی خودش */}
+              <AuthorPicker
+                value={f.author}
+                authors={authors}
+                lockedName={isAdmin ? undefined : (me?.fullName ?? "")}
+                lockedRole={isAdmin ? undefined : myRole}
+                onChange={(name, role) => {
+                  set("author", name);
+                  set("authorRole", role);
+                }}
+              />
               <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
               <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
                 <div>
@@ -1396,10 +1252,10 @@ export function ArticlesSection() {
   const [section, setSection] = useState<"articles" | "pages">("articles");
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ArticleForm>(() => emptyForm("مقاله"));
-  const [catMgrOpen, setCatMgrOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
+  const me = useAuth((s) => s.user);
 
   const { data: items, isPending, refetch } = useQuery({
     queryKey: ["admin-articles"],
@@ -1412,14 +1268,12 @@ export function ArticlesSection() {
   });
   const headerSlug = settingsData?.settings?.articleHeader ?? "";
 
-  const { data: catData } = useQuery({
-    queryKey: ["admin-article-categories"],
-    queryFn: () => adminApi<{ categories: CategoryInfo[] }>("/api/admin/articles/categories"),
-  });
-  const categories = catData?.categories ?? [];
-
   const openNew = (kind: string) => {
-    setForm(emptyForm(kind));
+    const f = emptyForm(kind);
+    // نویسندهٔ پیش‌فرض محتوای جدید — کاربر واردشده (ادمین بعداً می‌تواند تغییرش دهد)
+    f.author = me?.fullName ?? "";
+    f.authorRole = me?.label?.trim() || authorRoleFor(me?.role, me?.teamRole);
+    setForm(f);
     setEditorOpen(true);
   };
   const openEdit = (a: ArticleRow) => {
@@ -1478,7 +1332,7 @@ export function ArticlesSection() {
       (items ?? []).filter((a) =>
         !needle
           ? true
-          : [a.title, a.slug, a.category, a.publishedLabel].some((v) => String(v).includes(needle))
+          : [a.title, a.slug, a.author].some((v) => String(v).includes(needle))
       ),
     [items, needle]
   );
@@ -1536,15 +1390,11 @@ export function ArticlesSection() {
                     setQuery(e.target.value);
                     setPage(0);
                   }}
-                  placeholder="جستجوی عنوان، نشانی یا دسته…"
+                  placeholder="جستجوی عنوان، نشانی یا نویسنده…"
                   aria-label="جستجوی مقالات"
                   className="h-9 w-52 pr-9 text-xs"
                 />
               </div>
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setCatMgrOpen(true)}>
-                <Tags className="size-4" />
-                دسته‌بندی‌ها
-              </Button>
               <Button size="sm" className="gap-1.5" onClick={() => openNew("مقاله")}>
                 <Plus className="size-4" />
                 مقاله جدید
@@ -1567,9 +1417,8 @@ export function ArticlesSection() {
                       <Pin className="mx-auto size-4 text-smoke" aria-label="پین کردن" />
                     </TableHead>
                     <TableHead className="text-right">عنوان</TableHead>
-                    <TableHead className="text-right">دسته</TableHead>
-                    <TableHead className="text-right">بازدید</TableHead>
-                    <TableHead className="text-right">انتشار</TableHead>
+                    <TableHead className="text-right">نویسنده</TableHead>
+                    <TableHead className="text-center">بازخورد</TableHead>
                     <TableHead className="text-center">عملیات</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1605,9 +1454,22 @@ export function ArticlesSection() {
                         </p>
                         <p className="text-[11px] text-smoke">/{a.slug}</p>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs">{a.category}</TableCell>
-                      <TableCell className="tabular-fa text-[11px] text-smoke">{toFa(a.views)}</TableCell>
-                      <TableCell className="whitespace-nowrap text-xs text-smoke">{a.publishedLabel || toFa(a.publishedISO)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs text-smoke">{a.author || "—"}</TableCell>
+                      <TableCell>
+                        <div
+                          className="flex items-center justify-center gap-2 text-xs"
+                          title={`بازخورد: ${toFa(a.feedbackUp ?? 0)} رأی مثبت و ${toFa(a.feedbackDown ?? 0)} رأی منفی`}
+                        >
+                          <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2 py-0.5 font-bold text-ok">
+                            <ThumbsUp className="size-3.5" aria-hidden="true" />
+                            {toFa(a.feedbackUp ?? 0)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2 py-0.5 font-bold text-bad">
+                            <ThumbsDown className="size-3.5" aria-hidden="true" />
+                            {toFa(a.feedbackDown ?? 0)}
+                          </span>
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-center gap-0.5">
                           <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => openEdit(a)} />
@@ -1677,8 +1539,6 @@ export function ArticlesSection() {
         <ArticleEditor
           key={form.origSlug || form.slug || "new"}
           form={form}
-          categories={categories}
-          onManageCategories={() => setCatMgrOpen(true)}
           onClose={() => setEditorOpen(false)}
           onSaved={() => {
             setEditorOpen(false);
@@ -1687,15 +1547,6 @@ export function ArticlesSection() {
         />
       ) : null}
 
-      <ArticleCategoryManagerDialog
-        open={catMgrOpen}
-        onOpenChange={setCatMgrOpen}
-        categories={categories}
-        onChanged={() => {
-          void qc.invalidateQueries({ queryKey: ["admin-article-categories"] });
-          void qc.invalidateQueries({ queryKey: ["admin-articles"] });
-        }}
-      />
     </div>
   );
 }
