@@ -112,6 +112,7 @@ export function BotsSettingsTab() {
       title="ربات‌های پیام‌رسان"
       desc="زیرساخت اتصال سایت به ربات تلگرام و بله — توکن و وضعیت همین‌جا ذخیره می‌شود؛ اتصال کاربران از تب «تنظیمات» پروفایل انجام می‌شود و اعلان‌ها به کاربران متصل ارسال می‌گردد."
       icon={Bot}
+      collapsible
     >
       <div className="grid gap-3 lg:grid-cols-2">
         <BotCard

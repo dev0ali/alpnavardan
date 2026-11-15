@@ -2,7 +2,7 @@
 
 import { FileText, LifeBuoy, UserCheck, Database, Cookie } from "lucide-react";
 import { RichHtml } from "@/components/site/rich-html";
-import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { PageHero } from "./view-helpers";
 import { useSettings } from "@/lib/use-settings";
 
@@ -90,9 +90,8 @@ function PageShell({
 }) {
   return (
     <div className="animate-in-fa">
-      <PageBreadcrumb items={[HOME_CRUMB, { label: crumb }]} />
       {/* هیروی یکدست صفحات — همان ساختار تقویم (آیکون/عنوان/زیرعنوان/خط) */}
-      <PageHero pageKey={pageKey} defaultSubtitle={lead} />
+      <PageHero pageKey={pageKey} defaultSubtitle={lead} breadcrumbItems={[HOME_CRUMB, { label: crumb }]} />
       <div className="mx-auto max-w-[900px] px-4 md:px-6 py-10 space-y-5">{children}</div>
     </div>
   );

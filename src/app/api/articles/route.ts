@@ -46,11 +46,16 @@ export async function GET(req: NextRequest) {
     authorAvatar: avatarOf.get(String(a.author ?? "").trim()) ?? null,
   });
 
-  /* دسته‌های موضوعی — موضوعات (برچسب‌های) به‌کاررفته در مقالات */
+  /* دسته‌های موضوعی — موضوعات (برچسب‌های) به‌کاررفته در مقالات
+     + مجموع تعداد برچسب‌ها (شمارش کل برچسب‌های به‌کاررفته در همهٔ مقالات) */
   const topics = new Set<string>();
+  let tagTotal = 0;
   for (const r of topicRows) {
-    for (const t of JSON.parse(String(r.tags)) as string[]) {
-      if (t) topics.add(t);
+    const tags = JSON.parse(String(r.tags)) as string[];
+    for (const t of tags) {
+      if (!t) continue;
+      topics.add(t);
+      tagTotal += 1;
     }
   }
 
@@ -67,6 +72,7 @@ export async function GET(req: NextRequest) {
       articles: agg._count._all,
       readTime: Math.round(agg._avg.readTime ?? 0),
       topics: topics.size,
+      tagTotal,
     },
   });
 }

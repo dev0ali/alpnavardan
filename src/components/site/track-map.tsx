@@ -90,20 +90,7 @@ export function cumulativeKm(points: TrackMapPoint[]): number[] {
  * distance and the end is clearly lower), flip the display order so the
  * profile ascends from the trailhead (left) to the summit (right).
  */
-export function orientAscend(points: TrackMapPoint[]): TrackMapPoint[] {
-  const n = points.length;
-  if (n < 10 || points.some((p) => typeof p.ele !== "number")) return points;
-  const eles = elevationArray(points, 0);
-  const cumM: number[] = [0];
-  for (let i = 1; i < n; i++) cumM.push(cumM[i - 1] + haversineM(points[i - 1], points[i]));
-  const total = cumM[n - 1];
-  if (total <= 0) return points;
-  let maxIdx = 0;
-  for (let i = 1; i < n; i++) if (eles[i] > eles[maxIdx]) maxIdx = i;
-  const frac = cumM[maxIdx] / total;
-  const endsLower = eles[n - 1] < eles[maxIdx] - 30;
-  return frac < 0.45 && endsLower ? [...points].reverse() : points;
-}
+export { orientAscend } from "@/lib/gpx";
 
 /** Does the track END at (or very near) its highest point? → label «قله». */
 export function summitAtEndOf(points: TrackMapPoint[]): boolean {

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
-import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Flower2, Sun, Wind, Snowflake, Pin, Leaf, type LucideIcon } from "lucide-react";
+import { CalendarDays, Clock3, Mountain, MapPin, ArrowLeft, Heart, Flower2, Sun, Wind, Snowflake, Pin, Leaf, Star, Route, Map, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { iconFor } from "@/lib/category-icons";
 import { peakUrlName } from "@/lib/slug";
@@ -242,47 +242,79 @@ export function ProgramCard({ program, size = "lg" }: { program: Program; size?:
   );
 }
 
-/* ── Peak card (رفرنس: «قله‌های شاخص و مسیرهای صعود») — بج ارتفاع روی عکس،
-      چیپ رشته‌کوهستان، و دکمهٔ دایره‌ای جزئیات ── */
-export function PeakCard({ peak }: { peak: Peak }) {
+/* ── کارت قله — الگوی مرجع «اطلس قله‌ها» (۳ کارت در هر ردیف):
+      عکس ۴:۳، نام قله پایین-راست روی عکس، بج گرد ارتفاع پایین-چپ (کهربایی)،
+      بج سیمرغی بالا-راست (سفید شیشه‌ای با ستارهٔ کهربایی)، سه ردیف متا و
+      ردیف پایانی «شناسنامهٔ قله» با فلش دایره‌ای. ── */
+export function PeakCard({ peak, index = 0 }: { peak: Peak; index?: number }) {
   const href = `/peaks/${encodeURIComponent(peakUrlName(peak.name))}`;
+  const programs = peak.programsCount ?? 0;
   return (
-    <article className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1 flex flex-col h-full">
-      <Link href={href} className="img-sweep relative block aspect-[1.4] overflow-hidden" aria-label={`صفحه قله ${peak.name}`}>
+    <article
+      className="atlas-fade-up group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-atlas-soft transition duration-300 hover:-translate-y-1 hover:shadow-atlas-lift"
+      style={{ animationDelay: `${index * 70}ms` }}
+    >
+      <Link href={href} className="relative block aspect-[4/3] overflow-hidden" aria-label={`صفحه قله ${peak.name}`}>
         <Image
           src={peak.image || PEAK_FALLBACK_IMAGE}
           alt={peak.name}
           fill
-          sizes="(max-width:768px) 100vw, 300px"
-          className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
+          sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 380px"
+          className="object-cover transition duration-700 group-hover:scale-110"
         />
-        <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 bg-black/65 backdrop-blur-md text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shadow-sm">
-          <Mountain className="size-3 text-sun" aria-hidden="true" />
+        <span aria-hidden="true" className="atlas-card-fade pointer-events-none absolute inset-0" />
+
+        {/* بج سیمرغی — سفید شیشه‌ای، بالا گوشهٔ راست */}
+        {peak.simorgh ? (
+          <span
+            className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-card/90 px-3 py-1 text-xs font-bold text-forest-ink shadow-sm backdrop-blur"
+            title="قله سیمرغی"
+          >
+            <Star className="size-3.5 text-sun-deep" aria-hidden="true" />
+            سیمرغی
+          </span>
+        ) : null}
+
+        {/* بج ارتفاع — پایین گوشهٔ چپ */}
+        <span className="tabular-fa absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-xs font-bold text-ink-on-sun shadow-sm">
+          <Mountain className="size-3.5" aria-hidden="true" />
           {faNumber(peak.height)} متر
         </span>
+
+        <h3 className="absolute bottom-4 right-5 max-w-[70%] text-2xl font-black leading-tight text-white drop-shadow-sm">
+          {peak.name}
+        </h3>
       </Link>
-      <div className="p-4.5 flex flex-col flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-[16px] md:text-[17px] font-bold text-ink group-hover:text-forest-ink transition-colors">
-            <Link href={href}>{peak.name}</Link>
-          </h3>
-          <span className="shrink-0 text-[11px] font-semibold text-lake bg-lake-tint px-2 py-0.5 rounded" title="رده کوهستان">
-            {peak.range}
+
+      <div className="flex flex-1 flex-col p-5">
+        <ul className="space-y-3 text-sm text-smoke">
+          <li className="flex items-center gap-2.5">
+            <MapPin className="size-4 shrink-0 text-sky-brand" aria-hidden="true" />
+            <span className="truncate">
+              {peak.range} · استان {peak.province}
+            </span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            <CalendarDays className="size-4 shrink-0 text-sky-brand" aria-hidden="true" />
+            <span className="truncate">بهترین فصل: {peak.bestSeason}</span>
+          </li>
+          <li className={cn("flex items-center gap-2.5", programs === 0 && "text-slate-400")}>
+            <Route className={cn("size-4 shrink-0", programs > 0 ? "text-sky-brand" : "text-slate-400")} aria-hidden="true" />
+            <span>{programs > 0 ? `${faNumber(programs)} برنامهٔ صعود` : "برنامهٔ صعود ندارد"}</span>
+          </li>
+        </ul>
+
+        <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-sm font-bold text-forest-ink">
+          <span className="inline-flex items-center gap-1.5">
+            <Map className="size-4 text-sky-brand" aria-hidden="true" />
+            شناسنامهٔ قله
           </span>
-        </div>
-        <p className="text-[12px] text-smoke mt-1.5 flex items-center gap-1">
-          <MapPin className="size-3 text-lake shrink-0" aria-hidden="true" />
-          استان {peak.province}
-        </p>
-        <div className="flex items-center justify-between mt-auto pt-3 border-t border-line">
-          <span className="text-[11px] text-smoke">بهترین فصل: {peak.bestSeason}</span>
-          <Link
-            href={href}
-            aria-label={`جزئیات قله ${peak.name}`}
-            className="size-8 rounded-full bg-forest-tint text-forest-ink group-hover:bg-forest group-hover:text-white transition-colors grid place-items-center shrink-0"
+          <span
+            aria-hidden="true"
+            className="grid size-9 place-items-center rounded-full bg-forest-tint text-forest-ink transition group-hover:bg-forest group-hover:text-white"
           >
-            <ArrowLeft className="size-3.5" />
-          </Link>
+            <ArrowLeft className="size-4" />
+          </span>
         </div>
       </div>
     </article>
@@ -480,15 +512,15 @@ export function ProgramMiniCard({ program }: { program: Program }) {
   return (
     <Link
       href={`/programs/${program.slug}`}
-      className="group flex gap-3 items-center bg-card rounded-xl border border-line p-2.5 hover:shadow-card hover:border-forest/30 transition-all"
+      className="group flex items-center gap-3 rounded-2xl border border-line p-2.5 transition-colors hover:bg-sand/60"
     >
-      <div className="relative w-20 h-16 rounded-lg overflow-hidden shrink-0">
-        <Image src={program.image || programFallbackImage(program.slug)} alt={program.title} fill sizes="80px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
+      <div className="relative size-16 shrink-0 overflow-hidden rounded-xl">
+        <Image src={program.image || programFallbackImage(program.slug)} alt={program.title} fill sizes="64px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="text-[13px] font-bold text-ink leading-6 line-clamp-2 group-hover:text-forest-ink transition-colors">{program.title}</h4>
-        <span className="text-xs text-forest-ink font-bold mt-1 block">
-          {program.status === "لغو شده" || program.status === "به‌زودی" ? "—" : faPrice(program.priceMember)}
+        <h4 className="text-sm font-bold leading-6 text-ink line-clamp-2 transition-colors group-hover:text-forest-ink">{program.title}</h4>
+        <span className="mt-1 block text-xs font-bold text-sky-brand">
+          {faPrice(program.priceMember)}
         </span>
       </div>
     </Link>

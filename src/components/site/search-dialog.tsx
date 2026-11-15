@@ -12,7 +12,7 @@ import { useSettings } from "@/lib/use-settings";
 /** Lean shapes returned by /api/search. */
 interface SearchPayload {
   programs: { slug: string; title: string; image: string; province: string; cityRegion: string; peakName: string; difficulty: string; priceMember: number }[];
-  peaks: { name: string; height: number; province: string; range: string; image: string; difficulty: string }[];
+  peaks: { name: string; height: number; province: string; range: string; image: string }[];
   articles: { slug: string; title: string; cover: string; readTime: number }[];
   reports: { slug: string; title: string; cover: string; author: string; dateLabel: string }[];
 }

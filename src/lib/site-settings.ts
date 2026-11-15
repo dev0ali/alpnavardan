@@ -59,7 +59,7 @@ export interface SiteSettings {
   footerConfig: string;
   /** ترجمه‌گر «خلاصه وضعیت هوا» — laratranslate یا google (تب هواشناسی پنل) */
   weatherTranslateProvider: string;
-  /** پیکربندی هیرو صفحات — آرایهٔ JSON از {page, icon, title, subtitle, image, imageAlt}؛ خالی = پیش‌فرض‌ها */
+  /** پیکربندی هیرو صفحات — آرایهٔ JSON از {page, eyebrow, icon, title, subtitle, image, imageAlt}؛ خالی = پیش‌فرض‌ها */
   pageHeroes: string;
   /** صفحات ایستای دستی — آرایهٔ JSON از {id, title, slug, html}؛ خالی = هیچ صفحهٔ دستی‌ای نیست */
   customPages: string;
@@ -231,20 +231,22 @@ export function parseWeatherTranslateKeys(raw: string | undefined | null): Weath
   return out;
 }
 
-/* ── نمایش آب و هوا (تب هواشناسی پنل) — ارائه‌دهندهٔ سه باکس سایت ──
- * سه بخش: قله‌های نمایشی صفحهٔ اصلی (پنجرهٔ صعود — قله‌ها از بخش‌های صفحهٔ
- * اصلی می‌آیند)، قله‌های نمایشی صفحهٔ قله‌ها (انتخاب ۵ قله همین‌جا) و باکس
- * وضعیت آب و هوا (صفحهٔ قله و برنامه). ارائه‌دهندهٔ «mountain-forecast»
- * یعنی کرولر مستقیمِ همان سایت — با کش خودکار زمان‌بندی‌شده و بدون ترجمهٔ
- * حین کرول (ترجمه فقط هنگام نمایش برای کاربر انجام می‌شود). */
+/* ── نمایش آب و هوا (تب هواشناسی پنل) — ارائه‌دهندهٔ واحد بر اساس مخاطب ──
+ * سرویس‌دهنده فقط یکبار و در باکس «نوع نمایش آب و هوا» انتخاب می‌شود: یکی برای
+ * میهمانان (پیش‌فرض Open-Meteo) و یکی برای اعضای وارد‌شده (پیش‌فرض کرولر
+ * mountain-forecast). همهٔ باکس‌های سایت (پنجرهٔ صعود صفحهٔ اصلی، باکس وضعیت
+ * هوای صفحهٔ قله/برنامه، کارت‌های جدولی، کرول خودکار و گیت سرور) از همین
+ * انتخاب پیروی می‌کنند. «mountain-forecast» یعنی کرولر مستقیم همان سایت —
+ * با کش خودکار زمان‌بندی‌شده و بدون ترجمهٔ حین کرول (ترجمه فقط هنگام نمایش
+ * برای کاربر انجام می‌شود). */
 
 export type WeatherDisplayProvider = "open-meteo" | "openweathermap" | "meteosource" | "mountain-forecast";
 
 /** گزینه‌های ارائه‌دهنده — به همان ترتیب نمایش در پنل. */
 export const WEATHER_DISPLAY_PROVIDERS: { value: WeatherDisplayProvider; label: string; hint: string }[] = [
   { value: "open-meteo", label: "Open-Meteo — API رایگان (بدون کلید)", hint: "پیش‌فرض؛ پیش‌بینی زندهٔ نقطه‌ای" },
-  { value: "openweathermap", label: "OpenWeatherMap — API (نیازمند کلید)", hint: "کلید از دیالوگ ویرایش بخش پنجرهٔ صعود" },
-  { value: "meteosource", label: "MeteoSource — API (نیازمند کلید)", hint: "کلید از دیالوگ ویرایش بخش پنجرهٔ صعود" },
+  { value: "openweathermap", label: "OpenWeatherMap — API (نیازمند کلید)", hint: "کلید از «تنظیمات ← هواشناسی ← کلیدهای API»" },
+  { value: "meteosource", label: "MeteoSource — API (نیازمند کلید)", hint: "کلید از «تنظیمات ← هواشناسی ← کلیدهای API»" },
   {
     value: "mountain-forecast",
     label: "mountain-forecast — کرولر مستقیم (کش خودکار)",
@@ -252,36 +254,24 @@ export const WEATHER_DISPLAY_PROVIDERS: { value: WeatherDisplayProvider; label: 
   },
 ];
 
-export interface WeatherDisplaySectionCfg {
-  provider: WeatherDisplayProvider;
-  /** بازهٔ کش/کرول خودکار به ساعت — فقط در حالت mountain-forecast مصرف می‌شود */
-  cacheHours: number;
-}
-
 export interface WeatherDisplayConfig {
-  /** صفحهٔ اصلی (پنجرهٔ صعود) — قله‌ها از بخش‌های صفحهٔ اصلی */
-  home: WeatherDisplaySectionCfg;
-  /** صفحهٔ قله‌ها — انتخاب ۵ قله در همین پنل */
-  peaksPage: WeatherDisplaySectionCfg & { peaks: string[] };
-  /** باکس وضعیت آب و هوا — صفحهٔ قله و برنامه */
-  detail: { provider: WeatherDisplayProvider };
-  /** تب «هواشناسی دقیق کوهستان» — دسترسی و نمای پیش‌فرض (خواستهٔ کاربر) */
-  precise: {
-    /** فقط اعضای سایت — پیش‌فرض روشن */
-    membersOnly: boolean;
-    /** نمای پیش‌فرض وقتی هر دو تب موجودند — پیش‌فرض دقیق */
-    defaultView: "precise" | "general";
+  /** مرجع واحدِ انتخاب سرویس‌دهنده — بر اساس وضعیت ورود کاربر */
+  audience: {
+    /** میهمان (بدون حساب کاربری) — پیش‌فرض Open-Meteo */
+    guest: WeatherDisplayProvider;
+    /** عضو وارد‌شده — پیش‌فرض کرولر mountain-forecast */
+    member: WeatherDisplayProvider;
   };
+  /** پنجرهٔ صعود (صفحهٔ اصلی) — قله‌ها از بخش‌های صفحهٔ اصلی؛ فقط بازهٔ کش کرولر */
+  home: { cacheHours: number };
+  /** باکس وضعیت آب و هوا (صفحهٔ قله و برنامه) — نمای پیش‌فرض تب‌ها */
+  detail: { defaultView: "precise" | "general" };
 }
-
-/** سقف قله‌های نمایشی صفحهٔ قله‌ها */
-export const WEATHER_DISPLAY_PEAKS_MAX = 5;
 
 export const DEFAULT_WEATHER_DISPLAY_CONFIG: WeatherDisplayConfig = {
-  home: { provider: "open-meteo", cacheHours: 4 },
-  peaksPage: { provider: "open-meteo", cacheHours: 4, peaks: [] },
-  detail: { provider: "open-meteo" },
-  precise: { membersOnly: true, defaultView: "precise" },
+  audience: { guest: "open-meteo", member: "mountain-forecast" },
+  home: { cacheHours: 4 },
+  detail: { defaultView: "precise" },
 };
 
 /** بازهٔ کش معتبر — ۱ تا ۱۶۸ ساعت */
@@ -297,7 +287,22 @@ function parseDisplayProvider(raw: unknown): WeatherDisplayProvider {
     : "open-meteo";
 }
 
-/** پارس tolerant پیکربندی «نمایش آب و هوا» — دادهٔ خراب/قدیمی = پیش‌فرض‌ها. */
+/** ارائه‌دهندهٔ مؤثر — تنها مرجعِ انتخاب سرویس‌دهنده در کل سایت (کلاینت و سرور). */
+export function effectiveWeatherProvider(cfg: WeatherDisplayConfig, isMember: boolean): WeatherDisplayProvider {
+  return isMember ? cfg.audience.member : cfg.audience.guest;
+}
+
+/** میهمان اجازهٔ دیدن دادهٔ دقیق (کش mountain-forecast) را دارد؟ */
+export function guestMaySeePrecise(cfg: WeatherDisplayConfig): boolean {
+  return cfg.audience.guest === "mountain-forecast";
+}
+
+/** نگاشت به پارامتر `provider` در /api/weather — کرولر به Open-Meteo برمی‌گردد. */
+export function weatherApiProvider(p: WeatherDisplayProvider): "open-meteo" | "openweathermap" | "meteosource" {
+  return p === "openweathermap" || p === "meteosource" ? p : "open-meteo";
+}
+
+/** پارس tolerant پیکربندی «نمایش آب و هوا» — دادهٔ خراب/قدیمی = پیش‌فرضها. */
 export function parseWeatherDisplay(raw: string | undefined | null): WeatherDisplayConfig {
   let o: Record<string, unknown> = {};
   try {
@@ -306,26 +311,20 @@ export function parseWeatherDisplay(raw: string | undefined | null): WeatherDisp
   } catch {
     /* JSON خراب → پیش‌فرض */
   }
-  const sec = (key: string): WeatherDisplaySectionCfg => {
-    const s = (o[key] && typeof o[key] === "object" ? o[key] : {}) as Record<string, unknown>;
-    return { provider: parseDisplayProvider(s.provider), cacheHours: clampWeatherDisplayCacheHours(s.cacheHours) };
-  };
-  const pp = (o.peaksPage && typeof o.peaksPage === "object" ? o.peaksPage : {}) as Record<string, unknown>;
-  const peaksRaw = Array.isArray(pp.peaks) ? pp.peaks : [];
-  const peaks = peaksRaw
-    .filter((p): p is string => typeof p === "string" && p.trim().length > 0)
-    .map((p) => p.trim())
-    .slice(0, WEATHER_DISPLAY_PEAKS_MAX);
-  const pr = (o.precise && typeof o.precise === "object" ? o.precise : {}) as Record<string, unknown>;
+  const au = (o.audience && typeof o.audience === "object" ? o.audience : null) as Record<string, unknown> | null;
+  const home = (o.home && typeof o.home === "object" ? o.home : {}) as Record<string, unknown>;
+  const detail = (o.detail && typeof o.detail === "object" ? o.detail : {}) as Record<string, unknown>;
+  // «precise.defaultView» در نسخهٔ قدیمی اینجا ذخیره می‌شد — برای سازگاری خوانده می‌شود
+  const precise = (o.precise && typeof o.precise === "object" ? o.precise : {}) as Record<string, unknown>;
+  const legacyView = detail.defaultView ?? precise.defaultView;
   return {
-    home: sec("home"),
-    peaksPage: { ...sec("peaksPage"), peaks },
-    detail: { provider: parseDisplayProvider((o.detail as Record<string, unknown> | undefined)?.provider) },
-    precise: {
-      // دادهٔ قدیمی/خراب = پیش‌فرض‌ها: فقط اعضا + نمای پیش‌فرضِ دقیق
-      membersOnly: pr.membersOnly !== false,
-      defaultView: pr.defaultView === "general" ? "general" : "precise",
-    },
+    // تنظیمات قدیمی (بدون audience) همان رفتار قبلی را حفظ می‌کنند:
+    // میهمان Open-Meteo / عضو کرولر mountain-forecast
+    audience: au
+      ? { guest: parseDisplayProvider(au.guest), member: parseDisplayProvider(au.member) }
+      : { ...DEFAULT_WEATHER_DISPLAY_CONFIG.audience },
+    home: { cacheHours: clampWeatherDisplayCacheHours(home.cacheHours) },
+    detail: { defaultView: legacyView === "general" ? "general" : "precise" },
   };
 }
 
@@ -809,6 +808,8 @@ export function staticPageSlug(
 
 /** یک پیکربندی هیرو برای یک صفحه (همهٔ فیلدها اختیاری — خالی = پیش‌فرض). */
 export interface PageHeroItem {
+  /** متن کوتاه بالای عنوان — داخل لیبل نیمه‌شفاف (مثلاً «بانک اطلاعات کوهستان») */
+  eyebrow: string;
   icon: string;
   title: string;
   subtitle: string;
@@ -822,6 +823,7 @@ export interface PageHeroDef {
   key: string;
   label: string;
   href: string;
+  eyebrow: string;
   title: string;
   subtitle: string;
   icon: string;
@@ -841,6 +843,7 @@ export function pageHeroDefs(
       key: "programs",
       label: "برنامه‌ها",
       href: "/programs",
+      eyebrow: "برنامه‌های صعود",
       title: "برنامه‌های صعود",
       subtitle: "با ما قله‌های ایران را فتح کنید",
       icon: "mountain",
@@ -851,6 +854,7 @@ export function pageHeroDefs(
       key: "calendar",
       label: "تقویم سفرها",
       href: "/calendar",
+      eyebrow: "تقویم اعزام‌های گروه",
       title: "تقویم برنامه سفر",
       subtitle: "نگاهی ماهانه به اعزام‌های گروه — برنامه‌ریزی کنید و جای خود را رزرو کنید",
       icon: "calendar",
@@ -861,6 +865,7 @@ export function pageHeroDefs(
       key: "reports",
       label: "گزارش سفرها",
       href: "/reports",
+      eyebrow: "روایت‌های کوهستان",
       title: "گزارش سفرها",
       subtitle: "روایت‌های واقعی از کوهنوردی و طبیعت‌گردی، از قلم همراهان و سرپرستان",
       icon: "book-open",
@@ -871,16 +876,18 @@ export function pageHeroDefs(
       key: "peaks",
       label: "قله‌ها",
       href: "/peaks",
+      eyebrow: "بانک اطلاعات کوهستان",
       title: "قله‌های ایران",
-      subtitle: "بانک اطلاعات قله‌های ایران — مسیرها، ارتفاع‌ها و وضعیت هوا",
-      icon: "mountain-snow",
+      subtitle: "شناسنامه، مسیرها و فصل مناسب صعود به بلندترین قله‌های کشور، در یک نگاه.",
+      icon: "compass",
       image: IMAGES.peaks.damavand,
-      imageAlt: "قله‌های ایران",
+      imageAlt: "قله دماوند",
     },
     {
       key: "articles",
       label: "مقالات",
       href: "/articles",
+      eyebrow: "دانش کوهستان",
       title: "مقالات آموزشی",
       subtitle: "دانش کوهستان، پیش از پا گذاشتن بر مسیر",
       icon: "newspaper",
@@ -891,6 +898,7 @@ export function pageHeroDefs(
       key: "gallery",
       label: "گالری تصاویر",
       href: "/gallery",
+      eyebrow: "قاب‌هایی از ارتفاع",
       title: "گالری تصاویر",
       subtitle: "لحظه‌هایی از ارتفاع، ثبت‌شده توسط همراهان",
       icon: "images",
@@ -901,6 +909,7 @@ export function pageHeroDefs(
       key: "about",
       label: "درباره ما",
       href: `/${about}`,
+      eyebrow: "معرفی گروه",
       title: "درباره ما",
       subtitle: "پانزده سال هم‌قدم، از پای کوه تا قله.",
       icon: "info",
@@ -911,6 +920,7 @@ export function pageHeroDefs(
       key: "contact",
       label: "تماس",
       href: "/contact",
+      eyebrow: "ارتباط با ما",
       title: "تماس با ما",
       subtitle: "پاسخ‌گوی شما هستیم",
       icon: "phone",
@@ -921,6 +931,7 @@ export function pageHeroDefs(
       key: "terms",
       label: "شرایط استفاده",
       href: `/${terms}`,
+      eyebrow: "قوانین و مقررات",
       title: "شرایط استفاده",
       subtitle: "مقررات حاکم بر استفاده از وب‌سایت، عضویت و ثبت‌نام در برنامه‌های گروه",
       icon: "file-text",
@@ -931,6 +942,7 @@ export function pageHeroDefs(
       key: "privacy",
       label: "حریم خصوصی",
       href: `/${privacy}`,
+      eyebrow: "اعتماد شما",
       title: "حریم خصوصی",
       subtitle: "شفافیت کامل دربارهٔ اطلاعاتی که جمع‌آوری می‌کنیم و چگونگی نگهداری آن‌ها",
       icon: "shield-check",
@@ -1008,6 +1020,7 @@ export function parsePageHeroes(raw: string | undefined | null): Record<string, 
           return typeof s === "string" ? s.trim().slice(0, HERO_FIELD_MAX) : "";
         };
         out[page] = {
+          eyebrow: str("eyebrow"),
           icon: str("icon"),
           title: str("title"),
           subtitle: str("subtitle"),

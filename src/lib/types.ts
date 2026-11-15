@@ -117,7 +117,6 @@ export interface Peak {
   height: number;
   province: string;
   range: string;
-  difficulty: string;
   status: string;
   bestSeason: string;
   image: string;
@@ -147,6 +146,8 @@ export interface Article {
   authorRole: string;
   /** عکس پروفایل نویسنده — فقط وقتی نویسنده عضو ثبت‌نام‌شدهٔ سایت باشد (سمت سرور پر می‌شود) */
   authorAvatar?: string;
+  /** «نقش کاربر در گروه» نویسنده — از پروفایل اعضای گروه (تازه‌تر از authorRole) */
+  authorTeamRole?: string;
   readTime: number;
   publishedLabel: string;
   publishedISO: string;

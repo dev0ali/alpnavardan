@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AdminLoading, DeleteButton, EmptyHint, Field } from "@/components/admin/admin-ui";
+import { AdminLoading, DeleteButton, EmptyHint, Field, MiniIconBtn } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { toFa } from "@/lib/fa";
 
@@ -398,10 +398,7 @@ function PresetLibraryDialog({
                           <Download className="size-3.5" />
                           فراخوانی
                         </Button>
-                        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => startEdit(p)}>
-                          <Pencil className="size-3.5" />
-                          ویرایش
-                        </Button>
+                        <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => startEdit(p)} />
                         <DeleteButton onConfirm={() => void removePreset(p)} message={`الگوی «${p.title}» حذف می‌شود. مطمئنید؟`} />
                       </>
                     ) : null}

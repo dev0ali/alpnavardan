@@ -6,9 +6,10 @@ import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { navigate } from "@/hooks/use-hash-route";
 import { decodePathSegment, peakUrlName } from "@/lib/slug";
-import { Mountain, Layers, MapPin, CalendarCheck2, Compass, Camera, Images, ArrowLeft, Route } from "lucide-react";
+import { Mountain, Layers, MapPin, CalendarCheck2, Compass, Camera, Images, ArrowLeft, Route, ChartSpline, CloudSun, Footprints } from "lucide-react";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { WeatherSection } from "@/components/site/weather-panel";
+import { SectionHead } from "@/components/site/section-card";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { ProgramCard } from "@/components/site/cards";
 import { ElevationChart } from "@/components/site/elevation-chart";
@@ -50,11 +51,8 @@ function PeakTracksSection({ name, tracks }: { name: string; tracks: PeakTrackIt
   if (!selected) return null;
 
   return (
-    <section aria-label={`مسیرهای GPS قله ${name}`}>
-      <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2">
-        <Route className="size-5 text-sun" />
-        مسیرهای GPS قله {name}
-      </h2>
+    <section aria-labelledby="peak-tracks">
+      <SectionHead id="peak-tracks" icon={Route} title={`مسیرهای GPS قله ${name}`} />
       <p className="text-sm text-smoke mt-1.5 mb-4">
         مسیرهای GPS ثبت‌شدهٔ این قله — مسیر موردنظر را برای نقشه و پروفایل ارتفاع انتخاب کنید.
       </p>
@@ -197,18 +195,17 @@ export function PeakDetailView({ slug }: { slug: string }) {
               ))}
             </div>
 
-            {/* About */}
-            <section className="bg-card rounded-2xl border border-line p-6 md:p-8 shadow-card">
-              <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2">
-                <Compass className="size-5 text-sun" />
-                درباره قله {peak.name}
-              </h2>
-              <p className="text-[15px] leading-8 text-ink mt-4">{peak.description}</p>
-              <p className="text-sm leading-7 text-smoke mt-4 pt-4 border-t border-line">
-                این قله در رده <b className="text-ink">{peak.range}</b> و در استان <b className="text-ink">{peak.province}</b> قرار دارد و
-                بهترین زمان صعود آن <b className="text-ink">{peak.bestSeason}</b> است. تاکنون{" "}
-                <b className="text-forest-ink">{toFa(peak.programsCount)} برنامه</b> گروه برای این قله برگزار یا در دست اجرا بوده است.
-              </p>
+            {/* About — تیتر بیرون از باکس، متن داخل کارت سفید */}
+            <section aria-labelledby="peak-about">
+              <SectionHead id="peak-about" icon={Compass} title={`درباره قله ${peak.name}`} />
+              <div className="rounded-3xl border border-line bg-card p-6 shadow-card md:p-8">
+                <p className="text-[15px] leading-8 text-ink">{peak.description}</p>
+                <p className="text-sm leading-7 text-smoke mt-4 pt-4 border-t border-line">
+                  این قله در رده <b className="text-ink">{peak.range}</b> و در استان <b className="text-ink">{peak.province}</b> قرار دارد و
+                  بهترین زمان صعود آن <b className="text-ink">{peak.bestSeason}</b> است. تاکنون{" "}
+                  <b className="text-forest-ink">{toFa(peak.programsCount)} برنامه</b> گروه برای این قله برگزار یا در دست اجرا بوده است.
+                </p>
+              </div>
             </section>
 
             {/* مسیرهای GPS — چندمسیره (6-b)؛ در نبود مسیر GPS، پروفایل قدیمی مسیر حفظ می‌شود */}
@@ -220,11 +217,8 @@ export function PeakDetailView({ slug }: { slug: string }) {
             ) : tracks.length > 0 ? (
               <PeakTracksSection name={peak.name} tracks={tracks} />
             ) : peak.route && peak.route.length >= 2 ? (
-              <section>
-                <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2 mb-4">
-                  <Route className="size-5 text-sun" />
-                  پروفایل مسیر صعود
-                </h2>
+              <section aria-labelledby="peak-route">
+                <SectionHead id="peak-route" icon={ChartSpline} title="پروفایل مسیر صعود" />
                 <ElevationChart
                   variant="route"
                   itinerary={peak.route.map((w, i) => ({ day: i + 1, title: w.title, desc: "", alt: w.alt }))}
@@ -241,14 +235,21 @@ export function PeakDetailView({ slug }: { slug: string }) {
             />
 
             {/* Related programs */}
-            <section>
-              <div className="flex items-end justify-between gap-4 mb-5">
-                <h2 className="text-xl font-bold text-forest-ink">برنامه‌های این قله</h2>
-                <Link href="/programs" className="text-sm font-medium text-forest-ink hover:text-forest-ink-strong transition-colors inline-flex items-center gap-1">
-                  همه برنامه‌ها
-                  <ArrowLeft className="size-4" />
-                </Link>
-              </div>
+            <section aria-labelledby="peak-programs">
+              <SectionHead
+                id="peak-programs"
+                icon={Footprints}
+                title="برنامه‌های این قله"
+                aside={
+                  <Link
+                    href="/programs"
+                    className="text-sm font-medium text-forest-ink hover:text-forest-ink-strong transition-colors inline-flex items-center gap-1"
+                  >
+                    همه برنامه‌ها
+                    <ArrowLeft className="size-4" />
+                  </Link>
+                }
+              />
               {programs.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-line bg-card p-8 text-center">
                   <p className="text-smoke text-[15px]">فعلاً برنامه‌ای برای این قله در تقویم نیست.</p>
@@ -267,13 +268,8 @@ export function PeakDetailView({ slug }: { slug: string }) {
 
             {/* Photos — گالری واقعی با لایت‌باکس (6-b) */}
             {photos.length > 0 && (
-              <section>
-                <div className="flex items-end justify-between gap-4 mb-5">
-                  <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2">
-                    <Images className="size-5 text-sun" />
-                    تصاویر این قله
-                  </h2>
-                </div>
+              <section aria-labelledby="peak-photos">
+                <SectionHead id="peak-photos" icon={Images} title="تصاویر این قله" />
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {photos.map((g, i) => (
                     <button

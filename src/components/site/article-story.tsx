@@ -12,7 +12,6 @@
  * بای‌لاین، تصویر بزرگ و بازهٔ سفید متعادل.
  */
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import {
@@ -21,15 +20,13 @@ import {
   ListTree,
   MessageCircle,
   Tag,
-  ThumbsDown,
-  ThumbsUp,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import { InitialsAvatar } from "@/components/site/ui-bits";
-import { readStoredFeedback, storeFeedback, type FeedbackValue } from "@/lib/article-feedback";
+import { FeedbackBox } from "@/components/site/feedback-box";
+import { AuthorCard } from "@/components/site/author-card";
 import type { Article } from "@/lib/types";
 
 /* ── هیرو ادیتوریال ──────────────────────────────────────────
@@ -158,14 +155,11 @@ export function ArticleUtilityBar({
 
 export function ArticleByline({ article }: { article: Article }) {
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-card p-4 shadow-card md:p-5">
-      <InitialsAvatar name={article.author} size={52} src={article.authorAvatar} />
-      <div className="min-w-0">
-        <div className="text-[11px] text-smoke">نوشتهٔ</div>
-        <div className="truncate font-black text-forest-ink">{article.author}</div>
-        <div className="truncate text-xs text-smoke">{article.authorRole}</div>
-      </div>
-    </div>
+    <AuthorCard
+      name={article.author}
+      role={article.authorTeamRole || article.authorRole}
+      avatar={article.authorAvatar}
+    />
   );
 }
 
@@ -199,123 +193,46 @@ export function ArticleTopicChips({ tags }: { tags: string[] }) {
  * رأی کاربر (بدون نیاز به ورود به حساب) سمت سرور ثبت می‌شود و شمارش آن در
  * ستون «بازخورد» جدول مقالات پنل مدیریت دیده می‌شود. انتخاب کاربر در
  * sessionStorage و کوکی نگه‌داری می‌شود تا با رفرش صفحه پاک نشود.
+ *
+ * پیاده‌سازی مشترک با صفحهٔ گزارش سفر (components/site/feedback-box) — تا ظاهر
+ * هر دو باکس دقیقاً یکسان بماند.
  */
 export function ArticleFeedback({ slug }: { slug: string }) {
-  const [value, setValue] = useState<FeedbackValue | null>(null);
-  const [pending, setPending] = useState(false);
-
-  /* بازگرداندن رأی قبلی: اول از حافظهٔ مرورگر، بعد از سرور (بازدیدکنندهٔ شناخته‌شده) */
-  useEffect(() => {
-    const stored = readStoredFeedback(slug);
-    if (stored) setValue(stored);
-    let alive = true;
-    void fetch(`/api/articles/${encodeURIComponent(slug)}/feedback`)
-      .then((r) => r.json())
-      .then((d: { myValue?: number }) => {
-        if (!alive || !d?.myValue) return;
-        setValue(d.myValue > 0 ? 1 : -1);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [slug]);
-
-  const vote = async (next: FeedbackValue) => {
-    if (pending) return;
-    setPending(true);
-    try {
-      const res = await fetch(`/api/articles/${encodeURIComponent(slug)}/feedback`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value: next }),
-      });
-      const out = (await res.json()) as { ok?: boolean; error?: string };
-      if (out?.ok) {
-        setValue(next);
-        storeFeedback(slug, next);
-        toast.success(
-          next === 1
-            ? "سپاس از بازخورد شما!"
-            : "نظر شما ثبت شد؛ محتوای مقالات را بهبود می‌دهیم."
-        );
-      } else {
-        toast.error(out?.error ?? "ثبت بازخورد انجام نشد.");
-      }
-    } catch {
-      toast.error("ارتباط با سرور برقرار نشد.");
-    } finally {
-      setPending(false);
-    }
-  };
-
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-      <div className="flex flex-col items-center gap-4 bg-gradient-to-l from-forest-tint/70 via-forest-tint/25 to-transparent p-6 text-center md:flex-row md:justify-between md:gap-6 md:text-right">
-        <div>
-          <h3 className="font-black text-forest-ink">آیا این مقاله برای شما مفید بود؟</h3>
-          <p className="mt-1 text-xs text-smoke">
-            بازخورد شما کمک می‌کند محتوای دقیق‌تر و کاربردی‌تری بنویسیم.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void vote(1)}
-            disabled={pending}
-            aria-pressed={value === 1}
-            className={cn(
-              "inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border px-6 text-sm font-bold transition-colors disabled:cursor-wait disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
-              value === 1
-                ? "border-ok/40 bg-ok-tint text-ok"
-                : "border-line bg-card text-ink/80 hover:border-ok/50 hover:text-ok"
-            )}
-          >
-            <ThumbsUp className="size-4" aria-hidden="true" />
-            بله
-          </button>
-          <button
-            type="button"
-            onClick={() => void vote(-1)}
-            disabled={pending}
-            aria-pressed={value === -1}
-            className={cn(
-              "inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border px-6 text-sm font-bold transition-colors disabled:cursor-wait disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
-              value === -1
-                ? "border-bad/40 bg-bad-tint text-bad"
-                : "border-line bg-card text-ink/80 hover:border-bad/50 hover:text-bad"
-            )}
-          >
-            <ThumbsDown className="size-4" aria-hidden="true" />
-            خیر
-          </button>
-        </div>
-      </div>
-    </div>
+    <FeedbackBox
+      key={slug}
+      kind="article"
+      slug={slug}
+      title="آیا این مقاله مفید بود؟"
+    />
   );
 }
 
-/* ── تیتر بخش (هم‌سبک با صفحهٔ فهرست مقالات) ─────────────── */
+/* ── تیتر بخش (هم‌سبک با صفحه‌های جزئیات) ────────────────────
+   نوار طلایی در لبهٔ آغاز (راست در RTL) + آیکون آبی برند + تیتر؛
+   فرادادهٔ بخش در سمت مقابل. هم‌ریشه با «سطح» مشترک سایت. */
 
 export function ArticleSectionTitle({
   children,
   icon: Icon,
   meta,
+  id,
 }: {
   children: React.ReactNode;
   icon?: LucideIcon;
   meta?: React.ReactNode;
+  id?: string;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="h-7 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-forest to-lake" />
-        <h2 className="flex items-center gap-2 text-[22px] leading-snug text-forest-ink md:text-[26px]">
-          {Icon ? <Icon className="size-5 text-sun" aria-hidden="true" /> : null}
-          {children}
-        </h2>
-      </div>
-      {meta ? <p className="text-xs text-smoke">{meta}</p> : null}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h2
+        id={id}
+        className="flex items-center gap-2.5 border-s-4 border-sun ps-3 text-2xl font-extrabold text-forest-ink"
+      >
+        {Icon ? <Icon className="size-5.5 shrink-0 text-sky-brand" aria-hidden="true" /> : null}
+        {children}
+      </h2>
+      {meta ? <div className="text-sm text-smoke">{meta}</div> : null}
     </div>
   );
 }

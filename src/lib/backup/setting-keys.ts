@@ -18,7 +18,6 @@ import { SCHEDULE_SETTING_KEY } from "./keys";
  *  - weatherOwmKey — کلید OpenWeatherMap (تب هواشناسی)
  *
  * کلیدهای عمداً خارج از بکاپ (runtime، نه پیکربندی):
- *  - mf_morning_backup (کش هواشناسی) — با اولین کرال بازسازی می‌شود
  *  - memberIpPurge.lastRunAt / commentsSeenAt — نشانگرهای زمان اجرا
  *  - shortDescription / fullDescription — کلیدهای قدیمی حذف‌شده از پنل
  */

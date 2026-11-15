@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { effectiveWeatherProvider, parseWeatherDisplay } from "@/lib/site-settings";
 import { getSessionUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  * mountain-forecast (مخصوص اعضای سایت).
  *
  * امنیت و آیین کار با منبع:
- * - نشست معتبر الزامی است؛ میهمان ۴۰۱ می‌گیرد و هیچ درخواستی به سایت منبع نمی‌رود.
+ * - نشست معتبر الزامی است مگر اینکه سرویس‌دهندهٔ میهمان mountain-forecast باشد
  * - لینک از رکورد قله/برنامه خوانده می‌شود؛ برای برنامه در نبود لینک اختصاصی،
  *   لینک قلهٔ هم‌نام ارث می‌برد.
  * - لینک خالی = ۴۰۴ (UI هم بدون لینک، اصلاً تب دقیق را نمی‌سازد).
@@ -27,18 +28,12 @@ export const dynamic = "force-dynamic";
  *   در لاگ سرور می‌نویسد — پس از هر Deploy از صفر شروع می‌شود.
  */
 export async function GET(req: NextRequest) {
-  // گیت دسترسی «هواشناسی دقیق کوهستان» (تنظیمات ← هواشناسی ← نمایش آب و هوا):
-  // پیش‌فرض فقط اعضا؛ اگر سوییچ خاموش شود میهمان هم می‌تواند داده را ببیند.
+  // گیت دسترسی «هواشناسی دقیق کوهستان» — مرجع واحد تنظیمات:
+  // میهمان فقط وقتی مجاز است که سرویس‌دهندهٔ میهمان mountain-forecast باشد.
   const user = await getSessionUser(req);
   const wdRow = await db.setting.findUnique({ where: { key: "weatherDisplay" } });
-  let preciseMembersOnly = true;
-  try {
-    const v = JSON.parse(wdRow?.value ?? "");
-    preciseMembersOnly = v?.precise?.membersOnly !== false;
-  } catch {
-    /* تنظیم غایب/خراب → پیش‌فرض: فقط اعضا */
-  }
-  if (preciseMembersOnly && !user) {
+  const wxCfg = parseWeatherDisplay(wdRow?.value);
+  if (!user && effectiveWeatherProvider(wxCfg, false) !== "mountain-forecast") {
     return NextResponse.json({ ok: false, error: "auth-required" }, { status: 401 });
   }
   if (user && user.isActive === false) {
@@ -127,7 +122,17 @@ export async function GET(req: NextRequest) {
     logWeather("error", url, slug, result.error ?? "کرال ناموفق بود");
     return NextResponse.json({ ok: false, error: result.error ?? "scrape-failed" }, { status: 502 });
   }
-  logWeather(result.cached ? "cache" : "ok", url, slug, result.cached ? "پاسخ از کش" : "کرال موفق از منبع");
+  // تازه‌سازی ناموفق ولی «آخرین دادهٔ خوب» موجود است → داده سرو می‌شود (کهنه)
+  logWeather(
+    result.stale ? "stale" : result.cached ? "cache" : "ok",
+    url,
+    slug,
+    result.stale
+      ? "تازه‌سازی ناموفق — آخرین دادهٔ سالم سرو شد"
+      : result.cached
+        ? "پاسخ از کش"
+        : "کرال موفق از منبع"
+  );
   return NextResponse.json(
     { ok: true, forecast: result.data },
     // مرورگر هم ۱۵ دقیقه همان پاسخ را بدون درخواست مجدد استفاده کند

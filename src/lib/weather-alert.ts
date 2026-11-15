@@ -188,8 +188,6 @@ export function findBreaches(
     const dayNum = Math.floor(Date.parse(day.dateIso + "T00:00:00Z") / 86_400_000);
     if (!Number.isFinite(dayNum) || dayNum < startDay || dayNum > endDay) continue;
     for (const p of day.periods) {
-      // بازه‌های تزریقیِ پشتیبان صبح، جزو دادهٔ زندهٔ منبع نیستند — رد
-      if (p.backfilled) continue;
       const windBreach = p.windSpeed !== null && p.windSpeed >= cfg.windKmh;
       const rainBreach = cfg.rainEnabled && p.rainMm !== null && p.rainMm >= cfg.rainMm;
       if (!windBreach && !rainBreach) continue;

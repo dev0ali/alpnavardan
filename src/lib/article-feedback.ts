@@ -11,8 +11,20 @@
 
 export type FeedbackValue = 1 | -1;
 
-/** کلید ذخیره‌سازی — برای هر مقاله یک کلید مستقل (کوکی + sessionStorage). */
-export const feedbackKey = (slug: string) => `alp_fb_${encodeURIComponent(slug)}`;
+/**
+ * پیشوند کلید ذخیره‌سازی — هر نوع محتوا کلید مستقل دارد تا رأی مقاله و گزارش
+ * با اسلاگ یکسان روی هم نیفتند (کوکی + sessionStorage).
+ */
+export const FEEDBACK_PREFIX = {
+  article: "alp_fb_",
+  report: "alp_rfb_",
+} as const;
+
+export type FeedbackKind = keyof typeof FEEDBACK_PREFIX;
+
+/** کلید ذخیره‌سازی — برای هر محتوا یک کلید مستقل (کوکی + sessionStorage). */
+export const feedbackKey = (slug: string, prefix: string = FEEDBACK_PREFIX.article) =>
+  `${prefix}${encodeURIComponent(slug)}`;
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -39,14 +51,21 @@ const toValue = (raw: string | null): FeedbackValue | null => {
 };
 
 /** رأی ذخیره‌شدهٔ این مرورگر — sessionStorage اول، بعد کوکی. */
-export function readStoredFeedback(slug: string): FeedbackValue | null {
-  const key = feedbackKey(slug);
+export function readStoredFeedback(
+  slug: string,
+  prefix: string = FEEDBACK_PREFIX.article
+): FeedbackValue | null {
+  const key = feedbackKey(slug, prefix);
   return toValue(readSession(key)) ?? toValue(readCookie(key));
 }
 
 /** ذخیرهٔ رأی در sessionStorage و کوکی (یک سال) — با رفرش پاک نمی‌شود. */
-export function storeFeedback(slug: string, value: FeedbackValue): void {
-  const key = feedbackKey(slug);
+export function storeFeedback(
+  slug: string,
+  value: FeedbackValue,
+  prefix: string = FEEDBACK_PREFIX.article
+): void {
+  const key = feedbackKey(slug, prefix);
   const raw = String(value);
   try {
     window.sessionStorage.setItem(key, raw);

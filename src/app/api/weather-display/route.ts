@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { getForecast } from "@/lib/mountain-forecast";
-import { parseWeatherDisplay, WEATHER_DISPLAY_PEAKS_MAX } from "@/lib/site-settings";
+import { effectiveWeatherProvider, parseWeatherDisplay } from "@/lib/site-settings";
 import { HOME_SECTIONS_SETTING_KEY, sanitizeSections } from "@/lib/home-config";
 import { isValidMountainForecastUrl } from "@/lib/mountain-forecast-shared";
 import type { MfForecast } from "@/lib/mountain-forecast-shared";
@@ -11,25 +12,18 @@ import type { MfForecast } from "@/lib/mountain-forecast-shared";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/weather-display?section=home|peaks — دادهٔ باکس‌های نمایشی
- * «mountain-forecast» برای بازدیدکنندگان (بدون عضویت — خواستهٔ کاربر: باکس
- * صفحهٔ اصلی و صفحهٔ قله‌ها دادهٔ جدول دقیق را از کش نشان می‌دهند).
+ * GET /api/weather-display — دادهٔ باکس نمایشی «پنجرهٔ صعود» صفحهٔ اصلی
+ * وقتی سرویس‌دهندهٔ مؤثر همان مخاطب (میهمان / عضو) mountain-forecast باشد.
  *
  * اصول:
- * - داده از همان کش مشترک getForecast می‌آید؛ کرول خودکار (weather-cron) کش را
- *   گرم نگه می‌دارد — این مسیر تقریباً همیشه cache-hit است. اگر کش منقضی باشد
- *   همین‌جا (در اولین نمایش کاربر) یک فچ به منبع می‌رود و کش مشترک دوباره پر
- *   می‌شود — همان رفتار عادی، با اولویت بازهٔ کشِ باکس.
- * - بازهٔ کشِ باکس (پنل: تنظیمات ← هواشناسی ← نمایش آب و هوا) روی مسیر عادیِ
- *   هر قله اولویت دارد — همان ttl به getForecast پاس می‌شود.
- * - ترجمهٔ خلاصه‌ها در همین «نمایش برای کاربر» انجام می‌شود (translate:true؛
- *   حالت گوگل سروری نمی‌شود، حالت Lara فقط ترجمه‌های جاافتاده را تنبل پر می‌کند).
- * - محدودساز نرخ IP (۳۰/دقیقه) — پاسخ عمومی ۱۰ دقیقه در مرورگر کش می‌شود.
- * - قله‌های بدون لینک mountain-forecast اصلاً در خروجی نمی‌آیند (UI فرومی‌ریزد).
- * - هر فراخوانی در WeatherLog ثبت می‌شود (خواستهٔ کاربر: لاگ لودهای آب‌وهوا همهٔ
- *   مسیرها را پوشش دهد) — قبلاً کرالِ این مسیر اصلاً ثبت نمی‌شد و بعد از
- *   پاک‌کردن کش، لاگ فقط ردیف‌های «از کشِ» کرول خودکار را نشان می‌داد در حالی
- *   که این مسیر واقعاً کرول می‌کرد (باگ گزارش‌شده).
+ * - سرویس‌دهنده از «مرجع واحد» تنظیمات (audience.guest / audience.member) و
+ *   نشست واقعی سرور خوانده می‌شود — نه از پارامتر کلاینت؛ پس قابل دور زدن نیست.
+ * - داده از همان کش مشترک getForecast میآید؛ کرول خودکار (weather-cron) کش را
+ *   گرم نگه میدارد. بازهٔ کش از home.cacheHours پنل خوانده می‌شود.
+ * - ترجمهٔ خلاصهها در همین «نمایش برای کاربر» انجام می‌شود (translate:true).
+ * - محدودساز نرخ IP (۳۰/دقیقه)؛ چون پاسخ به نشست وابسته است private/no-store است.
+ * - قله‌های بدون لینک mountain-forecast اصلاً در خروجی نمی‌آیند.
+ * - هر فراخوانی در WeatherLog ثبت می‌شود.
  */
 
 interface DisplayItem {
@@ -42,18 +36,20 @@ interface DisplayItem {
 function logDisplay(
   peak: string,
   url: string,
-  r: { ok: boolean; cached?: boolean; merged?: boolean; error?: string },
+  r: { ok: boolean; cached?: boolean; merged?: boolean; stale?: boolean; error?: string },
   startedAt: number,
   requestedBy: string
 ) {
-  const status = !r.ok ? "error" : r.cached ? "cache" : "ok";
+  const status = !r.ok ? "error" : r.stale ? "stale" : r.cached ? "cache" : "ok";
   const detail = !r.ok
     ? (r.error ?? "کرال ناموفق بود")
-    : r.cached
-      ? "پاسخ از کش"
-      : r.merged
-        ? "کرال موفق (ادغام با فراخوان هم‌زمان)"
-        : "کرال موفق از منبع";
+    : r.stale
+      ? "تازه‌سازی ناموفق — آخرین دادهٔ سالم سرو شد"
+      : r.cached
+        ? "پاسخ از کش"
+        : r.merged
+          ? "کرال موفق (ادغام با فراخوان هم‌زمان)"
+          : "کرال موفق از منبع";
   void db.weatherLog
     .create({
       data: {
@@ -88,34 +84,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "درخواست‌ها بیش از حد مجاز است." }, { status: 429 });
   }
 
-  const section = req.nextUrl.searchParams.get("section") ?? "home";
-  if (section !== "home" && section !== "peaks") {
-    return NextResponse.json({ ok: false, error: "بخش نامعتبر است." }, { status: 400 });
-  }
-
+  const user = await getSessionUser(req);
   const row = await db.setting.findUnique({ where: { key: "weatherDisplay" } });
   const cfg = parseWeatherDisplay(row?.value);
-  const sec = section === "home" ? cfg.home : cfg.peaksPage;
-  if (sec.provider !== "mountain-forecast") {
-    // باکس این بخش روی API عمومی است — کلاینت خودش /api/weather را صدا می‌زند
+  // مرجع واحد: سرویس‌دهندهٔ همان مخاطب تصمیم میگیرد (نشست سرور، نه پارامتر کلاینت)
+  const provider = effectiveWeatherProvider(cfg, !!user);
+  if (provider !== "mountain-forecast") {
+    // باکس روی API عمومی است — کلاینت خودش /api/weather را صدا میزند
     return NextResponse.json({ ok: false, error: "provider-not-mountain-forecast" }, { status: 400 });
   }
 
-  const names =
-    section === "home"
-      ? await homePeaks()
-      : cfg.peaksPage.peaks.length > 0
-        ? cfg.peaksPage.peaks
-        : (
-            await db.peak.findMany({
-              orderBy: [{ height: "desc" }, { name: "asc" }],
-              take: WEATHER_DISPLAY_PEAKS_MAX,
-              select: { name: true },
-            })
-          ).map((p) => p.name);
-
+  const names = await homePeaks();
   const items: DisplayItem[] = [];
-  const requestedBy = section === "home" ? "باکس نمایشی صفحهٔ اصلی" : "باکس نمایشی صفحهٔ قله‌ها";
+  const requestedBy = user ? "باکس نمایشی صفحهٔ اصلی (عضو)" : "باکس نمایشی صفحهٔ اصلی (میهمان)";
   for (const name of names) {
     try {
       const peak = await db.peak.findFirst({
@@ -126,9 +107,12 @@ export async function GET(req: NextRequest) {
       if (!url || !isValidMountainForecastUrl(url)) continue;
       // نمایش برای کاربر → translate:true (ترجمهٔ تنبل خلاصه‌ها فقط همین‌جا)
       const startedAt = Date.now();
-      const r = await getForecast(url, sec.cacheHours);
+      const r = await getForecast(url, cfg.home.cacheHours);
       logDisplay(name, url, r, startedAt, requestedBy);
-      if (r.ok && r.data) {
+      // دادهٔ کهنه هم پذیرفته می‌شود — قله نباید فقط به‌خاطر یک خطای موقتِ
+      // تازه‌سازی از باکسِ صفحهٔ اصلی حذف شود (getForecast در حالت خطا،
+      // «آخرین دادهٔ خوب» را با ok:true برمی‌گرداند).
+      if (r.data) {
         items.push({ peak: name, height: peak?.height ?? null, forecast: r.data });
       }
     } catch {
@@ -138,6 +122,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json(
     { ok: true, items },
-    { headers: { "Cache-Control": "public, max-age=600" } }
+    // پاسخ وابسته به نشست است — حتماً private و بدون کش مرورگر
+    { headers: { "Cache-Control": "private, no-store" } }
   );
 }

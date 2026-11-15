@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, Eye, LocateFixed, Minus, Mountain, Plus, Search, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, LocateFixed, Minus, Mountain, Plus, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toFa, faNumber } from "@/lib/fa";
+import { peakUrlName } from "@/lib/slug";
 import { PEAK_FALLBACK_IMAGE } from "@/lib/images";
 import { IRAN_VIEWBOX, IRAN_PROVINCES, projectLatLng } from "@/components/site/iran-admin1";
 import { AppLink } from "@/components/site/app-link";
@@ -42,6 +42,22 @@ const MAX_ZOOM = 13; // deepest zoom-in, relative to the fit view (1300٪)
 /** شعاع خوشه‌بندی بر حسب پیکسل صفحه — هم‌تراز با سایت مرجع (۵۲px). */
 const CLUSTER_PX = 52;
 /** اندازهٔ برچسب نام استان روی صفحه (پیکسل) — همیشه ثابت و همیشه ملایم. */
+/**
+ * نام دریاها و خلیجها — روی آب، مورب.
+ * مختصات‌ها مطلق‌اند (فضای viewBox نقشه) و باید بیرون از گروه نشان‌های قله
+ * رندر شوند؛ در غیر این صورت با هر نشان یک کپی جابه‌جا می‌شوند.
+ *  • دریای خزر: شمالِ خط ساحلی گیلان→مازندران→گلستان (حدود y=۱۲۰)
+ *  • خلیج فارس: جنوبِ ساحل بوشهر و فارس، روی آب (حدود y=۷۹۵)
+ *  • دریای عمان: جنوبِ ساحل مکران (هرمزگان)، غربِ گرگان (حدود y=۸۷۰)
+ */
+const SEA_LABELS = [
+  { name: "دریای خزر", x: 420, y: 120 },
+  { name: "خلیج فارس", x: 392, y: 795 },
+  { name: "دریای عمان", x: 620, y: 870 },
+];
+/** اندازهٔ برچسب نام دریا روی صفحه (پیکسل) — همیشه ثابت. */
+const SEA_LABEL_PX = 12;
+
 const PROV_LABEL_PX = 10;
 /** ضریب تخمین پهنای متن فارسی نسبت به اندازهٔ فونت. */
 const PROV_LABEL_W_RATIO = 0.5;
@@ -274,16 +290,13 @@ const PROVINCE_LABELS: { name: string; x: number; y: number; area: number }[] = 
 
 export function IranMap({
   peaks,
-  query,
-  onQueryChange,
+  flush = false,
 }: {
   peaks: Peak[];
-  query: string;
-  onQueryChange: (v: string) => void;
+  /** داخل کشو: بدون کادر/گردی اضافی، لب‌به‌لب با باکس کشو */
+  /** داخل کشو: بدون کادر/گردی اضافی، لببهلب با باکس کشو */
+  flush?: boolean;
 }) {
-  /** جستجوی نام قله: آیکون ذره‌بین گوشهٔ بالا-راست، با کلیک باکس از کنار باز می‌شود. */
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchShown = searchOpen || query !== "";
   const boxRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   /** همیشه آخرین viewport — برای لیسنر wheel بومی که یک‌بار ثبت می‌شود. */
@@ -298,14 +311,9 @@ export function IranMap({
   const [selected, setSelected] = useState<Peak | null>(null);
   /** اعضای خوشه‌ای که در بیشترین زوم باز شده است. */
   const [clusterOpen, setClusterOpen] = useState<Peak[] | null>(null);
-
-  /** نقشه تا زدن دکمهٔ «نمایش نقشه» محو می‌ماند تا صفحه بتواند بی‌وقفه اسکرول شود. */
-  const [revealed, setRevealed] = useState(false);
-  /** هاور روی دکمهٔ پیش‌نمایش: نقشه برای دیدن قله‌ها موقتاً واضح می‌شود. */
-  const [previewHover, setPreviewHover] = useState(false);
   /** نشان قله‌ای که زیرش برچسب نام باز است (هاور/فوکوس). */
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const landBlurred = !revealed && !previewHover;
+
 
   const dragging = useRef<{ px: number; py: number; vx: number; vy: number } | null>(null);
   /** true پس از یک درگ واقعی — کلیکِ بعدِ درگ نباید نشان را انتخاب کند */
@@ -556,7 +564,7 @@ export function IranMap({
   };
 
   return (
-    <div className="rounded-2xl border border-line bg-card overflow-hidden">
+    <div className={cn("overflow-hidden bg-card", !flush && "rounded-2xl border border-line")}>
     <div className="relative">
       <div
         ref={boxRef}
@@ -564,8 +572,6 @@ export function IranMap({
           "iran-map-surface relative w-full overflow-hidden touch-none select-none transition-all duration-300",
           grabbing ? "cursor-grabbing" : "cursor-grab",
           "aspect-[4/5] sm:aspect-[6/5] md:aspect-[4/3] lg:aspect-[16/10]",
-          !revealed && "pointer-events-none select-none lg:pointer-events-auto",
-          landBlurred && "blur-md lg:blur-none"
         )}
       >
         <svg
@@ -604,8 +610,8 @@ export function IranMap({
               <stop offset="100%" stopColor="#fbd98f" />
             </linearGradient>
             <linearGradient id="iran-land" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="color-mix(in srgb, var(--map-land-1) 55%, var(--card))" />
-              <stop offset="100%" stopColor="color-mix(in srgb, var(--map-land-2) 55%, var(--card))" />
+              <stop offset="0%" stopColor="var(--map-land-1)" />
+              <stop offset="100%" stopColor="var(--map-land-2)" />
             </linearGradient>
           </defs>
 
@@ -616,9 +622,9 @@ export function IranMap({
                 key={prov.code}
                 d={prov.d}
                 fill="url(#iran-land)"
-                stroke="var(--forest-ink)"
-                strokeOpacity="0.35"
-                strokeWidth={0.8 / Math.sqrt(zoomFactor)}
+                stroke="var(--map-label)"
+                strokeOpacity="0.45"
+                strokeWidth={0.6 / Math.sqrt(zoomFactor)}
                 strokeLinejoin="round"
                 className="iran-prov"
               >
@@ -639,6 +645,22 @@ export function IranMap({
                 fontSize={PROV_LABEL_PX / pxPerUnit}
               >
                 {l.name}
+              </text>
+            ))}
+          </g>
+
+          {/* نام دریاها و خلیجها — مورب، روی آب (پشت نشان قله‌ها) */}
+          <g aria-hidden="true">
+            {SEA_LABELS.map((s) => (
+              <text
+                key={s.name}
+                x={s.x}
+                y={s.y}
+                textAnchor="middle"
+                className="iran-map-sea-label"
+                fontSize={SEA_LABEL_PX / pxPerUnit}
+              >
+                {s.name}
               </text>
             ))}
           </g>
@@ -680,6 +702,7 @@ export function IranMap({
                       : `${c.members[0].name} — ارتفاع ${faNumber(c.members[0].height)} متر`}
                   </title>
                   <rect className="iran-map-pin-hit" x="-20" y="-24" width="40" height="44" />
+
                   {/* نشان کوه — دو قله با کلاهک برفی (مثل سایت مرجع) */}
                   <path className="iran-map-pin-mountain" d="M-13 10 -3 -12 2 -3 6 -8 16 10Z" />
                   <path className="iran-map-pin-snow" d="m-3-12-4 9 4-2 3 3 2-1Z" />
@@ -740,55 +763,7 @@ export function IranMap({
           <span>{toFa(peaks.length)} قله روی نقشه</span>
         </div>
 
-        <span className="iran-map-credit" dir="ltr">
-          Map geometry © simplemaps.com
-        </span>
 
-        <div
-          className={cn(
-            "absolute right-4 top-4 z-30 flex h-14 items-center overflow-hidden rounded-full border border-[#f0c26b] bg-[linear-gradient(160deg,#fdeebf_0%,#fbd98f_100%)] shadow-card transition-[width] duration-300",
-            searchShown ? "w-80" : "w-14"
-          )}
-        >
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            aria-label="جستجوی قله"
-            title="جستجوی قله"
-            className="grid size-14 shrink-0 place-items-center text-ink-on-sun transition-colors hover:bg-black/5"
-          >
-            <Search className="size-6" />
-          </button>
-          {searchShown && (
-            <>
-              <input
-                autoFocus
-                value={query}
-                onChange={(e) => onQueryChange(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    onQueryChange("");
-                    setSearchOpen(false);
-                  }
-                }}
-                placeholder="نام قله را جستجو کنید…"
-                aria-label="جستجوی نام قله"
-                className="min-w-0 flex-1 bg-transparent text-sm text-ink-on-sun outline-none placeholder:text-ink-on-sun/60"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  onQueryChange("");
-                  setSearchOpen(false);
-                }}
-                aria-label="بستن جستجو"
-                className="mx-1 grid size-7 shrink-0 place-items-center rounded-full text-ink-on-sun/80 transition-colors hover:bg-black/10 hover:text-ink-on-sun"
-              >
-                <X className="size-3.5" />
-              </button>
-            </>
-          )}
-        </div>
 
         {/* کارت مشخصات قله — گوشهٔ بالا-راست */}
         {selected && (
@@ -865,65 +840,64 @@ export function IranMap({
         )}
       </div>
 
-      {!revealed && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-card/10 p-4 lg:hidden">
-          <Button
-            type="button"
-            onClick={() => setRevealed(true)}
-            onMouseEnter={() => setPreviewHover(true)}
-            onMouseLeave={() => setPreviewHover(false)}
-            onFocus={() => setPreviewHover(true)}
-            onBlur={() => setPreviewHover(false)}
-            className="gap-2 rounded-xl px-5 py-2.5 text-sm shadow-card"
-          >
-            <Eye className="size-4" />
-            نمایش نقشه
-          </Button>
-          <p className="max-w-xs text-center text-[11px] text-smoke">برای مشاهدهٔ نقشهٔ قله‌ها دکمه را بزنید.</p>
-        </div>
-      )}
     </div>
     </div>
   );
 }
 
-/** Peak row for the table view (RTL columns). */
+/** Peak rows for the table view (RTL columns) — همان دادهٔ کارت، به‌صورت مقایسه‌ای. */
 export function PeakTable({ peaks }: { peaks: Peak[] }) {
   return (
-    <div className="rounded-2xl border border-line bg-card overflow-hidden">
-      <div className="overflow-x-auto scrollbar-slim">
-        <table className="w-full min-w-[720px] text-right">
+    <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+      <div className="scrollbar-slim overflow-x-auto">
+        <table className="w-full min-w-[780px] text-right">
           <thead>
-            <tr className="bg-forest-tint text-forest-ink text-sm">
-              <th className="py-3.5 px-4 font-bold">نام قله</th>
-              <th className="py-3.5 px-4 font-bold">ارتفاع (متر)</th>
-              <th className="py-3.5 px-4 font-bold">استان</th>
-              <th className="py-3.5 px-4 font-bold">بهترین فصل</th>
-              <th className="py-3.5 px-4 font-bold">عملیات</th>
+            <tr className="border-b border-line bg-forest-tint text-[13px] text-forest-ink">
+              <th scope="col" className="px-4 py-3.5 font-bold">نام قله</th>
+              <th scope="col" className="px-4 py-3.5 font-bold">ارتفاع (متر)</th>
+              <th scope="col" className="px-4 py-3.5 font-bold">استان</th>
+              <th scope="col" className="px-4 py-3.5 font-bold">رشته‌کوهستان</th>
+              <th scope="col" className="px-4 py-3.5 font-bold">بهترین فصل</th>
+              <th scope="col" className="px-4 py-3.5 font-bold">عملیات</th>
             </tr>
           </thead>
           <tbody>
-            {peaks.map((p, i) => (
-              <tr key={p.id} className={cn("border-t border-line hover:bg-cream/70 transition-colors", i % 2 === 1 && "bg-sand/40")}>
-                <td className="py-3.5 px-4 font-bold text-ink">{p.name}</td>
-                <td className="py-3.5 px-4 tabular-fa text-forest-ink font-bold">{faNumber(p.height)}</td>
-                <td className="py-3.5 px-4 text-smoke">{p.province}</td>
-                <td className="py-3.5 px-4 text-smoke">{p.bestSeason}</td>
-                <td className="py-3.5 px-4">
-                  <AppLink
-                    href={`/peaks/${encodeURIComponent(p.name)}`}
-                    className="inline-flex items-center gap-1 text-forest-ink text-sm font-bold hover:text-forest-ink-strong transition-colors"
-                  >
-                    مشاهده جزئیات
-                    <span aria-hidden="true">‹</span>
-                  </AppLink>
-                </td>
-              </tr>
-            ))}
+            {peaks.map((p, i) => {
+              const href = `/peaks/${encodeURIComponent(peakUrlName(p.name))}`;
+              return (
+                <tr
+                  key={p.id}
+                  className={cn(
+                    "border-b border-line transition-colors last:border-b-0 hover:bg-lake-tint/60",
+                    i % 2 === 1 && "bg-sand/40"
+                  )}
+                >
+                  <th scope="row" className="px-4 py-3.5 font-bold text-ink">
+                    <AppLink href={href} className="inline-flex items-center gap-1.5 transition-colors hover:text-forest-ink">
+                      {p.name}
+                      {p.simorgh ? <Star className="size-3.5 fill-sun text-sun" aria-label="قله سیمرغی" /> : null}
+                    </AppLink>
+                  </th>
+                  <td className="tabular-fa px-4 py-3.5 font-bold text-forest-ink">{faNumber(p.height)}</td>
+                  <td className="px-4 py-3.5 text-smoke">{p.province}</td>
+                  <td className="px-4 py-3.5 text-smoke">{p.range}</td>
+                  <td className="px-4 py-3.5 text-smoke">{p.bestSeason}</td>
+                  <td className="px-4 py-3.5">
+                    <AppLink
+                      href={href}
+                      className="inline-flex items-center gap-1 text-[13px] font-bold text-forest-ink transition-colors hover:text-lake"
+                    >
+                      مشاهده
+                      <ArrowLeft className="size-3.5" aria-hidden="true" />
+                    </AppLink>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-smoke px-4 py-3">{toFa(peaks.length)} قله در فهرست</p>
+      <p className="border-t border-line px-4 py-3 text-xs text-smoke">{toFa(peaks.length)} قله در فهرست</p>
     </div>
   );
 }

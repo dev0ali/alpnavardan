@@ -503,3 +503,5 @@ export function AdminPager({
     </div>
   );
 }
+
+/* Intro text now lives directly in the AdminView top bar. */

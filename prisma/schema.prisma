@@ -63,7 +63,6 @@ model Peak {
   height        Int
   province      String
   range         String
-  difficulty    String
   status        String
   bestSeason    String
   image         String
@@ -173,6 +172,25 @@ model Report {
   trackSlug     String   @default("")
   /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
   published     Boolean  @default(true)
+}
+
+/**
+ * بازخورد خواننده روی گزارش سفر («آیا این گزارش برای شما مفید بود؟»).
+ * هر بازدیدکننده فقط یک رأی برای هر گزارش دارد (کلید یکتای گزارش+بازدیدکننده)
+ * — شمارش رأی مثبت/منفی در ستون «بازخورد» جدول گزارش‌های پنل مدیریت خوانده می‌شود.
+ */
+model ReportFeedback {
+  id         String   @id @default(cuid())
+  reportSlug String
+  /** شناسهٔ بازدیدکننده (کوکی alenord_vid) یا شناسهٔ عضو واردشده */
+  visitorId  String
+  /** ۱ = مفید بود، ‎-۱ = مفید نبود */
+  value      Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([reportSlug, visitorId])
+  @@index([reportSlug])
 }
 
 model Comment {

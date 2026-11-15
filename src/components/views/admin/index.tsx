@@ -87,6 +87,70 @@ const NAV: { key: AdminSectionKey; label: string; sub: string; icon: LucideIcon;
 
 /** بخش‌های فقط-مدیر — ویرایشگر نمی‌بیند (سمت سرور هم با guardAdmin قفل است). */
 // پیام‌ها (صندوق تماس) و مدارک ارسالی هم فقط مدیر — پچ ۲۰۲۶-۱۱-۰۸ (API با guardAdmin قفل است)
+/** متن کارت معرفی/راهنمای هر بخش — بالای محتوای همان بخش رندر می‌شود (بجز داشبورد). */
+const INTRO: Partial<Record<AdminSectionKey, { title: string; desc: string }>> = {
+  home: {
+    title: "ویرایشگر چیدمان و ظاهر سایت",
+    desc: "هر باکس را باز کنید تا تنظیمات همان بخش را ببینید. تغییرها پس از زدن دکمهٔ «ذخیره تغییرات» روی سایت اعمال میشوند.",
+  },
+  programs: {
+    title: "مدیریت برنامه‌های صعود و سفر",
+    desc: "برنامه‌های در حال ثبت‌نام، تکمیل‌ظرفیت و آرشیو را بسازید یا ویرایش کنید؛ سرپرست، ظرفیت، قیمت و جزئیات هر برنامه از ادیتور آن مدیریت می‌شود.",
+  },
+  reports: {
+    title: "مدیریت گزارش سفرها",
+    desc: "روایت‌های صعود اعضا را ثبت یا ویرایش کنید؛ متن کامل، گالری، عوامل سفر و دیدگاه‌ها از ادیتور هر گزارش مدیریت می‌شود.",
+  },
+  articles: {
+    title: "مدیریت مقالات و صفحات",
+    desc: "مقالات مرجع دانش کوهنوردی و صفحات ثابت سایت را بنویسید یا ویرایش کنید؛ دسته‌بندی، سئو و ترتیب نمایش قابل تنظیم است.",
+  },
+  peaks: {
+    title: "بانک اطلاعات قله‌ها",
+    desc: "قله‌های ایران را با ارتفاع، استان، مسیرها و تصویر ثبت کنید؛ این اطلاعات در نقشه و صفحهٔ قله‌های سایت نمایش داده می‌شود.",
+  },
+  tracks: {
+    title: "مدیریت مسیرها و Trackها",
+    desc: "فایل GPX/KML را بارگذاری کنید تا مسیر، نقاط و نمودار ارتفاع خودکار ساخته شود؛ جزئیات مسیر از ادیتور هر Track ویرایش می‌شود.",
+  },
+  media: {
+    title: "کتابخانه رسانهٔ سایت",
+    desc: "پوشه‌ها، تصاویر و دسته‌ها را یکجا مدیریت کنید؛ تصاویر همین‌جا آپلود، فشرده، تغییر نام یا به CDN منتقل می‌شوند.",
+  },
+  users: {
+    title: "مدیریت کاربران و دسترسی‌ها",
+    desc: "حساب اعضا را بسازید یا ویرایش کنید؛ نقش پنلی، برچسب، عکس، مدارک و ثبت‌نام‌های هر کاربر در ادیتور او مدیریت می‌شود.",
+  },
+  bookings: {
+    title: "مدیریت ثبت‌نام‌ها",
+    desc: "رزروهای برنامه‌ها را ببینید و بررسی کنید؛ وضعیت، نفرات، وسیلهٔ نقلیه و جزئیات هر ثبت‌نام از همین‌جا مدیریت می‌شود.",
+  },
+  userdocs: {
+    title: "مدارک ارسالی کاربران",
+    desc: "مدارک دریافتی (بیمه، گواهی و…) را بررسی کنید و برای کاربران فایل ارسال کنید؛ جستجوی کاربر شما را به ادیتور مدارک او می‌برد.",
+  },
+  comments: {
+    title: "دیدگاه‌ها و نظرسنجی‌ها",
+    desc: "دیدگاه‌های سایت را تایید، رد یا حذف کنید و نظرسنجی کوهنوردان را مدیریت کنید؛ پاسخ‌ها و نتایج نظرسنجی هم از همین بخش ثبت می‌شود.",
+  },
+  messages: {
+    title: "صندوق پیام‌های تماس",
+    desc: "پیام‌های فرم «تماس با ما» را بخوانید و پاسخ دهید؛ پیام‌ها این‌جا دسته‌بندی و در صورت نیاز حذف می‌شوند.",
+  },
+  notifications: {
+    title: "اعلان‌ها و اطلاع‌رسانی",
+    desc: "برای کاربران و ربات‌ها پیام بفرستید و رفتار اعلان‌های سایت (صندوق/پیامک/ایمیل/ربات) را تنظیم کنید.",
+  },
+  settings: {
+    title: "تنظیمات و هویت سایت",
+    desc: "هویت برند، اطلاعات تماس، شبکه‌های اجتماعی، سئو، هواشناسی، پیام‌رسانی و پشتیبان‌گیری سایت را از تب‌های این بخش مدیریت کنید.",
+  },
+  audit: {
+    title: "گزارش فعالیت‌ها و بازدیدها",
+    desc: "تاریخچهٔ فعالیت مدیران، ورود/ثبت‌نام، پیامک، ایمیل، هواشناسی و بازدیدهای سایت — برای پیگیری و بررسی وضعیت پنل.",
+  },
+};
+
 const ADMIN_ONLY: AdminSectionKey[] = ["users", "userdocs", "settings", "audit", "notifications", "messages"];
 
 function navForRole(role: string | undefined) {
@@ -162,7 +226,18 @@ function NavButton({
             : "font-medium text-forest-ink/80 hover:bg-forest-tint hover:text-forest-ink"
       )}
     >
-      <Icon className={cn("size-4 shrink-0", active ? "text-white" : "text-smoke")} aria-hidden />
+      <span
+        className={cn(
+          "grid size-7 shrink-0 place-items-center rounded-lg transition-colors",
+          activeBlue
+            ? "bg-white/20 text-white"
+            : active
+              ? "bg-white/15 text-white"
+              : "bg-forest-tint text-forest"
+        )}
+      >
+        <Icon className="size-4" aria-hidden />
+      </span>
       <span className="whitespace-nowrap">{item.label}</span>
       {badge ? (
         <span
@@ -237,6 +312,7 @@ export default function AdminView() {
   const current = nav.find((n) => n.key === section) ?? nav[0];
   const CurrentIcon = current.icon;
   const activeKey = current.key;
+  const intro = INTRO[activeKey];
 
   const sections: Record<AdminSectionKey, ComponentType<{ go?: (s: AdminSectionKey) => void }>> = {
     // DashboardSection «go» را به‌صورت string می‌گیرد — سازگار با AdminSectionKey
@@ -316,14 +392,14 @@ export default function AdminView() {
 
           <div className="min-w-0 flex-1">
             {/* Top bar */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-4 shadow-card sm:px-6">
+            <div data-ap-topbar className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-4 shadow-card sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="hidden size-11 shrink-0 place-items-center rounded-xl border border-line bg-forest-tint text-forest sm:grid">
                   <CurrentIcon className="size-5" />
                 </span>
                 <div className="min-w-0">
-                  <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{current.label}</h1>
-                  <p className="mt-0.5 text-[11px] text-smoke sm:text-xs">{current.sub}</p>
+                  <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{intro?.title ?? current.label}</h1>
+                  <p className="mt-1 max-w-3xl text-[11.5px] leading-5 text-smoke sm:text-[12.5px] sm:leading-6">{intro?.desc ?? current.sub}</p>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">

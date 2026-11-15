@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageHero } from "./view-helpers";
-import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { Lightbox } from "@/components/site/lightbox";
 import { toFa } from "@/lib/fa";
@@ -31,8 +31,7 @@ export function GalleryView() {
 
   return (
     <div className="animate-in-fa">
-      <PageBreadcrumb items={[HOME_CRUMB, { label: "گالری تصاویر" }]} />
-      <PageHero pageKey="gallery" />
+      <PageHero pageKey="gallery" breadcrumbItems={[HOME_CRUMB, { label: "گالری تصاویر" }]} />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
         {isLoading ? (

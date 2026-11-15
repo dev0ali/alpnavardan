@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import Image from "next/image";
 import {
-  CalendarDays, Clock3, Mountain, MapPin, Check, Minus, X, Star, History,
+  CalendarDays, Clock3, Mountain, MapPin, Check, X, Star, History,
   Send, MessageCircle, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
-  Loader2, CircleCheck, BadgeCheck, PackageCheck,
-  TriangleAlert, Undo2, BellRing, Tag,
+  Loader2, CircleCheck, BadgeCheck,
+  TriangleAlert, BellRing, Tag,
+  Route, TrendingUp, Users, Gauge, Map, Backpack,
+  UtensilsCrossed, CircleHelp, ShieldAlert, Pencil,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Progress } from "@/components/ui/progress";
@@ -29,17 +30,20 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DifficultyBadge, StatusBadge, Stars, InitialsAvatar, CardSkeleton } from "@/components/site/ui-bits";
+import { StatusBadge, CardSkeleton } from "@/components/site/ui-bits";
 import { WeatherSection } from "@/components/site/weather-panel";
-import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { AppLink as Link } from "@/components/site/app-link";
 import { programFallbackImage, ProgramCard, ProgramMiniCard } from "@/components/site/cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
 import { ShareBox } from "@/components/site/share-box";
 import { Countdown } from "@/components/site/countdown";
+import { UnderHeroBox, type UnderHeroStat } from "@/components/site/under-hero";
+import { SectionCard, SectionHead, SideCard } from "@/components/site/section-card";
+import { PageHero } from "./view-helpers";
 import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
-import { canRegister, hasDeparturePassed, isProgramEnded, DEPARTURE_TIME_TBD } from "@/lib/status";
+import { hasDeparturePassed, isProgramEnded, DEPARTURE_TIME_TBD } from "@/lib/status";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useSettings } from "@/lib/use-settings";
@@ -99,7 +103,7 @@ function RelatedReports({ peakName }: { peakName: string }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="related-reports">
-      <h2 id="related-reports" className="text-2xl text-forest-ink mb-4">گزارش سفرهای مرتبط با این قله</h2>
+      <SectionHead id="related-reports" title="گزارش سفرهای مرتبط با این قله" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((r) => (
           <Link key={r.slug} href={`/reports/${r.slug}`} className="group bg-card rounded-xl border border-line overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all">
@@ -145,10 +149,7 @@ function PastEditions({ peakName, currentSlug }: { peakName: string; currentSlug
 
   return (
     <section aria-labelledby="past-editions">
-      <h2 id="past-editions" className="text-2xl text-forest-ink mb-1.5 flex items-center gap-2.5">
-        <History className="size-6 shrink-0" aria-hidden="true" />
-        برنامه‌های پیشینِ «{peakName}»
-      </h2>
+      <SectionHead id="past-editions" icon={History} title={`برنامه‌های پیشینِ «${peakName}»`} />
       <p className="text-smoke text-[14px] mb-6 leading-7">
         دوره‌های قبلی برگزاری سفرهای گروه به این قله — برای مرور تاریخچه و مقایسهٔ برنامه‌ها.
       </p>
@@ -220,17 +221,120 @@ export function ProgramDetailView({ slug }: { slug: string }) {
   }
 
   const p = data.program;
+  return <ProgramDetailBody program={p} similar={data.similar} />;
+}
+
+/**
+ * بدنهٔ صفحهٔ جزئیات پس از رسیدن داده — کوئری ترک همین‌جا انجام می‌شود تا
+ * باکس زیر هیرو (طول مسیر/صعود) و بخش GPS از یک دادهٔ مشترک بخوانند.
+ */
+function ProgramDetailBody({ program: p, similar }: { program: Program; similar: Program[] }) {
+  const { data: trackData } = useQuery({
+    queryKey: ["track", p.trackSlug],
+    queryFn: () =>
+      fetch(`/api/tracks/${encodeURIComponent(p.trackSlug!)}`).then((r) =>
+        r.ok ? (r.json() as Promise<{ track: TrackData }>) : null
+      ),
+    enabled: !!p.trackSlug,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const track = trackData?.track;
+
+  const showSchedule = p.status !== "به‌زودی" && p.status !== "لغو شده";
+  const showCountdown =
+    !!p.startISO &&
+    !faDateParts(p.startISO)?.past &&
+    p.status !== "به‌زودی" &&
+    p.status !== "لغو شده" &&
+    p.status !== "پایان یافته";
+
+  /** خانه‌های باکس زیر هیرو — ارتفاع قله، مسیر، صعود و ظرفیت (مثل نمونه) */
+  const stats: UnderHeroStat[] = [
+    {
+      icon: Mountain,
+      value: p.maxAlt > 0 ? <StatValue value={faNumber(p.maxAlt)} unit="متر" /> : "—",
+      label: "ارتفاع قله",
+    },
+    {
+      icon: Route,
+      value: track ? <StatValue value={faKm(track.distanceKm)} unit="کیلومتر" /> : "—",
+      label: "طول مسیر",
+    },
+    {
+      icon: TrendingUp,
+      value: track ? <StatValue value={faNumber(track.elevationGain)} unit="متر" /> : "—",
+      label: "صعود کل",
+    },
+    {
+      icon: Users,
+      value: <StatValue value={toFa(p.capacity)} unit="نفر" />,
+      label: "ظرفیت گروه",
+    },
+  ];
+
+  const location = [p.province, p.cityRegion || p.peakName].filter(Boolean).join(" · ");
+
   return (
     <div className="animate-in-fa">
-      <BreadcrumbBar title={p.title} />
-      <DetailHero program={p} />
-      <StickyInfoBar program={p} />
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 items-start">
-          <Main program={p} />
-          <Sidebar program={p} similar={data.similar} />
+      <PageHero
+        pageKey="program"
+        defaultTitle={p.title}
+        defaultSubtitle={
+          location ? (
+            <span className="inline-flex items-center gap-2">
+              <MapPin className="size-4 shrink-0 text-sun" aria-hidden="true" />
+              {location}
+            </span>
+          ) : undefined
+        }
+        fallbackImage={p.image || programFallbackImage(p.slug)}
+        breadcrumbItems={[HOME_CRUMB, { label: "برنامه‌ها", href: "/programs" }, { label: p.title }]}
+        badges={
+          <>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
+              <Tag className="size-3.5" aria-hidden="true" />
+              برنامه‌های صعود · {p.category}
+            </span>
+            <StatusBadge status={p.status} />
+          </>
+        }
+        meta={
+          <>
+            {showSchedule && p.startDateLabel ? (
+              <span className={`${HERO_META_PILL} max-sm:hidden`}>
+                <CalendarDays className="size-4" aria-hidden="true" />
+                {p.startDateLabel} تا {p.endDateLabel}
+              </span>
+            ) : null}
+            <span className={HERO_META_PILL}>
+              <Clock3 className="size-4" aria-hidden="true" />
+              {toFa(p.durationDays)} روز / {toFa(p.nights)} شب
+            </span>
+            <span className={HERO_META_PILL}>
+              <Gauge className="size-4" aria-hidden="true" />
+              سختی: {p.difficulty}
+            </span>
+            {showCountdown ? (
+              <Countdown
+                iso={p.startISO}
+                variant="inline"
+                className="rounded-xl bg-sun px-3.5 py-2 text-sm text-ink-on-sun shadow-card"
+              />
+            ) : null}
+          </>
+        }
+      />
+
+      {/* باکس یکپارچهٔ زیر هیرو — همان قطعهٔ مشترک صفحه‌های فهرست */}
+      <UnderHeroBox liftClassName="-mt-10 md:-mt-12" stats={stats} />
+
+      <div className="mx-auto max-w-[1200px] px-4 pb-14 md:px-6">
+        <div className="mt-9 grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8">
+          <Main program={p} track={track} />
+          <Sidebar program={p} similar={similar} />
         </div>
-        <div className="mt-10 border-t border-line pt-10 space-y-10">
+        <div className="mt-10 space-y-10 border-t border-line pt-10 empty:hidden">
           <RelatedReports peakName={p.peakName} />
           <PastEditions peakName={p.peakName} currentSlug={p.slug} />
         </div>
@@ -239,46 +343,28 @@ export function ProgramDetailView({ slug }: { slug: string }) {
   );
 }
 
-function BreadcrumbBar({ title }: { title: string }) {
-  return <PageBreadcrumb items={[HOME_CRUMB, { label: "برنامه‌ها", href: "/programs" }, { label: title }]} />;
+/** قرص شیشه‌ای اطلاعات هیرو — روی عکس */
+const HERO_META_PILL =
+  "inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 backdrop-blur-md";
+
+/** مقدار + یکای کوچک‌تر در خانه‌های باکس زیر هیرو */
+function StatValue({ value, unit }: { value: string; unit: string }) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      {value}
+      <span className="text-xs font-semibold text-smoke">{unit}</span>
+    </span>
+  );
 }
 
-function DetailHero({ program: p }: { program: Program }) {
-  return (
-    <section className="relative min-h-[264px]">
-      <Image src={p.image || programFallbackImage(p.slug)} alt={p.title} fill priority className="object-cover" sizes="100vw" />
-      <div className="absolute inset-0 hero-overlay-b" />
-      {/* min-h (نه h-full) — تا justify-end متن‌ها را به پایین هیرو بچسباند؛
-          h-full روی والدِ min-height درصدی حل نمی‌شود و متن بالای عکس می‌ماند */}
-      <div className="relative min-h-[264px] mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
-        {/* لیبل‌های بالای عنوان — فقط وضعیت و دسته‌بندی (سختی و مدت در نوار زیرِ عکس هستند) */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          <StatusBadge status={p.status} />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
-            <Tag className="size-3.5 text-[#1e3a63]" />
-            دسته‌بندی: {p.category}
-          </span>
-        </div>
-        <h1 className="font-display text-white text-[30px] md:text-[44px] leading-snug">{p.title}</h1>
-        {/* زیرِ عنوان داخل عکس فقط لوکیشن می‌ماند — بقیهٔ اطلاعات در نوار زیرِ عکس آمده */}
-        <p className="text-white/85 text-sm md:text-[15px] mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="inline-flex items-center gap-1.5">
-            <MapPin className="size-4 text-sun" />
-            {[p.province, p.cityRegion || p.peakName].filter(Boolean).join(" · ")}
-          </span>
-        </p>
-        {!faDateParts(p.startISO)?.past && p.status !== "به‌زودی" && p.status !== "لغو شده" && p.status !== "پایان یافته" && p.startISO && (
-          <div className="mt-4">
-            <Countdown
-              iso={p.startISO}
-              variant="inline"
-              className="rounded-full bg-sun text-ink-on-sun px-4 h-8 text-[13px] shadow-card"
-            />
-          </div>
-        )}
-      </div>
-    </section>
-  );
+/** فاصلهٔ مسیر با یک رقم اعشار فارسی (۱۹٫۶) */
+function faKm(n: number): string {
+  return toFa(n.toFixed(1).replace(/\.0$/, "").replace(".", "٫"));
+}
+
+/** حذف ارتفاع انتهای عنوان روز از متن — ارتفاع در قرص کنار عنوان نمایش داده می‌شود */
+function stripTitleAltitude(title: string): string {
+  return title.replace(/\s*[\(（]\s*[۰-۹0-9٬,٫\s]+\s*متر\s*[\)）]\s*$/, "").trim() || title;
 }
 
 /* ── درخواست اطلاع از شروع ثبت‌نام (فقط وضعیت «به‌زودی») ── */
@@ -362,116 +448,13 @@ function NotifyWhenOpen({ program: p, compact = false }: { program: Program; com
   );
 }
 
-/* Sticky info bar (audit: 5 zones, collapses on mobile to price + CTA) */
-function StickyInfoBar({ program: p }: { program: Program }) {
-  const [open, setOpen] = useState(false);
-  const { user, openLogin } = useUi();
-  const remaining = p.capacity - p.booked;
-  const ended = isProgramEnded(p) || hasDeparturePassed(p.startISO);
-  const running = !isProgramEnded(p) && p.status === "در حال اجرا";
-  const upcoming = p.status === "به‌زودی";
-  const isCancelledBar = p.status === "لغو شده";
-  const isFinishedBar = p.status === "پایان یافته";
-  const noScheduleBar = upcoming || isCancelledBar || isFinishedBar;
-  const isFullBar = remaining <= 0 || p.status === "تکمیل ظرفیت";
-  const alreadyBooked = useAlreadyBooked(p.slug);
-  const tryOpen = () => {
-    if (!user) {
-      openLogin("login");
-      return;
-    }
-    setOpen(true);
-  };
+/* مسیر GPS و پروفایل ارتفاع — فقط کارت و تیتر از نمونه؛ محتوای TrackView دست‌نخورده */
+function TrackSection({ track }: { track?: TrackData }) {
+  if (!track) return null;
   return (
-    <>
-      <div className="sticky top-16 lg:top-20 z-40 bg-background/95 backdrop-blur border-b border-line shadow-card print:hidden">
-        <div className="mx-auto max-w-[1200px] px-4 md:px-6 h-16 flex items-center gap-4 justify-between">
-          {/* نوار اطلاعات — هم‌اندازه و هم‌رنگ breadcrumb (text-xs / text-smoke).
-              ترتیب: تاریخ برنامه (رفت تا برگشت) | مدت زمان | سختی.
-              فقط لیبل سختی رنگ‌های پیش‌فرض خودش را نگه می‌دارد. */}
-          <div className="hidden md:flex items-center gap-6 text-xs text-smoke">
-            {!noScheduleBar && (
-              <>
-                <span className="inline-flex items-center gap-2">
-                  <CalendarDays className="size-4 text-smoke" />
-                  <b>
-                    {p.startDateLabel} تا {p.endDateLabel}
-                  </b>
-                </span>
-                <span className="w-px h-6 bg-line" />
-              </>
-            )}
-            <span className="inline-flex items-center gap-2">
-              <Clock3 className="size-4 text-smoke" />
-              {toFa(p.durationDays)} روز / {toFa(p.nights)} شب
-            </span>
-            <span className="w-px h-6 bg-line" />
-            <span className="inline-flex items-center gap-2">
-              <span>سختی:</span>
-              <DifficultyBadge difficulty={p.difficulty} />
-            </span>
-          </div>
-          {upcoming ? (
-            <Button
-              variant="amber"
-              className="shrink-0 gap-1.5"
-              onClick={() => document.getElementById("notify-when-open")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            >
-              <BellRing className="size-4" />
-              اطلاع از شروع ثبت‌نام
-            </Button>
-          ) : isCancelledBar ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-bad-tint text-bad font-bold h-10 px-4 text-sm border border-bad/30">
-              لغو شده
-            </span>
-          ) : isFinishedBar ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink/8 text-smoke font-bold h-10 px-4 text-sm border border-line">
-              پایان یافته
-            </span>
-          ) : alreadyBooked ? (
-            <Button variant="amber" className="shrink-0 gap-1.5" disabled>
-              <CircleCheck className="size-4" />
-              ثبت‌نام شما انجام شد
-            </Button>
-          ) : isFullBar ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-bad-tint text-bad font-bold h-10 px-4 text-sm border border-bad/30">
-              تکمیل ظرفیت
-            </span>
-          ) : ended ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink/8 text-smoke font-bold h-10 px-4 text-sm border border-line">
-              {running ? "در حال اجرا" : "پایان یافته"}
-            </span>
-          ) : (
-            <Button variant="amber" className="shrink-0" onClick={tryOpen} disabled={isFullBar}>
-              {isFullBar ? "تکمیل ظرفیت" : "ثبت‌نام در برنامه"}
-            </Button>
-          )}
-        </div>
-      </div>
-      <BookingModal program={p} open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
-
-/**
- * مسیر GPS و پروفایل ارتفاع برنامه — the ONLY GPS section of the page.
- * Renders the real GPX/KML Track uploaded from the admin panel via TrackView
- * (map + elevation profile computed from the SAME track). 404/unpublished or
- * missing track → renders nothing (no placeholder).
- */
-function RealTrackSection({ trackSlug }: { trackSlug: string }) {
-  const { data, isError } = useQuery({
-    queryKey: ["track", trackSlug],
-    queryFn: () => fetch(`/api/tracks/${encodeURIComponent(trackSlug)}`).then((r) => (r.ok ? (r.json() as Promise<{ track: TrackData }>) : null)),
-    retry: false,
-    staleTime: 60_000,
-  });
-  if (isError || !data?.track) return null;
-  return (
-    <section aria-labelledby="route">
-      <h2 id="route" className="text-2xl text-forest-ink mb-4">مسیر GPS و پروفایل ارتفاع برنامه</h2>
-      <TrackView track={data.track} />
-    </section>
+    <SectionCard titleId="route" icon={Map} title="مسیر GPS و پروفایل ارتفاع">
+      <TrackView track={track} />
+    </SectionCard>
   );
 }
 
@@ -521,56 +504,72 @@ function ProgramRating({ slug, avg: avgProp, count: countProp }: { slug: string;
 
   const baseline = (pending ?? myRating) || Math.round(avg);
   const display = hover || baseline;
+  const avgLabel = toFa(avg.toFixed(1)).replace(".", "٫");
 
   return (
-    <div className="bg-card rounded-2xl border border-line shadow-card p-5" aria-label="امتیاز به برنامه">
-      <h3 className="font-bold text-forest-ink mb-3 flex items-center gap-2">
-        <Star className="size-5" aria-hidden="true" />
-        به این برنامه امتیاز بدهید
+    <SideCard aria-label="امتیاز برنامه">
+      <h3 className="flex items-center gap-2 text-base font-extrabold text-forest-ink">
+        <Star className="size-4 text-sky-brand" aria-hidden="true" />
+        امتیاز برنامه
       </h3>
-      <div className="flex items-center gap-0.5" onMouseLeave={() => setHover(0)}>
-        {[1, 2, 3, 4, 5].map((v) => (
-          <button
-            key={v}
-            type="button"
-            onMouseEnter={() => setHover(v)}
-            onFocus={() => setHover(v)}
-            onBlur={() => setHover(0)}
-            onClick={(e) => rate(e, v)}
-            aria-label={`ثبت امتیاز ${toFa(v)} از ۵`}
-            className="p-0.5 rounded transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-forest"
-          >
-            <Star
-              aria-hidden="true"
-              className={cn("size-7 transition-colors", v <= display ? "fill-sun text-sun" : "fill-line/50 text-line")}
-            />
-          </button>
-        ))}
+      <div className="mt-4 flex items-center gap-4">
+        <span className="font-display text-4xl font-extrabold leading-none text-forest-ink tabular-fa">{avgLabel}</span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1" onMouseLeave={() => setHover(0)}>
+            {[1, 2, 3, 4, 5].map((v) => (
+              <button
+                key={v}
+                type="button"
+                onMouseEnter={() => setHover(v)}
+                onFocus={() => setHover(v)}
+                onBlur={() => setHover(0)}
+                onClick={(e) => rate(e, v)}
+                aria-label={`ثبت امتیاز ${toFa(v)} از ۵`}
+                className="cursor-pointer rounded p-0.5 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-forest"
+              >
+                <Star
+                  aria-hidden="true"
+                  className={cn(
+                    "size-5 transition-colors",
+                    v <= display ? "fill-sun text-sun" : "fill-line/60 text-line"
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+          <div className="mt-1.5 text-xs text-smoke">
+            {count > 0 ? `از ${toFa(count)} رأی` : "هنوز امتیازی ثبت نشده است"}
+          </div>
+        </div>
       </div>
-      <p className="text-[13px] text-smoke mt-3 leading-6">
-        میانگین امتیاز <b className="text-ink tabular-fa">{faNumber(avg)}</b> از ۵ ({toFa(count)} رأی)
-        {myRating > 0 && <span className="block text-[12px] mt-0.5">امتیاز شما: {toFa(myRating)}</span>}
-      </p>
-    </div>
+      {myRating > 0 ? (
+        <p className="mt-2.5 text-[11.5px] text-smoke">امتیاز شما: {toFa(myRating)} از ۵</p>
+      ) : null}
+    </SideCard>
   );
 }
 
-function Main({ program: p }: { program: Program }) {
+function Main({ program: p, track }: { program: Program; track?: TrackData }) {
+  const hasItinerary = p.itinerary.some((d) => d.title.trim() || d.desc.trim());
+  const hasMeals = p.meals.some((m) => m.stay.trim() || (m.services ?? "").trim());
+  const gear = p.gear ?? [];
+  const gearTotal = gear.reduce((n, g) => n + g.items.length, 0);
+
   return (
-    <main className="space-y-10 min-w-0">
-      {/* درباره سفر — محتوای ویرایشگر متن (HTML یا متن سادهٔ قدیمی).
-          متن و تیترش دقیقاً مثل «گزارش سفر» (صفحهٔ گزارش) است. */}
-      <section aria-labelledby="about-trip">
-        <h2 id="about-trip" className="text-2xl font-extrabold text-forest-ink mb-4">درباره سفر</h2>
+    <div className="flex min-w-0 flex-col gap-6 lg:gap-8">
+      {/* درباره سفر — تیتر بیرون از باکس، متن ویرایشگر داخل کارت سفید */}
+      <SectionCard titleId="about-trip" icon={Pencil} title="درباره سفر">
         <RichHtml
           html={p.description}
-          className="text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
-          plainClassName="space-y-5 text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
+          className="space-y-5 text-right text-[15px] leading-9 text-ink/85"
+          plainClassName="space-y-5 text-right text-[15px] leading-9 text-ink/85"
         />
-      </section>
+      </SectionCard>
 
-      {/* وضعیت آب و هوا — پنل واحد دوتبه (عمومی + دقیقِ اعضا) */}
+      {/* وضعیت آب و هوا — کارت سفید هم‌خانوادهٔ بقیه؛ محتوا و سوییچ عمومی/دقیق همان قبلی */}
       <WeatherSection
+        framed
+        title="وضعیت آب و هوا"
         peakName={p.peakName ?? ""}
         forecastUrl={p.forecastUrl}
         context={{ type: "program", slug: p.slug }}
@@ -578,173 +577,207 @@ function Main({ program: p }: { program: Program }) {
         hideOnPrint
       />
 
-      {/* روزشمار برنامه — فقط وقتی حداقل یک روز محتوا دارد رندر می‌شود — timeline markers on the RIGHT */}
-      {p.itinerary.some((d) => d.title.trim() || d.desc.trim()) && (
-        <section aria-labelledby="itinerary">
-          <h2 id="itinerary" className="text-2xl text-forest-ink mb-5">روزشمار برنامه</h2>
-          <ol className="relative border-r-2 border-forest/25 pr-6 space-y-6">
+      {/* روزشمار برنامه — فقط وقتی حداقل یک روز محتوا دارد */}
+      {hasItinerary ? (
+        <SectionCard titleId="itinerary" icon={CalendarDays} title="روزشمار برنامه">
+          <ol className="relative space-y-5 border-s-2 border-dashed border-forest/25 ps-8">
             {p.itinerary.map((d) => (
               <li key={d.day} className="relative">
-                <span className="absolute -right-[37px] top-0 size-8 rounded-full bg-forest text-white grid place-items-center text-sm font-bold shadow-card">
+                <span className="absolute -start-[46px] top-4 grid size-9 place-items-center rounded-full bg-sky-brand text-sm font-extrabold text-white ring-4 ring-card tabular-fa">
                   {toFa(d.day)}
                 </span>
-                <div className="bg-card rounded-xl border border-line p-5 shadow-card">
+                <div className="rounded-2xl border border-line bg-sand/40 p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-bold text-[15.5px] text-ink leading-7">{d.title}</h3>
+                    <h3 className="font-bold leading-7 text-ink">
+                      <span className="text-smoke">روز {toFa(d.day)} — </span>
+                      {stripTitleAltitude(d.title)}
+                    </h3>
                     {/* ارتفاع صفر/ثبت‌نشده نمایش داده نمی‌شود */}
                     {Number(d.alt) > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-forest-tint text-forest-ink px-2.5 py-0.5 text-xs font-bold">
-                        <Mountain className="size-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-forest-tint px-2.5 py-1 text-xs font-semibold text-forest-ink tabular-fa">
+                        <Mountain className="size-3" aria-hidden="true" />
                         {faNumber(d.alt)} متر
                       </span>
                     )}
                   </div>
-                  {d.desc.trim() && <p className="text-sm text-smoke leading-7 mt-2">{d.desc}</p>}
+                  {d.desc.trim() ? <p className="mt-2 text-sm leading-7 text-smoke">{d.desc}</p> : null}
                 </div>
               </li>
             ))}
           </ol>
-        </section>
-      )}
+        </SectionCard>
+      ) : null}
 
-      {/* جدول اقامت و وعده‌ها — فقط وقتی حداقل یک اقامتگاه پر شده باشد رندر می‌شود */}
-      {p.meals.some((m) => m.stay.trim() || (m.services ?? "").trim()) && (
-        <section aria-labelledby="meals">
-          <h2 id="meals" className="text-2xl text-forest-ink mb-4">جدول اقامت و وعده‌ها</h2>
-          <div className="rounded-2xl border border-line bg-card overflow-hidden overflow-x-auto scrollbar-slim">
-            <table className="w-full min-w-[520px] text-right text-sm">
-              <thead>
-                <tr className="bg-forest-tint text-forest-ink">
-                  <th className="py-3 px-4 font-bold">شب</th>
-                  <th className="py-3 px-4 font-bold">اقامت</th>
-                  <th className="py-3 px-4 font-bold">خدمات و برنامه‌ها</th>
+      {/* جدول اقامت و وعده‌ها — فقط وقتی حداقل یک ردیف پر شده باشد */}
+      {hasMeals ? (
+        <SectionCard titleId="meals" icon={UtensilsCrossed} title="جدول اقامت و وعده‌ها">
+          <div className="overflow-x-auto rounded-2xl border border-line scrollbar-slim">
+            <table className="w-full text-right text-sm">
+              <thead className="bg-forest-tint text-forest-ink">
+                <tr>
+                  <th className="px-5 py-3.5 text-start font-bold">شب</th>
+                  <th className="px-5 py-3.5 text-start font-bold">اقامت</th>
+                  <th className="px-5 py-3.5 text-start font-bold">خدمات و وعده‌ها</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line">
                 {p.meals.map((m, i) => (
-                  <tr key={m.day} className={cn("border-t border-line", i % 2 === 1 && "bg-cream/60")}>
-                    <td className="py-3 px-4 font-bold whitespace-nowrap text-forest-ink">{nightLabelFa(i)}</td>
-                    <td className="py-3 px-4">{m.stay}</td>
-                    <td className="py-3 px-4">{(m.services ?? "").trim() || legacyMealServices(m)}</td>
+                  <tr key={m.day} className="transition-colors hover:bg-sand/50">
+                    <td className="whitespace-nowrap px-5 py-3.5 font-bold text-forest-ink">{nightLabelFa(i)}</td>
+                    <td className="px-5 py-3.5 text-smoke">{m.stay}</td>
+                    <td className="px-5 py-3.5 text-smoke">{(m.services ?? "").trim() || legacyMealServices(m)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </section>
-      )}
+        </SectionCard>
+      ) : null}
 
-      {/* لوازم مورد نیاز — فهرست ایستا (بدون تیک و چک‌باکس) */}
-      <section aria-labelledby="gear">
-        <h2 id="gear" className="text-2xl text-forest-ink mb-4">لوازم مورد نیاز</h2>
-        <GearChecklist groups={p.gear} />
-      </section>
+      {/* لوازم مورد نیاز */}
+      {gear.length > 0 ? (
+        <SectionCard
+          titleId="gear"
+          icon={Backpack}
+          title="لوازم مورد نیاز"
+          aside={
+            <span className="rounded-full bg-sky-brand px-3 py-1 text-xs font-bold text-white tabular-fa">
+              {toFa(gearTotal)} قلم
+            </span>
+          }
+        >
+          <GearChecklist groups={gear} />
+        </SectionCard>
+      ) : null}
 
-      {/* مسیر GPS و پروفایل ارتفاع — فقط وقتی ترک مسیر اضافه شده باشد؛ در غیر این صورت هیچ‌چیز (حتی جای خالی) نمایش داده نمی‌شود */}
-      {p.trackSlug ? <RealTrackSection trackSlug={p.trackSlug} /> : null}
+      {/* مسیر GPS و پروفایل ارتفاع — فقط وقتی ترک مسیر اضافه شده باشد */}
+      <TrackSection track={track} />
 
-      {/* سرپرست و مسئولین — از لیست اعضای گروه؛ بخش فقط وقتی سرپرست/مسئولی ثبت شده رندر می‌شود */}
-      {(p.guide.name.trim() || (p.guide.crew?.length ?? 0) > 0) && (
-        <section aria-labelledby="crew">
-          <h2 id="crew" className="text-2xl text-forest-ink mb-4">سرپرست و مسئولین</h2>
-          <div className="bg-card rounded-2xl border border-line p-5 flex flex-wrap items-center gap-6">
-            {p.guide.name.trim() && (
-              <div className="flex items-center gap-3">
-                {p.guide.avatar ? (
-                  <img
-                    src={p.guide.avatar}
-                    alt={p.guide.name}
-                    className="size-14 rounded-full object-cover ring-3 ring-forest/30 ring-offset-2 ring-offset-cream"
-                  />
-                ) : (
-                  <InitialsAvatar name={p.guide.name} size={56} ring />
-                )}
-                <div>
-                  <div className="font-bold">{p.guide.name}</div>
-                  {/* لیبل پروفایل — زیر نام */}
-                  <div className="text-[12px] text-forest-ink mt-0.5">{p.guide.role?.trim() || "سرپرست برنامه"}</div>
-                </div>
-              </div>
-            )}
-            {(p.guide.crew?.length ?? 0) > 0 && (
-              <>
-                <span className="w-px h-10 bg-line hidden sm:block" />
-                <div className="flex flex-wrap items-center gap-4">
-                  {p.guide.crew!.map((c) => (
-                    <div key={c.id || c.name} className="flex items-center gap-2.5">
-                      {c.avatar ? (
-                        <img
-                          src={c.avatar}
-                          alt={c.name}
-                          className="size-11 rounded-full object-cover ring-2 ring-white"
-                        />
-                      ) : (
-                        <InitialsAvatar name={c.name} size={44} className="ring-2 ring-white" />
-                      )}
-                      <div>
-                        <div className="text-sm font-bold">{c.name}</div>
-                        <div className="text-[12px] text-forest-ink mt-0.5">{c.label?.trim() || "مسئول برنامه"}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
+      {/* سرپرست و مسئولین — از لیست اعضای گروه */}
+      {p.guide.name.trim() || (p.guide.crew?.length ?? 0) > 0 ? (
+        <SectionCard titleId="crew" icon={Users} title="سرپرست و مسئولین">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {p.guide.name.trim() ? (
+              <PersonCard
+                name={p.guide.name}
+                role={p.guide.role?.trim() || "سرپرست برنامه"}
+                avatar={p.guide.avatar}
+                lead
+              />
+            ) : null}
+            {(p.guide.crew ?? []).map((c) => (
+              <PersonCard
+                key={c.id || c.name}
+                name={c.name}
+                role={c.label?.trim() || "مسئول برنامه"}
+                avatar={c.avatar}
+              />
+            ))}
           </div>
-        </section>
-      )}
+        </SectionCard>
+      ) : null}
 
       {/* سوالات متداول */}
-      <section aria-labelledby="faq">
-        <h2 id="faq" className="text-2xl text-forest-ink mb-4">سوالات متداول</h2>
-        <Accordion type="single" collapsible className="bg-card rounded-2xl border border-line px-5">
-          {p.faq.map((f, i) => (
-            <AccordionItem key={i} value={`faq-${i}`} className="border-line last:border-0">
-              <AccordionTrigger className="text-right text-[15px] font-bold hover:text-forest-ink hover:no-underline py-4">
-                {f.q}
-              </AccordionTrigger>
-              <AccordionContent className="text-sm leading-8 text-smoke">{f.a}</AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      </section>
+      {p.faq.length > 0 ? (
+        <SectionCard titleId="faq" icon={CircleHelp} title="سوالات متداول">
+          <Accordion
+            type="single"
+            collapsible
+            defaultValue="faq-0"
+            className="divide-y divide-line overflow-hidden rounded-2xl border border-line"
+          >
+            {p.faq.map((f, i) => (
+              <AccordionItem key={i} value={`faq-${i}`} className="border-0">
+                <AccordionTrigger className="px-5 py-4 text-start text-[15px] font-bold text-ink hover:bg-sand/60 hover:text-forest-ink hover:no-underline">
+                  {f.q}
+                </AccordionTrigger>
+                <AccordionContent className="px-5 pb-5 text-sm leading-8 text-smoke">{f.a}</AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </SectionCard>
+      ) : null}
 
-      {/* توصیه‌ها و خط قرمزها — D4: managed in admin، نمایش دو ستونه (سبز/قرمز) */}
-      <section aria-labelledby="costs">
-        <h2 id="costs" className="text-2xl text-forest-ink mb-4">توصیه‌ها و خط قرمزها</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-ok/30 bg-ok-tint p-5">
-            <h3 className="font-bold text-ok flex items-center gap-2 mb-3">
-              <CircleCheck className="size-5" />
-              توصیه‌ها
+      {/* توصیه‌ها و خط قرمزها */}
+      <SectionCard titleId="costs" icon={ShieldAlert} title="توصیه‌ها و خط قرمزها">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-2xl bg-ok-tint p-6">
+            <h3 className="mb-4 flex items-center gap-2 font-bold text-ok">
+              <Check className="size-5" aria-hidden="true" />
+              شامل برنامه
             </h3>
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {p.includes.map((it) => (
-                <li key={it} className="flex items-start gap-2 text-sm text-ink/85 leading-7">
-                  <Check className="size-4 text-ok mt-1 shrink-0" />
+                <li key={it} className="flex items-center gap-2 text-sm text-ink/80">
+                  <Check className="size-4 shrink-0 text-ok" aria-hidden="true" />
                   {it}
                 </li>
               ))}
             </ul>
           </div>
-          <div className="rounded-xl border border-bad/30 bg-bad-tint p-5">
-            <h3 className="font-bold text-bad flex items-center gap-2 mb-3">
-              <X className="size-5" />
-              خط قرمزها
+          <div className="rounded-2xl bg-bad-tint p-6">
+            <h3 className="mb-4 flex items-center gap-2 font-bold text-bad">
+              <X className="size-5" aria-hidden="true" />
+              خط قرمزها / شامل نیست
             </h3>
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {p.excludes.map((it) => (
-                <li key={it} className="flex items-start gap-2 text-sm text-ink/85 leading-7">
-                  <Minus className="size-4 text-bad mt-1 shrink-0" />
+                <li key={it} className="flex items-center gap-2 text-sm text-ink/80">
+                  <X className="size-4 shrink-0 text-bad" aria-hidden="true" />
                   {it}
                 </li>
               ))}
             </ul>
           </div>
         </div>
-      </section>
-    </main>
+      </SectionCard>
+    </div>
   );
+}
+
+/** کارت یک نفر از سرپرست/مسئولین — آواتار دایره‌ای + نام + نقش */
+function PersonCard({
+  name,
+  role,
+  avatar,
+  lead = false,
+}: {
+  name: string;
+  role: string;
+  avatar?: string;
+  lead?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-line p-4">
+      {avatar ? (
+        <img src={avatar} alt={name} className="size-12 shrink-0 rounded-full object-cover" loading="lazy" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "grid size-12 shrink-0 place-items-center rounded-full text-sm font-bold",
+            lead ? "bg-sky-brand text-white ring-4 ring-forest-tint" : "bg-sand text-forest-ink"
+          )}
+        >
+          {initialsOf(name)}
+        </span>
+      )}
+      <div className="min-w-0">
+        <div className="font-bold text-ink">{name}</div>
+        <div className="mt-0.5 text-xs text-smoke">{role}</div>
+      </div>
+    </div>
+  );
+}
+
+/** حروف اول نام برای آواتار متنی */
+function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w.charAt(0))
+    .join(" ");
 }
 
 function Sidebar({ program: p, similar }: { program: Program; similar: Program[] }) {
@@ -758,7 +791,7 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
   const isCancelled = p.status === "لغو شده";
   const isFinished = p.status === "پایان یافته";
   const noSchedule = upcoming || isCancelled || isFinished;
-  // تاریخ‌ها: پایان‌یافته هم اعزام/بازگشت/ساعت را نشان می‌دهد (تاریخ‌ها حفظ می‌شوند)؛ فقط به‌زودی و لغوشده پنهان‌اند
+  // تاریخ‌ها: پایان‌یافته هم اعزام/بازگشت/ساعت را نشان می‌دهد؛ فقط به‌زودی و لغوشده پنهان‌اند
   const showSchedule = !upcoming && !isCancelled;
   const isFull = !noSchedule && (remaining <= 0 || p.status === "تکمیل ظرفیت");
   const hidePrice = p.status === "لغو شده" || p.status === "به‌زودی";
@@ -766,147 +799,177 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
 
   const pageUrl = typeof window !== "undefined" ? window.location.href : "";
   const shareText = `${p.title} | گروه کوهنوردی آلپ نوردان تهران`;
+  const startLabel = p.startISO ? faWeekdayDate(p.startISO.slice(0, 10)) : "";
+  const endLabel = p.endISO ? faWeekdayDate(p.endISO) : "";
 
   return (
-    <aside className="space-y-6 lg:sticky lg:top-36 print:hidden">
-      {/* Booking card */}
-      <div className="bg-card rounded-2xl border border-line shadow-card p-5" aria-label="رزرو برنامه">
-        <h3 className="text-lg font-bold text-forest-ink">هزینه ثبت‌نام</h3>
-        <div className="mt-3.5 space-y-2.5 text-[15px]">
-          <div className="flex items-center justify-between">
-            <span className="text-smoke">اعضای گروه</span>
-            <span className="font-extrabold text-forest-ink">{hidePrice ? "—" : faPrice(p.priceMember)}</span>
+    <aside className="space-y-6 print:hidden lg:sticky lg:top-24">
+      {/* جزئیات ثبت‌نام — قیمت‌ها، ظرفیت، دکمهٔ ثبت‌نام و زمان‌بندی سفر */}
+      <SideCard aria-label="جزئیات ثبت‌نام">
+        <h3 className="text-base font-extrabold text-forest-ink">جزئیات ثبت‌نام</h3>
+
+        <dl className="mt-3 divide-y divide-line text-sm">
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-smoke">اعضای گروه</dt>
+            <dd className="font-extrabold text-forest-ink tabular-fa">
+              {hidePrice ? (
+                "—"
+              ) : (
+                <>
+                  {faNumber(p.priceMember)} <span className="text-xs font-medium text-smoke">تومان</span>
+                </>
+              )}
+            </dd>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-smoke">مهمان</span>
-            <span className="font-medium text-ink/80">{hidePrice ? "—" : faPrice(p.priceGuest)}</span>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-smoke">مهمان</dt>
+            <dd className="font-extrabold text-forest-ink tabular-fa">
+              {hidePrice ? (
+                "—"
+              ) : (
+                <>
+                  {faNumber(p.priceGuest)} <span className="text-xs font-medium text-smoke">تومان</span>
+                </>
+              )}
+            </dd>
           </div>
-        </div>
+        </dl>
 
         {!noSchedule && !isFull && (
-          <div className="mt-4">
-            <div className="flex items-center justify-between text-[13px] mb-2">
-              <span className="text-smoke">ظرفیت: {toFa(p.booked)} از {toFa(p.capacity)} تکمیل شده</span>
+          <div className="mt-3 rounded-xl border border-line/70 bg-sand/40 p-3">
+            <div className="mb-2 flex items-center justify-between gap-2 text-[12px]">
+              <span className="text-smoke">
+                ظرفیت: {toFa(p.booked)} از {toFa(p.capacity)} تکمیل شده
+              </span>
               <span className={cn("font-bold", remaining <= 3 ? "text-bad" : "text-forest-ink")}>
                 {remaining > 0 ? `${toFa(remaining)} جای مانده` : "تکمیل"}
               </span>
             </div>
-            <Progress value={filled} className="h-2 bg-sand [&>div]:bg-sun" aria-label={`ظرفیت تکمیل‌شده ${toFa(filled)} درصد`} />
+            <Progress
+              value={filled}
+              className="h-2 bg-sand [&>div]:bg-sun"
+              aria-label={`ظرفیت تکمیل‌شده ${toFa(filled)} درصد`}
+            />
           </div>
         )}
 
         {upcoming ? (
-          <NotifyWhenOpen program={p} />
+          <div className="mt-4">
+            <NotifyWhenOpen program={p} compact />
+          </div>
         ) : isCancelled ? (
-          <div className="mt-5 rounded-xl bg-bad-tint border border-bad/30 p-3.5 text-center text-sm font-bold text-bad">
+          <div className="mt-4 rounded-xl bg-bad-tint py-3 text-center text-sm font-bold text-bad">
             این برنامه لغو شده است و ثبت‌نام آن انجام نمی‌شود.
           </div>
         ) : isFinished ? (
-          <div className="mt-5 rounded-xl bg-ink/5 border border-line p-3.5 text-center text-sm font-bold text-smoke">
+          <div className="mt-4 rounded-xl bg-sand py-3 text-center text-sm font-bold text-smoke">
             این برنامه پایان یافته است.
           </div>
         ) : alreadyBooked ? (
-          <Button variant="amber" className="w-full h-12 mt-5 text-base gap-2" disabled>
-            <CircleCheck className="size-5" />
+          <div className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-ok-tint py-3 text-sm font-bold text-ok">
+            <CircleCheck className="size-4" aria-hidden="true" />
             ثبت‌نام شما انجام شد
-          </Button>
+          </div>
         ) : isFull ? (
-          <div className="mt-5 rounded-xl bg-bad-tint border border-bad/30 p-3.5 text-center text-sm font-bold text-bad">
-            ظرفیت این برنامه تکمیل است.
+          <div className="mt-4 rounded-xl bg-bad-tint py-3 text-center text-sm font-bold text-bad">
+            ظرفیت این برنامه تکمیل است
           </div>
         ) : ended ? (
-          <div className="mt-5 rounded-xl bg-ink/5 border border-line p-3.5 text-center text-sm font-bold text-smoke">
-            {running ? "این برنامه در حال اجراست و ثبت‌نام آن بسته شده است." : "تاریخ این برنامه گذشته و ثبت‌نام آن بسته شده است."}
+          <div className="mt-4 rounded-xl bg-sand py-3 text-center text-sm font-bold text-smoke">
+            {running
+              ? "این برنامه در حال اجراست و ثبت‌نام آن بسته شده است."
+              : "تاریخ این برنامه گذشته و ثبت‌نام آن بسته شده است."}
           </div>
         ) : (
-          <Button variant="amber" className="w-full h-12 mt-5 text-base" onClick={() => { if (!user) { openLogin("login"); return; } setOpen(true); }}>
+          <Button
+            variant="amber"
+            className="mt-4 h-11 w-full rounded-xl text-sm font-bold"
+            onClick={() => {
+              if (!user) {
+                openLogin("login");
+                return;
+              }
+              setOpen(true);
+            }}
+          >
             ثبت‌نام در برنامه
           </Button>
         )}
+
         {showSchedule && !!p.regDeadlineLabel && (
-          <p className="text-xs text-smoke text-center mt-3 flex items-center justify-center gap-1.5">
-            <Clock3 className="size-3.5" />
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-smoke">
+            <Clock3 className="size-3.5" aria-hidden="true" />
             مهلت ثبت‌نام: {p.regDeadlineLabel}
           </p>
         )}
 
-        {/* 8-d — تاریخ اعزام + بازگشت (به‌زودی و لغوشده پنهان‌اند؛ پایان‌یافته نشان داده می‌شود) */}
-        {showSchedule && !!p.startISO && !!faWeekdayDate(p.startISO.slice(0, 10)) && (
-          <div className="mt-3 space-y-2">
-            <div className="rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
-              <span className="text-smoke inline-flex items-center gap-1.5">
-                <CalendarDays className="size-3.5 text-forest-ink" />
-                اعزام
-              </span>
-              <b className="text-forest-ink">{faWeekdayDate(p.startISO.slice(0, 10))}</b>
-            </div>
-            {p.endISO && faWeekdayDate(p.endISO) && (
-              <div className="rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
-                <span className="text-smoke inline-flex items-center gap-1.5">
-                  <Undo2 className="size-3.5 text-forest-ink" />
-                  بازگشت
-                </span>
-                <b className="text-forest-ink">{faWeekdayDate(p.endISO)}</b>
+        {/* تاریخ اعزام + بازگشت + ساعت حرکت */}
+        {showSchedule && (startLabel || endLabel || p.departureTime) && (
+          <dl className="mt-4 space-y-2 text-sm">
+            {startLabel ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-forest-tint px-4 py-2.5">
+                <dt className="text-smoke">اعزام</dt>
+                <dd className="font-bold text-forest-ink">{startLabel}</dd>
               </div>
-            )}
-          </div>
+            ) : null}
+            {endLabel ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-forest-tint px-4 py-2.5">
+                <dt className="text-smoke">بازگشت</dt>
+                <dd className="font-bold text-forest-ink">{endLabel}</dd>
+              </div>
+            ) : null}
+            {p.departureTime ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-forest-tint px-4 py-2.5">
+                <dt className="text-smoke">ساعت حرکت</dt>
+                <dd className="font-bold text-forest-ink tabular-fa">
+                  {p.departureTime === DEPARTURE_TIME_TBD ? "در گروه اعلام می‌شود" : p.departureTime}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
         )}
+      </SideCard>
 
-        {showSchedule && p.departureTime === DEPARTURE_TIME_TBD ? (
-          <div className="mt-3 rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
-            <span className="text-smoke inline-flex items-center gap-1.5">
-              <Clock3 className="size-3.5 text-forest-ink" />
-              ساعت حرکت
-            </span>
-            <b className="text-forest-ink">در گروه اعلام می‌شود</b>
-          </div>
-        ) : showSchedule && p.departureTime ? (
-          <div className="mt-3 rounded-xl bg-forest-tint border border-forest/20 px-3.5 py-2.5 flex items-center justify-between text-[13px]">
-            <span className="text-smoke inline-flex items-center gap-1.5">
-              <Clock3 className="size-3.5 text-forest-ink" />
-              ساعت حرکت
-            </span>
-            <b className="text-forest-ink tabular-fa">{p.departureTime}</b>
-          </div>
-        ) : null}
-      </div>
-
-      {/* امتیاز به این برنامه — auth-gated interactive rating */}
+      {/* امتیاز برنامه — نمایش میانگین + ستاره‌های قابل کلیک */}
       <ProgramRating slug={p.slug} avg={p.rating} count={p.reviewsCount} />
 
-      {/* چک‌لیست مدارک — D7: static, non-interactive (clicks never toggle) */}
-      <div className="bg-card rounded-2xl border border-line shadow-card p-5">
-        <h3 className="font-bold text-forest-ink mb-1 flex items-center gap-2">
-          <FileCheck2 className="size-5" />
+      {/* چک‌لیست مدارک — ایستا (کلیک چیزی را تغییر نمی‌دهد) */}
+      <SideCard>
+        <h3 className="flex items-center gap-2 text-base font-extrabold text-forest-ink">
+          <FileCheck2 className="size-4 text-sky-brand" aria-hidden="true" />
           چک‌لیست مدارک
         </h3>
-        <p className="text-[11.5px] text-smoke mb-3.5 leading-5">مدارک الزامی برای حضور در برنامه — هنگام مراجعه به دفتر همراه داشته باشید.</p>
-        <ul className="space-y-2">
+        <p className="mt-3 text-xs leading-6 text-smoke">
+          همراه داشتن مدارک زیر هنگام مراجعه به دفتر الزامی است.
+        </p>
+        <ul className="mt-3 space-y-2">
           {["کارت ملی", "بیمه ورزشی معتبر", "گواهی سلامت", "گواهی گذراندن دوره کارآموزی"].map((d) => (
-            <li key={d} className="flex items-center gap-2.5 rounded-lg bg-sand/60 border border-line/70 px-3 py-2 text-[13.5px] text-ink select-none" aria-label={`${d} — مدرک الزامی`}>
-              <span className="size-5 rounded-md bg-forest-tint grid place-items-center shrink-0" aria-hidden="true">
-                <FileCheck2 className="size-3.5 text-forest-ink" />
-              </span>
+            <li
+              key={d}
+              className="flex select-none items-center gap-3 rounded-xl border border-line px-4 py-2.5 text-sm text-ink"
+              aria-label={`${d} — مدرک الزامی`}
+            >
+              <Check className="size-4 shrink-0 text-ok" aria-hidden="true" />
               {d}
             </li>
           ))}
         </ul>
-      </div>
+      </SideCard>
 
       {/* اشتراک‌گذاری — باکس مشترک با صفحهٔ مقاله */}
       <ShareBox title={p.title} text={shareText} url={pageUrl} />
 
       {/* برنامه‌های مشابه */}
-      {similar.length > 0 && (
-        <div className="bg-card rounded-2xl border border-line shadow-card p-5">
-          <h3 className="font-bold text-forest-ink mb-3">برنامه‌های مشابه</h3>
+      {similar.length > 0 ? (
+        <SideCard>
+          <h3 className="mb-4 text-base font-extrabold text-forest-ink">برنامه‌های مشابه</h3>
           <div className="space-y-3">
             {similar.map((s) => (
               <ProgramMiniCard key={s.id} program={s} />
             ))}
           </div>
-        </div>
-      )}
+        </SideCard>
+      ) : null}
 
       <BookingModal program={p} open={open} onOpenChange={setOpen} />
     </aside>
@@ -1326,43 +1389,24 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
 
 /* ── لوازم مورد نیاز — فهرست ایستا (بدون تیک و چک‌باکس) ── */
 function GearChecklist({ groups }: { groups: { group: string; items: string[] }[] }) {
-  const total = groups.reduce((n, g) => n + g.items.length, 0);
-
   return (
-    <div>
-      <div className="rounded-2xl border border-line bg-gradient-to-l from-forest-tint to-card p-4 md:p-5 flex flex-wrap items-center gap-4 mb-4">
-        <div className="flex-1 min-w-[220px]">
-          <b className="text-forest-ink text-[15px]">لوازم مورد نیاز این سفر</b>
-          <p className="text-xs text-smoke mt-1.5 leading-6">
-            این فهرست بر پایهٔ تجربهٔ سرپرستان گروه تنظیم شده است؛ پیش از حرکت آن را بازبینی کنید.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-forest text-white text-xs font-bold px-3.5 py-1.5 tabular-fa">
-          <PackageCheck className="size-4" />
-          {toFa(total)} قلم
-        </span>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {groups.map((g) => (
-          <div key={g.group} className="bg-card rounded-xl border border-line p-4">
-            <h3 className="font-bold text-[15px] text-forest-ink mb-3 flex items-center justify-between gap-2">
-              {g.group}
-              <span className="text-[11px] font-bold rounded-full bg-sand text-smoke px-2 py-0.5 tabular-fa">
-                {toFa(g.items.length)} قلم
-              </span>
-            </h3>
-            <ul className="grid grid-cols-1 gap-x-4 gap-y-1">
-              {g.items.map((it) => (
-                <li key={it} className="flex items-start gap-2.5 px-2 py-1 -mx-2 text-[13.5px] text-ink/90">
-                  <span aria-hidden="true" className="mt-[9px] size-1.5 rounded-full bg-sun shrink-0" />
-                  <span className="leading-6">{it}</span>
-                </li>
-              ))}
-            </ul>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {groups.map((g) => (
+        <div key={g.group} className="rounded-2xl border border-line p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="font-bold text-forest-ink">{g.group}</h3>
+            <span className="text-xs text-smoke tabular-fa">{toFa(g.items.length)} قلم</span>
           </div>
-        ))}
-      </div>
+          <ul className="space-y-2">
+            {g.items.map((it) => (
+              <li key={it} className="flex items-center gap-2 text-sm text-smoke">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sun" />
+                {it}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

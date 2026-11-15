@@ -27,7 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Field } from "@/components/admin/admin-ui";
+import { Field, MiniIconBtn } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
@@ -35,7 +35,6 @@ import {
   clampWeatherDisplayCacheHours,
   parseWeatherDisplay,
   parseWeatherTranslateKeys,
-  WEATHER_DISPLAY_PEAKS_MAX,
   WEATHER_DISPLAY_PROVIDERS,
   type SiteSettings,
   type WeatherDisplayConfig,
@@ -43,15 +42,14 @@ import {
 } from "@/lib/site-settings";
 
 /**
- * تب «هواشناسی» تنظیمات سایت — سه باکس (خواستهٔ کاربر):
+ * تب «هواشناسی» تنظیمات سایت — سه باکس:
  *
  * ۱) سیستم ترجمهٔ خلاصه وضعیت هوا — کشویی، پیش‌فرض بسته (مثل قبل).
- * ۲) نمایش آب و هوا — کشویی، پیش‌فرض بسته (خواستهٔ کاربر)؛ زیرباکس‌ها به سبک
- *    «هیرو صفحات»: ردیف‌های سفید با خلاصه و دکمهٔ «ویرایش» که همهٔ آپشن‌های
- *    همان بخش را در یک دیالوگ باز می‌کند + ردیف دسترسی تب دقیق (فقط اعضا /
- *    نمای پیش‌فرض) + دکمهٔ پاک‌کردن دستی کش کرولر.
- * ۳) سامانه اعلام وضعیت هشدار — کشویی، پیش‌فرض بسته؛ سوییچ روشن/خاموش،
- *    آستانهٔ باد و بارش؛ ذخیرهٔ فوری با API خودش (مستقل از نوار ذخیره).
+ * ۲) نمایش آب و هوا — کشویی، پیش‌فرض بسته؛ زیرباکس‌ها به سبک «هیرو صفحات».
+ *    بخش ۱ («نوع نمایش آب و هوا») مرجع واحد انتخاب سرویس‌دهنده است: یکی برای
+ *    میهمانان و یکی برای اعضای وارد‌شده. بقیهٔ ردیف‌ها فقط کش کرولر و نمای
+ *    پیش‌فرض تب‌ها را تنظیم می‌کنند + دکمهٔ پاک‌کردن دستی کش کرولر.
+ * ۳) سامانه اعلام وضعیت هشدار — کشویی، پیش‌فرض بسته؛ ذخیرهٔ فوری با API خودش.
  */
 
 /* ── دیالوگ ویرایش مشترک ── */
@@ -106,29 +104,30 @@ function HeroRow({
 }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest-tint text-forest-ink">{icon}</span>
+      <span className="ap-icon grid size-10 shrink-0 place-items-center rounded-xl bg-forest-tint text-forest-ink">{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-forest-ink">{title}</p>
         <div className="mt-0.5 space-y-0.5 text-[11px] leading-5 text-smoke">{lines}</div>
       </div>
-      <Button size="sm" variant="outline" className="shrink-0 gap-1.5" onClick={onEdit}>
-        <Pencil className="size-3.5" />
-        ویرایش
-      </Button>
+      <MiniIconBtn icon={Pencil} title="ویرایش" onClick={onEdit} />
     </div>
   );
 }
 
-/** انتخاب ارائه‌دهنده — مشترک بین دیالوگ‌ها. */
+/** انتخاب ارائه‌دهنده — مشترک بین دیالوگها (برچسب و راهنما قابل‌تنظیم). */
 function ProviderSelect({
   value,
   onChange,
+  label = "ارائه‌دهنده",
+  hint,
 }: {
   value: WeatherDisplayProvider;
   onChange: (v: WeatherDisplayProvider) => void;
+  label?: string;
+  hint?: string;
 }) {
   return (
-    <Field label="ارائه‌دهنده">
+    <Field label={label} hint={hint}>
       <Select dir="rtl" value={value} onValueChange={(v) => onChange(v as WeatherDisplayProvider)}>
         <SelectTrigger className="h-10 bg-card">
           <SelectValue placeholder="انتخاب ارائه‌دهنده" />
@@ -162,22 +161,11 @@ export function WeatherSettingsTab({
 
   /* ── باکس ۲: نمایش آب و هوا — کشویی، پیش‌فرض بسته (خواستهٔ کاربر) ── */
   const [wxDisplayOpen, setWxDisplayOpen] = useState(false);
-  const [editing, setEditing] = useState<null | "home" | "peaksPage" | "detail" | "precise">(null);
+  const [editing, setEditing] = useState<null | "audience" | "home" | "detail">(null);
   const [cacheClearing, setCacheClearing] = useState(false);
 
   const wxDisplay = parseWeatherDisplay(draft.weatherDisplay);
 
-  // فهرست قله‌ها برای انتخاب‌گر «قله‌های نمایشی صفحهٔ قله‌ها»
-  const wxPeaksQuery = useQuery({
-    queryKey: ["peaks", "wx-display"],
-    queryFn: () =>
-      fetch("/api/peaks")
-        .then((r) => r.json() as Promise<{ items: { name: string; height: number; province: string }[] }>)
-        .then((d) => (d.items ?? []).filter((p) => p.name)),
-    enabled: wxDisplayOpen,
-    staleTime: 5 * 60 * 1000,
-  });
-  const wxPeakOptions = wxPeaksQuery.data ?? [];
 
   /* ── مدارک Lara — لودبالانسر ۴ کلیدی ── */
   const weatherExtraKeys = parseWeatherTranslateKeys(draft.weatherTranslateKeys);
@@ -211,7 +199,7 @@ export function WeatherSettingsTab({
     const res = await adminApi<{ ok: boolean; cleared: number }>("/api/admin/weather-cache", { method: "POST" });
     if (res?.ok) {
       toast.success("کش کرولر پاک شد.", {
-        description: `${toFa(res.cleared)} ورودی حذف شد — درخواست بعدی هر قله کرول تازه انجام می‌دهد (پشتیبان صبحِ امروز در دیتابیس محفوظ است).`,
+        description: `${toFa(res.cleared)} ورودی حذف شد — درخواست بعدی هر قله کرول تازه انجام می‌دهد و چیدمانِ ستون‌ها عیناً همانِ منبع می‌شود.`,
       });
     }
     setCacheClearing(false);
@@ -222,7 +210,7 @@ export function WeatherSettingsTab({
   return (
     <div className="mt-0 space-y-4">
       {/* ── باکس ۱: سیستم ترجمهٔ خلاصه وضعیت هوا ── */}
-      <div className="rounded-2xl border border-line bg-sand/40">
+      <div className="ap-acc rounded-2xl border border-line bg-sand/40">
         <button
           type="button"
           onClick={() => setWeatherBoxOpen((o) => !o)}
@@ -310,7 +298,7 @@ export function WeatherSettingsTab({
       </div>
 
       {/* ── باکس ۲: نمایش آب و هوا — پیش‌فرض بسته + ردیف‌های سبک هیرو (خواستهٔ کاربر) ── */}
-      <div className="rounded-2xl border border-line bg-sand/40">
+      <div className="ap-acc rounded-2xl border border-line bg-sand/40">
         <button
           type="button"
           onClick={() => setWxDisplayOpen((o) => !o)}
@@ -323,7 +311,7 @@ export function WeatherSettingsTab({
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-extrabold text-forest-ink">نمایش آب و هوا</span>
             <span className="mt-1 block text-[11px] leading-5 text-smoke">
-              ارائه‌دهندهٔ باکس‌های آب‌وهوای سایت، دسترسی تب «هواشناسی دقیق کوهستان» و پاک‌کردن دستی کش کرولر.
+              سرویس‌دهندهٔ واحد آب‌وهوای سایت بر اساس میهمان/عضو، بازهٔ کش کرولر، نمای پیش‌فرض تب‌ها و پاک‌کردن دستی کش.
             </span>
           </span>
           <span className="mt-1 shrink-0 text-smoke">
@@ -333,62 +321,44 @@ export function WeatherSettingsTab({
 
         {wxDisplayOpen && (
           <div className="space-y-2.5 border-t border-line px-4 pb-4 pt-4">
-            {/* ۱ — پنجرهٔ صعود (صفحهٔ اصلی) */}
+            {/* ۱ — نوع نمایش آب و هوا (مرجع واحد سرویس‌دهنده) */}
             <HeroRow
-              icon={<CloudSun className="size-4.5" />}
-              title="۱ — پنجرهٔ صعود (صفحهٔ اصلی)"
+              icon={<Users className="size-4.5" />}
+              title="۱ — نوع نمایش آب و هوا (سرویس‌دهندهٔ میهمان و اعضا)"
               lines={
                 <>
-                  <p>ارائه‌دهنده: {providerLabel(wxDisplay.home.provider)}</p>
-                  {wxDisplay.home.provider === "mountain-forecast" && (
-                    <p>کرول خودکار هر {toFa(wxDisplay.home.cacheHours)} ساعت — قله‌ها از بخش‌های صفحهٔ اصلی انتخاب می‌شوند.</p>
-                  )}
+                  <p>میهمانان (بدون ورود): {providerLabel(wxDisplay.audience.guest)}</p>
+                  <p>اعضای وارد‌شده: {providerLabel(wxDisplay.audience.member)}</p>
+                  <p>این انتخاب روی همهٔ باکس‌های آب‌وهوای سایت، کرول خودکار و دسترسی تب دقیق اعمال می‌شود.</p>
+                </>
+              }
+              onEdit={() => setEditing("audience")}
+            />
+
+            {/* ۲ — پنجرهٔ صعود (صفحهٔ اصلی) */}
+            <HeroRow
+              icon={<CloudSun className="size-4.5" />}
+              title="۲ — پنجرهٔ صعود (صفحهٔ اصلی)"
+              lines={
+                <>
+                  <p>سرویس‌دهنده: از بخش ۱ (نوع نمایش آب و هوا)</p>
+                  <p>کرول خودکار هر {toFa(wxDisplay.home.cacheHours)} ساعت — قله‌ها از بخش‌های صفحهٔ اصلی انتخاب می‌شوند.</p>
                 </>
               }
               onEdit={() => setEditing("home")}
-            />
-
-            {/* ۲ — صفحهٔ قله‌ها */}
-            <HeroRow
-              icon={<Gauge className="size-4.5" />}
-              title="۲ — قله‌های نمایشی صفحهٔ قله‌ها"
-              lines={
-                <>
-                  <p>ارائه‌دهنده: {providerLabel(wxDisplay.peaksPage.provider)}</p>
-                  <p>
-                    {wxDisplay.peaksPage.peaks.length > 0
-                      ? `${toFa(wxDisplay.peaksPage.peaks.length)} قلهٔ انتخابی: ${wxDisplay.peaksPage.peaks.join("، ")}`
-                      : "بدون انتخاب — اولین ۵ قلهٔ بانک (به ترتیب ارتفاع) نمایش داده می‌شود."}
-                  </p>
-                  {wxDisplay.peaksPage.provider === "mountain-forecast" && (
-                    <p>کرول خودکار هر {toFa(wxDisplay.peaksPage.cacheHours)} ساعت.</p>
-                  )}
-                </>
-              }
-              onEdit={() => setEditing("peaksPage")}
             />
 
             {/* ۳ — باکس وضعیت آب و هوا */}
             <HeroRow
               icon={<Wind className="size-4.5" />}
               title="۳ — باکس وضعیت آب و هوا (صفحهٔ قله و برنامه)"
-              lines={<p>ارائه‌دهنده: {providerLabel(wxDisplay.detail.provider)}</p>}
-              onEdit={() => setEditing("detail")}
-            />
-
-            {/* ۴ — دسترسی تب هواشناسی دقیق (خواستهٔ کاربر) */}
-            <HeroRow
-              icon={<Users className="size-4.5" />}
-              title="۴ — دسترسی تب «هواشناسی دقیق کوهستان»"
               lines={
                 <>
-                  <p>
-                    {wxDisplay.precise.membersOnly ? "فقط اعضای سایت — میهمان بخش دقیق را نمی‌بیند (مخفی کامل)." : "عمومی — میهمان‌ها هم هواشناسی دقیق را می‌بینند."}
-                  </p>
-                  <p>نمای پیش‌فرض: {wxDisplay.precise.defaultView === "precise" ? "هواشناسی دقیق کوهستان" : "هواشناسی عمومی"}</p>
+                  <p>سرویس‌دهنده: از بخش ۱ (نوع نمایش آب و هوا)</p>
+                  <p>نمای پیش‌فرض: {wxDisplay.detail.defaultView === "precise" ? "هواشناسی دقیق کوهستان" : "هواشناسی عمومی"}</p>
                 </>
               }
-              onEdit={() => setEditing("precise")}
+              onEdit={() => setEditing("detail")}
             />
 
             {/* دکمهٔ پاک‌کردن کش کرولر (خواستهٔ کاربر) */}
@@ -396,7 +366,7 @@ export function WeatherSettingsTab({
               <div className="min-w-0">
                 <p className="text-[12px] font-bold text-forest-ink">پاک‌کردن دستی کش کرولر mountain-forecast</p>
                 <p className="mt-0.5 text-[11px] leading-5 text-smoke">
-                  همهٔ کش‌های درون‌حافظه‌ای کرولر خالی می‌شوند؛ درخواست بعدی هر قله کرول تازه انجام می‌دهد. پشتیبان «صبحِ امروز» در دیتابیس محفوظ می‌ماند.
+                  همهٔ کش‌های درون‌حافظه‌ای کرولر خالی می‌شوند؛ درخواست بعدی هر قله کرول تازه انجام می‌دهد و ستون‌های جدول دقیقاً مثل منبع به‌روز می‌شوند.
                 </p>
               </div>
               <Button
@@ -415,7 +385,7 @@ export function WeatherSettingsTab({
       </div>
 
       {/* ── باکس ۳: سامانه اعلام وضعیت هشدار (خواستهٔ کاربر) ── */}
-      <div className="rounded-2xl border border-line bg-sand/40">
+      <div className="ap-acc rounded-2xl border border-line bg-sand/40">
         <button
           type="button"
           onClick={() => setAlertBoxOpen((o) => !o)}
@@ -470,7 +440,20 @@ export function WeatherSettingsTab({
         )}
       </div>
 
-      {/* ── دیالوگ ۱: پنجرهٔ صعود ── */}
+      {/* ── دیالوگ ۱: نوع نمایش آب و هوا (مرجع واحد) ── */}
+      {editing === "audience" && (
+        <AudienceDialog
+          cfg={wxDisplay.audience}
+          onClose={() => setEditing(null)}
+          onSave={(next) => {
+            patchWxDisplay((c) => ({ ...c, audience: next }));
+            setEditing(null);
+            toast.success("نوع نمایش آب و هوا به‌روزرسانی شد.", { description: savedHint });
+          }}
+        />
+      )}
+
+      {/* ── دیالوگ ۲: پنجرهٔ صعود ── */}
       {editing === "home" && (
         <HomeDialog
           cfg={wxDisplay.home}
@@ -479,20 +462,6 @@ export function WeatherSettingsTab({
             patchWxDisplay((c) => ({ ...c, home: next }));
             setEditing(null);
             toast.success("بخش پنجرهٔ صعود به‌روزرسانی شد.", { description: savedHint });
-          }}
-        />
-      )}
-
-      {/* ── دیالوگ ۲: صفحهٔ قله‌ها ── */}
-      {editing === "peaksPage" && (
-        <PeaksPageDialog
-          cfg={wxDisplay.peaksPage}
-          peakOptions={wxPeakOptions}
-          onClose={() => setEditing(null)}
-          onSave={(next) => {
-            patchWxDisplay((c) => ({ ...c, peaksPage: next }));
-            setEditing(null);
-            toast.success("بخش صفحهٔ قله‌ها به‌روزرسانی شد.", { description: savedHint });
           }}
         />
       )}
@@ -506,19 +475,6 @@ export function WeatherSettingsTab({
             patchWxDisplay((c) => ({ ...c, detail: next }));
             setEditing(null);
             toast.success("بخش باکس وضعیت آب و هوا به‌روزرسانی شد.", { description: savedHint });
-          }}
-        />
-      )}
-
-      {/* ── دیالوگ ۴: دسترسی تب دقیق ── */}
-      {editing === "precise" && (
-        <PreciseDialog
-          cfg={wxDisplay.precise}
-          onClose={() => setEditing(null)}
-          onSave={(next) => {
-            patchWxDisplay((c) => ({ ...c, precise: next }));
-            setEditing(null);
-            toast.success("دسترسی هواشناسی دقیق به‌روزرسانی شد.", { description: savedHint });
           }}
         />
       )}
@@ -540,6 +496,47 @@ export function WeatherSettingsTab({
 
 /* ── دیالوگ بخش‌ها ── */
 
+function AudienceDialog({
+  cfg,
+  onClose,
+  onSave,
+}: {
+  cfg: WeatherDisplayConfig["audience"];
+  onClose: () => void;
+  onSave: (next: WeatherDisplayConfig["audience"]) => void;
+}) {
+  const [guest, setGuest] = useState(cfg.guest);
+  const [member, setMember] = useState(cfg.member);
+  return (
+    <EditDialog
+      title="نوع نمایش آب و هوا (میهمان و اعضا)"
+      icon={<Users className="size-5 text-forest" />}
+      onClose={onClose}
+      onSave={() => onSave({ guest, member })}
+    >
+      <p className="rounded-xl bg-sand/60 px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
+        این تنها مرجع انتخاب سرویس‌دهنده در کل سایت است. برای میهمانان (بدون حساب) و اعضای وارد‌شده جداگانه انتخاب کنید؛ نتیجه روی پنجرهٔ صعود، باکس وضعیت هوای صفحهٔ قله و برنامه، کارت‌های جدولی، کرول خودکار و دسترسی تب «هواشناسی دقیق کوهستان» اعمال می‌شود.
+      </p>
+      <ProviderSelect
+        label="سرویس‌دهندهٔ میهمانان (غیر ثبت‌نام‌ی)"
+        hint="پیش‌فرض: Open-Meteo. با انتخاب mountain-forecast، میهمانها هم جدول دقیق و تب «هواشناسی دقیق کوهستان» را میبینند."
+        value={guest}
+        onChange={setGuest}
+      />
+      <ProviderSelect
+        label="سرویس‌دهندهٔ اعضا (وارد‌شده)"
+        hint="پیش‌فرض: کرولر mountain-forecast — جدول دقیق ۶ روزه با کش خودکار."
+        value={member}
+        onChange={setMember}
+      />
+      <p className="rounded-xl bg-card px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
+        <ListTree className="ml-1 inline size-3.5 align-[-2px]" />
+        OpenWeatherMap و MeteoSource بدون کلید تنظیمشده به Open-Meteo برمیگردند. برای اعمال در سایت، «ذخیره تغییرات» پایین صفحه را بزنید.
+      </p>
+    </EditDialog>
+  );
+}
+
 function HomeDialog({
   cfg,
   onClose,
@@ -549,116 +546,31 @@ function HomeDialog({
   onClose: () => void;
   onSave: (next: WeatherDisplayConfig["home"]) => void;
 }) {
-  const [provider, setProvider] = useState(cfg.provider);
   const [cacheHours, setCacheHours] = useState(cfg.cacheHours);
-  return (
-    <EditDialog title="ویرایش پنجرهٔ صعود (صفحهٔ اصلی)" icon={<CloudSun className="size-5 text-forest" />} onClose={onClose} onSave={() => onSave({ provider, cacheHours: clampWeatherDisplayCacheHours(cacheHours) })}>
-      <p className="rounded-xl bg-sand/60 px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
-        قله‌های این بخش همان‌جا که بوده انتخاب می‌شوند: بخش‌های صفحهٔ اصلی ← ویرایش بخش «پنجرهٔ صعود». فقط ارائه‌دهنده و بازهٔ کش اینجا است.
-      </p>
-      <ProviderSelect value={provider} onChange={setProvider} />
-      {provider === "mountain-forecast" && (
-        <Field
-          label="بازهٔ کش / کرول خودکار (ساعت)"
-          hint="کرول خودکار بدون نیاز به ورود کاربر؛ کش کاملاً مشترک با بقیهٔ بخش‌هاست. پیش‌فرض ۴ ساعت؛ کرول خودکار بدون ترجمه انجام می‌شود."
-        >
-          <Input
-            type="number"
-            min={1}
-            max={168}
-            dir="ltr"
-            className="bg-card"
-            value={String(cacheHours)}
-            onChange={(e) => setCacheHours(clampWeatherDisplayCacheHours(e.target.value))}
-          />
-        </Field>
-      )}
-    </EditDialog>
-  );
-}
-
-function PeaksPageDialog({
-  cfg,
-  peakOptions,
-  onClose,
-  onSave,
-}: {
-  cfg: WeatherDisplayConfig["peaksPage"];
-  peakOptions: { name: string; height: number; province: string }[];
-  onClose: () => void;
-  onSave: (next: WeatherDisplayConfig["peaksPage"]) => void;
-}) {
-  const [provider, setProvider] = useState(cfg.provider);
-  const [cacheHours, setCacheHours] = useState(cfg.cacheHours);
-  const [peaks, setPeaks] = useState<string[]>(cfg.peaks);
   return (
     <EditDialog
-      title="ویرایش قله‌های نمایشی صفحهٔ قله‌ها"
-      icon={<Gauge className="size-5 text-forest" />}
+      title="ویرایش پنجرهٔ صعود (صفحهٔ اصلی)"
+      icon={<CloudSun className="size-5 text-forest" />}
       onClose={onClose}
-      onSave={() => onSave({ provider, cacheHours: clampWeatherDisplayCacheHours(cacheHours), peaks })}
+      onSave={() => onSave({ cacheHours: clampWeatherDisplayCacheHours(cacheHours) })}
     >
-      <ProviderSelect value={provider} onChange={setProvider} />
+      <p className="rounded-xl bg-sand/60 px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
+        قله‌های این بخش همانجا که بوده انتخاب می‌شوند: بخش‌های صفحهٔ اصلی ← ویرایش بخش «پنجرهٔ صعود». سرویس‌دهنده از بخش ۱ («نوع نمایش آب و هوا») خوانده می‌شود و اینجا فقط بازهٔ کش کرولر تنظیم می‌شود.
+      </p>
       <Field
-        label={`قله‌های نمایشی (تا ${toFa(WEATHER_DISPLAY_PEAKS_MAX)} قله)`}
-        hint="خالی = اولین ۵ قلهٔ بانک قله‌ها (به ترتیب ارتفاع) نمایش داده می‌شود."
+        label="بازهٔ کش / کرول خودکار (ساعت)"
+        hint="فقط وقتی سرویس‌دهندهٔ همان مخاطب mountain-forecast باشد اعمال می‌شود. پیش‌فرض ۴ ساعت؛ کرول خودکار بدون ترجمه انجام می‌شود."
       >
-        <div className="space-y-2">
-          {peaks.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {peaks.map((name, idx) => (
-                <span key={name} className="inline-flex items-center gap-1 rounded-full bg-lake-tint px-2.5 py-1 text-[11px] font-bold text-lake">
-                  {toFa(idx + 1)}. {name}
-                  <button
-                    type="button"
-                    aria-label={`حذف ${name}`}
-                    onClick={() => setPeaks((p) => p.filter((x) => x !== name))}
-                    className="text-lake/70 hover:text-bad"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          <Select
-            dir="rtl"
-            value=""
-            onValueChange={(name) =>
-              setPeaks((p) => {
-                if (!name || p.includes(name) || p.length >= WEATHER_DISPLAY_PEAKS_MAX) return p;
-                return [...p, name];
-              })
-            }
-          >
-            <SelectTrigger className="h-10 bg-card">
-              <SelectValue placeholder="افزودن قله…" />
-            </SelectTrigger>
-            <SelectContent>
-              {peakOptions
-                .filter((p) => !peaks.includes(p.name))
-                .map((p) => (
-                  <SelectItem key={p.name} value={p.name}>
-                    {p.name} — {toFa(p.height)} م ({p.province})
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <Input
+          type="number"
+          min={1}
+          max={168}
+          dir="ltr"
+          className="bg-card"
+          value={String(cacheHours)}
+          onChange={(e) => setCacheHours(clampWeatherDisplayCacheHours(e.target.value))}
+        />
       </Field>
-      {provider === "mountain-forecast" && (
-        <Field label="بازهٔ کش / کرول خودکار (ساعت)" hint="همان مکانیسم پنجرهٔ صعود — کش مشترک.">
-          <Input
-            type="number"
-            min={1}
-            max={168}
-            dir="ltr"
-            className="bg-card"
-            value={String(cacheHours)}
-            onChange={(e) => setCacheHours(clampWeatherDisplayCacheHours(e.target.value))}
-          />
-        </Field>
-      )}
     </EditDialog>
   );
 }
@@ -672,53 +584,21 @@ function DetailDialog({
   onClose: () => void;
   onSave: (next: WeatherDisplayConfig["detail"]) => void;
 }) {
-  const [provider, setProvider] = useState(cfg.provider);
+  const [defaultView, setDefaultView] = useState(cfg.defaultView);
   return (
     <EditDialog
       title="ویرایش باکس وضعیت آب و هوا"
       icon={<Wind className="size-5 text-forest" />}
       onClose={onClose}
-      onSave={() => onSave({ provider })}
+      onSave={() => onSave({ defaultView })}
     >
       <p className="rounded-xl bg-sand/60 px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
-        این باکس در صفحهٔ برنامه‌ها و پروفایل قله‌ها نشسته و یکی است. در حالت mountain-forecast جای باکس Open-Meteo با دادهٔ جدول دقیق پر می‌شود؛ اگر قله لینک mountain-forecast نداشته باشد، باکس خودکار به Open-Meteo برمی‌گردد.
+        این باکس در صفحهٔ قله‌ها و صفحهٔ برنامه‌ها نشسته و یکی است. سرویس‌دهنده از بخش ۱ («نوع نمایش آب و هوا») می‌آید: در حالت mountain-forecast جدول دقیق جایگزین باکس عمومی می‌شود و اگر قله لینک mountain-forecast نداشته باشد، باکس خودکار به Open-Meteo برمی‌گردد.
       </p>
-      <ProviderSelect value={provider} onChange={setProvider} />
-    </EditDialog>
-  );
-}
-
-function PreciseDialog({
-  cfg,
-  onClose,
-  onSave,
-}: {
-  cfg: WeatherDisplayConfig["precise"];
-  onClose: () => void;
-  onSave: (next: WeatherDisplayConfig["precise"]) => void;
-}) {
-  const [membersOnly, setMembersOnly] = useState(cfg.membersOnly);
-  const [defaultView, setDefaultView] = useState(cfg.defaultView);
-  return (
-    <EditDialog
-      title="دسترسی تب «هواشناسی دقیق کوهستان»"
-      icon={<Users className="size-5 text-forest" />}
-      onClose={onClose}
-      onSave={() => onSave({ membersOnly, defaultView })}
-    >
-      <p className="rounded-xl bg-sand/60 px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
-        تب «هواشناسی دقیق کوهستان» در صفحهٔ قله‌ها و برنامه‌ها + کارت‌های جدولی پنجرهٔ صعود و صفحهٔ قله‌ها.
-      </p>
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-3">
-        <div className="min-w-0">
-          <p className="text-[12.5px] font-bold text-forest-ink">فقط برای اعضای سایت نمایش داده شود</p>
-          <p className="mt-0.5 text-[11px] leading-5 text-smoke">
-            پیش‌فرض روشن است؛ سوییچ تب‌ها همیشه نمایان است — در حالت روشن، محتوای تب دقیق برای میهمان قفل و نیازمند ورود است و باکس عمومی نشان داده می‌شود.
-          </p>
-        </div>
-        <Switch checked={membersOnly} onCheckedChange={setMembersOnly} dir="ltr" />
-      </div>
-      <Field label="نمای پیش‌فرض (وقتی هر دو تب موجودند)" hint="پیش‌فرض: هواشناسی دقیق کوهستان. برای میهمانِ حالت «فقط اعضا» همیشه عمومی نشان داده می‌شود.">
+      <Field
+        label="نمای پیش‌فرض (وقتی هر دو تب موجودند)"
+        hint="پیش‌فرض: هواشناسی دقیق کوهستان. میهمانی که سرویس‌دهندهاش mountain-forecast نیست، همیشه روی تب عمومی شروع می‌کند."
+      >
         <Select dir="rtl" value={defaultView} onValueChange={(v) => setDefaultView(v === "general" ? "general" : "precise")}>
           <SelectTrigger className="h-10 bg-card">
             <SelectValue placeholder="انتخاب نمای پیش‌فرض" />
@@ -729,10 +609,6 @@ function PreciseDialog({
           </SelectContent>
         </Select>
       </Field>
-      <p className="rounded-xl bg-card px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
-        <ListTree className="ml-1 inline size-3.5 align-[-2px]" />
-        وقتی سوییچ «فقط اعضا» خاموش شود، میهمان‌ها هم جدول دقیق را می‌بینند و سهمیهٔ درخواست آن‌ها از IP محدود می‌شود.
-      </p>
     </EditDialog>
   );
 }

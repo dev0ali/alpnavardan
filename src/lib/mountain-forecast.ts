@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ماژول هواشناسی دقیق کوهستان — کرال on-demand از mountain-forecast.com
  *
  * اصول سخت (درخواست صریح کاربر):
@@ -35,47 +35,22 @@
 import { weatherTranslateEnToFa, weatherTranslateMode } from "@/lib/translate";
 import {
   MF_CONDITION_FA,
+  MF_DAY_FA,
+  MF_PERIOD_FA,
   MF_WIND_DIR_FA,
   isValidMountainForecastUrl,
+  mfDayNameFa,
   type MfDay,
   type MfForecast,
   type MfLevelTemp,
   type MfPeriod,
   type MfSummaries,
 } from "@/lib/mountain-forecast-shared";
-import { mergeTodayMorning } from "@/lib/mf-morning-backup";
 
 export type MfScrapeResult = { ok: true; data: MfForecast } | { ok: false; error: string };
 
 
 /* ── جداول ترجمهٔ آفلاین ── */
-
-const DAY_FA: Record<string, string> = {
-  saturday: "شنبه",
-  sunday: "یکشنبه",
-  monday: "دوشنبه",
-  tuesday: "سه‌شنبه",
-  wednesday: "چهارشنبه",
-  thursday: "پنجشنبه",
-  friday: "جمعه",
-};
-
-function dayNameFa(en: string): string {
-  const k = en.trim().toLowerCase();
-  if (DAY_FA[k]) return DAY_FA[k];
-  // صورت‌های مخفف رایج
-  if (k.startsWith("sat")) return DAY_FA.saturday;
-  if (k.startsWith("sun")) return DAY_FA.sunday;
-  if (k.startsWith("mon")) return DAY_FA.monday;
-  if (k.startsWith("tue")) return DAY_FA.tuesday;
-  if (k.startsWith("wed")) return DAY_FA.wednesday;
-  if (k.startsWith("thu")) return DAY_FA.thursday;
-  if (k.startsWith("fri")) return DAY_FA.friday;
-  // نام نامعلوم اما غیرخالی → خود متن منبع؛ نام خالی → رشتهٔ خالی.
-  // «—» برنمی‌گردانیم چون همین خط فاصله عنوان ستونِ «فقط شب» می‌شد (گزارش کاربر)؛
-  // نام خالی بعداً از همسایه‌ها بازسازی می‌شود و اگر نشد، سرستون فقط تاریخ را نشان می‌دهد.
-  return en.trim();
-}
 
 /** ایندکس weekday جاوااسکریپت (۰=یکشنبه … ۶=شنبه) از نام مخفف/کامل انگلیسی. */
 const WEEKDAY_INDEX: Record<string, number> = {
@@ -111,9 +86,6 @@ function resolveDayIso(weekdayEn: string, dayNum: number | null, now: Date): str
   }
   return null;
 }
-
-const PERIOD_FA: Record<string, string> = { AM: "صبح", PM: "ظهر", night: "شب" };
-
 
 /** نام فایل آیکون منبع (مانند daypartcloud-<hash>.svg) → کلید نرمال.
  *  نکتهٔ مهم: منبع برای «some clouds» (نیمه‌ابری) آیکون daypartcloud و برای
@@ -353,7 +325,7 @@ export function parseForecastHtml(html: string, sourceUrl: string): MfForecast |
 
         periods.push({
           period,
-          periodFa: PERIOD_FA[period] ?? period,
+          periodFa: MF_PERIOD_FA[period] ?? period,
           cond,
           condFa: MF_CONDITION_FA[cond] ?? "ابری",
           isNight,
@@ -374,7 +346,7 @@ export function parseForecastHtml(html: string, sourceUrl: string): MfForecast |
       cursor += span;
 
       days.push({
-        label: dayNameFa(nameEn),
+        label: mfDayNameFa(nameEn),
         labelEn: nameEn,
         dateNum: numMatch ? Number(numMatch[1]) : null,
         dateIso: resolveDayIso(nameEn, numMatch ? Number(numMatch[1]) : null, now),
@@ -403,7 +375,7 @@ export function parseForecastHtml(html: string, sourceUrl: string): MfForecast |
       const wiPrev = weekdayOf(prev?.labelEn ?? null);
       if (wiNext !== null) d.labelEn = WEEKDAY_EN[(wiNext + 6) % 7];
       else if (wiPrev !== null) d.labelEn = WEEKDAY_EN[(wiPrev + 1) % 7];
-      if (d.labelEn) d.label = dayNameFa(d.labelEn);
+      if (d.labelEn) d.label = mfDayNameFa(d.labelEn);
       // تاریخ — از dateIso همسایه ± ۱ روز؛ dateNum هم از همان ISO
       if (next?.dateIso) d.dateIso = isoShift(next.dateIso, -1);
       else if (prev?.dateIso) d.dateIso = isoShift(prev.dateIso, 1);
@@ -497,10 +469,16 @@ const FETCH_TIMEOUT_MS = 15_000;
 
 /* ── کش منفی هوشمند به تفکیک کلاس خطا ── */
 
-const NEG_TTL_MS = 10 * 60 * 1000; // 5xx / شبکه / پارس / سایر
+const NEG_TTL_MS = 10 * 60 * 1000; // 5xx / پارس / سایر
 const NEG_TTL_403_MS = 60 * 60 * 1000; // 403 — یک ساعت
 const NEG_TTL_429_MIN_MS = 60_000; // 429 — کف ۱ دقیقه
 const NEG_TTL_429_MAX_MS = 6 * 60 * 60 * 1000; // 429 — سقف ۶ ساعت (طبق Retry-After)
+/** خطای شبکه — کوتاه: با «آخرین دادهٔ خوب» سرو می‌شود، پس نباید زیاد بماند. */
+const NEG_TTL_NET_MS = 60_000;
+/** تعداد تلاش مجدد روی خطای شبکهٔ گذرا (اتصال/تایم‌اوت) — بدون اثر روی خطای HTTP. */
+const FETCH_RETRY_COUNT = 1;
+/** فاصلهٔ کوتاه بین دو تلاش. */
+const FETCH_RETRY_DELAY_MS = 1200;
 
 /* ── خطاهای تایپ‌دار برای دسته‌بندی کش منفی ── */
 
@@ -709,9 +687,11 @@ function logCrawlOk(url: string): void {
   );
 }
 
-function logCrawlErr(cls: string, url: string, durMs: number, negTtlMs: number): void {
+function logCrawlErr(cls: string, url: string, durMs: number, negTtlMs: number, detail?: string): void {
   console.log(
-    `[mf-forecast] err ${cls} ${url} | dur=${durMs}ms neg=${fmtTtl(negTtlMs)} ${errorsLine()} budgetRej=${stats.budgetRej} up=${upMin()}m`
+    `[mf-forecast] err ${cls} ${url} | dur=${durMs}ms neg=${fmtTtl(negTtlMs)} ${errorsLine()} budgetRej=${stats.budgetRej} up=${upMin()}m${
+      detail ? ` cause=${detail}` : ""
+    }`
   );
 }
 
@@ -723,27 +703,34 @@ const BROWSER_HEADERS: Record<string, string> = {
 };
 
 async function fetchHtml(url: string): Promise<string> {
-  // هر فچ خروجی از صف ۲تایی می‌گذرد — انتظار بیش از حد مهلت = خطای نرم ظرفیت
-  await acquireSlot();
-  try {
-    stats.fetches++;
-    const res = await fetch(url, {
-      headers: BROWSER_HEADERS,
-      redirect: "follow",
-      signal: AbortSignal.timeout(SH.fetchTimeoutMs),
-      cache: "no-store",
-    });
-    if (!res.ok) {
-      throw new MfHttpError(res.status, parseRetryAfter(res.headers.get("retry-after")));
+  // خطای شبکهٔ گذرا (اتصالِ قطع‌شده، تایم‌اوت) گاهی یک قله را کاملاً از
+  // باکس حذف می‌کرد. یک تلاش مجدد با فاصلهٔ کوتاه، بیشترِ این نوسان‌ها را
+  // می‌گیرد. خطای HTTP (۴۰۳/۴۲۹/۵xx) تلاش مجدد نمی‌شود — بی‌فایده است.
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= FETCH_RETRY_COUNT; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, FETCH_RETRY_DELAY_MS));
+    // هر فچ خروجی از صف ۲تایی می‌گذرد — انتظار بیش از حد مهلت = خطای نرم ظرفیت
+    await acquireSlot();
+    try {
+      stats.fetches++;
+      const res = await fetch(url, {
+        headers: BROWSER_HEADERS,
+        redirect: "follow",
+        signal: AbortSignal.timeout(SH.fetchTimeoutMs),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new MfHttpError(res.status, parseRetryAfter(res.headers.get("retry-after")));
+      }
+      return res.text();
+    } catch (e) {
+      if (e instanceof MfHttpError) throw e; // تلاش مجدد بی‌فایده است
+      lastErr = e;
+    } finally {
+      releaseSlot();
     }
-    return res.text();
-  } catch (e) {
-    if (e instanceof MfHttpError) throw e;
-    // خطای شبکه/تایم‌اوت/قطع — همه در کلاس «net»
-    throw new MfNetError(e instanceof Error ? e.message : "network");
-  } finally {
-    releaseSlot();
   }
+  throw new MfNetError(lastErr instanceof Error ? lastErr.message : "network");
 }
 
 /** لینک ارتفاعِ قله (بالاترین ارتفاع موجود در صفحه) — انتخاب کاربر: «همیشه ارتفاع قله». */
@@ -857,6 +844,37 @@ async function healMissingTranslations(d: MfForecast): Promise<MfForecast> {
   return d;
 }
 
+/**
+ * بازبرچسب‌گذاریِ دادهٔ کش‌شده — برچسب‌های فارسی از روی دادهٔ خام دوباره ساخته
+ * می‌شوند، نه از روی مقدارِ ذخیره‌شده در کش.
+ *
+ * چرا لازم است: کش کرولر ۴–۶ ساعت زنده می‌ماند و هر برچسب فارسی (نام روز،
+ * صبح/ظهر/شب) همان لحظهٔ کرال ساخته و داخل کش منجمد می‌شود. اگر بعداً ثابتِ
+ * برچسب در کد عوض شود — یا فایل به‌خاطر اینکدینگ خراب شود — دادهٔ کش‌شده تا
+ * پایانِ عمرش برچسبِ کهنه (یا خراب) نشان می‌دهد. با این تابع، برچسب همیشه از
+ * منبعِ واحد (`MF_DAY_FA` / `MF_PERIOD_FA` در ماژول مشترک) ساخته می‌شود.
+ *
+ * خالص و idempotent است: اگر چیزی عوض نشود همان شیء قبلی برگردانده می‌شود
+ * (مقایسهٔ مرجعی در مسیر کش حفظ می‌شود).
+ */
+function relabelForecast(d: MfForecast): MfForecast {
+  let changed = false;
+  const days = d.days.map((day) => {
+    let dayChanged = false;
+    const periods = day.periods.map((p) => {
+      const periodFa = MF_PERIOD_FA[p.period] ?? p.period;
+      if (periodFa === p.periodFa) return p;
+      dayChanged = true;
+      return { ...p, periodFa };
+    });
+    const label = mfDayNameFa(day.labelEn);
+    if (label === day.label && !dayChanged) return day;
+    changed = true;
+    return { ...day, label, periods };
+  });
+  return changed ? { ...d, days } : d;
+}
+
 async function scrapeUncached(rawUrl: string, translate = true): Promise<MfScrapeResult> {
   const url = rawUrl.trim();
   try {
@@ -898,6 +916,8 @@ interface FailureInfo {
   message: string;
   negTtlMs: number;
   isBudget: boolean;
+  /** جزئیات فنی خطا (کد سوکت و…) — فقط برای لاگ و پنل، نه برای کاربر. */
+  detail?: string;
 }
 
 const QUEUE_FA = "صف کرال پیش‌بینی فعلاً پر است؛ چند دقیقه بعد دوباره تلاش کنید.";
@@ -941,8 +961,10 @@ function classifyFailure(e: unknown): FailureInfo {
   return {
     cls: "net",
     message: "اتصال به منبع mountain-forecast برقرار نشد. بعداً تلاش کنید.",
-    negTtlMs: NEG_TTL_MS,
+    // کش منفیِ کوتاه: با «آخرین دادهٔ خوب» سرو می‌شود، پس نباید زیاد بماند
+    negTtlMs: NEG_TTL_NET_MS,
     isBudget: false,
+    detail: e instanceof Error ? e.message : String(e),
   };
 }
 
@@ -959,18 +981,14 @@ export interface GetForecastResult {
   data?: MfForecast;
   error?: string;
   cached: boolean;
+  /** دادهٔ سرو‌شده کهنه است: تازه‌سازی شکست خورده و «آخرین دادهٔ خوب» سرو می‌شود.
+   *  قله از باکس حذف نمی‌شود — ولی داده‌اش به‌روز نیست. */
+  stale?: boolean;
   /** این فراخوان به کرالِ هم‌زمانِ در جریان ادغام شد — خودش فچی به منبع
    *  نبرد؛ داده تازه است اما ثبت لاگ باید با فراخوانِ اصلی (کرال‌کننده) باشد
    *  تا برای یک فچ، دو ردیف لاگ نوشته نشود. */
   merged?: boolean;
 }
-
-/** حفظ ردیف «صبح» امروز — mergeTodayMorning در «@/lib/mf-morning-backup»:
- *  منبع بعد از گذشت صبح ستون AM امروز را حذف می‌کند؛ بازهٔ صبحِ همان روز از
- *  کش همین پروسه یا پشتیبانِ پایدار دیتابیس (کرول صبحگاهی) به روز اول تزریق
- *  می‌شود تا چیدمان سه‌ردیفی «صبح/ظهر/شب» با هر ری‌استارت هم تا پایان روز
- *  برقرار بماند.
- */
 
 /**
  * دریافت پیش‌بینی — فقط از مسیر درخواست کاربرِ عضو صدا زده می‌شود.
@@ -998,10 +1016,17 @@ export async function getForecast(
     // ترمیم ترجمهٔ جاافتاده در پاسخ‌های کش‌شده (مثلاً کرول قبلی خودکار بدون
     // ترجمه انجام شده باشد) — صفر درخواست به منبع، فقط سرویس ترجمه؛
     // فقط در مسیر «نمایش برای کاربر» (translate=true).
-    if (hit.ok && hit.data) {
-      const healed = translate ? await healMissingTranslations(hit.data) : hit.data;
-      if (healed !== hit.data) cache.set(key, { at: hit.at, ok: true, data: healed });
-      return { ok: true, data: healed, cached: true };
+    if (hit.data) {
+      // دادهٔ موجود سرو می‌شود — چه تازه باشد، چه «آخرین دادهٔ خوب» پس از یک
+      // خطای تازه‌سازی. قله به‌خاطر یک تایم‌اوتِ گذرا از باکس حذف نمی‌شود.
+      // برچسب‌های فارسی از دادهٔ خام بازساخته می‌شوند تا دادهٔ کهنهٔ کش
+      // (با برچسبِ قدیمی یا خرابِ اینکدینگ) هرگز به کاربر نشان داده نشود.
+      const relabeled = relabelForecast(hit.data);
+      const healed = translate ? await healMissingTranslations(relabeled) : relabeled;
+      // نوشتنِ دوباره فقط داده را عوض می‌کند — وضعیت/TTL ورودی دست‌نخورده می‌ماند
+      // تا «کشِ منفیِ» خطای تازه‌سازی زمان‌بندیِ تلاشِ بعدی را نشکند.
+      if (healed !== hit.data) cache.set(key, { ...hit, data: healed });
+      return { ok: true, data: healed, cached: true, stale: !hit.ok };
     }
     return { ok: hit.ok, data: hit.data, error: hit.error, cached: true };
   }
@@ -1023,24 +1048,32 @@ export async function getForecast(
       const f = classifyFailure(e);
       if (f.isBudget) stats.budgetRej++;
       else stats.errors[f.cls as MfErrorClass]++;
-      logCrawlErr(f.cls, key, Date.now() - startedAt, f.negTtlMs);
+      logCrawlErr(f.cls, key, Date.now() - startedAt, f.negTtlMs, f.detail);
       return { ok: false, error: f.message, negTtlMs: f.negTtlMs };
     })
     .then(async (r): Promise<MfScrapeResult & { negTtlMs?: number }> => {
-      const prev = cache.get(key);
-      // ادغام «صبحِ امروز» — کش همین پروسه یا پشتیبان پایدار دیتابیس؛
-      // هیچ فچ اضافه‌ای به منبع نمی‌رود (بند ۵ اصول ماژول).
-      const merged = r.ok
-        ? await mergeTodayMorning(r.data, key, prev?.ok ? prev.data : undefined)
-        : undefined;
       if (r.ok) {
-        cache.set(key, { at: Date.now(), ok: true, data: merged ?? r.data });
+        // دادهٔ کرول عیناً ذخیره می‌شود — چیدمانِ ستون‌ها (مثلاً حذفِ ستونِ «صبح»
+        // امروز بعد از گذشت صبح) همانِ منبع است و چیزی تزریق یا بازسازی نمی‌شود.
+        // فقط برچسب‌های فارسی از منبعِ واحد بازساخته می‌شوند (relabelForecast).
+        cache.set(key, { at: Date.now(), ok: true, data: relabelForecast(r.data) });
         logCrawlOk(key);
       } else {
-        cache.set(key, { at: Date.now(), ok: false, error: r.error, ttlMs: r.negTtlMs });
+        // خطای تازه‌سازی نباید «آخرین دادهٔ خوب» را پاک کند. پیش از این، یک
+        // تایم‌اوتِ گذرا کلِ دادهٔ کش‌شده را می‌انداخت و قله از باکسِ صفحهٔ
+        // اصلی ناپدید می‌شد. حالا دادهٔ قبلی نگه داشته می‌شود و تا پایان
+        // کشِ منفی سرو می‌شود (کهنه، ولی کامل) — قله هیچ‌وقت از صفحه حذف نمی‌شود.
+        const prev = cache.get(key);
+        cache.set(key, {
+          at: Date.now(),
+          ok: false,
+          error: r.error,
+          ttlMs: r.negTtlMs,
+          data: prev?.data,
+        });
       }
-      // پاسخِ فوریِ همان کرول هم دادهٔ ادغام‌شده را بدهد — نه فقط کش برای فراخوانِ بعدی
-      return r.ok && merged ? { ...r, data: merged } : r;
+      // پاسخِ فوریِ همان کرول هم دادهٔ همان کرال را بدهد — نه فقط کش برای فراخوانِ بعدی
+      return r.ok ? { ...r, data: relabelForecast(r.data) } : r;
     })
     .finally(() => inflight.delete(key));
   inflight.set(key, task);
@@ -1068,6 +1101,10 @@ export const __mfTestHooks = {
   setFetchTimeoutMs(ms: number): void {
     SH.fetchTimeoutMs = ms;
   },
+  /** فقط برای تست — عقب‌بردن زمانِ ورودی‌های کش تا همه کهنه شوند (اجبار کرال دوباره). */
+  expireCache(): void {
+    for (const [k, v] of cache) cache.set(k, { ...v, at: v.at - 10 * 60 * 60 * 1000 });
+  },
   setBudget(maxPerMinute: number, windowMs: number): void {
     SH.budgetMax = maxPerMinute;
     SH.budgetWindowMs = windowMs;
@@ -1075,3 +1112,4 @@ export const __mfTestHooks = {
     SH.budgetUsed = 0;
   },
 };
+

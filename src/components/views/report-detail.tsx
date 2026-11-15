@@ -1,20 +1,57 @@
 "use client";
 
+/**
+ * صفحهٔ جزئیات گزارش سفر — چیدمان بر پایهٔ سایت مرجع.
+ *
+ * ساختار (از بالا به پایین):
+ *  1) هیروی سینمایی (پوستهٔ هیروی خودِ سایت) با چیدمان آیتم‌های سایت مرجع:
+ *     مسیر صفحه در بالا، بج‌ها بالای عنوان، زیرعنوان و فراداده (لوکیشن/تاریخ) زیر عنوان؛
+ *  2) کارت شناور: نوار آمار (۴ کاشی) + نوار نویسنده و پیوندهای بخش‌ها؛
+ *  3) بدنهٔ دوستونه — روایت (باکس سفید)، گالری، مسیر GPS، باکس نویسنده و بازخورد
+ *     (کنار هم)، دیدگاه‌ها | ستون کناری: جزئیات برنامه و اشتراک‌گذاری؛
+ *  4) گزارش‌های مرتبط — کارت‌های تمام‌عرض عکس‌محور.
+ */
+
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
-import { Footprints, Mountain, MountainSnow, Clock, CalendarDays, MapPin, Tent, FileText, Images, Map, Share2, Send, Loader2, Star } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  FileText,
+  Footprints,
+  Gauge,
+  Images,
+  Loader2,
+  Map,
+  MapPin,
+  Maximize2,
+  MessageCircle,
+  MessagesSquare,
+  Mountain,
+  MountainSnow,
+  Send,
+  Tent,
+} from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { InitialsAvatar, DifficultyBadge } from "@/components/site/ui-bits";
-import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { Breadcrumb, InitialsAvatar } from "@/components/site/ui-bits";
+import { AppLink as Link } from "@/components/site/app-link";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { Lightbox } from "@/components/site/lightbox";
 import { RichHtml } from "@/components/site/rich-html";
 import { TrackView, type TrackData } from "@/components/site/track-view";
-import { faNumber, faDateParts, toFa } from "@/lib/fa";
+import { ShareBox } from "@/components/site/share-box";
+import { FeedbackBox } from "@/components/site/feedback-box";
+import { AuthorCard } from "@/components/site/author-card";
+import { ArticleSectionTitle } from "@/components/site/article-story";
+import { ReportStatTile } from "@/components/site/report-cards";
 import { cn } from "@/lib/utils";
+import { faDateParts, toFa } from "@/lib/fa";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
@@ -43,96 +80,134 @@ function ReportRealTrack({ trackSlug }: { trackSlug: string }) {
   });
   if (isError || !data?.track) return null;
   return (
-    <section id="map" className="mt-12 scroll-mt-24" aria-labelledby="report-track">
-      <h2 id="report-track" className="mb-5 text-2xl font-extrabold text-forest-ink">مسیریابی نقشه</h2>
+    <section id="map" className="scroll-mt-24">
+      <ArticleSectionTitle id="report-map" icon={Map} meta="مسیر GPS ثبت‌شدهٔ همین سفر">
+        مسیریابی نقشه
+      </ArticleSectionTitle>
       <TrackView track={data.track} size="compact" />
     </section>
   );
 }
 
-/* ── امتیازدهی به گزارش — همان الگوی امتیاز برنامه‌ها؛ gated با requireAuth ── */
-function ReportRating({ slug, avg: avgProp }: { slug: string; avg: number }) {
-  const { user, authHydrated, requireAuth } = useUi();
-  const qc = useQueryClient();
-  const [hover, setHover] = useState(0);
-  const [pending, setPending] = useState<number | null>(null);
-
-  const cacheKey = ["ratings", "report", slug, user?.name ?? null] as const;
-  const { data } = useQuery({
-    queryKey: cacheKey,
-    queryFn: () =>
-      fetch(`/api/ratings?kind=report&slug=${encodeURIComponent(slug)}`).then(
-        (r) => r.json() as Promise<{ avg: number; count: number; myRating: number }>
-      ),
-    enabled: authHydrated,
-    staleTime: 30_000,
-  });
-
-  const avg = data?.avg ?? avgProp;
-  const count = data?.count ?? 0;
-  const myRating = data?.myRating ?? 0;
-
-  const rate = (e: React.MouseEvent, value: number) => {
-    if (!requireAuth(e, "امتیاز به گزارش")) return;
-    setPending(value); // optimistic fill
-    // هویت رأی‌دهنده از نشست سرور خوانده می‌شود — بدنه user ندارد
-    fetch("/api/ratings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "report", slug, value }),
-    })
-      .then((r) => r.json() as Promise<{ ok: boolean; avg: number; count: number; myRating: number; error?: string }>)
-      .then((d) => {
-        if (d.ok) {
-          toast.success("امتیاز شما ثبت شد.");
-          qc.setQueryData(cacheKey, { avg: d.avg, count: d.count, myRating: d.myRating });
-          // میانگین روی کارت‌های گزارش (خانه/آرشیو/مرتبط) هم به‌روز شود
-          qc.invalidateQueries({ queryKey: ["reports"] });
-        } else {
-          toast.error(d.error ?? "ثبت امتیاز انجام نشد.");
-        }
-      })
-      .catch(() => toast.error("ارتباط با سرور برقرار نشد."))
-      .finally(() => setPending(null));
-  };
-
-  const baseline = (pending ?? myRating) || Math.round(avg);
-  const display = hover || baseline;
-
+/* ── هیروی گزارش ─────────────────────────────────────────────
+   پوستهٔ هیروی سایت خودمان (page-hero + لایهٔ محو‌شونده + سایهٔ متن) و چیدمان
+   آیتم‌های سایت مرجع: مسیر صفحه بالا، بج‌ها بالای عنوان، زیرعنوان و فراداده زیر آن.
+   مدت سفر فقط در بج‌ها بالای عنوان می‌آید (در ردیف فراداده تکرار نمی‌شود). */
+function ReportHero({
+  report,
+  location,
+  durationFull,
+}: {
+  report: Report;
+  location: string;
+  durationFull: string;
+}) {
+  const isNature = (report.type ?? "").includes("طبیعت");
   return (
-    <div className="bg-card rounded-2xl border border-line shadow-card p-5" aria-label="امتیاز به گزارش">
-      <h3 className="font-bold text-forest-ink mb-3 flex items-center gap-2">
-        <Star className="size-5" aria-hidden="true" />
-        به این گزارش امتیاز بدهید
-      </h3>
-      <div className="flex items-center gap-0.5" onMouseLeave={() => setHover(0)}>
-        {[1, 2, 3, 4, 5].map((v) => (
-          <button
-            key={v}
-            type="button"
-            onMouseEnter={() => setHover(v)}
-            onFocus={() => setHover(v)}
-            onBlur={() => setHover(0)}
-            onClick={(e) => rate(e, v)}
-            aria-label={`ثبت امتیاز ${toFa(v)} از ۵`}
-            className="p-0.5 rounded transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-forest"
+    <section className="page-hero relative h-[620px] overflow-hidden md:h-[680px]">
+      {report.cover ? (
+        <Image
+          src={report.cover}
+          alt={report.title}
+          fill
+          priority
+          className="scale-105 object-cover blur-[1px]"
+          sizes="100vw"
+        />
+      ) : (
+        <span className="absolute inset-0 bg-forest-dark" aria-hidden="true" />
+      )}
+
+      {/* لایهٔ ملایم سایه در سمت متن (راست) — زیر لایهٔ محو شدگی می‌نشیند
+          تا متنِ روی عکس روشن هم خوانا بماند. */}
+      <div
+        className="absolute inset-0"
+        style={{ background: "linear-gradient(to left, rgba(6,18,34,0.55), transparent 65%)" }}
+        aria-hidden="true"
+      />
+
+      {/* محو شدگی سایت مرجع — تیره در بالا، روشن در میانه و حل شدنِ کاملِ
+          تصویر در پس‌زمینه در ۲۵٪ پایانی (به‌جای «کات شدن» تصویر). */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(to bottom, rgba(8,23,42,0.55) 0%, rgba(8,23,42,0.15) 40%, rgba(248,250,252,0.6) 78%, var(--cream) 100%)",
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 mx-auto flex h-full max-w-[1200px] flex-col px-4 pt-5 md:px-6 md:pt-12">
+        {/* ناوبری بالای هیرو — مسیر صفحه + آیتم بازگشت در گوشهٔ مقابل */}
+        <div className="flex items-start justify-between gap-3">
+          <Breadcrumb
+            items={[HOME_CRUMB, { label: "گزارش‌ها", href: "/reports" }, { label: report.title }]}
+            tone="dark"
+          />
+          <Link
+            href="/reports"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            <Star
-              aria-hidden="true"
-              className={cn("size-7 transition-colors", v <= display ? "fill-sun text-sun" : "fill-line/50 text-line")}
-            />
-          </button>
-        ))}
+            <ChevronRight className="size-3.5" aria-hidden="true" />
+            بازگشت به گزارش‌ها
+          </Link>
+        </div>
+
+        {/* بلوک محتوا — بالای هیرو می‌نشیند (مثل سایت مرجع) تا محو شدگیِ
+            پایین هیرو فرصت داشته باشد. */}
+        <div className="atlas-hero-text mt-14 max-w-2xl text-right text-white md:mt-20">
+          {/* بج‌ها — بالای عنوان (درجه سختی | دسته | مدت) */}
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-xs font-bold text-ink-on-sun">
+              <Gauge className="size-3.5" aria-hidden="true" />
+              {report.difficulty}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+              {isNature ? (
+                <Tent className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Mountain className="size-3.5" aria-hidden="true" />
+              )}
+              {report.type ?? "کوهنوردی"}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+              <Clock className="size-3.5" aria-hidden="true" />
+              {durationFull}
+            </span>
+          </div>
+
+          <h1 className="font-display mt-5 text-[32px] font-black leading-tight text-white drop-shadow-sm md:text-[52px]">
+            {report.title}
+          </h1>
+
+          {report.subtitle ? (
+            <p className="mt-4 max-w-2xl text-[15px] leading-8 text-white/95 md:text-lg">
+              {report.subtitle}
+            </p>
+          ) : null}
+
+          {/* فراداده — فقط لوکیشن و تاریخ (مدت سفر بالای عنوان آمده) */}
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/90">
+            {location ? (
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <MapPin className="size-4 text-sun" aria-hidden="true" />
+                {location}
+              </span>
+            ) : null}
+            {report.dateLabel ? (
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="size-4 text-sun" aria-hidden="true" />
+                {report.dateLabel}
+              </span>
+            ) : null}
+          </div>
+        </div>
       </div>
-      <p className="text-[13px] text-smoke mt-3 leading-6">
-        میانگین امتیاز <b className="text-ink tabular-fa">{faNumber(avg)}</b> از ۵ ({toFa(count)} رأی)
-        {myRating > 0 && <span className="block text-[12px] mt-0.5">امتیاز شما: {toFa(myRating)}</span>}
-      </p>
-    </div>
+    </section>
   );
 }
 
-/* ── باکس «جزئیات برنامه» — مثل باکس «هزینه ثبت‌نام» صفحهٔ برنامه ── */
+/* ── باکس «جزئیات برنامه» — دقیقاً مثل سایت مرجع ──────────── */
 
 /** «۴٬۸۵۰ متر» → ۴۸۵۰ ; خالی یا صفر → null (آیتم از نمایش حذف می‌شود) */
 function statNumber(v: string | undefined): number | null {
@@ -201,19 +276,124 @@ function ProgramDetails({ report: r, details }: { report: Report; details: Repor
   if (r.weather?.trim()) rows.push({ label: "شرایط جوی صعود", value: r.weather });
 
   return (
-    <div className="bg-card rounded-2xl border border-line shadow-card p-5" aria-label="جزئیات برنامه">
-      <h3 className="text-lg font-bold text-forest-ink">جزئیات برنامه</h3>
-      {/* متن و جداکنندهٔ بین سطرها — مثل نوارِ زیرِ هدر («گزارش سفر | گالری تصاویر | …») */}
-      <div className="mt-3.5 divide-y divide-line text-xs text-smoke">
+    <div className="rounded-3xl border border-line bg-card p-6 shadow-card" aria-label="جزئیات برنامه">
+      <h3 className="mb-4 flex items-center gap-2 font-extrabold text-forest-ink">
+        <ClipboardList className="size-5 shrink-0 text-sky-brand" aria-hidden="true" />
+        جزئیات برنامه
+      </h3>
+      <dl className="divide-y divide-line text-sm">
         {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between gap-3 py-2">
-            <span className="text-smoke">{row.label}</span>
-            <span className="font-medium text-smoke text-left">{row.value}</span>
+          <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
+            <dt className="text-smoke">{row.label}</dt>
+            <dd className="text-left font-semibold text-forest-ink">{row.value}</dd>
           </div>
         ))}
-        {rows.length === 0 && <p className="text-smoke text-xs py-2">جزئیاتی برای این گزارش ثبت نشده است.</p>}
-      </div>
+        {rows.length === 0 && (
+          <p className="py-2.5 text-xs text-smoke">جزئیاتی برای این گزارش ثبت نشده است.</p>
+        )}
+      </dl>
     </div>
+  );
+}
+
+/* ── گالری تصاویر — کاشی‌های ناهمسان ──────────────────────────
+   الگوی چیدمان «۴ تایی» است: هر دور چهار تصویر، شبکهٔ چهارستونی را بدون
+   جای خالی پر می‌کند — با هر تعداد عکس (کم یا زیاد) پایدار می‌ماند. */
+const GALLERY_SPANS = [
+  "col-span-2 row-span-2", // تصویر اول — قهرمانِ گالری
+  "md:col-span-2", // تصویر دوم — نوار پهن
+  "", // تصویر سوم
+  "", // تصویر چهارم
+];
+
+function ReportGallery({
+  images,
+  title,
+  onOpen,
+}: {
+  images: string[];
+  title: string;
+  onOpen: (index: number) => void;
+}) {
+  return (
+    <section id="gallery" className="scroll-mt-24">
+      <ArticleSectionTitle id="report-gallery" icon={Images} meta={`${toFa(images.length)} تصویر از این سفر`}>
+        گالری تصاویر
+      </ArticleSectionTitle>
+      <div className="grid auto-rows-[110px] grid-cols-2 gap-3 sm:auto-rows-[140px] md:auto-rows-[180px] md:grid-cols-4">
+        {images.map((url, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onOpen(i)}
+            className={cn(
+              "group relative overflow-hidden rounded-2xl border border-line bg-sand shadow-card transition-shadow duration-300 hover:shadow-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
+              GALLERY_SPANS[i % GALLERY_SPANS.length]
+            )}
+            aria-label={`بزرگ‌نمایی تصویر ${toFa(i + 1)}`}
+          >
+            <Image
+              src={url}
+              alt={`${title} — تصویر ${toFa(i + 1)}`}
+              fill
+              sizes="(max-width:640px) 50vw, (max-width:1024px) 33vw, 320px"
+              className="object-cover transition-transform duration-700 group-hover:scale-110"
+            />
+            {/* لایهٔ آبی — فقط در نگاه‌کردن ظاهر می‌شود */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 bg-lake/0 transition-colors duration-300 group-hover:bg-lake/20"
+            />
+            {/* نشان بزرگ‌نمایی — در نگاه‌کردن ظاهر می‌شود */}
+            <span className="absolute bottom-2.5 left-2.5 grid size-8 place-items-center rounded-full bg-white/85 text-forest-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+              <Maximize2 className="size-4" aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ── گزارش‌های مرتبط — کارت‌های تمام‌عرض عکس‌محور ───────────── */
+function RelatedReports({ items }: { items: Report[] }) {
+  if (!items.length) return null;
+  return (
+    <section className="mx-auto max-w-[1200px] px-4 pb-16 md:px-6" aria-label="گزارش‌های مرتبط">
+      <ArticleSectionTitle id="related-reports" icon={FileText}>گزارش‌های مرتبط</ArticleSectionTitle>
+      <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3">
+        {items.map((rel) => (
+          <Link
+            key={rel.id}
+            href={`/reports/${rel.slug}`}
+            className="group relative block h-80 overflow-hidden rounded-3xl shadow-card"
+          >
+            {rel.cover ? (
+              <Image
+                src={rel.cover}
+                alt={rel.title}
+                fill
+                sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 380px"
+                className="object-cover transition duration-700 group-hover:scale-110"
+              />
+            ) : (
+              <span className="absolute inset-0 bg-forest-dark" aria-hidden="true" />
+            )}
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-forest via-forest/30 to-transparent"
+            />
+            <span className="absolute inset-x-0 bottom-0 p-6">
+              <span className="block text-lg font-extrabold leading-8 text-white">{rel.title}</span>
+              <span className="mt-1 block text-sm text-white/75">
+                {rel.author}
+                {rel.dateLabel ? ` · ${rel.dateLabel}` : ""}
+              </span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -265,7 +445,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1200px] px-4 py-16 space-y-4">
+      <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-16">
         <div className="h-8 w-2/3 rounded skeleton-fa" />
         <div className="aspect-[16/7] rounded-2xl skeleton-fa" />
         <div className="h-40 rounded-2xl skeleton-fa" />
@@ -276,7 +456,9 @@ export function ReportDetailView({ slug }: { slug: string }) {
     return (
       <div className="mx-auto max-w-[1200px] px-4 py-24 text-center">
         <h1 className="text-2xl text-forest-ink">گزارش یافت نشد</h1>
-        <a href="/reports" className="text-forest-ink underline underline-offset-4 mt-4 inline-block">بازگشت به گزارش‌ها</a>
+        <a href="/reports" className="mt-4 inline-block text-forest-ink underline underline-offset-4">
+          بازگشت به گزارش‌ها
+        </a>
       </div>
     );
   }
@@ -287,7 +469,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
   const authorRole = r.authorTeamRole || r.authorRole;
   // لوکیشن سرصفحه: استان، شهر/منطقه؛ گزارش‌های قدیمیِ بدون لوکیشن → نام برنامه/قلهٔ مرتبط (مثل کارت‌ها)
   const location = [r.province, r.cityRegion].filter(Boolean).join("، ") || r.programTitle;
-  const isNature = (r.type ?? "").includes("طبیعت");
   // مدت سفر از فیلدهای روز/شب (مثل برنامه‌ها)؛ گزارش‌های قدیمی → برچسب قبلی
   const durationFull =
     r.durationDays > 0
@@ -296,25 +477,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
         : `${toFa(r.durationDays)} روز`
       : r.durationLabel || "—";
   const durationShort = r.durationDays > 0 ? `${toFa(r.durationDays)} روز` : r.durationLabel || "—";
-
-  // اشتراک‌گذاری گزارش — Web Share، وگرنه کپی پیوند
-  const share = async () => {
-    const url = window.location.href;
-    try {
-      if (typeof navigator !== "undefined" && "share" in navigator) {
-        await navigator.share({ title: r.title, text: r.subtitle || r.title, url });
-        return;
-      }
-    } catch (e) {
-      if ((e as { name?: string } | null)?.name === "AbortError") return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("پیوند گزارش کپی شد.");
-    } catch {
-      toast.error("کپی پیوند انجام نشد.");
-    }
-  };
 
   const submitComment = async (e?: React.MouseEvent) => {
     if (e && !requireAuth(e, "ثبت دیدگاه")) return;
@@ -362,172 +524,111 @@ export function ReportDetailView({ slug }: { slug: string }) {
 
   return (
     <div className="animate-in-fa">
-      {/* breadcrumb بالای هیرو — عین نمونه */}
-      <PageBreadcrumb items={[HOME_CRUMB, { label: "گزارش‌ها", href: "/reports" }, { label: r.title }]} />
+      {/* ── هیرو ── */}
+      <ReportHero report={r} location={location} durationFull={durationFull} />
 
-      {/* HERO — کاور گزارش تمام‌عرض با لایهٔ تیرهٔ یکدست (نه گرادیانت) تا لوکیشن محو نشود.
-          ارتفاع هیرو مثل هدرِ صفحهٔ برنامه: ۲۶۴px */}
-      <section className="relative min-h-[264px] overflow-hidden bg-forest-deep">
-        {r.cover ? (
-          <Image src={r.cover} alt={r.title} fill priority className="object-cover object-[center_48%]" sizes="100vw" />
-        ) : null}
-        <div className="absolute inset-0 bg-ink/60" aria-hidden="true" />
-        <div className="relative mx-auto flex min-h-[264px] w-full max-w-[1200px] flex-col justify-end px-4 md:px-6 pb-6 md:pb-8 pt-4">
-          {/* بج‌ها: سختی | مدت | دسته‌بندی */}
-          <div className="flex flex-wrap items-center gap-2">
-            <DifficultyBadge difficulty={r.difficulty} />
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
-              <Clock className="size-3.5" aria-hidden="true" />
-              {durationFull}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold h-6 text-[#1a1a1a]">
-              {isNature ? (
-                <Tent className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Mountain className="size-3.5" aria-hidden="true" />
-              )}
-              {r.type ?? "کوهنوردی"}
-            </span>
+      {/* ── کارت شناور: آمار + نویسنده و پیوندهای بخش‌ها ── */}
+      <div className="relative z-20 mx-auto -mt-28 max-w-[1200px] px-4 md:-mt-44 md:px-6">
+        <div className="overflow-hidden rounded-3xl border border-line bg-card shadow-float">
+          <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+            <ReportStatTile icon={MountainSnow} value={r.stats.altitude || "—"} label="ارتفاع قله" />
+            <ReportStatTile icon={Footprints} value={r.stats.distance || "—"} label="مسافت پیمایش" />
+            <ReportStatTile icon={Clock} value={durationShort} label="مدت برنامه" />
+            <ReportStatTile icon={Gauge} value={r.difficulty || "—"} label="درجه سختی" />
           </div>
-          <h1 className="mt-2 text-[30px] md:text-[44px] font-extrabold leading-[1.3] text-white drop-shadow-md">
-            {r.title}
-          </h1>
-          {r.subtitle ? (
-            /* زیرعنوان گزارش — کمی پررنگ‌تر از متن‌های ۹۰٪ (لوکیشن/فراداده‌ها)
-               تا خاکستریِ کم‌رنگ دیده نشود؛ برای همهٔ صفحات گزارش‌ها یکسان است */
-            <p className="mt-1 text-sm md:text-[15px] leading-8 text-white/95">{r.subtitle}</p>
-          ) : null}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-white/90">
-              {/* لوکیشن کنار تاریخ و مدت سفر */}
-              {location && (
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <MapPin className="size-4 text-sun" aria-hidden="true" />
-                  {location}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="size-4 text-sun" aria-hidden="true" />
-                {r.dateLabel}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="size-4 text-sun" aria-hidden="true" />
-                {durationFull}
-              </span>
-            </div>
-            <button
-              onClick={share}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 h-9 text-[13px] font-bold text-white hover:bg-white/20 transition-colors"
-            >
-              <Share2 className="size-4" aria-hidden="true" />
-              اشتراک‌گذاری
-            </button>
-          </div>
-        </div>
-      </section>
 
-      {/* نوار سفید زیر هیرو — عین نمونه؛ گالری/نقشه فقط وقتی هست که داده داشته باشند */}
-      <nav aria-label="بخش‌های گزارش" className="border-b border-line bg-card">
-        <div className="mx-auto flex h-[60px] md:h-[68px] max-w-[1200px] items-center gap-6 md:gap-8 overflow-x-auto px-4 md:px-6 text-xs whitespace-nowrap">
-          <a href="#story" className="inline-flex items-center gap-2 text-smoke hover:text-forest-ink transition-colors">
-            <FileText className="size-4" aria-hidden="true" />
-            گزارش سفر
-          </a>
-          {r.images.length > 0 && (
-            <a href="#gallery" className="inline-flex items-center gap-2 text-smoke hover:text-forest-ink transition-colors">
-              <Images className="size-4" aria-hidden="true" />
-              گالری تصاویر
-            </a>
-          )}
-          {r.trackSlug ? (
-            <a href="#map" className="inline-flex items-center gap-2 text-smoke hover:text-forest-ink transition-colors">
-              <Map className="size-4" aria-hidden="true" />
-              مسیریابی نقشه
-            </a>
-          ) : null}
-        </div>
-      </nav>
-
-      {/* Body — دو ستون: روایت (مثل عرض متن در صفحهٔ برنامه) + ستون شناورِ جزئیات */}
-      <div id="story" className="mx-auto max-w-[1200px] px-4 md:px-6 mt-10 scroll-mt-24">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 items-start">
-          {/* ── ستون اصلی: روایت، آمار، گالری، نقشه، دیدگاه‌ها ── */}
-          <div className="min-w-0">
-            <div className="bg-card rounded-2xl border border-line p-5 flex items-center gap-3 mb-8">
-              {/* عکس پروفایل کاربر (اگر در پروفایل اعضا ثبت شده باشد) — وگرنه حروف اول نام */}
-              {authorAvatar ? (
-                <img
-                  src={authorAvatar}
-                  alt={`عکس پروفایل ${r.author}`}
-                  className="size-[52px] rounded-full object-cover ring-3 ring-forest/30 ring-offset-2 ring-offset-cream shrink-0"
-                />
-              ) : (
-                <InitialsAvatar name={r.author} size={52} ring />
-              )}
-              <div className="text-right">
-                <div className="text-xs text-smoke">نویسنده:</div>
-                <div className="font-bold">{r.author}</div>
-                {authorRole && <div className="text-xs text-forest-ink">{authorRole}</div>}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sand/50 px-5 py-4">
+            {/* نویسنده — عکس و نام واقعیِ عضو سایت */}
+            <div className="flex min-w-0 items-center gap-3">
+              <InitialsAvatar name={r.author} size={40} src={authorAvatar} />
+              <div className="min-w-0 text-sm">
+                <div className="text-xs text-smoke">نویسنده</div>
+                <div className="truncate font-bold text-forest-ink">{r.author}</div>
               </div>
             </div>
 
-            <RichHtml
-              html={r.content}
-              className="text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
-              plainClassName="space-y-5 text-right text-[13px] md:text-sm leading-[2.5] text-smoke"
-            />
+            {/* پیوندهای بخش‌های همین گزارش */}
+            <nav className="flex flex-wrap gap-2" aria-label="بخش‌های گزارش">
+              <a
+                href="#story"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-4 py-2 text-sm font-medium text-forest-ink transition-colors hover:border-lake hover:text-lake"
+              >
+                <FileText className="size-4" aria-hidden="true" />
+                گزارش سفر
+              </a>
+              {r.images.length > 0 ? (
+                <a
+                  href="#gallery"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-4 py-2 text-sm font-medium text-forest-ink transition-colors hover:border-lake hover:text-lake"
+                >
+                  <Images className="size-4" aria-hidden="true" />
+                  گالری تصاویر
+                </a>
+              ) : null}
+              {r.trackSlug ? (
+                <a
+                  href="#map"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-4 py-2 text-sm font-medium text-forest-ink transition-colors hover:border-lake hover:text-lake"
+                >
+                  <Map className="size-4" aria-hidden="true" />
+                  مسیریابی نقشه
+                </a>
+              ) : null}
+            </nav>
+          </div>
+        </div>
+      </div>
 
-            {/* آمار کلیدی — عین نمونه: آخر روایت، قبل گالری */}
-            <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {[
-                { Icon: MountainSnow, v: r.stats.altitude || "—", label: "ارتفاع قله" },
-                { Icon: Footprints, v: r.stats.distance || "—", label: "مسافت پیمایش" },
-                { Icon: Clock, v: durationShort, label: "مدت برنامه" },
-                { Icon: Mountain, v: r.difficulty, label: "درجه سختی" },
-              ].map(({ Icon, v, label }) => (
-                <div key={label} className="bg-card rounded-2xl border border-line shadow-card p-5 text-center">
-                  <Icon className="size-6 text-forest-ink mx-auto" aria-hidden="true" />
-                  <div className="font-display font-extrabold text-2xl text-forest-ink mt-2 pt-1">{v}</div>
-                  <div className="text-sm text-smoke mt-1">{label}</div>
+      {/* ── بدنه: روایت + ستون کناری ── */}
+      <div className="mx-auto max-w-[1200px] px-4 py-10 md:px-6 md:py-14">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* ستون اصلی */}
+          <div className="min-w-0 space-y-12">
+            {/* باکس سفیدِ روایت — تیتر بیرون از باکس، متن داخل کارت */}
+            <section id="story" className="scroll-mt-24">
+              <ArticleSectionTitle id="report-story" icon={FileText}>
+                گزارش سفر
+              </ArticleSectionTitle>
+              <article className="w-full rounded-3xl border border-line bg-card p-6 shadow-card md:p-10">
+                <div className="article-story-scope">
+                  <RichHtml
+                    html={r.content}
+                    className="text-[15px] leading-8 text-ink/90"
+                    plainClassName="space-y-5 text-[15px] leading-8 text-ink/90"
+                  />
                 </div>
-              ))}
-            </div>
+              </article>
+            </section>
 
-            {r.images.length > 0 && (
-              <>
-                <h2 id="gallery" className="text-2xl font-extrabold text-forest-ink mt-12 mb-5 scroll-mt-24">گالری تصاویر</h2>
-                <div className="masonry-fa">
-                  {r.images.map((url, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setLightbox(i)}
-                      className="relative w-full rounded-xl overflow-hidden group"
-                      style={{ height: 200 + ((i * 67) % 140) }}
-                      aria-label={`بزرگ‌نمایی تصویر ${toFa(i + 1)}`}
-                    >
-                      <Image src={url} alt={`${r.title} ${toFa(i + 1)}`} fill sizes="(max-width:768px) 50vw, 260px" className="object-cover transition-transform duration-500 group-hover:scale-105" />
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+            {/* گالری تصاویر */}
+            {r.images.length > 0 ? (
+              <ReportGallery images={r.images} title={r.title} onOpen={setLightbox} />
+            ) : null}
 
-            {/* مسیر ثبت‌شده گزارش — Track واقعی GPX/KML مرتبط با این گزارش */}
+            {/* مسیر ثبت‌شدهٔ گزارش — Track واقعی GPX/KML مرتبط با این گزارش */}
             {r.trackSlug ? <ReportRealTrack trackSlug={r.trackSlug} /> : null}
 
-            {/* Comments */}
-            <div className="mt-12">
-              <h2 className="text-2xl font-extrabold text-forest-ink mb-5">دیدگاه‌ها ({toFa(data.comments.length)})</h2>
-              <div className="space-y-3 mb-6">
+            {/* نویسنده + بازخورد — کنار هم */}
+            <div className="grid gap-6 md:grid-cols-2">
+              <AuthorCard name={r.author} role={authorRole} avatar={authorAvatar} />
+              <FeedbackBox key={r.slug} kind="report" slug={r.slug} title="آیا این گزارش مفید بود؟" />
+            </div>
+
+            {/* دیدگاه‌ها */}
+            <section id="comments" className="scroll-mt-24 space-y-4">
+              <ArticleSectionTitle id="report-comments" icon={MessagesSquare} meta={`${toFa(data.comments.length)} دیدگاه ثبت‌شده`}>
+                دیدگاه‌ها
+              </ArticleSectionTitle>
+              <div className="space-y-3">
                 {data.comments.length === 0 && (
-                  <p className="text-smoke text-sm bg-card border border-dashed border-line rounded-xl p-5 text-center">
+                  <p className="rounded-2xl border border-dashed border-line bg-card p-6 text-center text-sm text-smoke">
                     هنوز دیدگاهی ثبت نشده؛ نخستین نفر باشید.
                   </p>
                 )}
                 {data.comments.map((c) => (
-                  <div key={c.id} className="bg-card rounded-xl border border-line p-4 flex gap-3">
+                  <div key={c.id} className="flex gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
                     <InitialsAvatar name={c.name} size={40} src={c.avatar} />
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <b className="text-sm">{c.name}</b>
                         <span className="text-xs text-smoke">{c.dateLabel}</span>
@@ -548,23 +649,46 @@ export function ReportDetailView({ slug }: { slug: string }) {
                           }
                         />
                       </div>
-                      <p className="text-sm leading-7 mt-1 text-ink/85">{c.body}</p>
+                      <p className="mt-1 text-sm leading-7 text-ink/85">{c.body}</p>
                     </div>
                   </div>
                 ))}
               </div>
-              <div className="bg-card rounded-2xl border border-line p-5">
-                <h3 className="font-bold mb-3">دیدگاه خود را بنویسید...</h3>
+              <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
+                <h3 className="mb-3 flex items-center gap-2 font-bold text-forest-ink">
+                  <MessageCircle className="size-4.5 shrink-0 text-sky-brand" aria-hidden="true" />
+                  دیدگاه خود را بنویسید...
+                </h3>
                 {user ? (
-                  <div className="grid sm:grid-cols-[260px_1fr] gap-3">
+                  <div className="grid gap-3 sm:grid-cols-[260px_1fr]">
                     <div className="flex items-center gap-2">
                       {/* عکس پروفایل کنار نام کاربر — عین کارت دیدگاه‌ها */}
                       <InitialsAvatar name={user.name} size={40} src={session?.avatar} />
-                      <Input value={name || user.name} onChange={(e) => setName(e.target.value)} placeholder="نام شما" className="h-11 bg-sand/60 flex-1 min-w-0" aria-label="نام شما" aria-disabled="true" readOnly tabIndex={-1} />
+                      <Input
+                        value={name || user.name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="نام شما"
+                        className="h-11 min-w-0 flex-1 bg-sand/60"
+                        aria-label="نام شما"
+                        aria-disabled="true"
+                        readOnly
+                        tabIndex={-1}
+                      />
                     </div>
-                    <div className="flex gap-2">
-                      <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="متن دیدگاه…" className="min-h-11 h-11 py-2.5 resize-none" aria-label="متن دیدگاه" />
-                      <Button onClick={(e) => submitComment(e)} disabled={sending} className="h-11 px-5 bg-forest hover:bg-forest-deep shrink-0" aria-label="ارسال دیدگاه">
+                    <div className="flex items-start gap-2">
+                      <Textarea
+                        value={body}
+                        onChange={(e) => setBody(e.target.value)}
+                        placeholder="متن دیدگاه…"
+                        className="min-h-11 resize-none overflow-y-auto py-2.5"
+                        aria-label="متن دیدگاه"
+                      />
+                      <Button
+                        onClick={(e) => submitComment(e)}
+                        disabled={sending}
+                        className="h-11 shrink-0 bg-forest px-5 hover:bg-forest-deep"
+                        aria-label="ارسال دیدگاه"
+                      >
                         {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                       </Button>
                     </div>
@@ -572,41 +696,28 @@ export function ReportDetailView({ slug }: { slug: string }) {
                 ) : (
                   <button
                     onClick={(e) => requireAuth(e, "ثبت دیدگاه")}
-                    className="w-full rounded-xl border border-dashed border-forest/35 bg-forest-tint/50 hover:bg-forest-tint transition-colors p-4 text-center text-sm font-bold text-forest-ink"
+                    className="w-full cursor-pointer rounded-xl border border-dashed border-forest/35 bg-forest-tint/50 p-4 text-center text-sm font-bold text-forest-ink transition-colors hover:bg-forest-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                   >
                     برای ثبت دیدگاه، ابتدا وارد حساب خود شوید
                   </button>
                 )}
               </div>
-            </div>
+            </section>
           </div>
 
-          {/* ── ستون شناور: «جزئیات برنامه» + امتیازدهی ── */}
+          {/* ── ستون کناری: جزئیات برنامه + اشتراک‌گذاری ── */}
           <aside className="space-y-6 lg:sticky lg:top-36 print:hidden">
             <ProgramDetails report={r} details={data.details ?? null} />
-            {/* امتیاز به این گزارش — auth-gated interactive rating */}
-            <ReportRating slug={r.slug} avg={r.rating} />
+            <ShareBox
+              title={r.title}
+              text={`${r.title} | گروه کوهنوردی آلپ نوردان تهران`}
+            />
           </aside>
         </div>
       </div>
 
-      {/* Related — خارج از سکشنِ بالا */}
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
-        <h2 className="text-2xl font-extrabold text-forest-ink mb-5">گزارش‌های مرتبط</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {data.related.map((rel) => (
-            <a key={rel.id} href={`/reports/${rel.slug}`} className="group bg-card rounded-2xl border border-line overflow-hidden shadow-card hover:shadow-card-hover transition-all hover:-translate-y-1">
-              <div className="relative aspect-[16/9] overflow-hidden">
-                <Image src={rel.cover} alt={rel.title} fill sizes="380px" className="object-cover transition-transform duration-500 group-hover:scale-105" />
-              </div>
-              <div className="p-4">
-                <h3 className="font-bold text-[15px] leading-7 line-clamp-2 group-hover:text-forest-ink transition-colors">{rel.title}</h3>
-                <p className="text-xs text-smoke mt-2">{rel.author} · {rel.dateLabel}</p>
-              </div>
-            </a>
-          ))}
-        </div>
-      </div>
+      {/* ── گزارش‌های مرتبط ── */}
+      <RelatedReports items={data.related} />
 
       <Lightbox photos={lightboxPhotos} index={lightbox} onClose={() => setLightbox(null)} onIndexChange={setLightbox} />
     </div>

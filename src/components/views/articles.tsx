@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Clock, Flame, Layers, Loader2, MessagesSquare, Search, Send, Sparkles, Tags, X } from "lucide-react";
+import { BookOpen, Clock, Flame, Layers, Loader2, MessagesSquare, Send, Sparkles, Tags } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,12 @@ import {
   ArticleFeaturedCard,
   ArticleGridCard,
   ArticleMiniRow,
-  ArticleStatTile,
 } from "@/components/site/article-cards";
+import {
+  UnderHeroBox,
+  UnderHeroSearch,
+  type UnderHeroStat,
+} from "@/components/site/under-hero";
 import {
   ArticleBackLink,
   ArticleByline,
@@ -48,7 +52,7 @@ interface Payload {
   items: Article[];
   headerSlug?: string;
   /** آمار کلی سایت — نوار آمار صفحه */
-  stats?: { articles: number; readTime: number; topics: number };
+  stats?: { articles: number; readTime: number; topics: number; tagTotal: number };
 }
 
 /** رنگ نشان رتبه در باند کشف — رتبهٔ اول طلایی، دوم آبی، بقیه خنثی */
@@ -128,68 +132,45 @@ export function ArticlesListView() {
     setPage(1);
   };
 
+  /* آمار صفحه — چهار خانهٔ باکس زیر هیرو (خانهٔ چهارم: مجموع برچسب‌ها) */
+  const statTiles: UnderHeroStat[] = [
+    { icon: BookOpen, value: toFa(stats?.articles ?? 0), label: "مقالهٔ آموزشی" },
+    { icon: Clock, value: `${toFa(stats?.readTime ?? 0)} دقیقه`, label: "میانگین مطالعه" },
+    { icon: Layers, value: toFa(stats?.topics ?? 0), label: "دستهٔ موضوعی" },
+    { icon: Tags, value: toFa(stats?.tagTotal ?? 0), label: "برچسب‌ها" },
+  ];
+
   return (
     <div className="animate-in-fa">
-      <PageBreadcrumb items={[HOME_CRUMB, { label: "مقالات" }]} />
-      <PageHero pageKey="articles" />
+      <PageHero pageKey="articles" breadcrumbItems={[HOME_CRUMB, { label: "مقالات" }]} />
 
-      {/* ── داشبورد جست‌وجو — روی لبهٔ پایین هیرو شناور ── */}
-      <div className="relative z-20 -mt-10">
-        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <div className="rounded-3xl border border-line bg-card p-4 shadow-card-hover md:p-5">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute right-4 top-1/2 size-4.5 -translate-y-1/2 text-smoke"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="جست‌وجو در مقالات آموزشی — عنوان، خلاصه یا برچسب…"
-                  aria-label="جست‌وجو در مقالات آموزشی"
-                  className="h-12 w-full rounded-xl border border-line bg-sand/50 pr-11 pl-10 text-sm text-ink outline-none transition focus:border-forest/50 focus:ring-2 focus:ring-forest/15"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      setPage(1);
-                    }}
-                    aria-label="پاک کردن جست‌وجو"
-                    className="absolute left-3 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-smoke transition hover:bg-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-              <p className="shrink-0 rounded-full bg-forest-tint px-3.5 py-1.5 text-xs font-bold text-forest-ink md:ms-2">
-                {q ? (
-                  <>
-                    «<b>{query}</b>» — {toFa(searched.length)} نتیجه
-                  </>
-                ) : (
-                  <>{toFa(items.length)} مقاله</>
-                )}
-              </p>
-            </div>
-
-            {/* ── نوار آمار صفحه ── */}
-            {stats ? (
-              <div className="mt-4 grid grid-cols-1 gap-3 border-t border-line pt-4 sm:grid-cols-3">
-                <ArticleStatTile icon={BookOpen} value={toFa(stats.articles)} label="مقالهٔ آموزشی" />
-                <ArticleStatTile icon={Clock} value={`${toFa(stats.readTime)} دقیقه`} label="میانگین مطالعه" />
-                <ArticleStatTile icon={Layers} value={toFa(stats.topics)} label="دستهٔ موضوعی" />
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </div>
+      {/* ── باکس یکپارچهٔ زیر هیرو — آمار + جست‌وجو ── */}
+      <UnderHeroBox
+        stats={statTiles}
+        liftClassName="-mt-10 md:-mt-12"
+        filters={
+          <>
+            <UnderHeroSearch
+              value={query}
+              onChange={(v) => {
+                setQuery(v);
+                setPage(1);
+              }}
+              placeholder="جست‌وجو در مقالات — عنوان، خلاصه یا برچسب…"
+              label="جست‌وجو در مقالات آموزشی"
+            />
+            <p className="shrink-0 rounded-full bg-card px-3.5 py-1.5 text-xs font-bold text-forest-ink ring-1 ring-line">
+              {q ? (
+                <>
+                  «<b>{query}</b>» — {toFa(searched.length)} نتیجه
+                </>
+              ) : (
+                <>{toFa(items.length)} مقاله</>
+              )}
+            </p>
+          </>
+        }
+      />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8 pb-14">
         {/* ── کارت ویژه — لنگر بصری صفحه ── */}
@@ -517,22 +498,28 @@ export function ArticleDetailView({ slug }: { slug: string }) {
             است تا فاصلهٔ خالیِ چپ و راستِ متن داخل کارت برابر شود. */}
         <article className="mx-auto w-full min-w-0 max-w-[calc(68ch+5rem)] space-y-6">
           {/* برگهٔ سفیدِ خواندن — عرض متن محدود است (حدود ۶۸ کاراکتر) */}
-          <div className="rounded-3xl border border-line bg-card p-6 shadow-card md:p-10">
-            <div id="content" ref={storyRef} className="article-story-scope max-w-[68ch] scroll-mt-28">
-              <RichHtml
-                html={a.content}
-                className="text-[15px] leading-8 text-ink/90"
-                plainClassName="space-y-5 text-[15px] leading-8 text-ink/90"
-              />
+          <section aria-labelledby="article-body">
+            <ArticleSectionTitle id="article-body" icon={BookOpen}>
+              متن مقاله
+            </ArticleSectionTitle>
+            <div className="rounded-3xl border border-line bg-card p-6 shadow-card md:p-10">
+              <div id="content" ref={storyRef} className="article-story-scope max-w-[68ch] scroll-mt-28">
+                <RichHtml
+                  html={a.content}
+                  className="text-[15px] leading-8 text-ink/90"
+                  plainClassName="space-y-5 text-[15px] leading-8 text-ink/90"
+                />
+              </div>
             </div>
-          </div>
+          </section>
 
           <ArticleTopicChips tags={a.tags} />
 
-          {/* باکس نویسنده — انتهای مقاله */}
-          <ArticleByline article={a} />
-
-          <ArticleFeedback slug={a.slug} />
+          {/* نویسنده + بازخورد — کنار هم (عین صفحهٔ گزارش سفر) */}
+          <div className="grid gap-6 md:grid-cols-2">
+            <ArticleByline article={a} />
+            <ArticleFeedback slug={a.slug} />
+          </div>
 
           {/* اشتراک‌گذاری — در موبایل داخل ستون متن؛ در دسکتاپ سایدبار */}
           <div className="lg:hidden">

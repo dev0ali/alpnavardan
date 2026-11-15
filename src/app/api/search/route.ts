@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
       where: {
         OR: [{ name: { contains: q } }, { province: { contains: q } }, { range: { contains: q } }],
       },
-      select: { name: true, height: true, province: true, range: true, image: true, difficulty: true },
+      select: { name: true, height: true, province: true, range: true, image: true },
       orderBy: { height: "desc" },
       take: 4,
     }),

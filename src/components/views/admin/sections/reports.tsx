@@ -24,6 +24,8 @@ import {
   Search,
   SearchCheck,
   TriangleAlert,
+  ThumbsDown,
+  ThumbsUp,
   UserRound,
   Wand2,
   X,
@@ -158,6 +160,10 @@ interface ReportRow {
   type: string;
   trackSlug?: string;
   likes: number;
+  /** شمارش رأی مثبت بازخورد («آیا این گزارش برای شما مفید بود؟») */
+  feedbackUp: number;
+  /** شمارش رأی منفی بازخورد */
+  feedbackDown: number;
   /** وضعیت انتشار — خاموش = پیش‌نویس */
   published: boolean;
 }
@@ -1515,7 +1521,7 @@ export function ReportsSection() {
                 <TableHead className="text-right">عنوان</TableHead>
                 <TableHead className="text-right">دسته‌بندی</TableHead>
                 <TableHead className="text-right">تاریخ شروع سفر</TableHead>
-                <TableHead className="text-right">پسندها</TableHead>
+                <TableHead className="text-center">بازخورد</TableHead>
                 <TableHead className="text-center">عملیات</TableHead>
               </TableRow>
             </TableHeader>
@@ -1561,7 +1567,21 @@ export function ReportsSection() {
                     </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-smoke">{r.dateLabel || toFa(r.dateISO)}</TableCell>
-                  <TableCell className="tabular-fa text-[11px] text-smoke">{toFa(r.likes)}</TableCell>
+                  <TableCell>
+                    <div
+                      className="flex items-center justify-center gap-2 text-xs"
+                      title={`بازخورد: ${toFa(r.feedbackUp ?? 0)} رأی مثبت و ${toFa(r.feedbackDown ?? 0)} رأی منفی`}
+                    >
+                      <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2 py-0.5 font-bold text-ok">
+                        <ThumbsUp className="size-3.5" aria-hidden="true" />
+                        {toFa(r.feedbackUp ?? 0)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2 py-0.5 font-bold text-bad">
+                        <ThumbsDown className="size-3.5" aria-hidden="true" />
+                        {toFa(r.feedbackDown ?? 0)}
+                      </span>
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-center gap-0.5">
                       <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => { setForm(toForm(r)); setEditorOpen(true); }} />

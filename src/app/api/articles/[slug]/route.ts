@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { authorProfiles } from "@/lib/author-profile";
 import { storedSeo } from "@/lib/seo-server";
 import { decodePathSegment, encodePathSegment } from "@/lib/slug";
 import { findRedirect } from "@/lib/slug-redirect";
@@ -40,15 +41,14 @@ export async function GET(
       : [];
   // تنظیمات سئوی مقاله (تب SEO) — برای head سمت کلاینت در ناوبری درون‌برنامه‌ای
   const seo = await storedSeo("article", article.slug);
-  /* عکس پروفایل نویسنده — نویسندهٔ عضو سایت است؟ دایرهٔ کنار نامش عکسش می‌شود */
-  const members = await db.member.findMany({ select: { fullName: true, avatar: true } });
-  const avatarOf = new Map<string, string>();
-  for (const m of members) {
-    if (m.fullName?.trim() && m.avatar) avatarOf.set(m.fullName.trim(), m.avatar);
-  }
+  /* عکس و نقشِ نویسنده از پروفایل واقعیِ عضو سایت خوانده می‌شود
+     (تغییر عکس/نقش در پنل کاربران بی‌درنگ در همهٔ مقالات دیده می‌شود). */
+  const profiles = await authorProfiles([article.author]);
+  const profile = profiles.get(article.author);
   const withAvatar = (a: Record<string, unknown>) => ({
     ...a,
-    authorAvatar: avatarOf.get(String(a.author ?? "").trim()) ?? null,
+    authorAvatar: profile?.avatar ?? "",
+    authorTeamRole: profile?.teamRole ?? "",
   });
   return NextResponse.json({
     article: withAvatar(hydrate(article)),

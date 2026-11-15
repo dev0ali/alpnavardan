@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AdminLoading, AdminPager, DeleteButton, EmptyHint, Field, SelectField, TextField } from "@/components/admin/admin-ui";
+import { AdminLoading, AdminPager, DeleteButton, EmptyHint, Field, MiniIconBtn, SelectField, TextField } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { toFa } from "@/lib/fa";
@@ -256,10 +256,9 @@ export function TestimonialsSection() {
                   <TableCell className="max-w-64 truncate text-xs">{t.content}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5"
+                      <MiniIconBtn
+                        icon={Pencil}
+                        title="ویرایش"
                         onClick={() => {
                           setForm({
                             id: t.id,
@@ -272,10 +271,7 @@ export function TestimonialsSection() {
                           });
                           setEditorOpen(true);
                         }}
-                      >
-                        <Pencil className="size-3.5" />
-                        ویرایش
-                      </Button>
+                      />
                       <DeleteButton onConfirm={() => void remove(t)} message={`نظر «${t.name}» حذف شود؟`} />
                     </div>
                   </TableCell>

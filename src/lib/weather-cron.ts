@@ -29,7 +29,7 @@
 import { db } from "@/lib/db";
 import { isMaintenance } from "@/lib/maintenance";
 import { getForecast, peekForecastCache } from "@/lib/mountain-forecast";
-import { parseWeatherDisplay, WEATHER_DISPLAY_PEAKS_MAX } from "@/lib/site-settings";
+import { effectiveWeatherProvider, parseWeatherDisplay } from "@/lib/site-settings";
 import { HOME_SECTIONS_SETTING_KEY, sanitizeSections } from "@/lib/home-config";
 import { getWeatherAlertConfig, programsInAlertWindow, checkProgramAlerts, type AlertProgram } from "@/lib/weather-alert";
 
@@ -111,34 +111,22 @@ async function tick(state: WeatherCronState): Promise<void> {
 
     const jobs = new Map<string, number>(); // نام قله → کمترین بازهٔ کش
     // صفحهٔ اصلی — قله‌ها از بخش‌های صفحهٔ اصلی
-    if (cfg.home.provider === "mountain-forecast") {
+    // مرجع واحد: اگر سرویس‌دهندهٔ هر یک از دو مخاطب mountain-forecast باشد،
+    // قله‌های «پنجرهٔ صعود» صفحهٔ اصلی را گرم نگه میداریم. صفحهٔ قله‌ها دیگر
+    // باکس آب‌وهوا ندارد، پس شاخهٔ قدیمی peaksPage حذف شد.
+    if (
+      effectiveWeatherProvider(cfg, false) === "mountain-forecast" ||
+      effectiveWeatherProvider(cfg, true) === "mountain-forecast"
+    ) {
       for (const name of await homeWeatherPeaks()) {
-        const prev = jobs.get(name);
-        if (prev === undefined || cfg.home.cacheHours < prev) jobs.set(name, cfg.home.cacheHours);
-      }
-    }
-    // صفحهٔ قله‌ها — قله‌ها از همین پنل (پیش‌فرض: اولین ۵ قلهٔ بانک مثل نوار فعلی)
-    if (cfg.peaksPage.provider === "mountain-forecast") {
-      let names = cfg.peaksPage.peaks;
-      if (names.length === 0) {
-        const top = await db.peak.findMany({
-          orderBy: [{ height: "desc" }, { name: "asc" }],
-          take: WEATHER_DISPLAY_PEAKS_MAX,
-          select: { name: true },
-        });
-        names = top.map((p) => p.name);
-      }
-      for (const name of names) {
-        const prev = jobs.get(name);
-        if (prev === undefined || cfg.peaksPage.cacheHours < prev) jobs.set(name, cfg.peaksPage.cacheHours);
+        jobs.set(name, cfg.home.cacheHours);
       }
     }
     // باکس «وضعیت آب و هوا» (صفحهٔ قله/برنامه) کرول خودکار ندارد — همان مسیر
     // عادی (کاربر وارد می‌شود و با بازهٔ کشِ خودِ قله کرول می‌شود).
 
-    // یک قله فقط یک‌بار در هر تیک — اگر در هر دو باکس (صفحهٔ اصلی + صفحهٔ
-    // قله‌ها) آمده باشد، کوچک‌ترین بازهٔ کش ملاک است تا تازه‌ترین داده
-    // برقرار بماند و ردیف لاگ تکراری نوشته نشود.
+    // یک قله فقط یکبار در هر تیک — کوچکترین بازهٔ کش ملاک است تا تازهترین
+    // داده برقرار بماند و ردیف لاگ تکراری نوشته نشود.
     for (const [name, cacheHours] of jobs) await crawlPeak(name, cacheHours);
 
     // ── سامانه اعلام وضعیت هشدار — پایش برنامه‌های ۴۸ ساعته (خواستهٔ کاربر) ──

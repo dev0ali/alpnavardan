@@ -46,8 +46,8 @@ export const BACKUP_SECTIONS = [
   {
     key: "reports",
     label: "گزارش سفرها",
-    description: "گزارش‌های صعود و سفر",
-    models: ["report"],
+    description: "گزارش‌های صعود و سفر به همراه بازخورد خوانندگان",
+    models: ["report", "reportFeedback"],
     dirs: [],
     dataDirs: [],
   },

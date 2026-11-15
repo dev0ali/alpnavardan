@@ -97,13 +97,13 @@ export function ShareBox({
   ];
 
   return (
-    <div className={cn("bg-card rounded-2xl border border-line shadow-card p-5", className)}>
-      <h3 className="font-bold text-forest-ink mb-3 flex items-center gap-2">
-        <Share2 className="size-5" />
+    <div className={cn("rounded-3xl border border-line bg-card p-5 shadow-card sm:p-6", className)}>
+      <h3 className="mb-4 flex items-center gap-2 text-base font-extrabold text-forest-ink">
+        <Share2 className="size-4 text-sky-brand" aria-hidden="true" />
         {label}
       </h3>
       <div className="grid grid-cols-4 gap-2">
-        {actions.map(({ key, Icon, label: actionLabel, cls, go }) => (
+        {actions.map(({ key, Icon, label: actionLabel, go }) => (
           <button
             key={key}
             type="button"
@@ -111,16 +111,16 @@ export function ShareBox({
             aria-label={actionLabel}
             title={actionLabel}
             className={cn(
-              "h-11 rounded-xl border border-line grid place-items-center text-smoke transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
-              cls
+              "grid h-12 cursor-pointer place-items-center rounded-xl border border-line text-smoke transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
+              "hover:border-sky-brand/50 hover:text-sky-brand"
             )}
           >
-            <Icon className="size-5" />
+            <Icon className="size-4" />
           </button>
         ))}
       </div>
       {copied ? (
-        <p className="text-xs text-ok mt-2.5 flex items-center gap-1">
+        <p className="mt-2.5 flex items-center gap-1 text-xs text-ok">
           <CircleCheck className="size-3.5" /> لینک کپی شد
         </p>
       ) : null}

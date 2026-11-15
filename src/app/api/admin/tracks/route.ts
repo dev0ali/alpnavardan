@@ -4,7 +4,7 @@ import path from "node:path";
 import { db } from "@/lib/db";
 import { guard, apiErr, dbError, parseJson } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
-import { computeStats, parseTrackFile, simplify, type TrackPoint, type TrackWaypoint } from "@/lib/gpx";
+import { computeStats, elevationProfile, parseTrackFile, simplify, type TrackPoint, type TrackWaypoint } from "@/lib/gpx";
 import { finglishFileBase } from "@/lib/filename";
 import type { ParkingLocation } from "@/lib/types";
 
@@ -86,6 +86,10 @@ export async function GET(req: NextRequest) {
     const items = await Promise.all(
       rows.map(async (row) => ({
         ...stripHeavy(row),
+        // پروفایلِ ارتفاعِ نمونه‌شده — برای نمودارِ کوچکِ کارتِ مسیر در پنل.
+        // از همان pointsJson نمودارِ نقشه ساخته می‌شود، پس با آن هم‌خوان است؛
+        // با هر بارگذاری/ویرایشِ GPX هم خودکار تازه می‌شود.
+        profile: elevationProfile(parseJson<TrackPoint[]>(row.pointsJson, [])),
         hasParkingLocation: (row.parkingLocationJson ?? "{}") !== "{}",
         fileExists: await fileExistsFor(row.fileUrl),
       }))

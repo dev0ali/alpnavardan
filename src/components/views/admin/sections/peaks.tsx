@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  CalendarClock,
+  CircleCheck,
   CloudSun,
   Image as ImageIcon,
   ImagePlus,
@@ -13,8 +15,10 @@ import {
   Pencil,
   Plus,
   Route,
+  Search,
   Star,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,6 +38,7 @@ import {
   DeleteButton,
   EmptyHint,
   Field,
+  MiniIconBtn,
   NumField,
   SectionCard,
   SelectField,
@@ -44,6 +49,15 @@ import { MediaPicker } from "@/components/admin/media-picker";
 import { adminApi } from "@/components/admin/api";
 import { isValidMountainForecastUrl } from "@/lib/mountain-forecast-shared";
 import { toFa } from "@/lib/fa";
+import {
+  PEAK_SORT_OPTIONS,
+  filterAndSortPeaks,
+  isPeakDraft,
+  peakProvinces,
+  peakStats,
+  peakStatusLabel,
+  type PeakSortKey,
+} from "@/lib/peaks-list";
 import { cn } from "@/lib/utils";
 import { previewSrc } from "@/lib/media-preview";
 
@@ -53,7 +67,6 @@ interface PeakRow {
   height: number;
   province: string;
   range: string;
-  difficulty: string;
   status: string;
   bestSeason: string;
   image: string;
@@ -75,7 +88,6 @@ interface PeakForm {
   height: number;
   province: string;
   range: string;
-  difficulty: string;
   status: string;
   bestSeason: string;
   image: string;
@@ -124,7 +136,6 @@ const emptyForm = (): PeakForm => ({
   height: 0,
   province: "",
   range: "",
-  difficulty: "متوسط",
   status: "منتشرشده",
   bestSeason: "",
   image: "",
@@ -146,10 +157,9 @@ const formOf = (p: PeakRow): PeakForm => ({
   height: p.height,
   province: p.province,
   range: p.range,
-  /* درجه سختی از پنل قله حذف شد (سختی ویژهٔ برنامه‌هاست) — مقدار قدیمی
-     دیتابیس فقط برای حفظ دادهٔ موجود به‌صورت دست‌نخورده فرستاده می‌شود. */
-  difficulty: p.difficulty || "متوسط",
-  status: STATUS_OPTIONS.includes(p.status as (typeof STATUS_OPTIONS)[number]) ? p.status : "منتشرشده",
+  // وضعیتِ قدیمیِ دیتابیس (مثل «برنامه فعال دارد») هنگام ویرایش به «منتشرشده»
+  // نگاشت می‌شود؛ پیش‌نویس (با یا بدون نیم‌فاصله) دست‌نخورده می‌ماند.
+  status: isPeakDraft(p.status) ? STATUS_OPTIONS[1] : STATUS_OPTIONS[0],
   bestSeason: p.bestSeason,
   image: p.image,
   description: p.description,
@@ -165,9 +175,9 @@ const formOf = (p: PeakRow): PeakForm => ({
 });
 
 function statusTone(status: string): string {
-  if (status === "پیش‌نویس") return "bg-sand text-smoke border-line";
-  if (status === "منتشرشده" || status === "برنامه فعال دارد") return "bg-ok-tint text-ok border-ok/20";
-  return "bg-sun-tint text-sun-deep border-sun/30";
+  // «منتشرشده» یعنی پیش‌نویس نبوده — شمارِ «برنامه فعال» جداست
+  if (isPeakDraft(status)) return "bg-sand text-smoke border-line";
+  return "bg-ok-tint text-ok border-ok/20";
 }
 
 /**
@@ -360,7 +370,6 @@ function PeakEditor({
       height: f.height,
       province: f.province.trim(),
       range: f.range.trim(),
-      difficulty: f.difficulty,
       status: f.status,
       bestSeason: f.bestSeason.trim(),
       image: f.image,
@@ -611,8 +620,31 @@ function PeakEditor({
 
 /* ── Section ── */
 
+/** کارتِ آماریِ بالای لیست — مثل مرجع: آیکن + عددِ درشت + برچسب. */
+function PeakStatCard({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-forest-tint p-4">
+      <Icon className="size-5 shrink-0 text-forest" aria-hidden />
+      <div className="min-w-0">
+        <div className="text-xl font-extrabold text-foreground">{value}</div>
+        <div className="text-xs text-muted-foreground">{label}</div>
+      </div>
+    </div>
+  );
+}
+
 export function PeaksSection() {
   const [q, setQ] = useState("");
+  const [province, setProvince] = useState("all");
+  const [sort, setSort] = useState<PeakSortKey>("suggested");
   const [page, setPage] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<PeakForm>(emptyForm);
@@ -625,11 +657,20 @@ export function PeaksSection() {
 
   const peaks = items ?? [];
   const needle = q.trim();
+
+  /** فهرستِ استان‌ها — از همهٔ قله‌ها (بدون فیلتر) تا گزینه‌ها کم نشوند. */
+  const provinces = useMemo(() => peakProvinces(peaks), [peaks]);
+
+  /** جستجو (نام قله) + فیلترِ استان + مرتب‌سازی — همه روی دادهٔ واقعی. */
   const filtered = useMemo(
-    () => (needle ? peaks.filter((p) => p.name.includes(needle)) : peaks),
-    [peaks, needle]
+    () => filterAndSortPeaks(peaks, needle, province, sort),
+    [peaks, needle, province, sort]
   );
-  const PAGE_SIZE = 8;
+
+  /** آمارِ بالای لیست — از همین دادهٔ واقعی محاسبه می‌شود. */
+  const stats = useMemo(() => peakStats(peaks, provinces.length), [peaks, provinces.length]);
+
+  const PAGE_SIZE = 15;
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
   const pageRows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
@@ -647,34 +688,91 @@ export function PeaksSection() {
 
   return (
     <div className="space-y-4">
-      {/* Toolbar: search + count + add */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3.5 shadow-card">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-            <Input
-              value={q}
-              onChange={(e) => { setQ(e.target.value); setPage(0); }}
-              placeholder="جستجوی نام قله…"
-              className="h-9 text-sm"
-              aria-label="جستجوی قله"
-            />
-          </div>
-          <p className="text-sm font-extrabold text-forest-ink">
-            {toFa(peaks.length)} قله ثبت شده
-            {needle && filtered.length !== peaks.length ? ` — ${toFa(filtered.length)} نتیجه` : ""}
+      {/* سربرگ و آمار — داخل یک کارتِ سفیدِ واحد (مثل مرجع) */}
+      <section className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-foreground">
+            {toFa(stats.total)} قله ثبت شده
+            {filtered.length !== stats.total ? ` — ${toFa(filtered.length)} نتیجه` : ""}
           </p>
+          <Button
+            size="sm"
+            className="gap-1.5"
+            onClick={() => {
+              setForm(emptyForm());
+              setEditorOpen(true);
+            }}
+          >
+            <Plus className="size-4" />
+            قله جدید
+          </Button>
         </div>
-        <Button
-          size="sm"
-          className="gap-1.5"
-          onClick={() => {
-            setForm(emptyForm());
-            setEditorOpen(true);
-          }}
-        >
-          <Plus className="size-4" />
-          قله جدید
-        </Button>
+
+        {/* کارت‌های آماری — از همین دادهٔ واقعی */}
+        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <PeakStatCard icon={MountainSnow} label="قله ثبت‌شده" value={toFa(stats.total)} />
+          <PeakStatCard icon={MapPin} label="استان" value={toFa(stats.provinces)} />
+          <PeakStatCard icon={CircleCheck} label="منتشرشده" value={toFa(stats.published)} />
+          <PeakStatCard icon={CalendarClock} label="برنامه فعال" value={toFa(stats.withProgram)} />
+        </div>
+      </section>
+
+      {/* فیلترها: جستجو + استان + مرتب‌سازی */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card">
+        <div className="relative min-w-[220px] flex-1 md:max-w-sm">
+          <Search
+            className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(0); }}
+            placeholder="جستجوی نام قله…"
+            className="h-10 w-full rounded-xl border-line bg-card pr-10 pl-3 text-sm"
+            aria-label="جستجوی قله"
+          />
+        </div>
+        <div className="ms-auto flex gap-2">
+          <Select
+            dir="rtl"
+            value={province}
+            onValueChange={(v) => {
+              setProvince(v);
+              setPage(0);
+            }}
+          >
+            <SelectTrigger className="h-10 rounded-xl border-line bg-card px-3 text-sm" aria-label="فیلتر استان">
+              <SelectValue placeholder="همهٔ استان‌ها" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همهٔ استان‌ها</SelectItem>
+              {provinces.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {p}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            dir="rtl"
+            value={sort}
+            onValueChange={(v) => {
+              setSort(v as PeakSortKey);
+              setPage(0);
+            }}
+          >
+            <SelectTrigger className="h-10 rounded-xl border-line bg-card px-3 text-sm" aria-label="مرتب‌سازی">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PEAK_SORT_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* List */}
@@ -691,22 +789,33 @@ export function PeaksSection() {
           <EmptyHint icon={MountainSnow} title="قله‌ای با این نام پیدا نشد." desc="عبارت جستجو را تغییر دهید." />
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y overflow-hidden rounded-2xl border border-line bg-card shadow-card">
           {pageRows.map((p) => (
-            <div
+            <article
               key={p.id}
-              className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap"
+              className="flex flex-wrap items-center gap-3 px-3 py-2 transition-colors hover:bg-forest-tint/50 sm:flex-nowrap"
             >
               {p.image ? (
-                <img src={previewSrc(p.image)} alt={`تصویر ${p.name}`} className="size-14 shrink-0 rounded-xl border border-line object-cover" />
+                <img
+                  src={previewSrc(p.image)}
+                  alt={`تصویر ${p.name}`}
+                  loading="lazy"
+                  className="size-10 shrink-0 rounded-lg border border-line object-cover"
+                />
               ) : (
-                <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-forest-tint text-forest-ink">
-                  <MountainSnow className="size-6" />
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest">
+                  <MountainSnow className="size-5" />
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 truncate font-extrabold text-forest-ink">
-                  {p.name}
+                <div className="flex items-center gap-2">
+                  <h3 className="truncate text-sm font-extrabold leading-5 text-foreground">{p.name}</h3>
+                  <span
+                    className="shrink-0 rounded-md bg-forest-tint px-1.5 py-0.5 text-[10px] font-bold text-forest"
+                    title="ارتفاع"
+                  >
+                    {faDecimal(p.height)} متر
+                  </span>
                   {p.simorgh ? (
                     <span
                       className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sun px-1.5 py-0.5 text-[10px] font-bold text-ink-on-sun"
@@ -716,30 +825,35 @@ export function PeaksSection() {
                       سیمرغی
                     </span>
                   ) : null}
-                </p>
-                <p className="truncate text-xs text-smoke">
+                </div>
+                <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+                  <MapPin className="size-3 shrink-0" aria-hidden />
                   {p.range ? `${p.range} · ` : ""}استان {p.province || "—"}
                 </p>
               </div>
-              <span className="shrink-0 rounded-lg bg-forest-tint px-2.5 py-1 text-xs font-extrabold text-forest-ink" title="ارتفاع">
-                {toFa(p.height)} متر
-              </span>
-              <span className={cn("shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold", statusTone(p.status))}>
-                {p.status}
-              </span>
-              <div className="flex shrink-0 items-center gap-1 border-s border-line ps-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5"
+              {/* لیبل‌ها — «برنامه فعال دارد» و وضعیتِ انتشار، جدا از هم */}
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                {p.programsCount > 0 ? (
+                  <span
+                    className="rounded-full bg-warn-tint px-2.5 py-1 text-[11px] font-bold text-warn"
+                    title={`${toFa(p.programsCount)} برنامهٔ متصل به این قله`}
+                  >
+                    برنامه فعال دارد
+                  </span>
+                ) : null}
+                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold", statusTone(p.status))}>
+                  {peakStatusLabel(p.status)}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <MiniIconBtn
+                  icon={Pencil}
+                  title="ویرایش"
                   onClick={() => {
                     setForm(formOf(p));
                     setEditorOpen(true);
                   }}
-                >
-                  <Pencil className="size-3.5" />
-                  ویرایش
-                </Button>
+                />
                 {deleting === p.id ? (
                   <Loader2 className="size-4 animate-spin text-bad" aria-label="در حال حذف" />
                 ) : (
@@ -749,7 +863,7 @@ export function PeaksSection() {
                   />
                 )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}

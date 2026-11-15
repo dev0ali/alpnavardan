@@ -332,8 +332,8 @@ export function TrackView({
                 >
                   <defs>
                     <linearGradient id={`tv-grad-${uid}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--forest-ink)" stopOpacity="0.38" />
-                      <stop offset="100%" stopColor="var(--forest-ink)" stopOpacity="0.02" />
+                      <stop offset="0%" stopColor="var(--lake)" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="var(--lake)" stopOpacity="0.02" />
                     </linearGradient>
                   </defs>
 
@@ -352,7 +352,7 @@ export function TrackView({
 
                   {/* area + line (clean — no static point markers) */}
                   <path d={prof.area} fill={`url(#tv-grad-${uid})`} />
-                  <path d={prof.line} fill="none" stroke="var(--forest-ink)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={prof.line} fill="none" stroke="var(--lake)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
 
                   {/* x ticks */}
                   {prof.xTicks.map(({ t, km }) => (

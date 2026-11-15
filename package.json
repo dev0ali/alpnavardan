@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
     "dev:local": "next dev -p 3000",
-    "build": "next build && node scripts/prune-standalone.mjs && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
+    "build": "next build && node scripts/prune-standalone.mjs && node -e \"const{cpSync,mkdirSync}=require('fs');mkdirSync('.next/standalone/.next',{recursive:true});cpSync('.next/static','.next/standalone/.next/static',{recursive:true});cpSync('public','.next/standalone/public',{recursive:true});console.log('standalone assets copied');\"",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
     "db:push": "prisma db push",

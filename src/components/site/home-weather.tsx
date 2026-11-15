@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useSettings } from "@/lib/use-settings";
-import { parseWeatherDisplay } from "@/lib/site-settings";
+import { effectiveWeatherProvider, parseWeatherDisplay, weatherApiProvider } from "@/lib/site-settings";
 import { MfWeatherCards } from "@/components/site/mf-weather-cards";
 import {
   DEFAULT_WEATHER_CONFIG,
@@ -124,11 +124,8 @@ export function HomeWeatherBand() {
   const settings = useSettings();
   const session = useAuth((s) => s.user);
   const wx = parseWeatherDisplay(settings.weatherDisplay);
-  // گیت «فقط اعضا» برای دادهٔ دقیق (خواستهٔ کاربر — انتخاب: مخفی کامل):
-  // میهمان در حالت روشن، به‌جای کارت‌های mountain-forecast همان کاشی‌های
-  // عمومی Open-Meteo را می‌بیند.
-  const mfAllowed = !wx.precise.membersOnly || !!session;
-  const homeProvider = wx.home.provider === "mountain-forecast" && !mfAllowed ? "open-meteo" : wx.home.provider;
+  // مرجع واحد سرویس‌دهنده: میهمان / عضو (تنظیمات ← هواشناسی ← نمایش آب و هوا)
+  const homeProvider = effectiveWeatherProvider(wx, !!session);
   const wcfg = homeCfg
     ? sanitizeWeatherConfig(homeCfg.sections.find((s) => s.key === "weather")?.config)
     : DEFAULT_WEATHER_CONFIG;
@@ -137,7 +134,7 @@ export function HomeWeatherBand() {
   const { data, isError } = useQuery({
     queryKey: ["weather", "home-band", peaksKey, homeProvider],
     queryFn: () =>
-      fetch(`/api/weather?peaks=${encodeURIComponent(peaksKey)}&provider=${homeProvider === "openweathermap" || homeProvider === "meteosource" ? homeProvider : wcfg.provider}`).then(
+      fetch(`/api/weather?peaks=${encodeURIComponent(peaksKey)}&provider=${weatherApiProvider(homeProvider)}`).then(
         (r) => r.json() as Promise<{ items: WeatherItem[] }>
       ),
     staleTime: 10 * 60 * 1000,
@@ -169,7 +166,7 @@ export function HomeWeatherBand() {
               <Wind className="size-4" />
             </Link>
           </div>
-          <MfWeatherCards section="home" />
+          <MfWeatherCards />
         </div>
       </section>
     );

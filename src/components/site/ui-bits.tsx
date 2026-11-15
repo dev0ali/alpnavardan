@@ -178,19 +178,55 @@ export function Stars({ rating, className }: { rating: number; className?: strin
 }
 
 /* ── Breadcrumb: خانه rightmost, chevrons point LEFT, last item = current.
-      استایل یکدست با متن‌های زیر عکس (text-xs / text-smoke) ── */
-export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
+      حالت «dark» (روی عکس هیرو): هر لیبل مثل بج‌های شیشه‌ای هیرو — پس‌زمینهٔ
+      سفیدِ محو + blur — و جداکننده‌ها کاملاً سفید. ── */
+export function Breadcrumb({
+  items,
+  tone = "light",
+}: {
+  items: { label: string; href?: string }[];
+  /** «dark» = روی تصویر هیرو، با لیبل‌های شیشه‌ای و متن سفید */
+  tone?: "light" | "dark";
+}) {
+  const dark = tone === "dark";
   return (
-    <nav aria-label="مسیر صفحه" className="flex items-center flex-wrap gap-1 text-xs text-smoke">
+    <nav
+      aria-label="مسیر صفحه"
+      className={cn(
+        "flex flex-wrap items-center gap-x-1.5 gap-y-1",
+        dark ? "text-sm text-white" : "gap-x-1 text-xs text-smoke"
+      )}
+    >
       {items.map((item, i) => (
-        <span key={i} className="flex items-center gap-1">
-          {i > 0 && <ChevronLeft className="size-3.5 opacity-50" />}
+        <span key={i} className="flex items-center gap-1.5">
+          {i > 0 && (
+            <ChevronLeft
+              className={cn("size-4 shrink-0", dark ? "text-white" : "opacity-50")}
+              aria-hidden="true"
+            />
+          )}
           {item.href ? (
-            <Link href={item.href} className="transition-colors hover:text-forest-ink">
+            <Link
+              href={item.href}
+              className={cn(
+                "transition-colors",
+                dark
+                  ? "inline-flex items-center rounded-full bg-white/15 px-3 py-1 font-medium text-white backdrop-blur-md hover:bg-white/25"
+                  : "hover:text-forest-ink"
+              )}
+            >
               {item.label}
             </Link>
           ) : (
-            <span className="font-medium text-smoke">{item.label}</span>
+            <span
+              className={cn(
+                dark
+                  ? "inline-flex items-center rounded-full bg-white/15 px-3 py-1 font-medium text-white backdrop-blur-md"
+                  : "font-medium text-smoke"
+              )}
+            >
+              {item.label}
+            </span>
           )}
         </span>
       ))}
@@ -233,8 +269,9 @@ export function EmptyState({
       <p className="relative text-smoke text-[15px] mt-2 max-w-sm leading-7">{text}</p>
       {actionLabel && onAction && (
         <button
+          type="button"
           onClick={onAction}
-          className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-forest px-5 h-11 text-white text-[15px] font-medium hover:bg-forest-deep transition-colors"
+          className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-forest px-5 h-11 text-white text-[15px] font-medium cursor-pointer hover:bg-forest-deep transition-colors"
         >
           {actionLabel}
         </button>
@@ -252,15 +289,16 @@ export function ActiveChips({ chips, onClearAll }: { chips: { key: string; label
         <span key={chip.key} className="inline-flex items-center gap-1.5 rounded-full bg-forest-tint text-forest-ink pl-2 pr-3 py-1 text-[13px] font-medium">
           {chip.label}
           <button
+            type="button"
             onClick={chip.onRemove}
             aria-label={`حذف فیلتر ${chip.label}`}
-            className="size-5 rounded-full grid place-items-center hover:bg-forest hover:text-white transition-colors"
+            className="size-5 rounded-full grid place-items-center cursor-pointer hover:bg-forest hover:text-white transition-colors"
           >
             ✕
           </button>
         </span>
       ))}
-      <button onClick={onClearAll} className="text-[13px] font-medium text-bad hover:underline underline-offset-4 mr-1">
+      <button type="button" onClick={onClearAll} className="text-[13px] font-medium text-bad cursor-pointer hover:underline underline-offset-4 mr-1">
         پاک کردن همه
       </button>
     </div>

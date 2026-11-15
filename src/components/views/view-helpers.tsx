@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -34,7 +35,8 @@ import {
   pageHeroIconKey,
   parsePageHeroes,
 } from "@/lib/site-settings";
-import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { PageBreadcrumb, HOME_CRUMB, type CrumbItem } from "@/components/site/page-breadcrumb";
+import { Breadcrumb } from "@/components/site/ui-bits";
 import { RichHtml } from "@/components/site/rich-html";
 
 /** صفحهٔ ۴۰۴ یکدست سایت — برای مسیرهای ناشناخته و پنهان‌سازی پنل مدیریت. */
@@ -58,10 +60,10 @@ export function NotFoundView() {
   );
 }
 
-/* ── هیرو یکدست صفحات — ساختار عین هیروی «تقویم برنامه سفر» (خواستهٔ کاربر):
-      آیکون بالای عنوان + عنوان + زیرعنوان + خط زیر زیرعنوان؛ ارتفاع ۲۶۴px و
-      سایهٔ hero-overlay برای همهٔ صفحات؛ رنگ آیکون و خط = رنگ تاکیدی هیرو صفحه
-      اصلی (accentColor از /api/home-config، خالی = طلایی پیش‌فرض). ── */
+/* ── هیروی یکدست همهٔ صفحات — الگوی اطلس قلهها (مرجع iran-peak-atlas):
+      ارتفاع ۴۶۰px، چینش راست، breadcrumb تیرهٔ نیمهشفاف زیر منو و روی عکس،
+      لیبل نیمهشفاف بالای عنوان (متن + آیکون)، عنوان ۴۸/۶۰px، زیرعنوان ۱۸px
+      و گرادیانتی که در پایین تصویر به رنگ پسزمینهٔ صفحه محو میشود. ── */
 
 /** نقشهٔ آیکون‌های مجاز هیرو — کلیدها از PAGE_HERO_ICON_KEYS تنظیمات. */
 const PAGE_HERO_ICON_MAP: Record<PageHeroIconKey, LucideIcon> = {
@@ -105,15 +107,24 @@ export function PageHero({
   defaultTitle,
   defaultSubtitle,
   fallbackImage,
+  breadcrumbItems,
+  badges,
+  meta,
 }: {
   /** کلید صفحه — یا یکی از کلیدهای pageHeroDefs یا «custom:{id}» برای صفحات دستی */
   pageKey: string;
-  /** پیش‌فرض پویای عنوان — وقتی ادمین چیزی ذخیره نکرده (مثلاً «درباره {نام گروه}») */
+  /** پیشفرض پویای عنوان — وقتی ادمین چیزی ذخیره نکرده (مثلاً «درباره {نام گروه}») */
   defaultTitle?: string;
-  /** پیش‌فرض پویای زیرعنوان — مثلاً شمارندهٔ قله‌ها */
-  defaultSubtitle?: string;
+  /** پیشفرض پویای زیرعنوان (می‌تواند آیکون یا چند قطعه داشته باشد) */
+  defaultSubtitle?: ReactNode;
   /** تصویر جایگزین برای صفحاتی که تعریف ثابتی ندارند (صفحات دستی) */
   fallbackImage?: string;
+  /** مسیر صفحه — داخل لیبل تیرهٔ نیمهشفاف روی تصویر هیرو رندر میشود */
+  breadcrumbItems?: CrumbItem[];
+  /** قرص‌های اضافهٔ کنار لیبل هیرو (وضعیت، دسته‌بندی…) */
+  badges?: ReactNode;
+  /** ردیف اطلاعات زیر زیرعنوان (تاریخ، مدت، سختی، شمارش معکوس…) */
+  meta?: ReactNode;
 }) {
   const settings = useSettings();
   const heroes = parsePageHeroes(settings.pageHeroes);
@@ -121,27 +132,45 @@ export function PageHero({
   const def = pageHeroDefs(settings).find((d) => d.key === pageKey);
   const title = cfg?.title || defaultTitle || def?.title || "";
   const subtitle = cfg?.subtitle || defaultSubtitle || def?.subtitle || "";
+  const eyebrow = cfg?.eyebrow || def?.eyebrow || "";
   const image = cfg?.image || fallbackImage || def?.image || IMAGES.calendarHero;
   const alt = cfg?.imageAlt || def?.imageAlt || title;
   const accent = useHomeHeroAccent();
   const Icon = PAGE_HERO_ICON_MAP[pageHeroIconKey(cfg?.icon || def?.icon)];
+  const crumbs = breadcrumbItems ?? [HOME_CRUMB, { label: def?.label || title }];
 
-  // عنوان تب مرورگر — عنوان هیروی همین صفحه (خواستهٔ کاربر)
+  // عنوان تب مرورگر — عنوان هیروی همین صفحه
   usePageTitle(title);
 
   return (
-    <section className="page-hero relative h-[264px] overflow-hidden">
+    <section className="page-hero relative h-[460px] overflow-hidden">
       <Image src={image} alt={alt} fill priority className="object-cover object-[center_30%]" sizes="100vw" />
-      <div className="absolute inset-0 hero-overlay" />
-      <div className="relative z-10 mx-auto flex h-full max-w-[1200px] flex-col items-center justify-center px-4 text-center md:px-6">
-        <Icon className="mb-3 size-7" style={{ color: accent }} aria-hidden="true" />
-        <h1 className="font-display text-[29px] md:text-[37px] font-extrabold leading-[1.5] text-white drop-shadow-md">
-          {title}
-        </h1>
-        {subtitle ? (
-          <p className="mt-3 max-w-md text-[11px] md:text-[13px] leading-7 text-white/85">{subtitle}</p>
-        ) : null}
-        <span className="mt-6 h-[3px] w-10 rounded-full" style={{ background: accent }} aria-hidden="true" />
+      <div className="atlas-hero-fade absolute inset-0" aria-hidden="true" />
+      <div className="relative z-10 mx-auto flex h-full max-w-[1200px] flex-col px-4 md:px-6">
+        {/* مسیر صفحه — زیر منوی سایت، روی خود عکس (لیبل‌های شیشه‌ای هیرو) */}
+        <div className="pt-5">
+          <Breadcrumb items={crumbs} tone="dark" />
+        </div>
+        <div className="atlas-hero-text flex flex-1 flex-col justify-center pb-16 text-right text-white">
+          {eyebrow || badges ? (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              {eyebrow ? (
+                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-sm font-medium text-white backdrop-blur-md">
+                  <Icon className="size-4" style={{ color: accent }} aria-hidden="true" />
+                  {eyebrow}
+                </span>
+              ) : null}
+              {badges}
+            </div>
+          ) : null}
+          <h1 className="font-display text-5xl font-black leading-tight text-white drop-shadow-sm md:text-6xl">
+            {title}
+          </h1>
+          {subtitle ? (
+            <p className="mt-4 max-w-md text-lg leading-relaxed text-white/90">{subtitle}</p>
+          ) : null}
+          {meta ? <div className="mt-5 flex flex-wrap items-center gap-2.5 text-sm">{meta}</div> : null}
+        </div>
       </div>
     </section>
   );
@@ -177,8 +206,8 @@ export function CustomPageView({ page }: { page: CustomPage }) {
   });
   return (
     <div className="animate-in-fa">
-      <PageBreadcrumb items={[HOME_CRUMB, { label: page.title }]} />
       <PageHero
+        breadcrumbItems={[HOME_CRUMB, { label: page.title }]}
         pageKey={`custom:${page.id}`}
         defaultTitle={page.title}
         fallbackImage={IMAGES.reports.damavandGroup}

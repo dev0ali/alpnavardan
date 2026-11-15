@@ -1464,7 +1464,7 @@ function HomeEditor({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="ap-customize space-y-4">
       <HeroEditor
         hero={hero}
         onChange={(h) => {

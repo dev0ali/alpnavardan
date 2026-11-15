@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowUpDown,
   Check,
   ChevronsUpDown,
   Download,
@@ -20,6 +21,7 @@ import {
   Scissors,
   Search,
   Tag,
+  TrendingUp,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -27,7 +29,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -111,6 +112,8 @@ interface TrackRow {
   summitElevation: number;
   elevationFromStart: number;
   pointsCount: number;
+  /** پروفایلِ ارتفاعِ نمونه‌شده (متر) — از سرور برای نمودارِ کارت می‌آید */
+  profile?: number[];
   originalName: string;
   fileType: string;
   fileUrl: string;
@@ -1366,6 +1369,79 @@ function TrackEditor({ trackId, onClose, onSaved }: { trackId: string; onClose: 
 
 /* ── Section ── */
 
+/* ── کارت مسیر — بازطراحی مطابق سایت مرجع «Path Tile Studio» ── */
+
+/**
+ * نمودارِ کوچکِ ارتفاعِ مسیر — دادهٔ واقعیِ همان مسیر (پروفایلِ نمونه‌شده از
+ * pointsJson که سرور می‌فرستد). محورِ افقی مثل نمودارِ نقشه (مسافتِ تجمعی)
+ * و جهت‌گیری هم مثل همان است، پس شکلش با نمودارِ ارتفاعِ صفحهٔ جزئیات یکی است.
+ */
+function TrackProfileChart({ profile, uid }: { profile?: number[]; uid: string }) {
+  const pts = profile ?? [];
+  const n = pts.length;
+  const gid = `ap-track-grad-${uid.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+
+  // بدون دادهٔ ارتفاع — یک خطِ صافِ کم‌رنگ
+  if (n < 2) {
+    return (
+      <svg
+        viewBox="0 0 300 60"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-16 w-full"
+      >
+        <path
+          d="M0,52 L300,52"
+          fill="none"
+          stroke="var(--primary)"
+          strokeOpacity="0.3"
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const span = Math.max(max - min, 1);
+  const d = pts
+    .map(
+      (v, i) =>
+        `${((i / (n - 1)) * 300).toFixed(1)},${(60 - (0.05 + ((v - min) / span) * 0.9) * 56).toFixed(1)}`
+    )
+    .join(" L");
+
+  return (
+    <svg
+      viewBox="0 0 300 60"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className="absolute inset-x-0 bottom-0 h-16 w-full"
+    >
+      <defs>
+        <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d={`M0,60 L${d} L300,60 Z`} fill={`url(#${gid})`} />
+      <path d={`M${d}`} fill="none" stroke="var(--primary)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** کاشیِ آماری — عددِ درشت + برچسبِ واحد (مثل مرجع). */
+function TrackStat({ icon, value, unit }: { icon: ReactNode; value: string; unit: string }) {
+  return (
+    <div className="rounded-xl bg-muted px-2 py-2 text-center">
+      <div className="mb-0.5 flex justify-center text-primary">{icon}</div>
+      <div className="text-sm font-bold text-foreground">{value}</div>
+      <div className="text-[10px] text-muted-foreground">{unit}</div>
+    </div>
+  );
+}
+
 export function TracksSection() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1408,24 +1484,24 @@ export function TracksSection() {
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-smoke" />
+            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
               onChange={(e) => { setQ(e.target.value); setPage(0); }}
               placeholder="جستجوی نام یا قله…"
-              className="h-9 pr-10 text-sm"
+              className="h-10 w-72 max-w-full pr-9 pl-3 text-sm"
               aria-label="جستجوی مسیر"
             />
           </div>
-          <p className="text-sm font-extrabold text-forest-ink">
+          <span className="text-sm font-semibold text-foreground">
             {toFa(items.length)} مسیر ثبت شده
             {needle && filtered.length !== items.length ? ` — ${toFa(filtered.length)} نتیجه` : ""}
-          </p>
+          </span>
         </div>
-        <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
+        <Button size="sm" className="h-10 gap-1.5 px-4 text-sm font-semibold" onClick={() => setUploadOpen(true)}>
           <Plus className="size-4" />
           بارگذاری مسیر جدید
         </Button>
@@ -1444,86 +1520,112 @@ export function TracksSection() {
           desc="عبارت جستجو را تغییر دهید."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
-          {pageRows.map((t) => (
-            <div key={t.id} className="flex flex-col rounded-2xl border border-line bg-sand/60 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="min-h-12 text-sm font-bold leading-6 text-forest-ink">{t.name}</p>
+        <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
+          {pageRows.map((t) => {
+            return (
+              <article key={t.id} className="ap-track-card group">
+                {/* هدر کارت — نمودارِ ارتفاعِ واقعیِ مسیر + چیپِ وضعیت + بازهٔ ارتفاع */}
+                <div className="ap-track-sky relative h-24 overflow-hidden rounded-t-2xl">
+                  <TrackProfileChart profile={t.profile} uid={t.id} />
+                  <span
+                    className={cn(
+                      "ap-track-status",
+                      t.published ? "ap-track-status-on" : "ap-track-status-off"
+                    )}
+                  >
+                    <span className="size-1.5 rounded-full bg-current" />
+                    {t.published ? "منتشر شده" : "پیش‌نویس"}
+                  </span>
+                  <span className="absolute left-3 top-3 rounded-lg bg-card/85 px-2 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur">
+                    <ArrowUpDown className="ml-1 inline size-3" />
+                    {faNumber(t.minElevation)} – {faNumber(t.maxElevation)} م
+                  </span>
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${t.published ? "bg-ok-tint text-ok" : "bg-ink/8 text-smoke"}`}>
-                  {t.published ? "منتشر شده" : "پیش‌نویس"}
-                </span>
-              </div>
-              {/* خط جداکننده زیر عنوان — ناحیه عنوان ارتفاع ثابت دارد تا در همه کارت‌ها تراز بماند */}
-              <div className="mt-2 border-t border-line" aria-hidden="true" />
 
-              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-                <span className="rounded-full bg-card px-2.5 py-1 font-bold text-forest-ink">≈ {toFa(t.distanceKm)} کیلومتر</span>
-                <span className="rounded-full bg-card px-2.5 py-1 font-bold text-forest-ink">+{faNumber(t.elevationGain)} متر صعود</span>
-                <span className="rounded-full bg-card px-2.5 py-1 font-bold text-forest-ink">{toFa(t.pointsCount)} نقطه</span>
-                <span className="rounded-full bg-card px-2.5 py-1 font-bold text-forest-ink">{faNumber(t.minElevation)}–{faNumber(t.maxElevation)} متر</span>
-              </div>
+                {/* بدنهٔ کارت */}
+                <div className="flex flex-1 flex-col gap-4 p-4">
+                  <h3 className="line-clamp-2 min-h-[2.75rem] text-[15px] font-bold leading-snug text-foreground">
+                    {t.name}
+                  </h3>
 
-              {(t.peakName || t.programSlug || t.reportSlug) && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  {t.peakName ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-forest-tint px-2.5 py-1 font-bold text-forest-ink">
-                      <Mountain className="size-3" />
-                      {t.peakName}
-                    </span>
-                  ) : null}
-                  {t.programSlug ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint px-2.5 py-1 text-[#a8760c]" dir="ltr">
-                      <RouteIcon className="size-3" />
-                      {t.programSlug}
-                    </span>
-                  ) : null}
-                  {t.reportSlug ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-lake-tint px-2.5 py-1 text-lake" dir="ltr">
-                      <MapPin className="size-3" />
-                      {t.reportSlug}
-                    </span>
-                  ) : null}
-                </div>
-              )}
+                  <div className="grid grid-cols-3 gap-2">
+                    <TrackStat icon={<RouteIcon className="size-3.5" />} value={toFa(t.distanceKm)} unit="کیلومتر" />
+                    <TrackStat
+                      icon={<TrendingUp className="size-3.5" />}
+                      value={`+${faNumber(t.elevationGain)}`}
+                      unit="متر صعود"
+                    />
+                    <TrackStat icon={<MapPin className="size-3.5" />} value={toFa(t.pointsCount)} unit="نقطه" />
+                  </div>
 
-              {/* فاصله‌دهنده — فوتر همهٔ کارت‌ها (و خط جداکننده‌شان) به پایین می‌چسبد تا تراز بماند */}
-              <div className="flex-1" aria-hidden="true" />
-
-              <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-line pt-3">
-                <div className="flex items-center gap-2 pl-2">
-                  <Switch checked={t.published} onCheckedChange={(v) => void togglePublished(t, v)} aria-label="انتشار مسیر" />
-                  <span className="text-[11px] font-bold text-smoke">انتشار</span>
-                </div>
-                <div className="mr-auto flex items-center gap-1">
-                  {t.fileUrl ? (
-                    t.fileExists === false ? (
-                      <span
-                        title="فایل اصلی این مسیر روی سرور یافت نمی‌شود و دانلود آن خطای ۴۰۴ می‌دهد — فایل را دوباره بارگذاری کنید یا در ویرایش، نام فایل را اصلاح کنید."
-                        className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2 py-0.5 text-[10px] font-bold text-bad"
-                      >
-                        <FileWarning className="size-3" />
-                        فایل یافت نشد
+                  <div className="flex min-h-7 flex-wrap gap-1.5">
+                    {t.peakName ? (
+                      <span className="ap-track-chip ap-track-chip-peak">
+                        <Mountain className="size-3" />
+                        {t.peakName}
                       </span>
-                    ) : (
-                      <a
-                        href={t.fileUrl}
-                        download={t.originalName || true}
-                        title="دانلود فایل اصلی"
-                        aria-label="دانلود فایل اصلی"
-                        className="inline-flex size-8 items-center justify-center rounded-lg text-smoke transition-colors hover:bg-forest-tint hover:text-forest-ink"
-                      >
-                        <Download className="size-4" />
-                      </a>
-                    )
-                  ) : null}
-                  <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => setEditingId(t.id)} />
-                  <DeleteButton onConfirm={() => void remove(t)} message={`مسیر «${t.name}» برای همیشه حذف می‌شود و فایل اصلی آن نیز پاک خواهد شد. مطمئنید؟`} />
+                    ) : null}
+                    {t.programSlug ? (
+                      <span className="ap-track-chip ap-track-chip-slug" dir="ltr">
+                        <Tag className="size-3" />
+                        {t.programSlug}
+                      </span>
+                    ) : null}
+                    {t.reportSlug ? (
+                      <span className="ap-track-chip ap-track-chip-slug" dir="ltr">
+                        <Tag className="size-3" />
+                        {t.reportSlug}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* فوتر — کلیدِ انتشار + دکمه‌های عملیات */}
+                  <div className="mt-auto flex items-center justify-between border-t border-border pt-3">
+                    <button
+                      type="button"
+                      onClick={() => void togglePublished(t, !t.published)}
+                      aria-pressed={t.published}
+                      className="flex items-center gap-2 text-xs font-medium text-muted-foreground"
+                    >
+                      <span className={cn("ap-track-switch", t.published && "ap-track-switch-on")}>
+                        <span className="ap-track-switch-dot" />
+                      </span>
+                      انتشار
+                    </button>
+                    <div className="ap-track-actions flex gap-1">
+                      {t.fileUrl ? (
+                        t.fileExists === false ? (
+                          <span
+                            title="فایل اصلی این مسیر روی سرور یافت نمی‌شود و دانلود آن خطای ۴۰۴ می‌دهد — فایل را دوباره بارگذاری کنید یا در ویرایش، نام فایل را اصلاح کنید."
+                            className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2 py-0.5 text-[10px] font-bold text-bad"
+                          >
+                            <FileWarning className="size-3" />
+                            فایل یافت نشد
+                          </span>
+                        ) : (
+                          <a
+                            href={t.fileUrl}
+                            download={t.originalName || true}
+                            title="دانلود فایل اصلی"
+                            aria-label="دانلود فایل اصلی"
+                          >
+                            <Download className="size-4" />
+                          </a>
+                        )
+                      ) : null}
+                      <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => setEditingId(t.id)} />
+                      <span className="ap-track-del">
+                        <DeleteButton
+                          onConfirm={() => void remove(t)}
+                          message={`مسیر «${t.name}» برای همیشه حذف می‌شود و فایل اصلی آن نیز پاک خواهد شد. مطمئنید؟`}
+                        />
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 

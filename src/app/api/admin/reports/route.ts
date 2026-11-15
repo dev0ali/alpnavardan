@@ -46,6 +46,34 @@ const transformOut = (row: Record<string, unknown>) => ({
   itinerary: parseJson(row.itinerary, [] as unknown[]),
 });
 
+/**
+ * شمارش بازخورد گزارش («آیا این گزارش برای شما مفید بود؟») — برای ستون «بازخورد»
+ * جدول گزارش‌های پنل. رأی هر بازدیدکننده یک‌بار شمرده می‌شود (کلید یکتای
+ * گزارش+بازدیدکننده در جدول ReportFeedback) — عین ستون بازخوردِ مقالات.
+ */
+async function withFeedbackCounts(rows: Record<string, unknown>[]) {
+  if (rows.length === 0) return rows;
+  const grouped = await db.reportFeedback.groupBy({
+    by: ["reportSlug", "value"],
+    _count: { _all: true },
+  });
+  const up = new Map<string, number>();
+  const down = new Map<string, number>();
+  for (const g of grouped) {
+    const slug = String(g.reportSlug);
+    if (g.value > 0) up.set(slug, (up.get(slug) ?? 0) + g._count._all);
+    else down.set(slug, (down.get(slug) ?? 0) + g._count._all);
+  }
+  return rows.map((row) => {
+    const slug = String(row.slug ?? "");
+    return {
+      ...row,
+      feedbackUp: up.get(slug) ?? 0,
+      feedbackDown: down.get(slug) ?? 0,
+    };
+  });
+}
+
 const handlers = crudHandlers({
   model: "report",
   auditLabel: "گزارش سفر",
@@ -78,6 +106,7 @@ const handlers = crudHandlers({
     published: true,
   },
   transformOut,
+  enrich: withFeedbackCounts,
   validate: (data) =>
     !String(data.slug ?? "").trim() || !String(data.title ?? "").trim()
       ? "عنوان و اسلاگ گزارش الزامی است."
@@ -91,12 +120,18 @@ const handlers = crudHandlers({
   afterDelete: async (_id, gone) => {
     await db.seoMeta.deleteMany({ where: { contentType: "report", contentId: _id } });
     await clearSlugRedirects("report", String(gone.slug ?? ""));
+    // بازخورد خوانندگان روی گزارش هم با خودِ گزارش پاک می‌شود
+    await db.reportFeedback.deleteMany({ where: { reportSlug: String(gone.slug ?? "") } });
   },
   // تغییر اسلاگ گزارش → ریدایرکت دائمی قدیمی → جدید (رکورد سئو با id ثابت است و جابه‌جا نمی‌شود)
   afterUpdate: async (_id, item, prev) => {
     const slug = String(item.slug ?? "");
     const old = String(prev.slug ?? "");
-    if (slug && old && slug !== old) await recordSlugChange("report", old, slug);
+    if (slug && old && slug !== old) {
+      await recordSlugChange("report", old, slug);
+      // بازخورد خوانندگان همراه گزارش جابه‌جا می‌شود (عین مقالات)
+      await db.reportFeedback.updateMany({ where: { reportSlug: old }, data: { reportSlug: slug } });
+    }
   },
   afterCreate: async (item) => {
     await takeSlugAddress("report", String(item.slug ?? ""));

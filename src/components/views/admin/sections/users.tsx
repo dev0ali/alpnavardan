@@ -16,6 +16,7 @@ import {
   Info,
   Loader2,
   Mountain,
+  Pencil,
   Plus,
   Search,
   SendHorizonal,
@@ -54,6 +55,7 @@ import {
   DeleteButton,
   EmptyHint,
   Field,
+  MiniIconBtn,
   SectionCard,
   TextField,
 } from "@/components/admin/admin-ui";
@@ -1110,10 +1112,7 @@ export function UsersSection() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(formOf(u))}>
-                    <UserCog className="size-3.5" />
-                    ویرایش
-                  </Button>
+                  <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => setEditing(formOf(u))} />
                   {isMe ? null : (
                     busyId === u.id ? (
                       <Loader2 className="size-4 animate-spin text-smoke" aria-label="در حال حذف" />

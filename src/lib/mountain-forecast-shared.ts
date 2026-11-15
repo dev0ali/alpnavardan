@@ -41,9 +41,6 @@ export interface MfPeriod {
   sunrise: string | null;
   /** ساعت غروب «HH:MM» ۲۴ساعته (تبدیل‌شده از ۱۲ساعتهٔ منبع) — فقط ستون ظهرِ هر روز مقدار دارد */
   sunset: string | null;
-  /** تزریق‌شده از پشتیبانِ «صبحِ امروز» (mergeTodayMorning در mf-morning-backup) —
-   *  جزو ستون‌های فعلیِ جدول منبع نیست؛ کارت‌ها هنگام انتخاب «ستون در جریان» آن را رد می‌کنند. */
-  backfilled?: boolean;
 }
 
 export interface MfDay {
@@ -126,6 +123,41 @@ export const MF_WIND_DIR_FA: Record<string, string> = {
   W: "غرب", WNW: "غرب‌شمال‌غربی", NW: "شمال‌غربی", NNW: "شمال‌شمال‌غربی",
   VAR: "متغیر",
 };
+
+/** نام روزهای هفته به فارسی — منبعِ واحد (کرولر + UI). */
+export const MF_DAY_FA: Record<string, string> = {
+  saturday: "شنبه",
+  sunday: "یکشنبه",
+  monday: "دوشنبه",
+  tuesday: "سه‌شنبه",
+  wednesday: "چهارشنبه",
+  thursday: "پنجشنبه",
+  friday: "جمعه",
+};
+
+/** برچسب فارسی بازهٔ روز — «صبح | ظهر | شب». */
+export const MF_PERIOD_FA: Record<string, string> = { AM: "صبح", PM: "ظهر", night: "شب" };
+
+/**
+ * نام روز انگلیسی → فارسی (با پشتیبانی از شکل مخففِ منبع: «Sun» / «Sunday»).
+ *
+ * نام نامعلوم اما غیرخالی → خودِ متن منبع؛ نام خالی → رشتهٔ خالی (بعداً از
+ * همسایه‌ها بازسازی می‌شود — «—» برنمی‌گردانیم چون عنوان ستون را خراب می‌کند).
+ */
+export function mfDayNameFa(en: string): string {
+  const k = en.trim().toLowerCase();
+  if (MF_DAY_FA[k]) return MF_DAY_FA[k];
+  // صورت‌های مخفف رایج
+  if (k.startsWith("sat")) return MF_DAY_FA.saturday;
+  if (k.startsWith("sun")) return MF_DAY_FA.sunday;
+  if (k.startsWith("mon")) return MF_DAY_FA.monday;
+  if (k.startsWith("tue")) return MF_DAY_FA.tuesday;
+  if (k.startsWith("wed")) return MF_DAY_FA.wednesday;
+  if (k.startsWith("thu")) return MF_DAY_FA.thursday;
+  if (k.startsWith("fri")) return MF_DAY_FA.friday;
+  return en.trim();
+}
+
 
 /** فقط لینک‌های صفحهٔ قلهٔ mountain-forecast.com معتبرند — اعتبارسنجی سمت
  *  فرم‌های پنل (کلاینت) و سمت سرور با یک منطق. */

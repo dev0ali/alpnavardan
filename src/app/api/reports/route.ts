@@ -49,9 +49,20 @@ export async function GET(req: NextRequest) {
     headerSlug && items.some((r) => r.slug === headerSlug)
       ? [items.find((r) => r.slug === headerSlug)!, ...items.filter((r) => r.slug !== headerSlug)]
       : items;
+
+  /* آمار نوار بالای صفحهٔ گزارش‌ها — مستقل از فیلترهای سمت کلاینت:
+     کل گزارش‌های منتشرشده، تفکیک دسته‌ها و شمار نویسنده‌های یکتا. */
+  const stats = {
+    total: rows.length,
+    mountaineering: rows.filter((r) => (r.type ?? "کوهنوردی") === "کوهنوردی").length,
+    nature: rows.filter((r) => (r.type ?? "").includes("طبیعت")).length,
+    authors: new Set(rows.map((r) => (r.author ?? "").trim()).filter(Boolean)).size,
+  };
+
   return NextResponse.json({
     items: ordered.map((r) => ({ ...hydrate(r), reviewsCount: counts.get(r.slug) ?? 0, rating: avgBySlug.get(r.slug) ?? 0 })),
     total: items.length,
     headerSlug,
+    stats,
   });
 }

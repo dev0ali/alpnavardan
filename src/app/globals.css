@@ -3,6 +3,24 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* سایههای مرجع — بهصورت @utility تا واریانت hover: هم برایشان ساخته شود */
+@utility shadow-atlas-soft {
+  box-shadow: 0 10px 30px -12px rgba(28, 58, 84, 0.25);
+}
+@utility shadow-atlas-lift {
+  box-shadow: 0 24px 50px -18px rgba(28, 58, 84, 0.45);
+}
+/* سایهٔ باکس‌های زیر هیرو — مشکی/خنثی (الگوی مرجع below-the-hero-boxes)،
+   بدون تهرنگ آبی؛ همان دو لایهٔ مرجع: نزدیک نرم + دورِ پهنِ محو. */
+@utility shadow-panel {
+  box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.08), 0 20px 50px -24px rgb(0 0 0 / 0.2);
+}
+
+/* سایهٔ مشکیِ باکس‌های زیر هیرو در حالت تاریک — روی سطح تیره کمی پررنگ‌تر */
+.dark .shadow-panel {
+  box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.45), 0 22px 54px -24px rgb(0 0 0 / 0.6);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -136,12 +154,33 @@
   --bad: #c0392b;
   --bad-tint: #fbeae8;
   --chart-grid: #e2e8f0;
-  --map-land-1: #e0f2fe;
-  --map-land-2: #bae6fd;
-  /* پس‌زمینهٔ شطرنکی نقشه + رنگ نشان قله (آبی پررنگِ برند) */
-  --map-grid: rgb(12 74 110 / 0.13);
-  --map-peak: #0284c7;
-  --map-peak-active: #0369a1;
+  /* نقشهٔ قلهها: خشکی ماسهای بسیار روشن + دریای آبی-خاکستری کم رنگ (بدون شبکه) */
+  --map-land-1: #fbf7ee;
+  --map-land-2: #f0e7d5;
+  --map-sea-1: #f2f8fb;
+  --map-sea-2: #dfeaf3;
+  --map-sea-3: #cfe0ec;
+  --map-prov-hover: #efd89a;
+  --map-label: #6d6250;
+  --map-sea-label: #5b87a8;
+  --map-grid: transparent;
+  /* نشانگر قله = سرمهای تیرهٔ فوتر؛ hover/انتخاب = زرد تاکیدی سایت */
+  --map-peak: var(--map-label);
+  --map-peak-active: var(--map-prov-hover);
+
+  /* ── جدول هواشناسی دقیق کوهستان (طراحی «skyfold» — مرجع کاربر) ──
+   * گرادیانت آبیِ سرستون روزها، پنلِ باریکِ روزهای بسته، سطرِ راه‌راه و
+   * رنگِ سرد/گرمِ دما — دقیقاً همان مقادیرِ مرجع. */
+  --mf-header-from: oklch(60% 0.1 240);
+  --mf-header-to: oklch(70% 0.085 225);
+  --mf-header-ink: oklch(98.4% 0.003 247.858);
+  --mf-soft: oklch(74% 0.075 232);
+  --mf-collapsed-from: oklch(97% 0.014 230);
+  --mf-collapsed-to: oklch(92.5% 0.032 235);
+  --mf-collapsed-ink: oklch(62% 0.1 238);
+  --mf-stripe: oklch(97.5% 0.002 240);
+  --mf-cold: oklch(62% 0.14 240);
+  --mf-warm: oklch(55% 0.2 27);
 }
 
 /* Dark palette — «شب روی قله»: deep midnight-navy surfaces, cool moonlight
@@ -205,11 +244,28 @@
   --bad: #c0392b;
   --bad-tint: #33201d;
   --chart-grid: #273243;
-  --map-land-1: #1e2c3d;
-  --map-land-2: #172433;
-  --map-grid: rgb(125 196 240 / 0.14);
-  --map-peak: #38bdf8;
-  --map-peak-active: #7cc4f0;
+  --map-land-1: #35342b;
+  --map-land-2: #2c2b24;
+  --map-sea-1: #18273a;
+  --map-sea-2: #101c29;
+  --map-sea-3: #0b141e;
+  --map-prov-hover: #6f5d2a;
+  --map-label: #ded3bb;
+  --map-sea-label: #a8c6de;
+  --map-grid: transparent;
+  --map-peak: var(--map-label);
+  --map-peak-active: var(--map-prov-hover);
+
+  /* جدول هواشناسی کوهستان — نسخهٔ شب (پنل‌های تیره، گرادیانت آبیِ ملایم) */
+  --mf-header-from: oklch(46% 0.095 240);
+  --mf-header-to: oklch(56% 0.08 225);
+  --mf-soft: oklch(40% 0.07 232);
+  --mf-collapsed-from: oklch(31% 0.03 235);
+  --mf-collapsed-to: oklch(23% 0.04 235);
+  --mf-collapsed-ink: oklch(86% 0.06 235);
+  --mf-stripe: oklch(19% 0.018 250);
+  --mf-cold: oklch(76% 0.11 238);
+  --mf-warm: oklch(76% 0.14 30);
 }
 
 @layer base {
@@ -273,6 +329,10 @@
   .shadow-card-hover {
     box-shadow: 0 4px 10px -4px rgba(2, 132, 199, 0.14), 0 18px 36px -12px rgba(2, 132, 199, 0.2);
   }
+  /* سایهٔ خنثی (خاکستری) برای کارت‌های شناور روی هیرو — بدون ته‌رنگ آبی */
+  .shadow-float {
+    box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.35), 0 4px 12px -8px rgba(15, 23, 42, 0.12);
+  }
   .hero-overlay {
     /* گرادیان تیره‌کنندهٔ هیرو — مثل رفرنس design-dewdrop-dashboard: سرمه‌ای خیلی تیرهٔ
        نیمه‌شفاف؛ تهِ تیره برای خوانایی متن، میانهٔ سبک برای دیده‌شدن عکس، بالای تیره‌تر
@@ -292,6 +352,36 @@
     /* لایهٔ تیرهٔ هیروی جزئیات برنامه — پایینِ عکس (محل متن‌ها) تیره‌تر تا
        عنوان و فراداده‌ها روی هر عکسی خوانا بمانند */
     background: linear-gradient(0deg, rgba(6, 18, 34, 0.92) 0%, rgba(6, 18, 34, 0.46) 55%, rgba(6, 18, 34, 0.62) 100%);
+  }
+  /* ── الگوی بصری اطلس قلهها (مرجع iran-peak-atlas) ──
+     گرادیانت هیرو به رنگ پسزمینهٔ صفحه محو میشود؛ گرادیانت کارت از پایینِ
+     عکس تیره است تا نام قله و بج ارتفاع روی هر تصویری خوانا بمانند. */
+  .atlas-hero-fade {
+    background: linear-gradient(
+      180deg,
+      rgba(16, 26, 40, 0.35) 0%,
+      rgba(16, 26, 40, 0.55) 55%,
+      var(--cream) 100%
+    );
+  }
+  /* سایهٔ ظریف متن هیرو — خوانایی روی بخش روشن/مهآلود تصویر */
+  .atlas-hero-text {
+    text-shadow: 0 1px 3px rgb(4 14 26 / 0.55), 0 0 14px rgb(4 14 26 / 0.3);
+  }
+  .atlas-card-fade {
+    background: linear-gradient(
+      0deg,
+      rgba(11, 20, 32, 0.92) 0%,
+      rgba(11, 20, 32, 0.25) 55%,
+      transparent 100%
+    );
+  }
+  @keyframes atlas-fade-up {
+    0% { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+  .atlas-fade-up {
+    animation: 0.6s ease-out backwards atlas-fade-up;
   }
   .scrollbar-slim::-webkit-scrollbar {
     height: 6px;
@@ -332,6 +422,48 @@
        تمام‌صفحهٔ نقشه کلیک می‌شود ولی نقشه تمام‌صفحه نمی‌شود. */
     animation: fadeUpFa 0.5s ease;
   }
+
+  /* ── جدول هواشناسی دقیق کوهستان (طراحی «skyfold») ──
+   * رنگ‌ها و انیمیشنِ همان مرجع: گرادیانت آبیِ سرستون، پنلِ روزِ بسته،
+   * سطرِ راه‌راه، و «باز شدن» ستون با scaleX + محو شدن. */
+  .mf-day-open {
+    transform-origin: 50%;
+    animation: mfDayOpen 0.35s ease-out;
+  }
+  @keyframes mfDayOpen {
+    0% {
+      opacity: 0;
+      transform: scaleX(0.6);
+    }
+    100% {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+  .mf-bg-header {
+    background-image: linear-gradient(135deg, var(--mf-header-from), var(--mf-header-to));
+  }
+  .mf-bg-collapsed {
+    background-image: linear-gradient(var(--mf-collapsed-from), var(--mf-collapsed-to));
+  }
+  .mf-bg-soft {
+    background-color: var(--mf-soft);
+  }
+  .mf-bg-stripe {
+    background-color: var(--mf-stripe);
+  }
+  .mf-ink-header {
+    color: var(--mf-header-ink);
+  }
+  .mf-ink-collapsed {
+    color: var(--mf-collapsed-ink);
+  }
+  .mf-ink-cold {
+    color: var(--mf-cold);
+  }
+  .mf-ink-warm {
+    color: var(--mf-warm);
+  }
 }
 
 /* Gradient accent text for display headings (top-level → never tree-shaken) */
@@ -360,18 +492,34 @@
 /* ── نقشهٔ قله‌ها (الگوی سایت مرجع) ──
    پس‌زمینهٔ شطرنکی، نشان کوه، خوشه‌بندی، برچسب استان‌ها و کارت مشخصات. */
 .iran-map-surface {
-  background-color: var(--card);
+  background-color: var(--map-sea-2);
   background-image:
-    linear-gradient(var(--map-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
-  background-size: 32px 32px, 32px 32px;
-  background-position: center center;
+    radial-gradient(110% 80% at 28% 8%, rgb(255 255 255 / 0.65) 0%, transparent 58%),
+    radial-gradient(90% 70% at 85% 92%, rgb(255 255 255 / 0.35) 0%, transparent 60%),
+    linear-gradient(158deg, var(--map-sea-1) 0%, var(--map-sea-2) 52%, var(--map-sea-3) 100%);
+}
+
+/* استانها — مرز ظریف سفید/ماسهای و تُن زرد روشن هنگام hover */
+.iran-prov {
+  transition: fill 0.15s ease;
+}
+.iran-prov:hover {
+  fill: var(--map-prov-hover);
 }
 
 /* نام استان‌ها — بسیار ملایم، در میانهٔ هر استان */
+/* نام دریاها و خلیجها — مورب، روی آب */
+.iran-map-sea-label {
+  fill: var(--map-sea-label);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
 .iran-prov-label {
-  fill: var(--forest-ink);
-  opacity: 0.42;
+  fill: var(--map-label);
+  opacity: 0.72;
   pointer-events: none;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -400,6 +548,7 @@
 .iran-map-pin:focus-visible .iran-map-pin-mountain,
 .iran-map-pin[data-selected="true"] .iran-map-pin-mountain {
   fill: var(--map-peak-active);
+  stroke: var(--map-label);
 }
 .iran-map-pin-name {
   fill: var(--ink-on-sun);
@@ -430,7 +579,8 @@
   z-index: 10;
 }
 .iran-map-scale {
-  font-size: 10px;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--smoke);
   font-variant-numeric: tabular-nums;
   margin-bottom: 4px;
@@ -469,19 +619,6 @@
   user-select: none;
 }
 
-/* اعتبار نقشه — پایین-وسط */
-.iran-map-credit {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 8px;
-  color: var(--smoke);
-  opacity: 0.7;
-  z-index: 10;
-  user-select: none;
-  pointer-events: none;
-}
 
 /* کارت مشخصات قله — گوشهٔ بالا-راست نقشه */
 .iran-map-selection {
@@ -1502,3 +1639,546 @@ body:has(.cg-admin) [data-slot="alert-dialog-content"] {
 .article-story-scope tbody tr:hover {
   background: color-mix(in srgb, var(--color-sand) 60%, transparent);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ADMIN PANEL — VISUAL REFINEMENT «atlas-polish» (بازطراحی فقط-ظاهری، دور دوم)
+   ───────────────────────────────────────────────────────────────────────────
+   پالایش یکپارچه روی همان سیستم atlas-surface، بدون حذف/جابهجایی هیچ المان:
+     • خوانایی: تیرهتر شدن متنهای کم رنگ و واضحتر شدن خطوط جداکننده
+     • عمق: هالهٔ ملایم برند در پسزمینه و سربرگها
+     • دسترسی به آیتمها: کاشی آیکن، پیل فعال، هاور و فوکوس نرم و واضح
+     • یکپارچگی: همان توکنها برای دیالوگهای پورتالشدهٔ Radix
+   تمام قواعد به .cg-admin یا body:has(.cg-admin) محدودند؛ سایت عمومی و
+   چیدمان/منطق پنل دستنخورده میمانند. دارای نسخهٔ dark + prefers-reduced-motion.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ۱) خوانایی — کنتراست متنهای کم رنگ و خطوط جداکننده (روشن) */
+.cg-admin {
+  --smoke: oklch(0.47 0.035 255);
+  --muted-foreground: oklch(0.47 0.035 255);
+  --line: oklch(0.895 0.016 250);
+  --border: oklch(0.895 0.016 250);
+  --input: oklch(0.89 0.018 250);
+  --ap-panel-border: oklch(0.895 0.016 250);
+  --ap-sidebar-border: oklch(0.905 0.014 250);
+  --ap-fold-border: oklch(0.855 0.046 256);
+}
+/* نسخهٔ تاریک — متن کم رنگ روشنتر، خطوط واضحتر، سایهٔ عمیقتر */
+.dark .cg-admin {
+  --smoke: #aec2da;
+  --muted-foreground: #aec2da;
+  --line: #26374f;
+  --border: #26374f;
+  --input: #2c4262;
+  --ap-panel-border: #26374f;
+  --ap-sidebar-border: #26374f;
+  --ap-fold-border: #30496e;
+  --ap-shadow: 0 1px 2px rgb(0 0 0 / 0.34), 0 10px 28px -10px rgb(0 0 0 / 0.5);
+}
+
+/* ۲) عمق پسزمینهٔ پنل — هالهٔ برند در گوشهٔ بالا (بدون تغییر چیدمان) */
+.cg-admin {
+  background-color: var(--background);
+  background-image: radial-gradient(1100px 460px at 85% 0%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 72%);
+  background-repeat: no-repeat;
+}
+.dark .cg-admin {
+  background-image: radial-gradient(1100px 460px at 85% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 72%);
+}
+
+/* ۳) تعامل — اشارهگر، گذار نرم و فوکوس واضح */
+.cg-admin button:not(:disabled),
+.cg-admin a,
+.cg-admin [role="button"] {
+  cursor: pointer;
+}
+.cg-admin button:disabled {
+  cursor: not-allowed;
+}
+.cg-admin aside nav button,
+.cg-admin [data-slot="tabs-trigger"],
+.cg-admin [data-ap-fold] > [role="button"] {
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.cg-admin :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ring) 80%, transparent);
+  outline-offset: 2px;
+}
+.cg-admin [data-slot="input"]:focus-visible,
+.cg-admin [data-slot="textarea"]:focus-visible,
+.cg-admin [data-slot="select-trigger"]:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+/* ۴) ناوبری — آیتمهای خوشدستتر، پیل فعال و سرگروههای واضح */
+.cg-admin aside nav button {
+  border-radius: 12px;
+}
+.cg-admin aside nav button:not([aria-current="page"]):hover {
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--foreground);
+}
+.cg-admin nav button[aria-current="page"] {
+  background-image: linear-gradient(115deg, rgb(255 255 255 / 0.12), transparent 78%);
+  box-shadow: 0 6px 18px -7px color-mix(in srgb, var(--primary) 65%, transparent),
+              inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+/* نوار تأکید باریک در لبهٔ آغازین (راست در RTL) آیتم فعال سایدبار */
+.cg-admin aside nav button[aria-current="page"] {
+  position: relative;
+}
+.cg-admin aside nav button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 26%;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.9);
+}
+.cg-admin aside nav p {
+  color: var(--primary);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+/* ۵) نوار عنوان بالا و سربرگ سایدبار — هاله و حاشیهٔ برند */
+.cg-admin [data-ap-topbar] {
+  background-image: linear-gradient(105deg, color-mix(in srgb, var(--primary) 6%, transparent), transparent 62%);
+  border-color: color-mix(in srgb, var(--primary) 16%, var(--line));
+}
+.cg-admin [data-ap-topbar] .size-11 {
+  background-image: linear-gradient(140deg, color-mix(in srgb, var(--primary) 12%, transparent), transparent);
+  border-color: color-mix(in srgb, var(--primary) 22%, var(--line));
+  color: var(--primary);
+}
+.cg-admin aside > div > div:first-child {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--primary) 9%, transparent), transparent 72%);
+  border-bottom-color: color-mix(in srgb, var(--primary) 18%, var(--line));
+}
+
+/* ۶) آیکن هدر کارتها — حاشیهای ظریف برای یکدستی با کاشیهای آیکن ناوبری */
+.cg-admin [data-ap-card-icon] {
+  border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+/* ۷) موبایل — نوار تبها نرم و بدون سرریز افقی */
+@media (max-width: 1023px) {
+  .cg-admin nav.no-scrollbar {
+    scroll-padding-inline: 1rem;
+  }
+  .cg-admin nav.no-scrollbar button {
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  }
+}
+
+/* ۸) پورتالهای Radix (دیالوگ/سلکت/پاپاور) — همان خوانایی متن کم رنگ */
+body:has(.cg-admin) [data-slot="dialog-content"],
+body:has(.cg-admin) [data-slot="alert-dialog-content"],
+body:has(.cg-admin) [data-slot="select-content"],
+body:has(.cg-admin) [data-slot="popover-content"],
+body:has(.cg-admin) [data-slot="dropdown-menu-content"],
+body:has(.cg-admin) [data-slot="command"] {
+  --smoke: oklch(0.47 0.035 255);
+  --muted-foreground: oklch(0.47 0.035 255);
+}
+.dark body:has(.cg-admin) [data-slot="dialog-content"],
+.dark body:has(.cg-admin) [data-slot="alert-dialog-content"],
+.dark body:has(.cg-admin) [data-slot="select-content"],
+.dark body:has(.cg-admin) [data-slot="popover-content"],
+.dark body:has(.cg-admin) [data-slot="dropdown-menu-content"],
+.dark body:has(.cg-admin) [data-slot="command"] {
+  --smoke: #aec2da;
+  --muted-foreground: #aec2da;
+}
+
+/* ۹) احترام به ترجیح کاهشنحرکت */
+@media (prefers-reduced-motion: reduce) {
+  .cg-admin aside nav button,
+  .cg-admin [data-slot="tabs-trigger"],
+  .cg-admin [data-ap-fold] > [role="button"],
+  .cg-admin nav.no-scrollbar button {
+    transition: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FOLD BOXES + SITE CUSTOMIZATION — «atlas-fold» (بازطراحی فقط-ظاهری، دور سوم)
+   ───────────────────────────────────────────────────────────────────────────
+   مشکل: سطح بنفشآبی تختِ باکس کشویی (--ap-fold قدیم oklch(.945 .032 256))
+   چرک/بیرنگ دیده میشد و رنگ در «همهٔ سطح» پخش بود. الان رنگ فقط در هدر
+   (نوار برند + کاشی آیکن + دکمهٔ باز/بسته) نشسته و بدنه تمیز و روشن است.
+   اصلاح توکنها سراسری است تا所有 بخشهای پنل یکدست بمانند؛ پولیش اضافه
+   (کارت معرفی، نوار ذخیره، هدر غنیتر) محدود به .ap-customize است.
+   فقط ظاهری — ساختار/منطق آکاردئون و عملکرد ذخیرهسازی دستنخوردهاند.
+   دارای نسخهٔ dark، موبایل و prefers-reduced-motion.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ۱) پالت تازهٔ باکس کشویی — سطح تمیز بجای بنفش تخت (روشن) */
+.cg-admin {
+  --ap-fold: oklch(0.99 0.005 250);
+  --ap-fold-border: oklch(0.9 0.014 250);
+  --ap-fold-nested: oklch(0.972 0.011 250);
+  --ap-fold-nested-border: oklch(0.86 0.03 250);
+  --ap-inset: oklch(0.975 0.01 250);
+  --ap-fold-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.045), 0 8px 22px -12px oklch(0.3 0.05 255 / 0.12);
+}
+/* همان پالت در حالت شب — سطح کمی روشنتر از پسزمینه، خطوط واضح */
+.dark .cg-admin {
+  --ap-fold: #131e30;
+  --ap-fold-border: #2a3d5a;
+  --ap-fold-nested: #0f1a2b;
+  --ap-fold-nested-border: #35507a;
+  --ap-inset: #0e1a2b;
+  --ap-fold-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -12px rgb(0 0 0 / 0.5);
+}
+
+/* پورتالهای Radix هم همان توکنها را بگیرند (باکس کشویی داخل دیالوگ) */
+body:has(.cg-admin) [data-slot="dialog-content"],
+body:has(.cg-admin) [data-slot="alert-dialog-content"],
+body:has(.cg-admin) [data-slot="select-content"],
+body:has(.cg-admin) [data-slot="popover-content"],
+body:has(.cg-admin) [data-slot="dropdown-menu-content"],
+body:has(.cg-admin) [data-slot="command"] {
+  --ap-fold: oklch(0.99 0.005 250);
+  --ap-fold-border: oklch(0.9 0.014 250);
+  --ap-fold-nested: oklch(0.972 0.011 250);
+  --ap-fold-nested-border: oklch(0.86 0.03 250);
+  --ap-inset: oklch(0.975 0.01 250);
+  --ap-fold-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.045), 0 8px 22px -12px oklch(0.3 0.05 255 / 0.12);
+}
+.dark body:has(.cg-admin) [data-slot="dialog-content"],
+.dark body:has(.cg-admin) [data-slot="alert-dialog-content"],
+.dark body:has(.cg-admin) [data-slot="select-content"],
+.dark body:has(.cg-admin) [data-slot="popover-content"],
+.dark body:has(.cg-admin) [data-slot="dropdown-menu-content"],
+.dark body:has(.cg-admin) [data-slot="command"] {
+  --ap-fold: #131e30;
+  --ap-fold-border: #2a3d5a;
+  --ap-fold-nested: #0f1a2b;
+  --ap-fold-nested-border: #35507a;
+  --ap-inset: #0e1a2b;
+  --ap-fold-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -12px rgb(0 0 0 / 0.5);
+}
+
+/* ۲) هدر کشویی — نوار برند بجای رنگانداختن روی کل باکس */
+.cg-admin [data-ap-fold] > [role="button"],
+body:has(.cg-admin) [data-ap-fold] > [role="button"] {
+  margin: -1rem -1rem 0 -1rem;
+  padding: 1rem;
+  background-color: color-mix(in srgb, var(--primary) 7%, var(--card));
+  background-image: none;
+  border-radius: 21px 21px 0 0;
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+.cg-admin [data-ap-fold] > [role="button"]:hover,
+body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
+  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+/* باز: هدر به بدنه میچسبد (گوشههای پایین تخت) و کمی پررنگتر میشود */
+.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) > [role="button"] {
+  background-color: color-mix(in srgb, var(--primary) 8%, var(--card));
+  border-radius: 21px 21px 0 0;
+}
+/* حاشیهٔ پایین اضافی هدر (mb-3 الگوی قدیمی) حذف شود؛ جداسازیِ حالت باز
+   همان padding-bottom + border-bottomـی است که atlas-surface میگذارد */
+.cg-admin [data-ap-fold] > [data-ap-card-head] {
+  margin-bottom: 0;
+}
+/* بسته: هدر تمامِ کارت است → پدینگ پایین کارت حذف، همهٔ گوشه‌ها گرد */
+.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="false"]) {
+  padding-bottom: 0;
+}
+.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="false"]) > [role="button"] {
+  border-radius: 21px;
+}
+/* حالت شب — تینت کمی پررنگ‌تر تا دیده شود */
+.dark .cg-admin [data-ap-fold] > [role="button"] {
+  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.dark .cg-admin [data-ap-fold] > [role="button"]:hover {
+  background-color: color-mix(in srgb, var(--primary) 14%, var(--card));
+}
+.dark .cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) > [role="button"] {
+  background-color: color-mix(in srgb, var(--primary) 12%, var(--card));
+}
+
+/* ۳) کاشی آیکن و دکمهٔ باز/بسته — برند، خوانا، با عمق */
+.cg-admin [data-ap-fold] [data-ap-card-icon] {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 18%, var(--card)), var(--card));
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.cg-admin [data-ap-fold] [data-ap-card-head] > span[aria-hidden="true"] {
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  color: var(--primary);
+  background-color: var(--card);
+}
+.cg-admin [data-ap-fold] [data-ap-card-head][aria-expanded="true"] > span[aria-hidden="true"] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+
+/* ۴) حالت باز — حاشیه و سایهٔ برجستهتر */
+.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--ap-fold-border));
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 12%, transparent), 0 16px 34px -18px color-mix(in srgb, var(--primary) 34%, transparent);
+}
+.dark .cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) {
+  box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.3), 0 16px 34px -18px rgb(0 0 0 / 0.55);
+}
+
+/* ۵) ردیفهای داخل — کمی برجسته تا روی سطح تمیز گم نشوند */
+.cg-admin [data-ap-fold] .rounded-xl.border.border-line {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+/* ۶) تیتر و توضیح هدر — خواناتر */
+.cg-admin [data-ap-fold] [data-ap-card-head] h4 {
+  color: var(--foreground);
+  font-weight: 800;
+}
+.cg-admin [data-ap-fold] [data-ap-card-head] p {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* ۷) پولیش اختصاصی «سفارشیسازی سایت» */
+/* گرادیانت جهت‌دار حذف شد — هدر حالا سراسری و یکدست است (قانون ۲) */
+
+/* نوار ذخیرهٔ چسبان — سطح برندی و سایهٔ نرم */
+.cg-admin .ap-customize > div.sticky {
+  background-color: color-mix(in srgb, var(--primary) 6%, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 24%, var(--line));
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--primary) 30%, transparent), 0 2px 6px -2px rgb(0 0 0 / 0.06);
+}
+.dark .cg-admin .ap-customize > div.sticky {
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5), 0 2px 6px -2px rgb(0 0 0 / 0.3);
+}
+
+/* ۸) موبایل — ایمنی چیدمان نوار ذخیره و کارت معرفی */
+@media (max-width: 640px) {
+  .cg-admin .ap-customize > div.sticky {
+    flex-wrap: wrap;
+  }
+
+}
+
+/* ۹) کاهشحرکت — گذارهای تازه را هم خاموش کن */
+@media (prefers-reduced-motion: reduce) {
+  .cg-admin [data-ap-fold] > [role="button"],
+  .cg-admin [data-ap-card-head] > span[aria-hidden="true"],
+  body:has(.cg-admin) [data-ap-fold] > [role="button"] {
+    transition: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MANUAL ACCORDIONS — «تنظیمات سایت / هواشناسی» (هم‌ظاهر با باکس‌های کشویی)
+   ───────────────────────────────────────────────────────────────────────────
+   باکس‌های تب هواشناسی accordion دستی‌اند (نه SectionCard/data-ap-fold) و با
+   bg-sand/40 عملاً سفید دیده می‌شدند. کلاس ap-acc همان ظاهر باکس‌های کشویی را
+   می‌دهد: هدرِ تمام‌عرضِ تینت‌دارِ یکدست + کاشی آیکن با عمق. دکمه خودش
+   لبه‌به‌لبه است (کارت پدینگ ندارد) پس نیازی به margin منفی نیست.
+   فقط ظاهری؛ ساختار/عملکرد/بازوبسته‌شدن دست‌نخورده. دارای dark + reduced-motion.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.cg-admin .ap-acc > button {
+  background-color: color-mix(in srgb, var(--primary) 7%, var(--card));
+  border-radius: 21px 21px 0 0;
+  transition: background-color 180ms ease;
+}
+.cg-admin .ap-acc > button:hover {
+  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.cg-admin .ap-acc > button[aria-expanded="true"] {
+  background-color: color-mix(in srgb, var(--primary) 8%, var(--card));
+}
+/* بسته: هدر تنها محتوای کارت است → همهٔ گوشه‌ها گرد */
+.cg-admin .ap-acc > button[aria-expanded="false"] {
+  border-radius: 21px;
+}
+/* کاشی آیکن — حاشیه و سایهٔ ملایم برای هم‌شکلی با کاشی باکس‌های کشویی */
+.cg-admin .ap-acc > button > span:first-child,
+.cg-admin .ap-acc .ap-icon {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 18%, var(--card)), var(--card));
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.cg-admin .ap-acc > button > span:first-child svg,
+.cg-admin .ap-acc .ap-icon svg {
+  color: var(--primary);
+}
+/* سطح باکس کشویی دستی — همسان با باکس‌های کشویی SectionCard */
+.cg-admin .ap-acc.rounded-2xl.border.border-line {
+  background-color: var(--ap-fold);
+  border-color: var(--ap-fold-border);
+  box-shadow: var(--ap-fold-shadow);
+}
+/* حالت شب — تینت کمی پررنگ‌تر تا دیده شود */
+.dark .cg-admin .ap-acc > button {
+  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.dark .cg-admin .ap-acc > button:hover {
+  background-color: color-mix(in srgb, var(--primary) 14%, var(--card));
+}
+.dark .cg-admin .ap-acc > button[aria-expanded="true"] {
+  background-color: color-mix(in srgb, var(--primary) 12%, var(--card));
+}
+@media (prefers-reduced-motion: reduce) {
+  .cg-admin .ap-acc > button {
+    transition: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TRACK CARDS — بازطراحی مطابق سایت مرجع «Path Tile Studio»
+   (path-tile-studio.lovable.app)
+   ───────────────────────────────────────────────────────────────────────────
+   کارت مسیرِ مرجع: هدرِ سیلوئتِ نمودار ارتفاع + چیپ وضعیت + بازهٔ ارتفاع،
+   تیتر، سه کاشیِ آماری، چیپ قله/اسلاگ، و فوترِ کلید انتشار + دکمه‌های آیکنی.
+   توکن‌های مرجع (sky/success/warning/primary) با معادل‌های هم‌خونِ پنل
+   (--primary/--ok/--warn) جایگزین شده‌اند تا با برند پروژه یکدست بماند.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.cg-admin {
+  --ap-track-sky: oklch(0.96 0.025 240);
+}
+.dark .cg-admin {
+  --ap-track-sky: oklch(0.22 0.03 250);
+}
+
+/* ── کارت مسیر ── */
+.cg-admin .ap-track-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 8px);
+  background-color: var(--card);
+  box-shadow: none;
+  transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+}
+.cg-admin .ap-track-card:hover {
+  box-shadow: 0 14px 30px -14px color-mix(in oklab, var(--primary) 35%, transparent);
+  transform: translateY(-3px);
+  border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+}
+.cg-admin .ap-track-sky {
+  background-color: var(--ap-track-sky);
+}
+
+/* ── چیپ وضعیت انتشار ── */
+.cg-admin .ap-track-status {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+  padding-block: 0.25rem;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.cg-admin .ap-track-status-on {
+  color: var(--ok);
+  background-color: color-mix(in oklab, var(--ok) 14%, var(--card));
+}
+.cg-admin .ap-track-status-off {
+  color: var(--muted-foreground);
+  background-color: var(--muted);
+}
+
+/* ── چیپ قله و اسلاگ ── */
+.cg-admin .ap-track-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--radius);
+  padding-inline: 0.5rem;
+  padding-block: 0.25rem;
+  font-size: 11px;
+  font-weight: 500;
+}
+.cg-admin .ap-track-chip-peak {
+  color: var(--primary);
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+.cg-admin .ap-track-chip-slug {
+  color: var(--warn);
+  background-color: color-mix(in oklab, var(--warn) 12%, transparent);
+}
+
+/* ── کلید انتشار (سوییچ سفارشی مرجع) ── */
+.cg-admin .ap-track-switch {
+  position: relative;
+  height: 1.25rem;
+  width: 2.25rem;
+  border-radius: 9999px;
+  background-color: var(--input);
+  transition: background-color 0.15s ease;
+}
+.cg-admin .ap-track-switch-on {
+  background-color: var(--primary);
+}
+.cg-admin .ap-track-switch-dot {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background-color: var(--card);
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  transition: right 0.15s ease;
+}
+.cg-admin .ap-track-switch-on .ap-track-switch-dot {
+  right: 1.125rem;
+}
+
+/* ── دکمه‌های آیکنی فوتر کارت ── */
+.cg-admin .ap-track-actions [data-slot="button"],
+.cg-admin .ap-track-actions a {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--radius);
+  background-color: transparent;
+  color: var(--muted-foreground);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.cg-admin .ap-track-actions [data-slot="button"]:hover,
+.cg-admin .ap-track-actions a:hover {
+  background-color: var(--muted);
+  color: var(--primary);
+}
+.cg-admin .ap-track-del [data-slot="button"]:hover {
+  background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+  color: var(--destructive);
+}
+
+/* ── کاهشحرکت: بالا آمدن کارت روی هاور خاموش شود ── */
+@media (prefers-reduced-motion: reduce) {
+  .cg-admin .ap-track-card,
+  .cg-admin .ap-track-card:hover {
+    transform: none;
+    transition: none;
+  }
+  .cg-admin .ap-track-switch,
+  .cg-admin .ap-track-switch-dot {
+    transition: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SECTION INTRO — کارت معرفی/راهنمای بالای هر بخش پنل (همه‌جا، بجز داشبورد)
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* SECTION INTRO حذف شد — متن معرفی/راهنما اکنون مستقیماً در هدر بالای هر بخش (AdminView) نمایش داده می‌شود. */

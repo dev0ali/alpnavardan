@@ -8,7 +8,8 @@ import { AppLink as Link } from "@/components/site/app-link";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
-import { parseWeatherDisplay } from "@/lib/site-settings";
+import { useAuth } from "@/lib/admin-auth-client";
+import { effectiveWeatherProvider, parseWeatherDisplay } from "@/lib/site-settings";
 import type { MfForecast, MfPeriod } from "@/lib/mountain-forecast-shared";
 
 /**
@@ -16,12 +17,11 @@ import type { MfForecast, MfPeriod } from "@/lib/mountain-forecast-shared";
  * ارتفاع، پنلِ درشتِ «ستون در جریان» امروز و نوار روزهای بعد.
  *
  * ستون در جریان = اولین ستونِ «امروز»ی جدول منبع — صبح‌ها صبح، بعدازظهرها ظهر و
- * شب‌هنگام شب (منبع ستون‌های گذشتهٔ امروز را حذف می‌کند). خواستهٔ کاربر:
+ * شب‌هنگام شب (منبع ستون‌های گذشتهٔ امروز را حذف می‌کند و اینجا هم همان‌طور
+ * نمایش داده می‌شود). خواستهٔ کاربر:
  * بدون کلمهٔ «صبح/ظهر/شب» — فقط آیکون بزرگ وضعیت + دمای درشت + باد؛ به‌علاوه
  * دمای حسی، سطح انجماد و ارتفاع ابرِ همان ستون، و طلوع (فقط ستون صبح) یا غروب
- * (فقط ستون ظهر) — ستون شب طلوع/غروب ندارد. بازه‌های تزریق‌شدهٔ پشتیبانِ صبح
- * (backfilled — mergeTodayMorning در mf-morning-backup) ستونِ فعلیِ منبع نیستند
- * و رد می‌شوند.
+ * (فقط ستون ظهر) — ستون شب طلوع/غروب ندارد.
  *
  * آیکون‌ها همان آیکون‌های جدول «هواشناسی دقیق کوهستان» (MfWeatherIcon).
  * رنگ‌بندی: ابر و بارش آبی مثل هلال ماه (text-lake)، صافِ روز زرد، رعد قرمز،
@@ -138,11 +138,10 @@ function PeakCard({ item, compact }: { item: { peak: string; height: number | nu
   const today = f.days[0];
   const rest = f.days.slice(1);
   const large = !compact;
-  // ستون در جریان = اولین بازهٔ واقعیِ منبع برای امروز — بازه‌های تزریقیِ
-  // پشتیبانِ صبح (backfilled) رد می‌شوند تا همیشه ستونِ «الان» نمایش داده شود
-  const current = today
-    ? (today.periods.find((p) => !p.backfilled) ?? today.periods[0])
-    : undefined;
+  // ستون در جریان = اولین بازهٔ واقعیِ منبع برای امروز — چیدمانِ ستون‌ها عیناً
+  // همانِ منبع است (بعد از گذشت صبح، ستونِ «صبح» در منبع حذف شده و اینجا هم
+  // حذف می‌شود)، پس اولین بازه همان ستونِ «الان» است.
+  const current = today ? today.periods[0] : undefined;
   return (
     <Link
       href={`/peaks/${encodeURIComponent(item.peak)}`}
@@ -202,15 +201,16 @@ function PeakCard({ item, compact }: { item: { peak: string; height: number | nu
   );
 }
 
-export function MfWeatherCards({ section, compact = false }: { section: "home" | "peaks"; compact?: boolean }) {
+export function MfWeatherCards() {
   const settings = useSettings();
+  const session = useAuth((s) => s.user);
   const wx = parseWeatherDisplay(settings.weatherDisplay);
-  const provider = section === "home" ? wx.home.provider : wx.peaksPage.provider;
+  const provider = effectiveWeatherProvider(wx, !!session);
 
   const { data, isError, isLoading } = useQuery({
-    queryKey: ["weather-display", section],
+    queryKey: ["weather-display", "home"],
     queryFn: () =>
-      fetch(`/api/weather-display?section=${section}`).then((r) => r.json() as Promise<{ ok: boolean; items?: { peak: string; height: number | null; forecast: MfForecast }[] }>),
+      fetch("/api/weather-display").then((r) => r.json() as Promise<{ ok: boolean; items?: { peak: string; height: number | null; forecast: MfForecast }[] }>),
     staleTime: 10 * 60 * 1000,
     // ارائه‌دهنده این بخش mountain-forecast نیست — باکس اصلاً رندر نمی‌شود
     enabled: provider === "mountain-forecast",
@@ -222,19 +222,12 @@ export function MfWeatherCards({ section, compact = false }: { section: "home" |
   if (!isLoading && items.length === 0) return null;
 
   return (
-    <div
-      className={cn(
-        "grid gap-3",
-        section === "home"
-          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
-      )}
-    >
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.length === 0
-        ? Array.from({ length: section === "home" ? 4 : 5 }).map((_, i) => (
-            <div key={i} className={cn("rounded-2xl border border-line bg-card/60 skeleton-fa", compact ? "h-[208px]" : "h-[248px]")} />
+        ? Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-[248px] rounded-2xl border border-line bg-card/60 skeleton-fa" />
           ))
-        : items.map((it) => <PeakCard key={it.peak} item={it} compact={compact} />)}
+        : items.map((it) => <PeakCard key={it.peak} item={it} compact={false} />)}
     </div>
   );
 }

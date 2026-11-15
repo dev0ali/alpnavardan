@@ -12,7 +12,6 @@ const SPEC: FieldSpec = {
   height: "int",
   province: "string",
   range: "string",
-  difficulty: "string",
   status: "string",
   bestSeason: "string",
   image: "string",
@@ -35,7 +34,6 @@ const cfg = {
   createDefaults: {
     province: "",
     range: "",
-    difficulty: "متوسط",
     status: "منتشرشده",
     bestSeason: "",
     image: "",

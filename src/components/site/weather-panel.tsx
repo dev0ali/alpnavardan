@@ -30,11 +30,11 @@
  *     فقط اعضای سایت. میهمان: قفل + پیام ورود. لینک خالی: اصلاً ساخته نمی‌شود.
  *
  * اصول:
- * - درخواست کرال فقط وقتی زده می‌شود که عضو واردشده خودش تب دقیق را باز کند
+ * - درخواست کرال فقط وقتی زده می‌شود که عضو وارد‌شده خودش تب دقیق را باز کند
  *   (lazy + کش سمت سرور با بازهٔ قابل‌تنظیم پنل؛ پیش‌فرض ۶ ساعت) — فشار به منبع تقریباً صفر.
  * - همهٔ اعداد جدول فارسی‌اند؛ ترجمهٔ روزها/وضعیت‌ها و تبدیل تاریخ شمسی آفلاین انجام شده است.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUp,
@@ -58,7 +58,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toFa, faToday, isoToJalali, FA_MONTHS } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
-import { parseWeatherDisplay, SITE_SETTINGS_DEFAULTS } from "@/lib/site-settings";
+import { effectiveWeatherProvider, guestMaySeePrecise, parseWeatherDisplay, SITE_SETTINGS_DEFAULTS, weatherApiProvider } from "@/lib/site-settings";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useUi } from "@/lib/store";
 import { MfWeatherIcon } from "@/components/site/weather-icons";
@@ -342,6 +342,14 @@ function faJalaliDayMonth(iso: string | null): string {
   return `${toFa(String(p.jd).padStart(2, "0"))} ${FA_MONTHS[p.jm - 1]}`;
 }
 
+/** «۰۷» و «آبان» جدا — برای برچسب افقیِ ریلِ روزِ بسته (روز هفته / تاریخ / ماه). */
+function faJalaliParts(iso: string | null): { day: string; month: string } | null {
+  if (!iso) return null;
+  const p = isoToJalali(iso);
+  if (!p) return null;
+  return { day: toFa(String(p.jd).padStart(2, "0")), month: FA_MONTHS[p.jm - 1] };
+}
+
 /** عنوان باکس خلاصه از ستون‌های جدول — خواستهٔ کاربر:
  *  «خلاصه وضعیت هوا - روزهای {روز اولین ستون} تا {روز سومین ستون}»
  *  (و برای باکس دوم: چهارمین تا ششمین ستون) — مثال:
@@ -362,16 +370,13 @@ function summaryRangeTitleFa(days: MfDay[], fromIdx: number, toIdx: number): str
 }
 
 /**
- * رنگ دما بر اساس «مقدار» (نه سطر):
- *   t < 0 → آبی | ۰ ≤ t ≤ ۵ → سرمه‌ای «فقط متن، بدون کادر» | t > 5 → قرمز
- *
- * خواستهٔ کاربر: «تمامی اعداد جدول بولد نباشند» و رنگ اعدادِ باد/بارش/سطح
- * انجماد/طلوع/غروب همرنگ اعدادِ ارتفاع ابر (ink/75) باشد.
+ * رنگِ دما بر اساس «مقدار» (مرجع طراحی):
+ *   t < 0 → آبی (mf-ink-cold) | t > 5 → قرمز (mf-ink-warm) | بین آن → رنگ متن
  */
 function TempValue({ t }: { t: number | null }) {
   if (t === null || !Number.isFinite(t)) {
     return (
-      <span className="text-[13px] font-medium text-smoke/70" dir="ltr">
+      <span className="text-foreground/50" dir="ltr">
         —
       </span>
     );
@@ -379,20 +384,20 @@ function TempValue({ t }: { t: number | null }) {
   const v = faNum(t);
   if (t < 0) {
     return (
-      <span className="text-[13.5px] font-normal text-lake" dir="ltr">
+      <span className="mf-ink-cold" dir="ltr">
         {v}°
       </span>
     );
   }
-  if (t <= 5) {
+  if (t > 5) {
     return (
-      <span className="text-[13.5px] font-normal text-forest dark:text-[#9ec8ec]" dir="ltr">
+      <span className="mf-ink-warm" dir="ltr">
         {v}°
       </span>
     );
   }
   return (
-    <span className="text-[13.5px] font-normal text-bad" dir="ltr">
+    <span className="text-foreground" dir="ltr">
       {v}°
     </span>
   );
@@ -400,31 +405,33 @@ function TempValue({ t }: { t: number | null }) {
 
 function RainValue({ v }: { v: number | null }) {
   if (v === null || !Number.isFinite(v)) {
-    return <span className="text-[13px] text-smoke/70">—</span>;
+    return <span className="text-foreground/50">—</span>;
   }
   return (
-    <span className="text-[13px] font-normal text-ink/75" dir="ltr">
+    <span className="text-foreground" dir="ltr">
       {faNum(v)}
     </span>
   );
 }
 
-/** تُن قرص باد — مثل حالت قبل: ملایم خنثی / متوسط کهربایی / شدید قرمز. */
+/**
+ * تُن قرص باد (خواستهٔ کاربر):
+ *   زیرِ ۳۰ → خنثی | ۳۰ تا ۴۰ → زرد | ۴۰ تا ۶۰ → نارنجی | بالای ۶۰ → قرمز
+ */
 function windTone(kmh: number): string {
-  if (kmh < 30) return "bg-muted/70 text-ink/80";
-  if (kmh < 45) return "bg-sun/20 text-[#8a5f0a] dark:text-sun-deep";
+  if (kmh < 30) return "bg-muted text-foreground";
+  if (kmh < 40) return "bg-sun/20 text-[#8a5f0a] dark:text-sun-deep";
+  if (kmh <= 60) return "bg-warn/20 text-[#c2410c] dark:text-warn";
   return "bg-bad/15 text-bad";
 }
 
-/** عدد باد — داخل مربع/قرص رنگی مثل حالت قبل (خواستهٔ کاربر) + فلش جهت؛
- *  وزن عدد هم مثل بقیهٔ اعداد جدول غیربولد می‌ماند.
+/** عدد باد — داخل قرصِ رنگی + فلشِ جهت (مرجع طراحی).
  *  جهت فلش: زاویهٔ منبع شمال-مرجع است (۰° = شمال؛ گلیف SVG منبع در ۰° به
  *  سمت شمال اشاره می‌کند). آیکون ArrowUp هم در ۰° رو به شمال است — پس
- *  مستقیم با همان زاویه چرخانده می‌شود. قبلاً ArrowRight (۰° = شرق) با همان
- *  زاویه چرخانده می‌شد و همهٔ فلش‌ها ۹۰° اشتباه می‌شدند (باگ). */
+ *  مستقیم با همان زاویه چرخانده می‌شود. */
 function WindBadge({ p }: { p: MfPeriod }) {
   if (p.windSpeed === null || !Number.isFinite(p.windSpeed)) {
-    return <span className="text-[13px] text-smoke/70">—</span>;
+    return <span className="text-foreground/50">—</span>;
   }
   const label = `باد ${faNum(p.windSpeed)} کیلومتر بر ساعت${p.windDirFa ? ` از سمت ${p.windDirFa}` : ""}`;
   return (
@@ -432,17 +439,14 @@ function WindBadge({ p }: { p: MfPeriod }) {
       role="img"
       aria-label={label}
       title={label}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-normal leading-none",
-        windTone(p.windSpeed)
-      )}
+      className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5", windTone(p.windSpeed))}
     >
-      {toFa(Math.round(p.windSpeed))}
       <ArrowUp
         className="size-3.5 shrink-0"
         style={{ transform: `rotate(${p.windDeg ?? 0}deg)` }}
         aria-hidden="true"
       />
+      {toFa(Math.round(p.windSpeed))}
     </span>
   );
 }
@@ -450,10 +454,10 @@ function WindBadge({ p }: { p: MfPeriod }) {
 /** تُن آیکون وضعیت — خورشید کهربایی، بارش آبی، رعد قرمز، بقیه خنثی. */
 const RAINY_CONDS = new Set(["drizzle", "rain-showers", "rain", "heavy-rain", "sleet-showers", "sleet", "snow-showers", "snow", "heavy-snow"]);
 function condTone(cond: string, isNight: boolean): string {
-  if (cond === "clear") return isNight ? "text-ink/55" : "text-sun-deep";
+  if (cond === "clear") return isNight ? "text-muted-foreground" : "text-sun";
   if (cond === "thunder") return "text-bad";
   if (RAINY_CONDS.has(cond)) return "text-lake";
-  return "text-ink/60";
+  return "text-muted-foreground";
 }
 
 /** ارتفاع عددی با جداکنندهٔ هزارگان فارسی — برای سطح انجماد/پایهٔ ابر. */
@@ -462,49 +466,89 @@ function faMeters(v: number | null): string {
   return toFa(String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, "٬"));
 }
 
+/**
+ * هشدارِ روز برای پنلِ روزِ بسته — بر پایهٔ بیشترین بادِ آن روز و رگبارِ برف:
+ *   باد بالای ۶۰ + رگبار برف → «خطر کولاک شدید» | باد بالای ۶۰ → «خطر طوفان شدید»
+ *   باد ۴۰ تا ۶۰ + رگبار برف → «هشدار کولاک» | باد ۴۰ تا ۶۰ → «هشدار وزش باد»
+ *   رگبار برف با بادِ ضعیف → «رگبار برف»
+ */
+interface MfDayAlert {
+  kind: "danger" | "warn" | "snow";
+  text: string;
+  /** هشدارهای کولاک/برف آیکونِ دانه‌برف می‌گیرند، هشدارهای باد مثلثِ هشدار */
+  snowIcon: boolean;
+}
+
+function dayAlert(d: MfDay): MfDayAlert | null {
+  const maxWind = d.periods.reduce((m, p) => Math.max(m, p.windSpeed ?? 0), 0);
+  const snowy = d.periods.some((p) => p.cond === "snow-showers");
+  const strong = maxWind > 60;
+  const mild = maxWind >= 40 && maxWind <= 60;
+  if (strong && snowy) return { kind: "danger", text: "خطر کولاک شدید", snowIcon: true };
+  if (strong) return { kind: "danger", text: "خطر طوفان شدید", snowIcon: false };
+  if (mild && snowy) return { kind: "warn", text: "هشدار کولاک", snowIcon: true };
+  if (mild) return { kind: "warn", text: "هشدار وزش باد", snowIcon: false };
+  if (snowy) return { kind: "snow", text: "رگبار برف", snowIcon: true };
+  return null;
+}
+
+/** رنگ و آیکونِ هشدارِ روز — قرمز/کهربایی/آبی */
+function alertTone(alert: MfDayAlert): { cls: string; Icon: typeof TriangleAlert } {
+  const Icon = alert.snowIcon ? Snowflake : TriangleAlert;
+  if (alert.kind === "danger") return { cls: "text-bad", Icon };
+  if (alert.kind === "warn") return { cls: "text-[#8a5f0a] dark:text-sun-deep", Icon };
+  return { cls: "text-lake", Icon };
+}
+
 interface MfRowSpec {
   key: string;
+  /** آیکونِ برچسب سطر (کم‌رنگ، مثل مرجع) */
+  icon: React.ReactNode;
+  /** متنِ برچسب سطر */
   label: React.ReactNode;
   cell: (p: MfPeriod, d: MfDay) => React.ReactNode;
 }
+
+/* ── عرض ستون‌های جدول هواشناسی (پیکسل) ──
+ * ستونِ برچسب‌ها/نام قله باریک‌تر از مرجع تا جای یک روزِ بازِ دوم باز شود؛
+ * پنلِ روزهای بسته هم باریک‌تر تا فضای خالی نماند. */
+const MF_COL_LABEL = 160; // نام قله + عنوان سطرها
+const MF_COL_PERIOD = 62; // هر ستونِ صبح/ظهر/شب
+const MF_COL_PANEL = 50; // پنلِ عمودیِ روزِ بسته
+
+/** useLayoutEffect بدون هشدار SSR — برای سنجش عرض کادر پیش از رنگ‌آمیزی اولیه. */
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function ForecastTable({ forecast, name }: { forecast: MfForecast; name?: string }) {
   const rows: MfRowSpec[] = [
     {
       key: "cond",
-      label: (
-        <>
-          <CloudSun className="size-4" aria-hidden="true" />
-          وضعیت
-        </>
-      ),
+      icon: <CloudSun className="size-4" aria-hidden="true" />,
+      label: "وضعیت",
       cell: (p) => (
-        <span
-          title={MF_CONDITION_FA[p.cond] ?? p.condFa}
-          className="inline-flex max-w-20 flex-col items-center gap-0.5 text-center"
-        >
-          <MfWeatherIcon cond={p.cond} isNight={p.isNight} className={cn("size-5 shrink-0", condTone(p.cond, p.isNight))} />
+        <div className="flex flex-col items-center gap-0.5">
+          <MfWeatherIcon cond={p.cond} isNight={p.isNight} className={cn("size-4 shrink-0", condTone(p.cond, p.isNight))} />
           {/* برچسب از نقشهٔ زنده — نه متن کش‌شدهٔ کرال، تا تغییر برچسب‌ها فوراً اعمال شود */}
-          <span className="text-[10px] font-normal leading-3.5 text-smoke">{MF_CONDITION_FA[p.cond] ?? p.condFa}</span>
-        </span>
+          <span className="text-[11px] text-muted-foreground">{MF_CONDITION_FA[p.cond] ?? p.condFa}</span>
+        </div>
       ),
     },
     {
       key: "wind",
+      icon: <Wind className="size-4" aria-hidden="true" />,
       label: (
         <>
-          <Wind className="size-4" aria-hidden="true" />
-          باد <span dir="ltr">(km/h)</span>
+          باد <span dir="ltr" className="text-xs">(km/h)</span>
         </>
       ),
       cell: (p) => <WindBadge p={p} />,
     },
     {
       key: "rain",
+      icon: <Droplets className="size-4" aria-hidden="true" />,
       label: (
         <>
-          <Droplets className="size-4" aria-hidden="true" />
-          بارش <span dir="ltr">(mm)</span>
+          بارش <span dir="ltr" className="text-xs">(mm)</span>
         </>
       ),
       cell: (p) => <RainValue v={p.rainMm} />,
@@ -512,64 +556,64 @@ function ForecastTable({ forecast, name }: { forecast: MfForecast; name?: string
     {
       // خواستهٔ کاربر: برچسب یک‌خطی بماند و (m) از آن جدا نشود — whitespace-nowrap
       key: "freezing",
+      icon: <Thermometer className="size-4" aria-hidden="true" />,
       label: (
         <>
-          <Thermometer className="size-4" aria-hidden="true" />
-          سطح انجماد <span dir="ltr">(m)</span>
+          سطح انجماد <span dir="ltr" className="text-xs">(m)</span>
         </>
       ),
       cell: (p) =>
         p.freezingLevel === null ? (
-          <span className="text-[13px] text-smoke/70">—</span>
+          <span className="text-foreground/50">—</span>
         ) : (
-          <span className="text-[13px] font-normal text-ink/75" title="ارتفاعی که دما صفر درجه است؛ بالاتر از آن بارش برفی است">
+          <span className="text-foreground" title="ارتفاعی که دما صفر درجه است؛ بالاتر از آن بارش برفی است">
             {faMeters(p.freezingLevel)}
           </span>
         ),
     },
     {
       key: "cloud",
+      icon: <CloudSun className="size-4" aria-hidden="true" />,
       label: (
         <>
-          <CloudSun className="size-4" aria-hidden="true" />
-          ارتفاع ابر <span dir="ltr">(m)</span>
+          ارتفاع ابر <span dir="ltr" className="text-xs">(m)</span>
         </>
       ),
       cell: (p) =>
         p.cloudBase === null ? (
-          <span className="text-[13px] text-smoke/70">—</span>
+          <span className="text-foreground/50">—</span>
         ) : (
-          <span className="text-[13px] font-normal text-ink/75" title="ارتفاعی که ابرها از آن بالا شکل می‌گیرند">
+          <span className="text-foreground" title="ارتفاعی که ابرها از آن بالا شکل می‌گیرند">
             {faMeters(p.cloudBase)}
           </span>
         ),
     },
     {
       key: "tmax",
+      icon: <Thermometer className="size-4" aria-hidden="true" />,
       label: (
         <>
-          <Thermometer className="size-4" aria-hidden="true" />
-          بیشینه <span dir="ltr">(°C)</span>
+          بیشینه <span dir="ltr" className="text-xs">(°C)</span>
         </>
       ),
       cell: (p) => <TempValue t={p.tMax} />,
     },
     {
       key: "tmin",
+      icon: <Thermometer className="size-4" aria-hidden="true" />,
       label: (
         <>
-          <Thermometer className="size-4" aria-hidden="true" />
-          کمینه <span dir="ltr">(°C)</span>
+          کمینه <span dir="ltr" className="text-xs">(°C)</span>
         </>
       ),
       cell: (p) => <TempValue t={p.tMin} />,
     },
     {
       key: "chill",
+      icon: <Snowflake className="size-4" aria-hidden="true" />,
       label: (
         <>
-          <Snowflake className="size-4" aria-hidden="true" />
-          دمای حسی <span dir="ltr">(°C)</span>
+          دمای حسی <span dir="ltr" className="text-xs">(°C)</span>
         </>
       ),
       cell: (p) => <TempValue t={p.chill} />,
@@ -577,143 +621,241 @@ function ForecastTable({ forecast, name }: { forecast: MfForecast; name?: string
     // دمای ارتفاع‌های میانی (بین قله و Base؛ خودِ قله و Base حذف) — از گراف دمای همان صفحه
     ...(forecast.levels ?? []).map((lv) => ({
       key: `level-${lv.elevation}`,
-      label: (
-        <>
-          <Mountain className="size-4" aria-hidden="true" />
-          {toFa(lv.elevation)} متر
-        </>
-      ),
+      icon: <Mountain className="size-4" aria-hidden="true" />,
+      label: `${toFa(lv.elevation)} متر`,
       cell: (p: MfPeriod, d: MfDay) => <TempValue t={lv.temps[`${d.dateIso ?? d.labelEn}~${p.period}`] ?? null} />,
     })),
     {
       // طلوع فقط در ستون «صبح» و غروب فقط در ستون «ظهر» مقدار دارد (خواستهٔ کاربر)
       key: "sunrise",
-      label: (
-        <>
-          <Sunrise className="size-4" aria-hidden="true" />
-          طلوع
-        </>
-      ),
+      icon: <Sunrise className="size-4" aria-hidden="true" />,
+      label: "طلوع",
       cell: (p) =>
         p.sunrise ? (
-          <span className="text-[12.5px] font-normal text-ink/75" dir="ltr" title="طلوع خورشید">
+          <span className="text-foreground" dir="ltr" title="طلوع خورشید">
             {toFa(p.sunrise)}
           </span>
         ) : (
-          <span className="text-[13px] text-smoke/70">—</span>
+          <span className="text-foreground/50">—</span>
         ),
     },
     {
       key: "sunset",
-      label: (
-        <>
-          <Sunset className="size-4" aria-hidden="true" />
-          غروب
-        </>
-      ),
+      icon: <Sunset className="size-4" aria-hidden="true" />,
+      label: "غروب",
       cell: (p) =>
         p.sunset ? (
-          <span className="text-[12.5px] font-normal text-ink/75" dir="ltr" title="غروب خورشید">
+          <span className="text-foreground" dir="ltr" title="غروب خورشید">
             {toFa(p.sunset)}
           </span>
         ) : (
-          <span className="text-[13px] text-smoke/70">—</span>
+          <span className="text-foreground/50">—</span>
         ),
     },
   ];
 
+  /** روزهای هفته — روز اول «امروز» است. */
+  const days = forecast.days;
+  /**
+   * آکاردئونِ «skyfold»: دو روز باز (امروز + یک روزِ منتخب) هر وقت در عرض کادر
+   * جا شوند، وگرنه فقط یک روز. روزهای بسته هرکدام یک پنلِ باریکِ عمودی (نام روز +
+   * تاریخ، چرخیده) هستند که از سرِ تا ته جدول کشیده می‌شود؛ با کلیک روی پنل،
+   * همان روز باز می‌شود و روزِ بازِ قبلی بسته.
+   */
+  const [pick, setPick] = useState<number | null>(null);
+  /** آیا عرضِ کادر برای دو روزِ باز کافی است؟ */
+  const [canTwo, setCanTwo] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * روزهایی که داده (بازه) دارند — «امروز» وقتی بازه‌های گذشته‌اش حذف شده باشد
+   * ممکن است فقط شب یا حتی هیچ بازه‌ای داشته باشد؛ چنین روزی پنلِ بسته می‌شود تا
+   * ستونِ خالی در جدول نیفتد و عرضِ ستون‌های دیگر پر شود.
+   */
+  const dataDayIdx = days.map((d, di) => (d.periods.length > 0 ? di : -1)).filter((di) => di >= 0);
+  /** شمار کل سطرها — پنلِ روزِ بسته از همین تعداد سطر عبور می‌کند */
+  const totalRows = rows.length + 2;
+  /** ارجاع سرستون روزها — برای آوردن ستونِ تازه‌باز در کادر قاب */
+  const headRefs = useRef<Array<HTMLTableCellElement | null>>([]);
+
+  /** روزهای باز — به ترتیبِ تقویم (امروز + روزِ منتخب) */
+  const openDays = (() => {
+    const first = dataDayIdx[0];
+    if (first === undefined) return [];
+    const second = dataDayIdx[1];
+    const chosen = pick !== null && dataDayIdx.includes(pick) ? pick : undefined;
+    if (!canTwo) return chosen !== undefined ? [chosen] : [first];
+    if (chosen !== undefined && chosen !== first) return [first, chosen];
+    return second !== undefined ? [first, second] : [first];
+  })();
+  const openSet = new Set(openDays);
+  const closedDays = days.map((_, di) => di).filter((di) => !openSet.has(di));
+  /** سلول‌های دادهٔ روزهای باز (بازه + روز، برای محاسبهٔ دمای ارتفاع‌ها) */
+  const openCells = openDays.flatMap((di) => days[di].periods.map((p) => ({ p, d: days[di] })));
+  /**
+   * حداقل عرضی که دو روزِ باز در آن جا می‌شوند — با بازه‌های واقعیِ همان دو روز
+   * حساب می‌شود تا وقتی «امروز» بازه‌های گذشته‌اش را از دست داده، جای کمتری
+   * لازم باشد و زودتر جا شود.
+   */
+  const needTwo =
+    MF_COL_LABEL +
+    (dataDayIdx[0] !== undefined ? days[dataDayIdx[0]].periods.length : 0) * MF_COL_PERIOD +
+    (dataDayIdx[1] !== undefined ? days[dataDayIdx[1]].periods.length : 0) * MF_COL_PERIOD +
+    Math.max(0, days.length - 2) * MF_COL_PANEL;
+  /** حداقل عرضِ جدول — تا در صفحه‌های باریک، ستون‌ها له نشوند و جدول اسکرول شود */
+  const minWidth = MF_COL_LABEL + openCells.length * MF_COL_PERIOD + closedDays.length * MF_COL_PANEL;
+
+  /** سنجش عرض کادر — دو روز باز فقط وقتی که واقعاً جا شوند */
+  useIsoLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const check = () => setCanTwo(wrap.clientWidth >= needTwo);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [needTwo]);
+
+  /** باز کردن یک روز — روزِ بازِ قبلی خودکار بسته می‌شود (آکاردئون) */
+  const toggleDay = (di: number) => {
+    if (days[di]?.periods.length === 0) return;
+    setPick(di);
+    // ستونِ تازه‌باز در کادر قاب بیاید (اسکرول افقی)
+    window.requestAnimationFrame(() => {
+      headRefs.current[di]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  };
+
   return (
-    <div className="overflow-x-auto scrollbar-slim">
-      <table className="w-full min-w-[620px] border-separate border-spacing-0">
-        <thead>
-          {/* ردیف روزها — سرستون آبی برند با ستون چسبانِ «نام قله / ارتفاع زیر آن» */}
-          <tr className="bg-sky-brand text-white">
-            <th
-              scope="col"
-              rowSpan={2}
-              className="sticky right-0 z-10 min-w-36 bg-sky-brand px-4 py-2 text-right text-sm font-bold"
-              title={name ? `${name}${forecast.elevation !== null ? ` · ارتفاع ${toFa(forecast.elevation)} متر` : ""}` : undefined}
-            >
-              {name ? (
-                <>
-                  <span className="block leading-5">{name}</span>
-                  {forecast.elevation !== null ? (
-                    <span className="mt-0.5 block text-[11.5px] font-medium leading-4 text-white/80">
-                      {toFa(forecast.elevation)} متر
+    <div ref={wrapRef} className="overflow-x-auto scrollbar-slim">
+      <table
+        style={{ minWidth }}
+        className="w-full table-fixed border-collapse text-sm"
+      >
+        {/* عرض ستون‌ها: ستونِ برچسب‌ها ثابت، پنل‌های بسته باریک، و ستون‌های روزِ باز
+            فضای باقی‌مانده را بین خود تقسیم می‌کنند (table-fixed).
+            ترتیبِ <col>ها باید دقیقاً هم‌ترتیبِ سلول‌های سطرِ روزها باشد — وگرنه
+            وقتی روزی از میانهٔ هفته باز شود، عرضِ پنل‌ها و ستون‌های روزِ باز جابه‌جا می‌شود. */}
+        <colgroup>
+          <col style={{ width: MF_COL_LABEL }} />
+          {days.map((d, di) =>
+            openSet.has(di) ? (
+              d.periods.map((_, pi) => <col key={`c-${di}-${pi}`} />)
+            ) : (
+              <col key={`p-${di}`} style={{ width: MF_COL_PANEL }} />
+            )
+          )}
+        </colgroup>
+        <tbody>
+          {/* ── ردیف روزها — نام قله + روزِ باز (سه ستون) + پنلِ عمودیِ روزهای بسته ── */}
+          <tr className="mf-bg-header mf-ink-header">
+            <td rowSpan={2} className="w-[170px] px-4 py-3 align-middle">
+              <div className="text-base font-bold">{name ?? "پیش‌بینی کوهستان"}</div>
+              {forecast.elevation !== null ? (
+                <div className="mt-1 text-xs font-semibold">{toFa(forecast.elevation)} متر</div>
+              ) : null}
+            </td>
+            {days.map((d, di) => {
+              const parts = faJalaliParts(d.dateIso);
+              /* روزِ باز — سه ستونِ صبح/ظهر/شب */
+              if (openSet.has(di)) {
+                return (
+                  <td
+                    key={`open-${di}`}
+                    ref={(el) => {
+                      headRefs.current[di] = el;
+                    }}
+                    colSpan={d.periods.length}
+                    className="mf-day-open border-r border-white/25 px-2 pt-2 pb-1.5 text-center"
+                  >
+                    <div className="font-bold">{d.label}</div>
+                    {d.dateIso ? (
+                      <div className="mt-1 text-[11px] opacity-90">{faJalaliDayMonth(d.dateIso)} ماه</div>
+                    ) : d.dateNum !== null ? (
+                      <div className="mt-1 text-[11px] opacity-90">{toFa(d.dateNum)}</div>
+                    ) : null}
+                  </td>
+                );
+              }
+              /* روزِ بسته — پنلِ باریکِ عمودی از سرِ تا ته جدول (نام روز + تاریخ، چرخیده) */
+              const alert = dayAlert(d);
+              const AlertIcon = alert ? alertTone(alert).Icon : null;
+              return (
+                <td
+                  key={`closed-${di}`}
+                  ref={(el) => {
+                    headRefs.current[di] = el;
+                  }}
+                  rowSpan={totalRows}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => toggleDay(di)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleDay(di);
+                    }
+                  }}
+                  aria-label={`باز کردن پیش‌بینی ${d.label}`}
+                  title={`باز کردن پیش‌بینی ${d.label}`}
+                  className="mf-day-open cursor-pointer border-r-2 border-card mf-bg-collapsed mf-ink-collapsed text-center align-middle transition-all hover:brightness-95"
+                >
+                  <span className="flex flex-col items-center gap-2">
+                    {alert && AlertIcon ? (
+                      <span className={cn("flex flex-col items-center gap-1", alertTone(alert).cls)}>
+                        {/* علامتِ هشدار کنارِ آیکون — آیکون ۹۰ درجه، مثل متن عمودی */}
+                        <span className="flex items-center gap-0.5">
+                          <span className="text-[11px] leading-none" aria-hidden="true">
+                            ⚠️
+                          </span>
+                          <AlertIcon className="size-4 shrink-0 rotate-90" aria-hidden="true" />
+                        </span>
+                        <span className="text-[11px] font-bold leading-tight [writing-mode:vertical-rl]">
+                          {alert.text}
+                        </span>
+                      </span>
+                    ) : null}
+                    <span className="inline-block whitespace-nowrap text-sm font-bold [writing-mode:vertical-rl]">
+                      {d.label} {parts ? parts.day : d.dateNum !== null ? toFa(d.dateNum) : ""}{" "}
+                      {parts ? parts.month : ""}
                     </span>
-                  ) : null}
-                </>
-              ) : (
-                <span>پیش‌بینی کوهستان</span>
-              )}
-            </th>
-            {forecast.days.map((d, i) => (
-              <th
-                key={i}
-                scope="colgroup"
-                colSpan={d.periods.length}
-                className={cn("border-r border-white/20 px-1 py-1.5 text-center text-sm font-bold")}
-              >
-                <span className="block leading-5">{d.label}</span>
-                {d.dateIso ? (
-                  <span className="mt-0.5 block text-[10.5px] font-medium leading-4 text-white/75">
-                    {faJalaliDayMonth(d.dateIso)} ماه
                   </span>
-                ) : d.dateNum !== null ? (
-                  <span className="mt-0.5 block text-[10.5px] font-medium leading-4 text-white/75">{toFa(d.dateNum)}</span>
-                ) : null}
-              </th>
+                </td>
+              );
+            })}
+          </tr>
+
+          {/* ── ردیف بازه‌ها — صبح / ظهر / شبِ روزهای باز ── */}
+          <tr className="mf-bg-soft mf-ink-header">
+            {openCells.map(({ p }, i) => (
+              <td
+                key={`${i}-${p.period}`}
+                className="mf-day-open py-1 text-center text-xs font-semibold"
+              >
+                {p.periodFa}
+              </td>
             ))}
           </tr>
-          {/* ردیف بازه‌ها (صبح/ظهر/شب) — تُن روشن‌تر از ردیف روزها */}
-          <tr className="bg-sky-brand-soft text-xs text-white/85">
-            {forecast.days.map((d, di) =>
-              d.periods.map((p, pi) => (
-                <th
-                  key={`${di}-${pi}`}
-                  scope="col"
-                  className={cn("px-1 py-1 text-center font-medium", pi === 0 && "border-r border-white/25")}
+
+          {/* ── بدنهٔ داده‌ها — فقط روزهای باز ── */}
+          {rows.map(({ key, icon, label, cell }, ri) => (
+            <tr key={key} className={ri % 2 === 1 ? "border-t mf-bg-stripe" : "border-t bg-card"}>
+              <td className="whitespace-nowrap px-3 py-1.5 text-foreground">
+                <span className="inline-flex items-center gap-2">
+                  <span className="text-muted-foreground">{icon}</span>
+                  {label}
+                </span>
+              </td>
+              {openCells.map(({ p, d }, i) => (
+                <td
+                  key={`${i}-${d.labelEn}-${p.period}`}
+                  className="mf-day-open px-1.5 py-1.5 text-center text-foreground"
                 >
-                  {p.periodFa}
-                </th>
-              ))
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ key, label, cell }, ri) => {
-            const zebra = ri % 2 === 1;
-            const isLast = ri === rows.length - 1;
-            return (
-              <tr key={key} className={zebra ? "bg-muted/40" : undefined}>
-                <th
-                  scope="row"
-                  className={cn(
-                    "sticky right-0 z-10 whitespace-nowrap border-t border-line px-4 py-1 text-right text-[13px] font-normal text-smoke",
-                    // پس‌زمینهٔ ماتِ هم‌رنگ سطرهای دیتا — ستون عناوین هم شکل جدول دیتا می‌شود
-                    zebra ? "bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))]" : "bg-card",
-                    isLast && "border-b border-line"
-                  )}
-                >
-                  <span className="flex items-center gap-2 leading-5">{label}</span>
-                </th>
-                {forecast.days.map((d, di) =>
-                  d.periods.map((p, pi) => (
-                    <td
-                      key={`${di}-${pi}`}
-                      className={cn(
-                        "min-w-16 border-t border-line px-1 py-1 align-middle",
-                        pi === 0 && "border-r border-line",
-                        isLast && "border-b border-line"
-                      )}
-                    >
-                      <div className="flex justify-center">{cell(p, d)}</div>
-                    </td>
-                  ))
-                )}
-              </tr>
-            );
-          })}
+                  {cell(p, d)}
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -727,12 +869,12 @@ function ForecastFooter({ forecast }: { forecast: MfForecast }) {
     ? `${toFa(String(at.getHours()).padStart(2, "0"))}:${toFa(String(at.getMinutes()).padStart(2, "0"))}`
     : "";
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line bg-muted/40 px-5 py-3 text-[11px] text-smoke">
-      <span className="inline-flex items-center gap-1.5">
+    <div className="flex items-center gap-4 border-t border-line px-4 py-3 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1">
         <Mountain className="size-3.5" aria-hidden="true" />
         ارتفاع: {forecast.elevation !== null ? `${toFa(forecast.elevation)} متر` : "—"}
       </span>
-      <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center gap-1">
         <RefreshCcw className="size-3.5" aria-hidden="true" />
         دریافت: {faToday(at)}
         {timeLabel ? ` — ساعت ${timeLabel}` : ""}
@@ -904,10 +1046,10 @@ function PreciseWeather({ context, name }: { context: { type: "peak" | "program"
   // حالت ترجمهٔ خودکار مرورگر — انتخاب ادمین در: تنظیمات سایت ← هواشناسی
   const settings = useSettings();
   const googleAuto = (settings.weatherTranslateProvider ?? "") === "google";
-  // گیت «فقط اعضا» از پنل — وقتی سوییچ خاموش است میهمان هم دادهٔ دقیق را
-  // می‌بیند (سرور هم دقیقاً در همان حالت به میهمان اجازه می‌دهد). قبلاً این
-  // سوییچ در این تب بی‌اثر بود و میهمانِ حالت عمومی به صفحهٔ قفل می‌خورد (باگ).
-  const membersOnly = parseWeatherDisplay(settings.weatherDisplay).precise.membersOnly;
+  // گیت «نمایش دقیق» از مرجع واحد تنظیمات: میهمان فقط وقتی مجاز است که
+  // سرویس‌دهندهٔ میهمان mountain-forecast باشد (سرور هم همان را بررسی می‌کند).
+  // قبلاً این سوییچ در این تب بی‌اثر بود و میهمان حالت عمومی به قفل میخورد (باگ).
+  const guestAllowed = guestMaySeePrecise(parseWeatherDisplay(settings.weatherDisplay));
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["mf-forecast", context.type, context.slug],
@@ -917,14 +1059,14 @@ function PreciseWeather({ context, name }: { context: { type: "peak" | "program"
         if (!r.ok || !d.ok || !d.forecast) throw new Error(d.error ?? "خطا در دریافت اطلاعات");
         return d.forecast;
       }),
-    enabled: !!user || !membersOnly,
+    enabled: !!user || guestAllowed,
     staleTime: 30 * 60 * 1000, // کش سمت مرورگر — باز هم درخواست کمتر به منبع
     retry: 1,
   });
 
   // میهمانِ حالت «فقط اعضا» — قفل + دعوت به ورود (خود داده هرگز به مرورگر
   // میهمان نمی‌رسد؛ ۴۰۱ سرور)
-  if (!user && membersOnly) {
+  if (!user && !guestAllowed) {
     return (
       <div className="text-center py-12 px-4">
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-forest-tint text-forest-ink">
@@ -1023,6 +1165,7 @@ export function WeatherSection({
   title = "وضعیت آب و هوا",
   headingId = "weather",
   hideOnPrint = false,
+  framed = false,
 }: {
   /** نام قله برای هواشناسی عمومی — برنامهٔ طبیعتگردی خالی است */
   peakName: string;
@@ -1032,19 +1175,21 @@ export function WeatherSection({
   title?: string;
   headingId?: string;
   hideOnPrint?: boolean;
+  /** داخل کارت سفید صفحهٔ جزئیات — تیتر نوارطلایی؛ محتوا همان قبلی */
+  framed?: boolean;
 }) {
-  // ارائه‌دهندهٔ باکس «وضعیت آب و هوا» از پنل (تنظیمات ← هواشناسی ← نمایش آب و هوا)؛
-  // حالت mountain-forecast در نبود لینک به Open-Meteo برمی‌گردد (دادهٔ جدولی وجود ندارد)
+  // ارائه‌دهندهٔ واحد باکس «وضعیت آب و هوا» (تنظیمات ← هواشناسی ← نمایش آب و هوا)
+  // بر اساس میهمان/عضو؛ حالت mountain-forecast در نبود لینک به Open-Meteo برمی‌گردد.
   const settings = useSettings();
   const session = useAuth((s) => s.user);
   const wxCfg = parseWeatherDisplay(settings.weatherDisplay);
-  const detailIsMf = wxCfg.detail.provider === "mountain-forecast";
+  const effective = effectiveWeatherProvider(wxCfg, !!session);
+  const detailIsMf = effective === "mountain-forecast";
 
-  // گیت «هواشناسی دقیق فقط اعضا» (تنظیمات ← هواشناسی ← نمایش آب و هوا):
-  // سوییچ تب‌ها همیشه نمایان است (خواستهٔ کاربر)؛ در حالت «فقط اعضا» محتوای تب
-  // دقیق برای میهمان قفل و نیازمند ورود است (PreciseWeather پیام ورود می‌دهد) و
-  // باکس MFِ حالت عمومی هم برای میهمان به Open-Meteo برمی‌گردد.
-  const preciseAllowed = !wxCfg.precise.membersOnly || !!session;
+  // گیت تب «هواشناسی دقیق کوهستان»: میهمان فقط وقتی دسترسی دارد که سرویس‌دهندهٔ
+  // خودش mountain-forecast باشد. سوییچ تب‌ها همیشه نمایان است و محتوای تب دقیق
+  // برای میهمان قفل و نیازمند ورود است (PreciseWeather پیام ورود می‌دهد).
+  const preciseAllowed = !!session || guestMaySeePrecise(wxCfg);
 
   const hasGeneral = peakName.trim() !== "";
   // تب دقیق صرفاً به «لینک پیش‌بینی ثبت‌شده» وابسته است — نه به نشست کاربر؛
@@ -1052,7 +1197,7 @@ export function WeatherSection({
   const hasPrecise = (forecastUrl ?? "").trim() !== "";
   const generalMf = detailIsMf && hasPrecise && preciseAllowed;
   // نمای پیش‌فرض تب‌ها از پنل — پیش‌فرض «هواشناسی دقیق کوهستان» (خواستهٔ کاربر)
-  const defaultView = wxCfg.precise.defaultView;
+  const defaultView = wxCfg.detail.defaultView;
   const computeDefaultTab = (): "general" | "precise" => {
     if (!hasGeneral) return "precise";
     if (!hasPrecise) return "general";
@@ -1077,17 +1222,41 @@ export function WeatherSection({
   if (!hasGeneral && !hasPrecise) return null;
   const active = hasGeneral ? tab : "precise";
 
+  /** محتوای هواشناسی — مشترک بین حالت کارت‌دار و بدون باکس */
+  const weatherBody =
+    active === "general" ? (
+      <div className={cn("p-5", framed && "p-3 sm:p-4")}>
+        {generalMf ? (
+          <MfGeneralBox context={context} name={peakName} />
+        ) : (
+          <GeneralWeather name={peakName} provider={weatherApiProvider(effective)} />
+        )}
+      </div>
+    ) : (
+      <PreciseWeather context={context} name={peakName} />
+    );
+
   return (
-    <section aria-labelledby={headingId} className={cn(hideOnPrint && "print:hidden")}>
-      {/* عنوان + سوییچ تب در یک ردیف — مثل رفرنس */}
+    <section
+      aria-labelledby={headingId}
+      className={cn(hideOnPrint && "print:hidden")}
+    >
+      {/* عنوان + سوییچ تب در یک ردیف — بیرون از باکس */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h2 id={headingId} className="flex items-center gap-2 text-2xl text-forest-ink">
-          <Thermometer className="size-5.5 text-lake" aria-hidden="true" />
+        <h2
+          id={headingId}
+          className="flex items-center gap-2.5 border-s-4 border-sun ps-3 text-2xl font-extrabold text-forest-ink"
+        >
+          <CloudSun className="size-5.5 shrink-0 text-sky-brand" aria-hidden="true" />
           {title}
         </h2>
 
         {hasGeneral && hasPrecise ? (
-          <div role="tablist" aria-label="بخش‌های وضعیت آب و هوا" className="flex rounded-full bg-card p-1 shadow-sm ring-1 ring-line">
+          <div
+            role="tablist"
+            aria-label="بخش‌های وضعیت آب و هوا"
+            className="flex rounded-full bg-card p-1 shadow-sm ring-1 ring-line"
+          >
             {WEATHER_TABS.map(({ key, label, icon: I }) => (
               <button
                 key={key}
@@ -1114,26 +1283,18 @@ export function WeatherSection({
       </div>
 
       {/* کارت واحد — جدول لبه‌به‌لبه + پانویس داخل کارت */}
-      <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
-        {active === "general" ? (
-          <div className="p-5">
-            {generalMf ? (
-              <MfGeneralBox context={context} name={peakName} />
-            ) : (
-              <GeneralWeather
-                name={peakName}
-                provider={
-                  wxCfg.detail.provider === "openweathermap" || wxCfg.detail.provider === "meteosource"
-                    ? wxCfg.detail.provider
-                    : "open-meteo"
-                }
-              />
-            )}
+      {framed ? (
+        /* باکس سفید بیرونی + جعبهٔ شنی داخلی (هم‌خانوادهٔ سایر بخش‌ها) */
+        <div className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-7 lg:p-8">
+          <div className="overflow-hidden rounded-2xl bg-sand/40">
+            {weatherBody}
           </div>
-        ) : (
-          <PreciseWeather context={context} name={peakName} />
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
+          {weatherBody}
+        </div>
+      )}
     </section>
   );
 }

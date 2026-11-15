@@ -28,12 +28,27 @@ if (!existsSync(join(S, "server.js"))) {
 
 let freed = 0;
 
-/** حذف بازگشتی با محاسبهٔ حجم آزادشده */
+/**
+ * حذف بازگشتی با محاسبهٔ حجم آزادشده.
+ * prune فقط یک بهینهسازی اندازهٔ بستهٔ استقرار است؛ اگر محیط (مثلاً محافظ
+ * حذف انبوه یک sandbox) اجازهٔ حذف ندهد، نباید کل بیلد را شکست دهد. در آن
+ * صورت فقط هشدار میدهیم و ادامه میدهیم — خروجی کمی بزرگتر ولی سالم است.
+ */
 function rmrf(p) {
   if (!existsSync(p)) return;
-  const st = statSync(p);
-  freed += st.isDirectory() ? dirSize(p) : st.size;
-  rmSync(p, { recursive: true, force: true });
+  let size = 0;
+  try {
+    const st = statSync(p);
+    size = st.isDirectory() ? dirSize(p) : st.size;
+  } catch {
+    /* فایل حین خواندن حذف شده — چیزی برای محاسبه نیست */
+  }
+  try {
+    rmSync(p, { recursive: true, force: true });
+    freed += size;
+  } catch (err) {
+    console.warn(`[prune-standalone] skip ${p}: ${err?.message ?? err}`);
+  }
 }
 
 function dirSize(p) {
