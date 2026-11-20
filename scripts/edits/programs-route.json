@@ -1,0 +1,26 @@
+{
+  "path": "src/app/api/programs/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "import: ارتفاع قله + همگام‌سازی ظرفیت",
+      "old": "import { applyTrackAltitudes } from \"@/lib/track-altitude\";",
+      "new": "import { applyPeakAltitudes } from \"@/lib/peak-altitude\";\nimport { syncProgramCapacity } from \"@/lib/program-notify\";"
+    },
+    {
+      "desc": "GET: همگام‌سازی ظرفیت در کنار sweep",
+      "old": "  // auto-expiry: past-date programs are persistently flipped to «پایان یافته»\n  await sweepExpiredPrograms();",
+      "new": "  // auto-expiry: past-date programs are persistently flipped to «پایان یافته»\n  await sweepExpiredPrograms();\n  // همگام‌سازی وضعیت ظرفیت — «تکمیل ظرفیت» با جا خالی → «در حال ثبت‌نام» (+ اعلان لیست انتظار)\n  await syncProgramCapacity();"
+    },
+    {
+      "desc": "sort: مرتب‌سازی بر اساس price",
+      "old": "      : sort === \"priceAsc\"\n        ? { priceMember: \"asc\" as const }\n        : sort === \"priceDesc\"\n          ? { priceMember: \"desc\" as const }",
+      "new": "      : sort === \"priceAsc\"\n        ? { price: \"asc\" as const }\n        : sort === \"priceDesc\"\n          ? { price: \"desc\" as const }"
+    },
+    {
+      "desc": "خروجی: ارتفاع از پروفایل قله",
+      "old": "  return NextResponse.json({\n    // ارتفاع صفر → از حداکثر ارتفاع ترک مسیر لینک‌شده\n    items: await applyTrackAltitudes(await applyGuideLabels(paged)),",
+      "new": "  return NextResponse.json({\n    // ارتفاع اسمی قله از پروفایل قلهٔ هم‌نام (نه ترک GPS) — سند بند ۲\n    items: await applyPeakAltitudes(await applyGuideLabels(paged)),"
+    }
+  ]
+}

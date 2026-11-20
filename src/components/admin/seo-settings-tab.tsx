@@ -120,6 +120,7 @@ function GeneralSubTab({
         desc="برای هر نوع محتوا مستقل تعیین کنید که در نتایج گوگل و Sitemap حضور داشته باشد یا نه"
         icon={Search}
         collapsible
+        exclusiveGroup="settings-seo"
       >
         <div className="space-y-2.5">
           {SEO_CONTENT_TYPES.map((type) => {
@@ -185,7 +186,7 @@ function GeneralSubTab({
       </SectionCard>
 
       {/* عنوان و توضیحات متای کلی سایت — همان فیلدهای قبلی تب SEO */}
-      <SectionCard title="عنوان و توضیحات سایت" desc="قالب عنوان صفحات و توضیح متای صفحهٔ اصلی" icon={MonitorSmartphone} collapsible>
+      <SectionCard title="عنوان و توضیحات سایت" desc="قالب عنوان صفحات و توضیح متای صفحهٔ اصلی" icon={MonitorSmartphone} collapsible exclusiveGroup="settings-seo">
         <div className="space-y-3">
           <Field
             label="عنوان نمایشی سایت"
@@ -222,6 +223,7 @@ function GeneralSubTab({
         desc="وقتی عنوان سئو یا توضیحات متای یک محتوا خالی باشد، از این الگوها ساخته می‌شود"
         icon={FileCode2}
         collapsible
+        exclusiveGroup="settings-seo"
       >
         <div className="space-y-3">
           {SEO_CONTENT_TYPES.map((type) => {
@@ -314,6 +316,7 @@ function SitemapSubTab({ draft, patch }: { draft: SiteSettings; patch: (key: key
         desc={`ساختار کامل نقشهٔ سایت — Sitemap Index و ${data?.sections.length ?? 0} نقشهٔ فرعی؛ تولید خودکار از دیتابیس`}
         icon={FolderTree}
         collapsible
+        exclusiveGroup="settings-seo"
       >
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-sand/50 px-3.5 py-3">
@@ -529,6 +532,7 @@ function RobotsSubTab() {
         desc="فایل واقعی کنترل خزنده‌ها — با ذخیره، بی‌درنگ روی /robots.txt عمومی سایت اعمال می‌شود"
         icon={Bot}
         collapsible
+        exclusiveGroup="settings-seo"
       >
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

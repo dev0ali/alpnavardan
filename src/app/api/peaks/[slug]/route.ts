@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { applyTrackAltitudes } from "@/lib/track-altitude";
+import { applyPeakAltitudes } from "@/lib/peak-altitude";
 import { decodePathSegment, encodePathSegment, peakUrlName } from "@/lib/slug";
 import { findRedirect } from "@/lib/slug-redirect";
 
@@ -79,7 +79,7 @@ export async function GET(
   return NextResponse.json({
     peak: { ...peak, route },
     // ارتفاع صفر → از حداکثر ارتفاع ترک مسیر لینک‌شده
-    programs: await applyTrackAltitudes(programs.map(hydrateProgram)),
+    programs: await applyPeakAltitudes(programs.map(hydrateProgram)),
     photos,
   });
 }

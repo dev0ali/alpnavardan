@@ -430,7 +430,7 @@ export interface SiteMenuItem extends SiteMenuChild {
 export const DEFAULT_SITE_MENU: SiteMenuItem[] = [
   { id: "home", label: "صفحه اصلی", href: "/", enabled: true, children: [] },
   { id: "programs", label: "برنامه‌ها", href: "/programs", enabled: true, children: [] },
-  { id: "calendar", label: "تقویم سفرها", href: "/calendar", enabled: true, children: [] },
+  { id: "calendar", label: "تقویم سفرها", href: "/programs/calendar", enabled: true, children: [] },
   { id: "peaks", label: "قله‌ها", href: "/peaks", enabled: true, children: [] },
   { id: "reports", label: "گزارش سفرها", href: "/reports", enabled: true, children: [] },
   { id: "articles", label: "مقالات", href: "/articles", enabled: true, children: [] },
@@ -626,7 +626,7 @@ export interface FooterConfig {
 export const DEFAULT_FOOTER_QUICK_LINKS: FooterLinkItem[] = [
   { id: "home", label: "صفحه اصلی", href: "/" },
   { id: "programs", label: "برنامه‌ها", href: "/programs" },
-  { id: "calendar", label: "تقویم برنامه سفر", href: "/calendar" },
+  { id: "calendar", label: "تقویم برنامه سفر", href: "/programs/calendar" },
   { id: "peaks", label: "قله‌ها", href: "/peaks" },
   { id: "articles", label: "مقالات", href: "/articles" },
   { id: "gallery", label: "گالری تصاویر", href: "/gallery" },
@@ -815,6 +815,8 @@ export interface PageHeroItem {
   subtitle: string;
   image: string;
   imageAlt: string;
+  /** محدودهٔ برداشت تصویر برای نمایش هیرو — «X% Y%» (object-position)؛ خالی = پیش‌فرض سایت */
+  imageFocus: string;
 }
 
 /** تعریف یک صفحهٔ صاحب‌هیرو — برچسب پنل + مسیر + مقادیر پیش‌فرض هیرو. */
@@ -853,7 +855,7 @@ export function pageHeroDefs(
     {
       key: "calendar",
       label: "تقویم سفرها",
-      href: "/calendar",
+      href: "/programs/calendar",
       eyebrow: "تقویم اعزام‌های گروه",
       title: "تقویم برنامه سفر",
       subtitle: "نگاهی ماهانه به اعزام‌های گروه — برنامه‌ریزی کنید و جای خود را رزرو کنید",
@@ -1026,6 +1028,7 @@ export function parsePageHeroes(raw: string | undefined | null): Record<string, 
           subtitle: str("subtitle"),
           image: typeof r.image === "string" ? r.image.trim().slice(0, 500) : "",
           imageAlt: str("imageAlt"),
+          imageFocus: typeof r.imageFocus === "string" ? r.imageFocus.trim().slice(0, 24) : "",
         };
       }
     }

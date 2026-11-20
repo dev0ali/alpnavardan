@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -135,6 +135,7 @@ export function NumField({
   hint,
   className,
   placeholder,
+  disabled = false,
 }: {
   label: string;
   value: number;
@@ -142,6 +143,8 @@ export function NumField({
   hint?: string;
   className?: string;
   placeholder?: string;
+  /** قفل فیلد — مثل قیمت وقتی برنامه «رایگان» است */
+  disabled?: boolean;
 }) {
   return (
     <Field label={label} hint={hint} className={className}>
@@ -151,6 +154,8 @@ export function NumField({
         className="text-left"
         value={Number.isFinite(value) ? value : 0}
         placeholder={placeholder}
+        disabled={disabled}
+        aria-disabled={disabled}
         onChange={(e) => {
           const n = Number(e.target.value);
           onChange(Number.isFinite(n) ? n : 0);
@@ -196,6 +201,50 @@ export function SelectField({
   );
 }
 
+/* ── آکاردئون انحصاری — در هر گروه فقط یک کشو باز می‌ماند (خواستهٔ کاربر):
+      باز کردن یک کشو، کشوهای بازِ قبلیِ همان گروه را خودکار می‌بندد
+      (مثلاً «هیرو صفحه اصلی» و «هیرو صفحات» در سفارشی‌سازی سایت).
+      گروه خالی = رفتار عادی useState (بدون هماهنگی). ── */
+const exclusiveFolds = new Map<string, Map<number, (open: boolean) => void>>();
+let exclusiveFoldSeq = 0;
+
+/** وضعیت باز/بستهٔ کشو با هماهنگی گروهی — جایگزین useState برای آکاردئون‌ها. */
+export function useExclusiveOpen(group: string, initial = false) {
+  const [open, setOpenRaw] = useState(initial);
+  /** شناسهٔ یکتای کشو در گروه — یک‌بار با مقداردهی تنبل ساخته می‌شود */
+  const [id] = useState(() => ++exclusiveFoldSeq);
+
+  useEffect(() => {
+    if (!group) return;
+    let set = exclusiveFolds.get(group);
+    if (!set) {
+      set = new Map();
+      exclusiveFolds.set(group, set);
+    }
+    const apply = (v: boolean) => setOpenRaw(v);
+    set.set(id, apply);
+    return () => {
+      exclusiveFolds.get(group)?.delete(id);
+    };
+  }, [group, id]);
+
+  /** کلونجرِ تازهٔ هر رندر — مقدار جاری open بدون ref خوانده می‌شود */
+  const setOpen = (v: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof v === "function" ? (v as (p: boolean) => boolean)(open) : v;
+    setOpenRaw(next);
+    if (next && group) {
+      const set = exclusiveFolds.get(group);
+      if (set) {
+        for (const [oid, apply] of set) {
+          if (oid !== id) apply(false);
+        }
+      }
+    }
+  };
+
+  return [open, setOpen] as const;
+}
+
 /** Titled section card used inside the big editors.
  *
  * سه حالت دارد:
@@ -217,6 +266,7 @@ export function SectionCard({
   headerExpanded,
   collapsible = false,
   defaultOpen = false,
+  exclusiveGroup,
 }: {
   title: string;
   desc?: string;
@@ -232,8 +282,10 @@ export function SectionCard({
   collapsible?: boolean;
   /** شروع وضعیت حالت خودکار — پیش‌فرض بسته */
   defaultOpen?: boolean;
+  /** گروه آکاردئون انحصاری — با باز شدن این باکس، بقیهٔ باکس‌های هم‌گروه بسته می‌شوند */
+  exclusiveGroup?: string;
 }) {
-  const [innerOpen, setInnerOpen] = useState(defaultOpen);
+  const [innerOpen, setInnerOpen] = useExclusiveOpen(exclusiveGroup ?? "", defaultOpen);
   const isCollapsible = collapsible || !!onHeaderToggle;
   const expanded = onHeaderToggle ? (headerExpanded ?? false) : innerOpen;
   const toggle = onHeaderToggle ?? (() => setInnerOpen((v) => !v));

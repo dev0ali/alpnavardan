@@ -17,7 +17,8 @@
 
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
-import { ArrowLeft, BookOpen, Clock3, Sparkles, type LucideIcon } from "lucide-react";
+import { BookmarkButton } from "@/components/site/cards";
+import { ArrowLeft, BookOpen, Clock, Clock3, PenLine, Pin, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import { InitialsAvatar } from "@/components/site/ui-bits";
@@ -86,7 +87,7 @@ export function ArticleFeaturedCard({ article, pinned = false }: { article: Arti
 
           {pinned ? (
             <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-[11px] font-black text-ink-on-sun shadow-sm">
-              <Sparkles className="size-3.5" aria-hidden="true" />
+              <Pin className="size-3.5" aria-hidden="true" />
               مقالهٔ ویژه
             </span>
           ) : null}
@@ -150,31 +151,63 @@ export function ArticleFeaturedCard({ article, pinned = false }: { article: Arti
 }
 
 /* ── کارت شبکه‌ای استاندارد ───────────────────────────────
-   چیپ دسته روی کاور + خلاصه + بای‌لاین نویسنده +
-   نوار متا (زمان مطالعه) + برچسب‌ها. */
+   عین رفرنس trail-degree-adventure-cards (کارت مقاله):
+   تصویر ۱۶:۹ + سایهٔ ملایم بالا، چیپ شیشه‌ای دسته (دایرهٔ کهربایی +
+   کتاب باز) بالا-راست، نشان بوکمارک روی لبهٔ پایین عکس، دو برچسب موضوعی،
+   تیتر یک‌سطر، چکیدهٔ دو سطر، گرید متای ۲ ستونه (نویسنده، زمان مطالعه)
+   و ردیف پایانی آواتار نویسنده + دکمهٔ مطالعه مقاله. */
 
-export function ArticleGridCard({ article }: { article: Article }) {
-  const tags = (article.tags ?? []).slice(0, 2);
+export function ArticleGridCard({ article, pinned = false }: { article: Article; pinned?: boolean }) {
+  const tags = (article.tags ?? []).filter(Boolean).slice(0, 2);
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-forest/25 hover:shadow-card-hover">
-      {/* لینک کاور — نام دسترس‌پذیر از alt تصویر (عنوان مقاله) می‌آید؛
-          aria-label نمی‌گذاریم چون متنِ چیپ‌های داخل لینک باید در نام باشد. */}
-      <Link
-        href={`/articles/${article.slug}`}
-        className="img-sweep relative block aspect-[16/10] overflow-hidden"
-      >
-        <ArticleCover article={article} sizes="(max-width:768px) 100vw, (max-width:1280px) 50vw, 380px" />
-        {/* دکمهٔ «خواندن» — روی hover ظاهر می‌شود */}
-        <span
-          aria-hidden="true"
-          className="absolute bottom-3 left-3 grid size-9 -translate-x-2 place-items-center rounded-full bg-white/90 text-forest-ink opacity-0 shadow-card transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100"
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover">
+      <div className="relative shrink-0">
+        {/* ── کاور ۱۶:۹ — لینک صفحهٔ مقاله؛ باکس خاکستری تا لحظهٔ لود ── */}
+        <Link
+          href={`/articles/${article.slug}`}
+          aria-label={`مطالعه مقاله ${article.title}`}
+          className="img-sweep relative block aspect-[16/9] w-full overflow-hidden bg-muted"
         >
-          <ArrowLeft className="size-4" />
-        </span>
-      </Link>
+          <ArticleCover article={article} sizes="(max-width:768px) 100vw, (max-width:1024px) 50vw, 380px" />
+          {/* لایهٔ سایهٔ ملایم بالای عکس — پشت چیپ دسته (عین رفرنس) */}
+          <span aria-hidden="true" className="image-top-shade pointer-events-none absolute inset-x-0 top-0 h-1/2" />
+        </Link>
+        {/* چیپ دسته بالا-راست — قرص شیشه‌ای تیره + دایرهٔ آیکون کهربایی (عین رفرنس)؛
+            پینِ مقالهٔ سنجاق‌شده کنار چیپ می‌ماند */}
+        <div className="absolute right-3 top-3 flex items-center gap-1.5">
+          {pinned ? (
+            <span
+              className="grid size-6 place-items-center rounded-full bg-sun text-ink-on-sun shadow-sm"
+              title="مقالهٔ پین‌شده"
+              aria-label="مقالهٔ پین‌شده"
+            >
+              <Pin className="size-3.5" />
+            </span>
+          ) : null}
+          <span className="status-chip status-article">
+            <span className="status-icon">
+              <BookOpen className="relative size-3" strokeWidth={2.75} aria-hidden="true" />
+            </span>
+            {article.kind?.trim() || "مقاله"}
+          </span>
+        </div>
+        {/* نشان بوکمارک — روی لبهٔ پایین عکس، فقط برای اعضای واردشده */}
+        <BookmarkButton slug={article.slug} kind="article" />
+      </div>
 
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="text-balance-fa text-[17px] font-bold leading-8 text-ink line-clamp-2 transition-colors group-hover:text-forest-ink">
+        {/* برچسب‌های موضوعی — حداکثر دو چیپ (عین رفرنس) */}
+        {tags.length ? (
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            {tags.map((t) => (
+              <span key={t} className="rounded-full bg-primary/5 px-2 py-0.5 text-[11px] font-medium text-primary">
+                #{t}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <h3 className="line-clamp-1 text-[15px] font-bold text-ink transition-colors group-hover:text-forest-ink">
           <Link
             href={`/articles/${article.slug}`}
             className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
@@ -183,30 +216,41 @@ export function ArticleGridCard({ article }: { article: Article }) {
           </Link>
         </h3>
 
-        <p className="mt-2 text-[13px] leading-7 text-smoke line-clamp-2">{article.excerpt}</p>
+        <p className="mt-1 line-clamp-2 text-xs leading-5 text-smoke">{article.excerpt}</p>
 
-        {tags.length ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {tags.map((t) => (
-              <span key={t} className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] text-ink/70">
-                #{t}
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        {/* بای‌لاین — نویسنده (با عکس پروفایل، اگر عضو سایت باشد) */}
-        <div className="mt-auto flex items-center gap-2 pt-4 text-[12px] text-smoke">
-          <InitialsAvatar name={article.author} size={24} src={article.authorAvatar} />
-          <span className="font-bold text-ink/85">{article.author}</span>
+        {/* متا — گرید ۲ ستونه با جداکنندهٔ افقی (عین رفرنس): نویسنده، زمان مطالعه */}
+        <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line py-2.5 text-xs text-smoke">
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <PenLine className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">{article.author}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <Clock className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">{toFa(article.readTime)} دقیقه مطالعه</span>
+          </span>
         </div>
 
-        {/* نوار متا — زمان مطالعه */}
-        <div className="mt-2.5 flex items-center gap-4 border-t border-line pt-3 text-[12px] text-smoke">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock3 className="size-3.5 text-lake" aria-hidden="true" />
-            {toFa(article.readTime)} دقیقه مطالعه
-          </span>
+        {/* ردیف پایانی — آواتار + «نویسنده» + دکمهٔ مطالعه مقاله (عین رفرنس) */}
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <InitialsAvatar
+              name={article.author}
+              size={32}
+              src={article.authorAvatar ?? undefined}
+              className="bg-forest-ink bg-none text-[11px] text-primary-foreground"
+            />
+            <div className="min-w-0">
+              <span className="block text-[10px] text-smoke">نویسنده</span>
+              <span className="block truncate text-[13px] font-bold text-forest-ink">{article.author}</span>
+            </div>
+          </div>
+          <Link
+            href={`/articles/${article.slug}`}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/5 px-4 text-[13px] font-bold text-primary transition-all hover:bg-primary/10"
+          >
+            مطالعه مقاله
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </article>

@@ -62,6 +62,7 @@ export function labelForPath(path: string, titles?: PathTitles): string {
 
   switch (seg0) {
     case "programs":
+      if (seg1 === "calendar") return "تقویم سفرها";
       return seg1 ? `${SEGMENT_LABELS.programs}: ${seg1}` : "برنامه‌ها";
     case "calendar":
       return "تقویم سفرها";

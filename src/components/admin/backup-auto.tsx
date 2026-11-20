@@ -7,7 +7,7 @@ import { CalendarClock, Download, KeyRound, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Field, SectionCard } from "@/components/admin/admin-ui";
+import { Field, SectionCard, useExclusiveOpen } from "@/components/admin/admin-ui";
 import { BackupSectionsPicker } from "@/components/admin/backup-settings";
 import { adminApi } from "@/components/admin/api";
 import { formatBackupDateTime, formatBytes } from "@/components/admin/backup-format";
@@ -53,7 +53,7 @@ export const AUTO_LIST_KEY = ["admin-backup-auto-list"] as const;
 
 /** بکاپ خودکار: زمان‌بندی، نگهداری، فهرست نسخه‌ها و تغییر کلید. */
 export function AutoBackupCard() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("settings-backup");
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["admin-backup-schedule"],

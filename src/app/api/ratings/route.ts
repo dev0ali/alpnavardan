@@ -4,11 +4,17 @@ import { getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const KINDS = new Set(["program", "report", "article"]);
+/**
+ * امتیاز کاربران به گزارش‌ها و مقالات (اصلاحیهٔ سند تغییرات — بند ۲).
+ * شاخهٔ program حذف شده است: امتیاز برنامه از سایت برداشته شد و ستون‌های
+ * Program.rating/reviewsCount از اسکیما حذف شده‌اند؛ این مسیر فقط kind های
+ * «report» و «article» را می‌پذیرد.
+ */
+const KINDS = new Set(["report", "article"]);
 
 /**
- * GET /api/ratings?kind=program&slug=damavand-south
- * میانگین و تعداد امتیازهای ثبت‌شده برای یک برنامه یا گزارش + امتیاز خود کاربر.
+ * GET /api/ratings?kind=report&slug=…
+ * میانگین و تعداد امتیازهای ثبت‌شده برای یک گزارش یا مقاله + امتیاز خود کاربر.
  * «امتیاز خود کاربر» از روی نشست سرور تشخیص داده می‌شود (کوکی cg_session)؛
  * هیچ پارامتری از مرورگر برای هویت پذیرفته نمی‌شود.
  */
@@ -63,11 +69,9 @@ export async function POST(req: NextRequest) {
   }
   // موجودیت هدف باید واقعاً وجود داشته باشد
   const exists =
-    kind === "program"
-      ? await db.program.findUnique({ where: { slug }, select: { slug: true } })
-      : kind === "article"
-        ? await db.article.findUnique({ where: { slug }, select: { slug: true } })
-        : await db.report.findUnique({ where: { slug }, select: { slug: true } });
+    kind === "article"
+      ? await db.article.findUnique({ where: { slug }, select: { slug: true } })
+      : await db.report.findUnique({ where: { slug }, select: { slug: true } });
   if (!exists) {
     return NextResponse.json({ error: "مورد موردنظر یافت نشد." }, { status: 404 });
   }
@@ -84,15 +88,10 @@ export async function POST(req: NextRequest) {
     _count: { _all: true },
   });
 
-  // میانگین زنده روی خود رکورد ذخیره می‌شود تا کارت‌ها هم به‌روز باشند
+  // میانگین زنده روی خود رکورد گزارش ذخیره می‌شود تا کارت‌ها هم به‌روز باشند
   // (مقاله فیلد امتیاز ندارد — فقط پاسخ زنده برمی‌گردد)
   const avg = agg._avg.value ? Math.round(agg._avg.value * 10) / 10 : 0;
-  if (kind === "program") {
-    await db.program.update({
-      where: { slug },
-      data: { rating: avg, reviewsCount: agg._count._all },
-    });
-  } else if (kind === "report") {
+  if (kind === "report") {
     await db.report.update({
       where: { slug },
       data: { rating: avg },

@@ -3,7 +3,7 @@
 import { AppLink as Link } from "@/components/site/app-link";
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView } from "framer-motion";
-import { ChevronLeft, ChevronRight, Star, SearchX } from "lucide-react";
+import { ChevronLeft, ChevronRight, Gauge, Star, SearchX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { difficultyColor, statusColor, toFa, faNumber } from "@/lib/fa";
 import type { CSSProperties, ReactNode } from "react";
@@ -140,7 +140,7 @@ export function CountUp({
   );
 }
 
-/* ── Difficulty badge: آسان green · متوسط amber · دشوار warning · فنی danger ── */
+/* ── Difficulty badge: آسان green · متوسط amber · دشوار warning · دشوار-فنی danger ── */
 export function DifficultyBadge({ difficulty, className }: { difficulty: string; className?: string }) {
   const c = difficultyColor(difficulty);
   return (
@@ -158,9 +158,52 @@ export function DifficultyBadge({ difficulty, className }: { difficulty: string;
   );
 }
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+/* ── Difficulty pill — همان بج «درجه سختی» هیروی گزارش سفر (کهربایی + گیج):
+      هیروی گزارش سفر از همین کامپوننت استفاده می‌کند؛ کارت برنامه‌ها طبق
+      خواستهٔ جدید کاربر، درجه سختی را با آیکون گیج + متن در گرید مشخصات نشان می‌دهد. ── */
+export function DifficultyPill({ difficulty, className }: { difficulty: string; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold h-6", statusColor(status), className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-xs font-bold text-ink-on-sun",
+        className
+      )}
+    >
+      <Gauge className="size-3.5" aria-hidden="true" />
+      {difficulty}
+    </span>
+  );
+}
+
+/* رنگ‌های توپُر بج وضعیت — برای هیروی روی عکس (درخواست کاربر: متن خواناتر، بدون سایه).
+   نسخهٔ tint برای کارت‌های روی زمینهٔ روشن باقی می‌ماند. */
+const STATUS_SOLID_COLORS: Record<string, string> = {
+  "در حال ثبت‌نام": "bg-ok text-white",
+  "تکمیل ظرفیت": "bg-bad text-white",
+  "در حال اجرا": "bg-lake text-white",
+  "به‌زودی": "bg-sun text-ink-on-sun",
+  "پایان یافته": "bg-white/90 text-smoke border border-line",
+  "لغو شده": "bg-bad text-white",
+};
+
+export function StatusBadge({
+  status,
+  className,
+  solid = false,
+}: {
+  status: string;
+  className?: string;
+  /** پس‌زمینهٔ توپُر پرکنتراست — برای هیروی روی عکس؛ پیش‌فرض tint می‌ماند */
+  solid?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold h-6 [text-shadow:none]",
+        solid ? (STATUS_SOLID_COLORS[status] ?? "bg-smoke text-white") : statusColor(status),
+        className
+      )}
+    >
       {status}
     </span>
   );

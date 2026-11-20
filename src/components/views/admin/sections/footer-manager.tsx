@@ -34,6 +34,7 @@ import {
   MiniIconBtn,
   SectionCard,
   TextField,
+  useExclusiveOpen,
 } from "@/components/admin/admin-ui";
 import {
   FOOTER_CONTACT_KEYS,
@@ -609,7 +610,7 @@ export function FooterManager({
   onChange: (columns: FooterColumn[]) => void;
 }) {
   const [editing, setEditing] = useState<{ column: FooterColumn; index: number } | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("site-customize");
   const [textsEditing, setTextsEditing] = useState(false);
 
   const move = (i: number, dir: -1 | 1) => {

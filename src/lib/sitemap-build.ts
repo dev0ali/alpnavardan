@@ -120,7 +120,7 @@ export async function buildSitemapSections(): Promise<{ sections: SitemapSection
   const homeUrls: SitemapUrl[] = [
     { loc: `${host}/` },
     { loc: `${host}/programs` },
-    { loc: `${host}/calendar` },
+    { loc: `${host}/programs/calendar` },
     { loc: `${host}/peaks` },
     { loc: `${host}/articles` },
     { loc: `${host}/reports` },

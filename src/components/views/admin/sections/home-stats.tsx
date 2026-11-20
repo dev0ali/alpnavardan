@@ -7,6 +7,7 @@ import {
   NumField,
   SectionCard,
   TextField,
+  useExclusiveOpen,
 } from "@/components/admin/admin-ui";
 import { ColorField } from "@/components/admin/color-field";
 import { toFa } from "@/lib/fa";
@@ -26,7 +27,7 @@ export function StatsManager({
   onChange: (s: HomeStatsConfig) => void;
 }) {
   const [iconOpen, setIconOpen] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("site-customize");
 
   const setItem = (i: number, patch: Partial<HomeStatsConfig["items"][number]>) =>
     onChange({ ...value, items: value.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });

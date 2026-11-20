@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const limit = sp.get("limit");
   const peak = sp.get("peak");
-  const [rows, counts, ratings] = await Promise.all([
+  const [rows, counts, ratings, members] = await Promise.all([
     db.report.findMany({
       where: { published: true },
       orderBy: { dateISO: "desc" },
@@ -33,7 +33,13 @@ export async function GET(req: NextRequest) {
       where: { kind: "report" },
       _avg: { value: true },
     }),
+    // Member profiles -> author avatar matched by full name (same as articles list)
+    db.member.findMany({ select: { fullName: true, avatar: true } }),
   ]);
+  const avatarOf = new Map<string, string>();
+  for (const m of members) {
+    if (m.fullName?.trim() && m.avatar) avatarOf.set(m.fullName.trim(), m.avatar);
+  }
   const avgBySlug = new Map(ratings.map((r) => [r.slug, r._avg.value ? Math.round(r._avg.value * 10) / 10 : 0]));
   const items = peak
     ? rows.filter(
@@ -60,7 +66,12 @@ export async function GET(req: NextRequest) {
   };
 
   return NextResponse.json({
-    items: ordered.map((r) => ({ ...hydrate(r), reviewsCount: counts.get(r.slug) ?? 0, rating: avgBySlug.get(r.slug) ?? 0 })),
+    items: ordered.map((r) => ({
+      ...hydrate(r),
+      reviewsCount: counts.get(r.slug) ?? 0,
+      rating: avgBySlug.get(r.slug) ?? 0,
+      authorAvatar: avatarOf.get(String(r.author ?? "").trim()) ?? null,
+    })),
     total: items.length,
     headerSlug,
     stats,

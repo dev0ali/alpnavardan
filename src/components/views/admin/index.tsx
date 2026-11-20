@@ -402,19 +402,6 @@ export default function AdminView() {
                   <p className="mt-1 max-w-3xl text-[11.5px] leading-5 text-smoke sm:text-[12.5px] sm:leading-6">{intro?.desc ?? current.sub}</p>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {user.role === "admin" ? (
-                  <button
-                    type="button"
-                    onClick={() => setSection("settings")}
-                    aria-label="تنظیمات سایت"
-                    title="تنظیمات سایت"
-                    className="grid size-9 place-items-center rounded-xl border border-line bg-card text-smoke transition-colors hover:bg-forest-tint hover:text-forest"
-                  >
-                    <SettingsIcon className="size-4" />
-                  </button>
-                ) : null}
-              </div>
             </div>
 
             <Active go={setSection} />

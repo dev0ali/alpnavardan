@@ -1,0 +1,11 @@
+{
+  "path": "src/app/api/search/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "select: price به‌جای priceMember",
+      "old": "        difficulty: true,\n        priceMember: true,\n      },",
+      "new": "        difficulty: true,\n        price: true,\n        isFree: true,\n      },"
+    }
+  ]
+}

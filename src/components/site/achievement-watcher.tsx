@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useUi } from "@/lib/store";
-import { useWishlist } from "@/lib/wishlist";
+import { useBookmarks } from "@/lib/bookmarks";
 import { useGear } from "@/lib/gear";
 import { useReading } from "@/lib/reading";
 import { useUnlocked, achievementProgress, GEAR_FULL_ITEMS } from "@/lib/achievements";
@@ -16,7 +16,7 @@ import { useUnlocked, achievementProgress, GEAR_FULL_ITEMS } from "@/lib/achieve
  */
 export function AchievementWatcher() {
   const user = useUi((s) => s.user);
-  const wishlistSlugs = useWishlist((s) => s.slugs);
+  const wishlistSlugs = useBookmarks((s) => s.slugs);
   const gearDone = useGear((s) => s.done);
   const reportsRead = useReading((s) => s.reports).length;
   const articlesRead = useReading((s) => s.articles).length;

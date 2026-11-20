@@ -1,0 +1,16 @@
+{
+  "path": "src/app/api/bookings/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "بند ۸: import اعمال ارتفاع قله",
+      "old": "import { normalizeDigits } from \"@/lib/fa\";\nimport { isPanelRole } from \"@/lib/roles\";",
+      "new": "import { normalizeDigits } from \"@/lib/fa\";\nimport { isPanelRole } from \"@/lib/roles\";\nimport { applyPeakAltitudes } from \"@/lib/peak-altitude\";"
+    },
+    {
+      "desc": "بند ۸: ارتفاع اسمی قله روی برنامه‌های ثبت‌نام (منبع گواهی و پروفایل)",
+      "old": "  const items = await Promise.all(\n    bookings.map(async (b) => {\n      const program = await db.program.findUnique({\n        where: { slug: b.programSlug },\n        select: {\n          slug: true,\n          title: true,\n          peakName: true,\n          image: true,\n          startDateLabel: true,\n          endDateLabel: true,\n          startISO: true,\n          status: true,\n          difficulty: true,\n          durationDays: true,\n          price: true,\n          isFree: true,\n          maxAlt: true,\n          guide: true,\n        },\n      });\n      return { ...b, program };\n    })\n  );\n\n  return NextResponse.json({ items: items.filter((i) => i.program), total: items.length });",
+      "new": "  const items = await Promise.all(\n    bookings.map(async (b) => {\n      const program = await db.program.findUnique({\n        where: { slug: b.programSlug },\n        select: {\n          slug: true,\n          title: true,\n          peakName: true,\n          image: true,\n          startDateLabel: true,\n          endDateLabel: true,\n          startISO: true,\n          status: true,\n          difficulty: true,\n          durationDays: true,\n          price: true,\n          isFree: true,\n          maxAlt: true,\n          guide: true,\n        },\n      });\n      return { ...b, program };\n    })\n  );\n\n  // ارتفاع اسمی قله از پروفایل قلهٔ هم‌نام (اصلاحیهٔ بند ۸) — همان منبع کارت‌ها\n  // و هیرو؛ گواهی ثبت‌نام (certificate/certificate-image) هم همین عدد را می‌بیند.\n  const withProgram = items.filter((i) => i.program);\n  const programs = await applyPeakAltitudes(withProgram.map((i) => i.program));\n  withProgram.forEach((item, idx) => {\n    item.program = programs[idx];\n  });\n\n  return NextResponse.json({ items: withProgram, total: items.length });"
+    }
+  ]
+}

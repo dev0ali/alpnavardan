@@ -26,6 +26,7 @@ import {
   MiniIconBtn,
   SectionCard,
   TextField,
+  useExclusiveOpen,
 } from "@/components/admin/admin-ui";
 import {
   DEFAULT_SITE_MENU,
@@ -320,7 +321,7 @@ export function SiteMenuManager({
 }) {
   const [editing, setEditing] = useState<{ item: SiteMenuItem | SiteMenuChild; parentId: string | null; create: boolean } | null>(null);
   const [sideEditing, setSideEditing] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("site-customize");
 
   const list = items;
 

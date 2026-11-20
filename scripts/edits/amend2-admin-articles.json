@@ -1,0 +1,11 @@
+{
+  "path": "src/app/api/admin/articles/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "بازیابی: حذف به‌روزرسانی امتیازهای مقاله (جدول Rating حذف شده)",
+      "old": "        // دیدگاه‌های مقاله\n        db.comment.updateMany({ where: { articleSlug: oldSlug }, data: { articleSlug: slug } }),\n        // بازخورد خوانندگان روی مقاله",
+      "new": "        // دیدگاه‌های مقاله\n        db.comment.updateMany({ where: { articleSlug: oldSlug }, data: { articleSlug: slug } }),\n        // امتیازهای ثبت‌شدهٔ مقاله\n        db.rating.updateMany({ where: { kind: \"article\", slug: oldSlug }, data: { slug } }),\n        // بازخورد خوانندگان روی مقاله"
+    }
+  ]
+}

@@ -1,31 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { effectiveStatus, UPCOMING_STATUSES } from "@/lib/status";
+import { UPCOMING_STATUSES } from "@/lib/status";
 import { getSettings } from "@/lib/settings";
 import { parsePinnedPrograms } from "@/lib/site-settings";
 import { sweepExpiredPrograms } from "@/lib/sweep";
 import { applyGuideLabels } from "@/lib/guide-label";
-import { applyTrackAltitudes } from "@/lib/track-altitude";
+import { applyPeakAltitudes } from "@/lib/peak-altitude";
+import { hydrateProgram } from "@/lib/program-hydrate";
 
 export const dynamic = "force-dynamic";
 
-const hydrate = <T extends Record<string, unknown>>(r: T) => ({
-  ...r,
-  // D6: past-date programs are automatically «پایان یافته» → registration closed
-  status: effectiveStatus(r as unknown as { startISO: string; status: string }),
-  itinerary: JSON.parse(String(r.itinerary)),
-  meals: JSON.parse(String(r.meals)),
-  gear: JSON.parse(String(r.gear)),
-  faq: JSON.parse(String(r.faq)),
-  includes: JSON.parse(String(r.includes)),
-  excludes: JSON.parse(String(r.excludes)),
-  guide: JSON.parse(String(r.guide)),
-});
 
 /** GET /api/programs — filtered, sorted, paginated program list. */
 export async function GET(req: NextRequest) {
   // auto-expiry: past-date programs are persistently flipped to «پایان یافته»
   await sweepExpiredPrograms();
+  // توجه: هیچ sweep سراسریِ ظرفیت اینجا نیست (اصلاحیهٔ بند ۴) — برنامه‌هایی که
+  // عمداً دستی «تکمیل ظرفیت» اند نباید با هر بارگذاری صفحه باز شوند.
   const sp = req.nextUrl.searchParams;
   const q = sp.get("q")?.trim() ?? "";
   const category = sp.get("category") ?? "";
@@ -64,9 +55,9 @@ export async function GET(req: NextRequest) {
     sort === "date"
       ? { startISO: "asc" as const }
       : sort === "priceAsc"
-        ? { priceMember: "asc" as const }
+        ? { price: "asc" as const }
         : sort === "priceDesc"
-          ? { priceMember: "desc" as const }
+          ? { price: "desc" as const }
           : { createdAt: "desc" as const };
 
   const [settings, rows] = await Promise.all([
@@ -80,7 +71,7 @@ export async function GET(req: NextRequest) {
   const rank = new Map(pinnedSlugs.map((s, i) => [s, i]));
 
   let items = rows.map((r) => ({
-    ...hydrate(r),
+    ...hydrateProgram(r),
     pinned: rank.has(r.slug),
   }));
   // فیلتر پیش‌رو — روی وضعیت مؤثر (زمان‌محور) اعمال می‌شود، نه مقدار خام دیتابیس
@@ -98,8 +89,8 @@ export async function GET(req: NextRequest) {
   const paged = limitParam ? items.slice(0, Number(limitParam)) : items.slice((page - 1) * pageSize, page * pageSize);
 
   return NextResponse.json({
-    // ارتفاع صفر → از حداکثر ارتفاع ترک مسیر لینک‌شده
-    items: await applyTrackAltitudes(await applyGuideLabels(paged)),
+    // ارتفاع اسمی قله از پروفایل قلهٔ هم‌نام (نه ترک GPS) — سند بند ۲
+    items: await applyPeakAltitudes(await applyGuideLabels(paged)),
     total,
     page,
     pageSize,

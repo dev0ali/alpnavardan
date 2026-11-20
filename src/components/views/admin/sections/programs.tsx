@@ -90,7 +90,7 @@ import { previewSrc } from "@/lib/media-preview";
 
 /* ── Options ── */
 
-const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
+const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"] as const;
 /* هر ۳۱ استان کشور — منبع مشترک در lib/provinces */
 const PROVINCES = PROVINCE_LIST;
 const STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "در حال اجرا", "به‌زودی", "پایان یافته", "لغو شده"] as const;
@@ -123,8 +123,8 @@ interface ProgramRow {
   durationDays: number;
   nights: number;
   maxAlt: number;
-  priceMember: number;
-  priceGuest: number;
+  price: number;
+  isFree: boolean;
   startDateLabel: string;
   endDateLabel: string;
   startISO: string;
@@ -132,8 +132,6 @@ interface ProgramRow {
   regDeadlineLabel: string;
   capacity: number;
   booked: number;
-  rating: number;
-  reviewsCount: number;
   image: string;
   summary: string;
   description: string;
@@ -181,11 +179,9 @@ interface ProgramForm {
   origEndISO: string;
   /** تعداد ثبت‌نام فعلی — برای هشدار اطلاع‌رسانی تغییر تاریخ (فقط فرم) */
   bookedCount: number;
-  priceMember: number;
-  priceGuest: number;
+  price: number;
+  isFree: boolean;
   maxAlt: number;
-  rating: number;
-  reviewsCount: number;
   image: string;
   summary: string;
   description: string;
@@ -238,11 +234,9 @@ function emptyForm(): ProgramForm {
     origStartISO: "",
     origEndISO: "",
     bookedCount: 0,
-    priceMember: 0,
-    priceGuest: 0,
+    price: 0,
+    isFree: false,
     maxAlt: 0,
-    rating: 4.5,
-    reviewsCount: 0,
     image: "",
     summary: "",
     description: "",
@@ -290,11 +284,9 @@ function toForm(p: ProgramRow): ProgramForm {
     origStartISO: p.startISO ?? "",
     origEndISO: p.endISO ?? "",
     bookedCount: p.booked ?? 0,
-    priceMember: p.priceMember,
-    priceGuest: p.priceGuest,
+    price: p.price ?? 0,
+    isFree: p.isFree ?? false,
     maxAlt: p.maxAlt,
-    rating: p.rating,
-    reviewsCount: p.reviewsCount,
     image: p.image,
     summary: p.summary,
     // 8-d — متن legacy («##»، «[TIP]»…) → HTML نمایشی برای WYSIWYG؛ HTML دست‌نخورده می‌ماند
@@ -688,6 +680,11 @@ function ProgramEditor({
     }
     if (f.capacity < 1) {
       toast.error("ظرفیت باید حداقل ۱ نفر باشد.");
+      return;
+    }
+    // وضعیت‌های ثبت‌نام باز بدون قیمت یا سوییچ رایگان مجاز نیستند (سند بند ۱)
+    if ((f.status === "در حال ثبت‌نام" || f.status === "تکمیل ظرفیت") && !f.isFree && !(f.price > 0)) {
+      toast.error("برای وضعیت «در حال ثبت‌نام» یا «تکمیل ظرفیت»، قیمت برنامه را وارد کنید یا سوییچ «برنامهٔ رایگان» را فعال کنید.");
       return;
     }
     // روزشمار برنامه — تعداد روزها باید دقیقاً برابر مدت سفر باشد و هر روز عنوان و توضیح داشته باشد
@@ -1339,15 +1336,6 @@ function ProgramEditor({
       /* ── تب ۶: هزینه و سوالات ── */
       return (
         <div className="space-y-4">
-          <SectionCard title="هزینه برنامه" desc="هزینه اعضا و مهمان‌ها و امتیاز برنامه" icon={Coins}>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <NumField label="هزینه عضو (تومان)" value={f.priceMember} onChange={(v) => set("priceMember", v)} hint={faPrice(f.priceMember)} />
-              <NumField label="هزینه مهمان (تومان)" value={f.priceGuest} onChange={(v) => set("priceGuest", v)} hint={faPrice(f.priceGuest)} />
-              <NumField label="امتیاز (۰ تا ۵)" value={f.rating} onChange={(v) => set("rating", v)} />
-              <NumField label="تعداد دیدگاه‌ها" value={f.reviewsCount} onChange={(v) => set("reviewsCount", v)} />
-            </div>
-          </SectionCard>
-
           <div className="grid gap-4 lg:grid-cols-2">
             <StringListEditor
               title="توصیه‌ها"
@@ -1663,6 +1651,24 @@ function ProgramEditor({
             }}
             options={STATUSES}
           />
+          <NumField
+            label="قیمت برنامه (تومان)"
+            value={f.isFree ? 0 : f.price}
+            onChange={(v) => set("price", v)}
+            hint={f.isFree ? "برنامهٔ رایگان — فیلد قیمت قفل است" : faPrice(f.price)}
+            disabled={f.isFree}
+          />
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5">
+            <div>
+              <p className="text-xs font-bold text-forest-ink">برنامهٔ رایگان است</p>
+              <p className="text-[11px] leading-4 text-smoke">روشن = بدون هزینه؛ به‌جای مبلغ «رایگان» نمایش داده می‌شود و فیلد قیمت قفل می‌شود.</p>
+            </div>
+            <Switch
+              checked={f.isFree}
+              onCheckedChange={(v) => set("isFree", v)}
+              aria-label="برنامهٔ رایگان است"
+            />
+          </div>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
             <div>
               <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
@@ -1824,8 +1830,6 @@ export function ProgramsSection() {
       title: `${p.title} (کپی)`,
       published: false,
       trackSlug: "",
-      rating: 0,
-      reviewsCount: 0,
     });
     setEditorOpen(true);
   };

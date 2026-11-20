@@ -20,7 +20,7 @@ import { MemberDocs } from "@/components/site/member-docs";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useSettings } from "@/lib/use-settings";
-import { useWishlist } from "@/lib/wishlist";
+import { useBookmarks } from "@/lib/bookmarks";
 import { useGear } from "@/lib/gear";
 import { useReading } from "@/lib/reading";
 import { useUnlocked, achievementProgress, GEAR_FULL_ITEMS } from "@/lib/achievements";
@@ -54,7 +54,8 @@ interface MyBooking {
     status: string;
     difficulty: string;
     durationDays: number;
-    priceMember: number;
+    price: number;
+    isFree: boolean;
     maxAlt: number;
     guide: { name: string; role: string } | null;
   } | null;
@@ -132,7 +133,7 @@ const TIER_CHIP: Record<string, string> = {
 
 function AchievementsBoard({ bookingsCount }: { bookingsCount: number }) {
   const userSignedIn = !!useUi((s) => s.user);
-  const wishlistCount = useWishlist((s) => s.slugs).length;
+  const wishlistCount = useBookmarks((s) => s.slugs).length;
   const gearDone = useGear((s) => s.done);
   // primitive selectors only — object-allocating selectors break useSyncExternalStore
   const reportsRead = useReading((s) => s.reports.length);

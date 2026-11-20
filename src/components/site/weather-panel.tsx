@@ -1068,35 +1068,39 @@ function PreciseWeather({ context, name }: { context: { type: "peak" | "program"
   // میهمان نمی‌رسد؛ ۴۰۱ سرور)
   if (!user && !guestAllowed) {
     return (
-      <div className="text-center py-12 px-4">
-        <span className="mx-auto grid size-14 place-items-center rounded-full bg-forest-tint text-forest-ink">
-          <Lock className="size-6" />
-        </span>
-        <p className="mt-4 font-bold text-forest-ink">هواشناسی دقیق کوهستان مخصوص اعضای سایت است</p>
-        <p className="mt-1.5 text-sm text-smoke leading-6 max-w-md mx-auto">
-          جدول دقیق ۶ روزهٔ پیش‌بینی (وضعیت، باد، بارش و دماها از ارتفاع قله) برای اعضای گروه نمایش داده می‌شود.
-        </p>
-        <button
-          type="button"
-          onClick={() => openLogin("login")}
-          className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-forest px-6 h-11 text-white text-sm font-bold hover:bg-forest-deep transition-colors"
-        >
-          <Lock className="size-4" />
-          ورود / ثبت‌نام
-        </button>
+      <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
+        <div className="text-center py-12 px-4">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-forest-tint text-forest-ink">
+            <Lock className="size-6" />
+          </span>
+          <p className="mt-4 font-bold text-forest-ink">هواشناسی دقیق کوهستان مخصوص اعضای سایت است</p>
+          <p className="mt-1.5 text-sm text-smoke leading-6 max-w-md mx-auto">
+            جدول دقیق ۶ روزهٔ پیش‌بینی (وضعیت، باد، بارش و دماها از ارتفاع قله) برای اعضای گروه نمایش داده می‌شود.
+          </p>
+          <button
+            type="button"
+            onClick={() => openLogin("login")}
+            className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-forest px-6 h-11 text-white text-sm font-bold hover:bg-forest-deep transition-colors"
+          >
+            <Lock className="size-4" />
+            ورود / ثبت‌نام
+          </button>
+        </div>
       </div>
     );
   }
 
   if (isLoading || isFetching) {
     return (
-      <div className="space-y-2 p-5" aria-label="در حال دریافت پیش‌بینی دقیق" role="status">
-        <div className="flex items-center gap-2 py-3 text-sm text-smoke">
-          <Loader2 className="size-4 animate-spin" />
-          در حال دریافت پیش‌بینی دقیق…
+      <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
+        <div className="space-y-2 p-5" aria-label="در حال دریافت پیش‌بینی دقیق" role="status">
+          <div className="flex items-center gap-2 py-3 text-sm text-smoke">
+            <Loader2 className="size-4 animate-spin" />
+            در حال دریافت پیش‌بینی دقیق…
+          </div>
+          <div className="h-9 rounded-lg skeleton-fa" />
+          <div className="h-40 rounded-xl skeleton-fa" />
         </div>
-        <div className="h-9 rounded-lg skeleton-fa" />
-        <div className="h-40 rounded-xl skeleton-fa" />
       </div>
     );
   }
@@ -1104,31 +1108,33 @@ function PreciseWeather({ context, name }: { context: { type: "peak" | "program"
   if (isError || !data) {
     const guest401 = error instanceof Error && error.message === "auth-required";
     return (
-      <div className="text-center py-10 px-5">
-        <p className="font-bold text-bad">{guest401 ? "نشست شما منقضی شده است." : "خطا در دریافت اطلاعات هواشناسی دقیق"}</p>
-        <p className="mt-1.5 text-sm text-smoke">
-          {guest401
-            ? "برای ادامه دوباره وارد حساب خود شوید."
-            : "منبع موقتاً در دسترس نیست یا لینک ثبت‌شده پاسخ نداد — بعداً دوباره تلاش کنید."}
-        </p>
-        <button
-          type="button"
-          onClick={() => void refetch()}
-          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-line bg-card px-5 h-10 text-sm font-bold text-forest-ink hover:bg-forest-tint transition-colors"
-        >
-          <RefreshCcw className="size-4" />
-          تلاش مجدد
-        </button>
+      <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
+        <div className="text-center py-10 px-5">
+          <p className="font-bold text-bad">{guest401 ? "نشست شما منقضی شده است." : "خطا در دریافت اطلاعات هواشناسی دقیق"}</p>
+          <p className="mt-1.5 text-sm text-smoke">
+            {guest401
+              ? "برای ادامه دوباره وارد حساب خود شوید."
+              : "منبع موقتاً در دسترس نیست یا لینک ثبت‌شده پاسخ نداد — بعداً دوباره تلاش کنید."}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="mt-4 inline-flex items-center gap-2 rounded-lg border border-line bg-card px-5 h-10 text-sm font-bold text-forest-ink hover:bg-forest-tint transition-colors"
+          >
+            <RefreshCcw className="size-4" />
+            تلاش مجدد
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="space-y-4">
       {/* خلاصه‌های «روزهای ۱–۳» و «روزهای ۴–۶» — از همان یک فچِ منبع، ترجمه‌شده سمت سرور؛
-          فقط در نشست هواشناسی کوهستان (عضو) و هیچ درخواست اضافه‌ای به منبع نمی‌زند */}
+          باکس‌های مستقلِ بالای کارت، هم‌عرضِ خود کارت آب و هوا و جدا از آن (درخواست کاربر) */}
       {data.summaries?.short || data.summaries?.long ? (
-        <div className="space-y-2.5 border-b border-line bg-lake-tint/50 p-4 sm:p-5">
+        <div className="space-y-2.5">
           {data.summaries.short ? (
             <SummaryNote
               title={summaryRangeTitleFa(data.days, 0, 2)}
@@ -1145,8 +1151,10 @@ function PreciseWeather({ context, name }: { context: { type: "peak" | "program"
           ) : null}
         </div>
       ) : null}
-      <ForecastTable forecast={data} name={name} />
-      <ForecastFooter forecast={data} />
+      <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
+        <ForecastTable forecast={data} name={name} />
+        <ForecastFooter forecast={data} />
+      </div>
     </div>
   );
 }
@@ -1165,7 +1173,6 @@ export function WeatherSection({
   title = "وضعیت آب و هوا",
   headingId = "weather",
   hideOnPrint = false,
-  framed = false,
 }: {
   /** نام قله برای هواشناسی عمومی — برنامهٔ طبیعتگردی خالی است */
   peakName: string;
@@ -1175,8 +1182,6 @@ export function WeatherSection({
   title?: string;
   headingId?: string;
   hideOnPrint?: boolean;
-  /** داخل کارت سفید صفحهٔ جزئیات — تیتر نوارطلایی؛ محتوا همان قبلی */
-  framed?: boolean;
 }) {
   // ارائه‌دهندهٔ واحد باکس «وضعیت آب و هوا» (تنظیمات ← هواشناسی ← نمایش آب و هوا)
   // بر اساس میهمان/عضو؛ حالت mountain-forecast در نبود لینک به Open-Meteo برمی‌گردد.
@@ -1222,15 +1227,17 @@ export function WeatherSection({
   if (!hasGeneral && !hasPrecise) return null;
   const active = hasGeneral ? tab : "precise";
 
-  /** محتوای هواشناسی — مشترک بین حالت کارت‌دار و بدون باکس */
+  /** محتوای هواشناسی */
   const weatherBody =
     active === "general" ? (
-      <div className={cn("p-5", framed && "p-3 sm:p-4")}>
-        {generalMf ? (
-          <MfGeneralBox context={context} name={peakName} />
-        ) : (
-          <GeneralWeather name={peakName} provider={weatherApiProvider(effective)} />
-        )}
+      <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
+        <div className="p-5">
+          {generalMf ? (
+            <MfGeneralBox context={context} name={peakName} />
+          ) : (
+            <GeneralWeather name={peakName} provider={weatherApiProvider(effective)} />
+          )}
+        </div>
       </div>
     ) : (
       <PreciseWeather context={context} name={peakName} />
@@ -1282,19 +1289,8 @@ export function WeatherSection({
         ) : null}
       </div>
 
-      {/* کارت واحد — جدول لبه‌به‌لبه + پانویس داخل کارت */}
-      {framed ? (
-        /* باکس سفید بیرونی + جعبهٔ شنی داخلی (هم‌خانوادهٔ سایر بخش‌ها) */
-        <div className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-7 lg:p-8">
-          <div className="overflow-hidden rounded-2xl bg-sand/40">
-            {weatherBody}
-          </div>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-line">
-          {weatherBody}
-        </div>
-      )}
+      {/* کارت آب و هوا — تب عمومی؛ تب دقیق خلاصه‌ها را بیرون از کارت و هم‌عرضِ آن می‌چیند */}
+      {weatherBody}
     </section>
   );
 }

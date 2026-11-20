@@ -64,8 +64,10 @@ export interface Program {
   durationDays: number;
   nights: number;
   maxAlt: number;
-  priceMember: number;
-  priceGuest: number;
+  /** هزینهٔ واحد برنامه (تومان) — صفر = قیمت ثبت‌نشده */
+  price: number;
+  /** برنامهٔ رایگان — به‌جای مبلغ «رایگان» نمایش داده می‌شود */
+  isFree: boolean;
   startDateLabel: string;
   endDateLabel: string;
   startISO: string;
@@ -74,8 +76,6 @@ export interface Program {
   regDeadlineLabel: string;
   capacity: number;
   booked: number;
-  rating: number;
-  reviewsCount: number;
   image: string;
   summary: string;
   description: string;
@@ -144,6 +144,8 @@ export interface Article {
   cover: string;
   author: string;
   authorRole: string;
+  /** دستهٔ مقاله — چیپ روی کاور کارت («مقاله»، «مقاله آموزشی»، …) */
+  kind?: string;
   /** عکس پروفایل نویسنده — فقط وقتی نویسنده عضو ثبت‌نام‌شدهٔ سایت باشد (سمت سرور پر می‌شود) */
   authorAvatar?: string;
   /** «نقش کاربر در گروه» نویسنده — از پروفایل اعضای گروه (تازه‌تر از authorRole) */

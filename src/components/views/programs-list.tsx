@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { CalendarDays, ChevronLeft } from "lucide-react";
 import { ProgramCard } from "@/components/site/cards";
+import { AppLink } from "@/components/site/app-link";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { PageHero } from "./view-helpers";
 import {
@@ -18,7 +20,7 @@ import { ICON_MAP } from "@/lib/category-icons";
 import { toFa } from "@/lib/fa";
 import type { ProgramListResponse } from "@/lib/types";
 
-const DIFFICULTIES = ["همه سطوح", "آسان", "متوسط", "دشوار", "فنی"];
+const DIFFICULTIES = ["همه سطوح", "آسان", "متوسط", "دشوار", "دشوار-فنی"];
 const PROVINCES = ["همه استان‌ها", "تهران", "مازندران", "اردبیل", "همدان", "کرمان", "لرستان", "چهارمحال و بختیاری"];
 
 /** نمای فهرست — پیش‌فرض «پیش‌رو» (لغوشده/پایان‌یافته حذف)، «همه» = بدون فیلتر وضعیت */
@@ -185,6 +187,28 @@ export function ProgramsListView() {
         }
       />
 
+      {/* ── نوار تقویم — الگوی مرجع wanderlust-report-card؛ فاصله تا باکس زیر هیرو
+          دقیقاً مثل نوار نقشهٔ صفحهٔ قله‌ها (pt-10)؛ کلیک → تقویم برنامه سفر ── */}
+      <div className="mx-auto max-w-[1200px] px-4 pt-10 md:px-6">
+        <AppLink
+          href="/programs/calendar"
+          className="group flex items-center gap-4 rounded-3xl border border-line bg-card px-5 py-4 shadow-panel transition-colors duration-300 hover:border-sky-brand/40 hover:bg-forest-tint/60"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-sky-brand text-white">
+            <CalendarDays className="size-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold text-forest-ink">تقویم برنامه سفرها</span>
+            <span className="block text-xs text-smoke">
+              همه برنامه‌های صعود و طبیعت‌گردی را روی تقویم ببینید
+            </span>
+          </span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest-tint text-sky-brand transition-transform duration-300 group-hover:-translate-x-1">
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </span>
+        </AppLink>
+      </div>
+
       <div className="mx-auto max-w-[1200px] px-4 md:px-6">
         {/* Result count */}
         <p className="mb-4 mt-8 text-sm text-smoke">
@@ -210,7 +234,7 @@ export function ProgramsListView() {
           </div>
         )}
 
-        <PaginationRTL page={data?.page ?? 1} totalPages={data?.totalPages ?? 1} onChange={setPage} />
+        <PaginationRTL page={data?.page ?? 1} totalPages={Math.max(1, data?.totalPages ?? 1)} onChange={setPage} alwaysShow />
       </div>
     </div>
   );

@@ -1,0 +1,16 @@
+{
+  "path": "src/app/api/reports/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "بازیابی: حذف کوئری Rating — امتیاز از ستون خود Report",
+      "old": "  const [rows, counts] = await Promise.all([\n    db.report.findMany({\n      where: { published: true },\n      orderBy: { dateISO: \"desc\" },\n      ...(limit ? { take: Number(limit) } : {}),\n    }),\n    commentCounts(),\n  ]);",
+      "new": "  const [rows, counts, ratings] = await Promise.all([\n    db.report.findMany({\n      where: { published: true },\n      orderBy: { dateISO: \"desc\" },\n      ...(limit ? { take: Number(limit) } : {}),\n    }),\n    commentCounts(),\n    db.rating.groupBy({\n      by: [\"slug\"],\n      where: { kind: \"report\" },\n      _avg: { value: true },\n    }),\n  ]);\n  const avgBySlug = new Map(ratings.map((r) => [r.slug, r._avg.value ? Math.round(r._avg.value * 10) / 10 : 0]));"
+    },
+    {
+      "desc": "بازیابی: items: امتیاز ذخیره‌شدهٔ گزارش",
+      "old": "    items: ordered.map((r) => ({ ...hydrate(r), reviewsCount: counts.get(r.slug) ?? 0, rating: r.rating ?? 0 })),",
+      "new": "    items: ordered.map((r) => ({ ...hydrate(r), reviewsCount: counts.get(r.slug) ?? 0, rating: avgBySlug.get(r.slug) ?? 0 })),"
+    }
+  ]
+}

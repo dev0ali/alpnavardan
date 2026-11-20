@@ -5,7 +5,7 @@ import { isValidEmail, isValidPhone } from "@/lib/fa";
 import { logger } from "@/lib/logger";
 import { bump } from "@/lib/metrics";
 import { dispatchNotify } from "@/lib/notify-dispatch";
-import { resolveBookingMemberId } from "@/lib/program-notify";
+import { resolveBookingMemberId, notifyWaitlistCapacityOpened } from "@/lib/program-notify";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -118,7 +118,7 @@ export async function PUT(req: NextRequest) {
   }
 
   // وضعیت قبلی — بیرون از تراکنش برای اطلاع‌رسانی تغییر وضعیت به کاربر
-  const before = await db.booking.findUnique({ where: { id }, select: { status: true } });
+  const before = await db.booking.findUnique({ where: { id }, select: { status: true, guests: true } });
   const prevStatus = before?.status ?? "";
 
   try {
@@ -174,15 +174,6 @@ export async function PUT(req: NextRequest) {
             data: { booked: { decrement: freed } },
           });
         }
-        // بازگشایی خودکار ثبت‌نام اگر جا آزاد شده باشد (قرینهٔ بسته‌شدن خودکار)
-        if (program && freed > 0) {
-          await tx.program
-            .updateMany({
-              where: { slug: b.programSlug, status: "تکمیل ظرفیت", booked: { lt: program.capacity } },
-              data: { status: "در حال ثبت‌نام" },
-            })
-            .catch(() => undefined);
-        }
         bump("cancelSuccess");
         return tx.booking.update({ where: { id }, data });
       }
@@ -210,6 +201,26 @@ export async function PUT(req: NextRequest) {
     });
 
     if (!booking) return apiErr("رکورد مورد نظر یافت نشد.", 404);
+
+    // آزادسازی ظرفیت (لغو رزرو فعال یا کاهش نفراتش) ← بازگشایی خودکار + اعلان
+    // «بازشدن ظرفیت» به نوبت لیست انتظار (اصلاحیهٔ بند ۴ — کاهش guests هم
+    // بازگشایی می‌کند) — پس از commit و best-effort؛ هرگز ذخیره را خراب نمی‌کند.
+    const freedByCancel = hasStatus && booking.status === "لغوشده" && prevStatus !== "لغوشده";
+    const freedByShrink = booking.status !== "لغوشده" && before ? booking.guests < before.guests : false;
+    if (freedByCancel || freedByShrink) {
+      const fresh = await db.program
+        .findUnique({
+          where: { slug: booking.programSlug },
+          select: { status: true, capacity: true, booked: true },
+        })
+        .catch(() => null);
+      if (fresh && fresh.status === "تکمیل ظرفیت" && fresh.capacity - fresh.booked > 0) {
+        await db.program
+          .update({ where: { slug: booking.programSlug }, data: { status: "در حال ثبت‌نام" } })
+          .catch(() => undefined);
+      }
+      await notifyWaitlistCapacityOpened(booking.programSlug).catch(() => undefined);
+    }
 
     // تغییر وضعیت رزرو (تایید/رد/لغو/بررسی) ← اعلان به کاربر ثبت‌نام‌کننده —
     // کانال‌ها و قالب متن از باکس «نوع ارسال پیام‌ها» (پنل اعلان‌ها) خوانده
@@ -310,6 +321,8 @@ export async function DELETE(req: NextRequest) {
             .catch(() => undefined);
         }
       }
+      // اعلان «بازشدن ظرفیت» به نوبت لیست انتظار (سند بند ۷) — best-effort
+      await notifyWaitlistCapacityOpened(b.programSlug).catch(() => undefined);
       log.info("admin-delete-freed-seats", { bookingId: id, programSlug: b.programSlug, freed });
     }
 

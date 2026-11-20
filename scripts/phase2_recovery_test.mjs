@@ -64,9 +64,9 @@ async function makeProgram(cap, booked = 0) {
     data: {
       slug, title: "برنامه آزمایش بازیابی", peakName: "آزمایش", category: "یک‌روزه", province: "تهران",
       difficulty: "ساده", status: "در حال ثبت‌نام", durationDays: 1, nights: 0, maxAlt: 2000,
-      priceMember: 0, priceGuest: 0, startDateLabel: "آزمایش", endDateLabel: "آزمایش",
+      price: 1000000, startDateLabel: "آزمایش", endDateLabel: "آزمایش",
       startISO: new Date(Date.now() + 30 * 864e5).toISOString(), endISO: new Date(Date.now() + 30 * 864e5).toISOString(),
-      regDeadlineLabel: "", capacity: cap, booked, rating: 0, reviewsCount: 0, image: "",
+      regDeadlineLabel: "", capacity: cap, booked, image: "",
       summary: "تست", description: "تست", itinerary: "[]", meals: "[]", gear: "[]", faq: "[]",
       includes: "[]", excludes: "[]", guide: "", published: true,
     },

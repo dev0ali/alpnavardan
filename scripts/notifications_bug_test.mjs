@@ -118,8 +118,8 @@ await db.program.create({
   data: {
     slug: testSlug, title: "برنامهٔ آزمایش اعلان", peakName: "قلهٔ آزمایشی", category: "a", province: "تهران",
     difficulty: "a", status: "در حال ثبت‌نام", durationDays: 1, nights: 0, maxAlt: 1000,
-    priceMember: 0, priceGuest: 0, startDateLabel: "", endDateLabel: "", startISO: "",
-    regDeadlineLabel: "", capacity: 5, booked: 0, rating: 0, reviewsCount: 0,
+    price: 1000000, startDateLabel: "", endDateLabel: "", startISO: "",
+    regDeadlineLabel: "", capacity: 5, booked: 0,
     image: "", summary: "", description: "", itinerary: "[]", meals: "[]", gear: "[]",
     faq: "[]", includes: "[]", excludes: "[]", guide: "{}", published: false,
   },

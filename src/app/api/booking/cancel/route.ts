@@ -5,6 +5,7 @@ import { normalizeDigits, toFa } from "@/lib/fa";
 import { isPanelRole } from "@/lib/roles";
 import { getSettings } from "@/lib/settings";
 import { dispatchNotify } from "@/lib/notify-dispatch";
+import { notifyWaitlistCapacityOpened } from "@/lib/program-notify";
 import { rateLimit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
 import { bump } from "@/lib/metrics";
@@ -182,6 +183,10 @@ export async function POST(req: NextRequest) {
         data: { status: "در حال ثبت‌نام" },
       })
       .catch(() => null);
+
+    // اعلان «بازشدن ظرفیت» به نوبت لیست انتظار — best-effort؛ خودش بررسی
+    // می‌کند ظرفیت باقی‌مانده مثبت است و notifiedAt خالی‌ها را می‌فرستد.
+    await notifyWaitlistCapacityOpened(booking.programSlug).catch(() => null);
   }
 
   bump("cancelSuccess");

@@ -220,6 +220,7 @@ async function partB() {
   section("B6a) قفل امنیتی TOTP — بدون تأیید پیامکی");
   // رمز واقعی برای ورود (همان قالب scrypt سرور)
   const scryptHash = (pw: string) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { randomBytes, scryptSync } = require("node:crypto") as typeof import("node:crypto");
     const salt = randomBytes(16).toString("hex");
     return `s1$${salt}$${scryptSync(pw, salt, 64).toString("hex")}`;

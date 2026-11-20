@@ -3,14 +3,17 @@ import { db } from "@/lib/db";
 /**
  * پروفایل نویسنده برای صفحه‌های عمومی گزارش/مقاله — از پروفایل اعضای گروه:
  * - عکس پروفایل کاربر (avatar) — همیشه تازه است؛ تغییر عکس در پنل کاربران
- *   بی‌درنگ در همهٔ گزارش‌ها دیده می‌شود.
- * - «نقش کاربر در گروه» (teamRole) — نقش نویسنده در صفحهٔ عمومی.
+ *   بی‌درنگ در همهٔ گزارش‌ها/مقالات دیده می‌شود.
+ * - نقش نمایشی نویسنده — اولویت با «لیبل کنار نام کاربر» (برچسب دلخواه
+ *   مدیر)؛ اگر خالی باشد «نقش کاربر در گروه» (teamRole) نشان داده می‌شود.
+ *   همان اولویتی که فهرست نویسندگان پنل و کارت‌های سایت رعایت می‌کنند.
  *
- * تطبیق با نام نمایشی (fullName) انجام می‌شود چون گزارش‌ها فقط نام را نگه
+ * تطبیق با نام نمایشی (fullName) انجام می‌شود چون محتواها فقط نام را نگه
  * می‌دارند؛ اگر عضوی با این نام نبود، هیچ چیزی تغییر نمی‌کند.
  */
 export interface AuthorProfile {
   avatar: string;
+  /** نقش نمایشی نویسنده — لیبل کنار نام کاربر، وگرنه نقش گروهی */
   teamRole: string;
 }
 
@@ -19,12 +22,16 @@ export async function authorProfiles(names: string[]): Promise<Map<string, Autho
   if (uniq.length === 0) return new Map();
   const members = await db.member.findMany({
     where: { fullName: { in: uniq } },
-    select: { fullName: true, avatar: true, teamRole: true },
+    select: { fullName: true, avatar: true, teamRole: true, label: true },
   });
   return new Map(
     members.map((m) => [
       m.fullName,
-      { avatar: m.avatar ?? "", teamRole: m.teamRole ?? "" },
+      {
+        avatar: m.avatar ?? "",
+        // لیبل کنار نام کاربر مقدم است؛ در نبودش نقش گروهی کاربر
+        teamRole: m.label?.trim() || m.teamRole?.trim() || "",
+      },
     ])
   );
 }

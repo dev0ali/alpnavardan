@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import Image from "next/image";
 import {
-  CalendarDays, Clock3, Mountain, MapPin, Check, X, Star, History,
+  CalendarDays, Clock3, Mountain, MapPin, Check, X,
   Send, MessageCircle, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
   Loader2, CircleCheck, BadgeCheck,
-  TriangleAlert, BellRing, Tag,
+  TriangleAlert, BellRing, Tag, Hourglass,
   Route, TrendingUp, Users, Gauge, Map, Backpack,
   UtensilsCrossed, CircleHelp, ShieldAlert, Pencil,
 } from "lucide-react";
@@ -29,12 +30,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge, CardSkeleton } from "@/components/site/ui-bits";
 import { WeatherSection } from "@/components/site/weather-panel";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { AppLink as Link } from "@/components/site/app-link";
-import { programFallbackImage, ProgramCard, ProgramMiniCard } from "@/components/site/cards";
+import { programFallbackImage } from "@/components/site/cards";
+import { ReportGridCard } from "@/components/site/report-cards";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { RichHtml } from "@/components/site/rich-html";
 import { ShareBox } from "@/components/site/share-box";
@@ -42,8 +43,8 @@ import { Countdown } from "@/components/site/countdown";
 import { UnderHeroBox, type UnderHeroStat } from "@/components/site/under-hero";
 import { SectionCard, SectionHead, SideCard } from "@/components/site/section-card";
 import { PageHero } from "./view-helpers";
-import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate } from "@/lib/fa";
-import { hasDeparturePassed, isProgramEnded, DEPARTURE_TIME_TBD } from "@/lib/status";
+import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate, faRangeLabel, isHardDifficulty, difficultyColor } from "@/lib/fa";
+import { hasDeparturePassed, isProgramEnded, DEPARTURE_TIME_TBD, tripEndDayISO } from "@/lib/status";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useSettings } from "@/lib/use-settings";
@@ -103,24 +104,12 @@ function RelatedReports({ peakName }: { peakName: string }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="related-reports">
-      <SectionHead id="related-reports" title="گزارش سفرهای مرتبط با این قله" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* آیکون قلم — هم‌رنگ و هم‌سبک آیکون‌های سایر تیترهای صفحه (خواستهٔ کاربر) */}
+      <SectionHead id="related-reports" icon={Pencil} title="گزارش سفرهای مرتبط با این قله" />
+      {/* همان کارت گزارش صفحهٔ فهرست گزارش‌ها (خواستهٔ کاربر) */}
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((r) => (
-          <Link key={r.slug} href={`/reports/${r.slug}`} className="group bg-card rounded-xl border border-line overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all">
-            <span className="relative block h-36 overflow-hidden">
-              <img src={r.cover} alt={r.title} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
-              <span className="absolute top-2 right-2 rounded-full bg-white/90 px-2.5 py-0.5 text-[10.5px] font-bold text-forest-ink backdrop-blur">
-                {r.type ?? "کوهنوردی"}
-              </span>
-            </span>
-            <span className="block p-4">
-              <span className="block font-bold text-[14.5px] leading-7 text-forest-ink line-clamp-2 group-hover:underline underline-offset-4">{r.title}</span>
-              <span className="mt-2 flex items-center justify-between text-[11.5px] text-smoke">
-                <span>{r.author}</span>
-                <span>{r.dateLabel}</span>
-              </span>
-            </span>
-          </Link>
+          <ReportGridCard key={r.slug} report={r} />
         ))}
       </div>
       <Link href="/reports" className="inline-flex items-center gap-1.5 text-sm font-bold text-forest-ink mt-4 hover:underline underline-offset-4">
@@ -131,34 +120,67 @@ function RelatedReports({ peakName }: { peakName: string }) {
   );
 }
 
-/* ── برنامه‌های پیشین این قله — دوره‌های قبلی سفر به همین قله (from /api/programs?peak=) ── */
-function PastEditions({ peakName, currentSlug }: { peakName: string; currentSlug: string }) {
-  const hasPeak = peakName.trim() !== "";
-  const { data } = useQuery({
-    queryKey: ["programs", "peak-editions", peakName],
-    queryFn: () =>
-      fetch(`/api/programs?peak=${encodeURIComponent(peakName)}&limit=12`).then((r) => r.json() as Promise<{ items: Program[] }>),
-    staleTime: 60_000,
-    enabled: hasPeak,
-  });
-  if (!hasPeak) return null;
+/* ── کارت فشردهٔ «برنامه‌های پیشنهادی» — کامپوننت مخصوص همین صفحه و جدا از
+      کارت افقی مشترک تقویم/علاقه‌مندی‌ها (خواستهٔ کاربر: تغییر این کارت به آن‌ها
+      سرایت نکند): نوار رنگی سختی + عکس + فقط چیپ وضعیت (بدون بج تاریخ) +
+      عنوان با فونت کوچک‌تر — بدون ردیف مشخصات زیر عنوان. ── */
 
-  const others = (data?.items ?? []).filter((x) => x.slug !== currentSlug);
-  const past = others.filter((x) => faDateParts(x.startISO)?.past === true || isProgramEnded(x));
-  if (!data || past.length === 0) return null;
+/** وضعیت → رنگ نقطهٔ چیپ وضعیت (متن خنثی برای کنتراست) */
+const SUGGESTED_STATUS_DOT: Record<string, string> = {
+  "در حال ثبت\u200cنام": "bg-ok",
+  "تکمیل ظرفیت": "bg-bad",
+  "در حال اجرا": "bg-lake",
+  "پایان یافته": "bg-smoke",
+  "لغو شده": "bg-bad",
+};
 
+function SuggestedProgramCard({ program: p }: { program: Program }) {
+  const ended = (faDateParts(p.startISO)?.past ?? false) || isProgramEnded(p) || p.status === "پایان یافته";
+  const color = difficultyColor(p.difficulty);
   return (
-    <section aria-labelledby="past-editions">
-      <SectionHead id="past-editions" icon={History} title={`برنامه‌های پیشینِ «${peakName}»`} />
-      <p className="text-smoke text-[14px] mb-6 leading-7">
-        دوره‌های قبلی برگزاری سفرهای گروه به این قله — برای مرور تاریخچه و مقایسهٔ برنامه‌ها.
-      </p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {past.map((x) => (
-          <ProgramCard key={x.id} program={x} />
-        ))}
+    <Link
+      href={`/programs/${p.slug}`}
+      className={cn(
+        "group relative flex overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:border-forest/35 hover:shadow-card",
+        ended && "opacity-70",
+      )}
+    >
+      {/* نوار رنگی سختی در ابتدای کارت */}
+      <span aria-hidden="true" className={cn("absolute inset-y-0 start-0 z-10 w-[3px]", color.dot)} />
+
+      <div className="relative w-[68px] shrink-0 self-stretch overflow-hidden sm:w-28">
+        <Image
+          src={p.image || programFallbackImage(p.slug)}
+          alt={p.title}
+          fill
+          sizes="112px"
+          className={cn(
+            "object-cover transition-transform duration-500 group-hover:scale-105",
+            ended && "grayscale",
+          )}
+        />
+        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-l from-transparent to-black/15" />
       </div>
-    </section>
+
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 p-2.5 sm:p-3">
+        {/* فقط لیبل وضعیت — بج تاریخ حذف شده (خواستهٔ کاربر) */}
+        {ended ? (
+          <span className="inline-flex w-fit items-center gap-0.5 rounded-full border border-line bg-ink/[0.06] px-1.5 py-0.5 text-[9px] font-bold text-smoke">
+            اتمام
+          </span>
+        ) : (
+          <span className="inline-flex w-fit items-center gap-1 rounded-full border border-line bg-card px-1.5 py-0.5 text-[9px] font-bold text-ink/70">
+            <span className={cn("size-1.5 rounded-full", SUGGESTED_STATUS_DOT[p.status] ?? "bg-smoke")} />
+            {p.status}
+          </span>
+        )}
+
+        {/* عنوان — فونت کوچک‌تر از کارت مشترک (خواستهٔ کاربر)؛ ردیف مشخصات زیر عنوان حذف شده */}
+        <h4 className="line-clamp-2 text-[12px] font-bold leading-snug transition-colors group-hover:text-forest-ink sm:text-[12.5px]">
+          {p.title}
+        </h4>
+      </div>
+    </Link>
   );
 }
 
@@ -242,6 +264,13 @@ function ProgramDetailBody({ program: p, similar }: { program: Program; similar:
   const track = trackData?.track;
 
   const showSchedule = p.status !== "به‌زودی" && p.status !== "لغو شده";
+  /** قرص تاریخ زیر عنوان — بازهٔ خلاصهٔ شمسی از روی تاریخ‌های ISO (ستون‌های
+   *  لیبلِ قدیمی ناهم‌فرمت‌اند). تاریخ برگشت خالی → از مدت سفر ساخته می‌شود؛
+   *  یک‌روزه/هم‌ماه/ماهِ متفاوت هرکدام فرمت خودشان را دارند (خواستهٔ کاربر). */
+  const dateRange = faRangeLabel(
+    p.startISO,
+    tripEndDayISO(p.startISO, p.endISO, p.durationDays) ?? p.endISO
+  );
   const showCountdown =
     !!p.startISO &&
     !faDateParts(p.startISO)?.past &&
@@ -283,7 +312,7 @@ function ProgramDetailBody({ program: p, similar }: { program: Program; similar:
         defaultSubtitle={
           location ? (
             <span className="inline-flex items-center gap-2">
-              <MapPin className="size-4 shrink-0 text-sun" aria-hidden="true" />
+              <MapPin className="size-3.5 shrink-0 text-sun" aria-hidden="true" />
               {location}
             </span>
           ) : undefined
@@ -296,30 +325,30 @@ function ProgramDetailBody({ program: p, similar }: { program: Program; similar:
               <Tag className="size-3.5" aria-hidden="true" />
               برنامه‌های صعود · {p.category}
             </span>
-            <StatusBadge status={p.status} />
+            <StatusBadge status={p.status} solid />
           </>
         }
         meta={
           <>
-            {showSchedule && p.startDateLabel ? (
+            {showSchedule && (dateRange || p.startDateLabel) ? (
               <span className={`${HERO_META_PILL} max-sm:hidden`}>
-                <CalendarDays className="size-4" aria-hidden="true" />
-                {p.startDateLabel} تا {p.endDateLabel}
+                <CalendarDays className="size-3.5" aria-hidden="true" />
+                {dateRange || `${p.startDateLabel} تا ${p.endDateLabel}`}
               </span>
             ) : null}
             <span className={HERO_META_PILL}>
-              <Clock3 className="size-4" aria-hidden="true" />
+              <Clock3 className="size-3.5" aria-hidden="true" />
               {toFa(p.durationDays)} روز / {toFa(p.nights)} شب
             </span>
             <span className={HERO_META_PILL}>
-              <Gauge className="size-4" aria-hidden="true" />
+              <Gauge className="size-3.5" aria-hidden="true" />
               سختی: {p.difficulty}
             </span>
             {showCountdown ? (
               <Countdown
                 iso={p.startISO}
                 variant="inline"
-                className="rounded-xl bg-sun px-3.5 py-2 text-sm text-ink-on-sun shadow-card"
+                className="rounded-xl bg-sun px-3 py-1.5 text-[13px] text-ink-on-sun shadow-card [text-shadow:none]"
               />
             ) : null}
           </>
@@ -336,7 +365,6 @@ function ProgramDetailBody({ program: p, similar }: { program: Program; similar:
         </div>
         <div className="mt-10 space-y-10 border-t border-line pt-10 empty:hidden">
           <RelatedReports peakName={p.peakName} />
-          <PastEditions peakName={p.peakName} currentSlug={p.slug} />
         </div>
       </div>
     </div>
@@ -345,7 +373,7 @@ function ProgramDetailBody({ program: p, similar }: { program: Program; similar:
 
 /** قرص شیشه‌ای اطلاعات هیرو — روی عکس */
 const HERO_META_PILL =
-  "inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 backdrop-blur-md";
+  "inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3 py-1.5 backdrop-blur-md";
 
 /** مقدار + یکای کوچک‌تر در خانه‌های باکس زیر هیرو */
 function StatValue({ value, unit }: { value: string; unit: string }) {
@@ -409,7 +437,7 @@ function NotifyWhenOpen({ program: p, compact = false }: { program: Program; com
       const res = await fetch("/api/program-notify", {
         method: next ? "POST" : "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ programSlug: p.slug }),
+        body: JSON.stringify({ programSlug: p.slug, kind: "notify" }),
       });
       if (res.status === 401) {
         openLogin("login");
@@ -418,7 +446,7 @@ function NotifyWhenOpen({ program: p, compact = false }: { program: Program; com
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (data?.ok) {
         setSubscribed(next);
-        toast.success(next ? "ثبت شد؛ به‌محض شروع ثبت‌نام به شما اطلاع می‌دهیم." : "درخواست اطلاع‌رسانی لغو شد.");
+        toast.success(next ? "درخواست شما ثبت شد؛ به‌محض شروع ثبت‌نام اطلاع می‌دهیم." : "درخواست اطلاع‌رسانی لغو شد.");
       } else {
         toast.error(data?.error ?? "ثبت درخواست انجام نشد.");
       }
@@ -433,119 +461,267 @@ function NotifyWhenOpen({ program: p, compact = false }: { program: Program; com
     <div id="notify-when-open" className={cn("rounded-xl border border-sun/40 bg-sun-tint/60", compact ? "p-3" : "mt-5 p-3.5")}>
       <p className="text-[13px] font-bold text-ink leading-6 flex items-start gap-2">
         <BellRing className="size-4 text-sun-deep mt-0.5 shrink-0" aria-hidden="true" />
-        ثبت‌نام این برنامه هنوز شروع نشده است؛ به‌محض شروع ثبت‌نام به شما اطلاع داده خواهد شد.
+        {subscribed
+          ? "درخواست شما ثبت شد؛ به‌محض شروع ثبت‌نام به شما اطلاع داده خواهد شد."
+          : "ثبت‌نام این برنامه هنوز آغاز نشده است."}
       </p>
-      <label className="mt-3 flex items-center gap-2.5 cursor-pointer select-none">
-        <Checkbox
-          checked={subscribed}
-          disabled={loading}
-          onCheckedChange={(v) => void toggle(v === true)}
-          aria-label="می‌خواهم از شروع ثبت‌نام مطلع شوم"
-        />
-        <span className="text-[13px] font-medium text-ink/90">می‌خواهم از شروع ثبت‌نام مطلع شوم</span>
-      </label>
+      <Button
+        type="button"
+        variant={subscribed ? "outline" : "amber"}
+        className={cn("mt-3 h-10 w-full gap-2 rounded-xl text-sm font-bold", subscribed && "text-bad hover:bg-bad-tint hover:text-bad")}
+        disabled={loading}
+        onClick={() => void toggle(!subscribed)}
+      >
+        {loading ? <Loader2 className="size-4 animate-spin" /> : <BellRing className="size-4" aria-hidden="true" />}
+        {subscribed ? "لغو درخواست" : "خبرم کن"}
+      </Button>
     </div>
   );
 }
 
-/* مسیر GPS و پروفایل ارتفاع — فقط کارت و تیتر از نمونه؛ محتوای TrackView دست‌نخورده */
-function TrackSection({ track }: { track?: TrackData }) {
-  if (!track) return null;
+/* ── ثبت در لیست انتظار (فقط وضعیت «تکمیل ظرفیت») — دکمه + پاپ‌آپ ساده ──
+      نام و موبایل از پروفایل پیش‌پر می‌شوند ولی قابل ویرایش‌اند؛ نام نفرات و
+      قیمت در پاپ‌آپ نیست (سند بند ۵). درخواست تکراری مجاز نیست. */
+function WaitlistBox({ program: p }: { program: Program }) {
+  const sessionUser = useAuth((s) => s.user);
+  const { openLogin } = useUi();
+  const [open, setOpen] = useState(false);
+  const [waitlisted, setWaitlisted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [guests, setGuests] = useState("1");
+  const [hasVehicle, setHasVehicle] = useState(false);
+  const [note, setNote] = useState("");
+
+  // وضعیت فعلی درخواست لیست انتظار کاربر — ریست با تغییر کاربر/برنامه
+  const [lastKey, setLastKey] = useState<string | null>(null);
+  const stateKey = `${sessionUser?.id ?? ""}|${p.slug}`;
+  if (stateKey !== lastKey) {
+    setLastKey(stateKey);
+    if (!sessionUser) setWaitlisted(false);
+  }
+
+  useEffect(() => {
+    if (!sessionUser) return;
+    let alive = true;
+    fetch(`/api/program-notify?slug=${encodeURIComponent(p.slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d?.ok) setWaitlisted(Boolean(d.waitlisted));
+      })
+      .catch(() => {
+        /* آفلاین — مقدار پیش‌فرض */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sessionUser?.id, p.slug]);
+
+  // پیش‌پرکردن نام/موبایل از حساب واردشده هنگام باز شدن دیالوگ (الگوی رسمی React)
+  const [lastPrefill, setLastPrefill] = useState<{ open: boolean; user: typeof sessionUser }>({ open: false, user: null });
+  if (open !== lastPrefill.open || sessionUser !== lastPrefill.user) {
+    setLastPrefill({ open, user: sessionUser });
+    if (open && sessionUser) {
+      setFullName((v) => v || (sessionUser.fullName || "").trim());
+      setPhone((v) => v || sessionUser.phone || "");
+    }
+  }
+
+  const cancel = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/program-notify", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ programSlug: p.slug, kind: "waitlist" }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (data?.ok) {
+        setWaitlisted(false);
+        toast.success("درخواست لیست انتظار لغو شد.");
+      } else {
+        toast.error(data?.error ?? "لغو درخواست انجام نشد.");
+      }
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submit = async () => {
+    const name = fullName.trim();
+    if (name.length < 3) {
+      toast.error("نام و نام خانوادگی الزامی است.");
+      return;
+    }
+    if (!isValidPhone(phone)) {
+      toast.error("شماره موبایل معتبر (۰۹xxxxxxxxx) الزامی است.");
+      return;
+    }
+    const n = Number(guests);
+    if (!(n >= 1 && n <= 8)) {
+      toast.error("تعداد نفرات باید بین ۱ تا ۸ باشد.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/program-notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          programSlug: p.slug,
+          kind: "waitlist",
+          fullName: name,
+          phone: normalizeDigits(phone),
+          guests: n,
+          hasVehicle,
+          note: note.trim(),
+        }),
+      });
+      if (res.status === 401) {
+        setOpen(false);
+        openLogin("login");
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (data?.ok) {
+        setWaitlisted(true);
+        setOpen(false);
+        toast.success("در لیست انتظار ثبت شدید؛ در صورت بازشدن ظرفیت اطلاع‌رسانی خواهد شد.");
+      } else {
+        toast.error(data?.error ?? "ثبت در لیست انتظار انجام نشد.");
+      }
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <SectionCard titleId="route" icon={Map} title="مسیر GPS و پروفایل ارتفاع">
-      <TrackView track={track} />
-    </SectionCard>
+    <div className="mt-4 space-y-3">
+      <div className="rounded-xl bg-bad-tint py-3 text-center text-sm font-bold text-bad">
+        ظرفیت این برنامه تکمیل است
+      </div>
+      {waitlisted ? (
+        <div className="rounded-xl border border-sun/40 bg-sun-tint/60 p-3">
+          <p className="text-[13px] font-bold text-ink leading-6 flex items-start gap-2">
+            <CircleCheck className="size-4 text-ok mt-0.5 shrink-0" aria-hidden="true" />
+            در لیست انتظار هستید؛ در صورت بازشدن ظرفیت اطلاع‌رسانی خواهد شد.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 h-10 w-full gap-2 rounded-xl text-sm font-bold text-bad hover:bg-bad-tint hover:text-bad"
+            disabled={loading}
+            onClick={() => void cancel()}
+          >
+            {loading ? <Loader2 className="size-4 animate-spin" /> : null}
+            لغو درخواست
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="amber"
+          className="h-11 w-full gap-2 rounded-xl text-sm font-bold"
+          onClick={() => {
+            if (!sessionUser) {
+              openLogin("login");
+              return;
+            }
+            setOpen(true);
+          }}
+        >
+          <Hourglass className="size-4" aria-hidden="true" />
+          ثبت در لیست انتظار
+        </Button>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent dir="rtl" className="max-h-[88vh] overflow-y-auto rounded-2xl bg-cream scrollbar-slim sm:max-w-[420px]">
+          <DialogHeader className="text-right">
+            <DialogTitle className="text-lg text-forest-ink">ثبت در لیست انتظار</DialogTitle>
+            <DialogDescription className="text-sm leading-7">
+              {p.title} — در صورت بازشدن ظرفیت به شما اطلاع داده می‌شود.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3.5">
+            <div className="space-y-1.5">
+              <Label htmlFor="wl-name">نام و نام خانوادگی</Label>
+              <Input id="wl-name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-11" placeholder="مثلاً سارا محمدی" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wl-phone">تلفن همراه</Label>
+              <Input
+                id="wl-phone"
+                inputMode="numeric"
+                dir="ltr"
+                className="h-11 text-left"
+                value={toFa(phone)}
+                onChange={(e) => setPhone(e.target.value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))))}
+                placeholder="۰۹۱۲…"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wl-guests">تعداد نفرات</Label>
+              <Input
+                id="wl-guests"
+                inputMode="numeric"
+                className="h-11 tabular-fa"
+                value={toFa(guests)}
+                onChange={(e) =>
+                  setGuests(
+                    e.target.value
+                      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+                      .replace(/[^0-9]/g, "")
+                      .slice(0, 1)
+                  )
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-forest-tint p-3.5">
+              <span className="flex items-center gap-2 text-sm font-bold text-forest-ink">
+                <Car className="size-4" aria-hidden="true" />
+                آیا خودرو شخصی دارید؟
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="text-xs font-bold text-smoke">{hasVehicle ? "بله" : "خیر"}</span>
+                <Switch checked={hasVehicle} onCheckedChange={setHasVehicle} aria-label="خودرو شخصی" />
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wl-note">توضیح (اختیاری)</Label>
+              <Textarea id="wl-note" value={note} onChange={(e) => setNote(e.target.value)} className="h-20" placeholder="هر نکته‌ای که لازم است بدانیم…" />
+            </div>
+            <p className="text-center text-[11px] leading-5 text-smoke">
+              اطلاع‌رسانی فقط خبری است و ظرفیتی برای شما رزرو نمی‌کند؛ ثبت‌نام به‌ترتیب درخواست انجام می‌شود.
+            </p>
+            <Button
+              type="button"
+              className="h-12 w-full bg-forest text-base hover:bg-forest-deep"
+              disabled={loading}
+              onClick={() => void submit()}
+            >
+              {loading ? <Loader2 className="size-5 animate-spin" /> : "ثبت در لیست انتظار"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
-/* ── امتیازدهی به برنامه — gated با requireAuth (منوی شناور ورود/ثبت‌نام) ── */
-function ProgramRating({ slug, avg: avgProp, count: countProp }: { slug: string; avg: number; count: number }) {
-  const { user, authHydrated, requireAuth } = useUi();
-  const qc = useQueryClient();
-  const [hover, setHover] = useState(0);
-  const [pending, setPending] = useState<number | null>(null);
-
-  const cacheKey = ["ratings", "program", slug, user?.name ?? null] as const;
-  const { data } = useQuery({
-    queryKey: cacheKey,
-    queryFn: () =>
-      fetch(`/api/ratings?kind=program&slug=${encodeURIComponent(slug)}`).then(
-        (r) => r.json() as Promise<{ avg: number; count: number; myRating: number }>
-      ),
-    enabled: authHydrated,
-    staleTime: 30_000,
-  });
-
-  const avg = data?.avg ?? avgProp;
-  const count = data?.count ?? countProp;
-  const myRating = data?.myRating ?? 0;
-
-  const rate = (e: React.MouseEvent, value: number) => {
-    if (!requireAuth(e, "امتیاز به برنامه")) return;
-    setPending(value); // optimistic fill
-    // هویت رأی‌دهنده از نشست سرور خوانده می‌شود — بدنه user ندارد
-    fetch("/api/ratings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "program", slug, value }),
-    })
-      .then((r) => r.json() as Promise<{ ok: boolean; avg: number; count: number; myRating: number; error?: string }>)
-      .then((d) => {
-        if (d.ok) {
-          toast.success("امتیاز شما ثبت شد.");
-          qc.setQueryData(cacheKey, { avg: d.avg, count: d.count, myRating: d.myRating });
-        } else {
-          toast.error(d.error ?? "ثبت امتیاز انجام نشد.");
-        }
-      })
-      .catch(() => toast.error("ارتباط با سرور برقرار نشد."))
-      .finally(() => setPending(null));
-  };
-
-  const baseline = (pending ?? myRating) || Math.round(avg);
-  const display = hover || baseline;
-  const avgLabel = toFa(avg.toFixed(1)).replace(".", "٫");
-
+/* مسیر GPS و پروفایل ارتفاع — نقشه بدون قاب سفید اضافه، هم‌عرض بقیهٔ بخش‌ها (درخواست کاربر) */
+function TrackSection({ track }: { track?: TrackData }) {
+  if (!track) return null;
   return (
-    <SideCard aria-label="امتیاز برنامه">
-      <h3 className="flex items-center gap-2 text-base font-extrabold text-forest-ink">
-        <Star className="size-4 text-sky-brand" aria-hidden="true" />
-        امتیاز برنامه
-      </h3>
-      <div className="mt-4 flex items-center gap-4">
-        <span className="font-display text-4xl font-extrabold leading-none text-forest-ink tabular-fa">{avgLabel}</span>
-        <div className="min-w-0">
-          <div className="flex items-center gap-1" onMouseLeave={() => setHover(0)}>
-            {[1, 2, 3, 4, 5].map((v) => (
-              <button
-                key={v}
-                type="button"
-                onMouseEnter={() => setHover(v)}
-                onFocus={() => setHover(v)}
-                onBlur={() => setHover(0)}
-                onClick={(e) => rate(e, v)}
-                aria-label={`ثبت امتیاز ${toFa(v)} از ۵`}
-                className="cursor-pointer rounded p-0.5 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-forest"
-              >
-                <Star
-                  aria-hidden="true"
-                  className={cn(
-                    "size-5 transition-colors",
-                    v <= display ? "fill-sun text-sun" : "fill-line/60 text-line"
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-          <div className="mt-1.5 text-xs text-smoke">
-            {count > 0 ? `از ${toFa(count)} رأی` : "هنوز امتیازی ثبت نشده است"}
-          </div>
-        </div>
-      </div>
-      {myRating > 0 ? (
-        <p className="mt-2.5 text-[11.5px] text-smoke">امتیاز شما: {toFa(myRating)} از ۵</p>
-      ) : null}
-    </SideCard>
+    <section aria-labelledby="route" className="min-w-0">
+      <SectionHead id="route" icon={Map} title="مسیر GPS و پروفایل ارتفاع" />
+      <TrackView track={track} />
+    </section>
   );
 }
 
@@ -553,7 +729,6 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
   const hasItinerary = p.itinerary.some((d) => d.title.trim() || d.desc.trim());
   const hasMeals = p.meals.some((m) => m.stay.trim() || (m.services ?? "").trim());
   const gear = p.gear ?? [];
-  const gearTotal = gear.reduce((n, g) => n + g.items.length, 0);
 
   return (
     <div className="flex min-w-0 flex-col gap-6 lg:gap-8">
@@ -566,10 +741,8 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
         />
       </SectionCard>
 
-      {/* وضعیت آب و هوا — کارت سفید هم‌خانوادهٔ بقیه؛ محتوا و سوییچ عمومی/دقیق همان قبلی */}
+      {/* وضعیت آب و هوا — پنل واحد دوتبه (عمومی + دقیقِ اعضا) — همسان با صفحهٔ قله */}
       <WeatherSection
-        framed
-        title="وضعیت آب و هوا"
         peakName={p.peakName ?? ""}
         forecastUrl={p.forecastUrl}
         context={{ type: "program", slug: p.slug }}
@@ -608,10 +781,11 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
         </SectionCard>
       ) : null}
 
-      {/* جدول اقامت و وعده‌ها — فقط وقتی حداقل یک ردیف پر شده باشد */}
+      {/* جدول اقامت و خدمات — جدول لبه‌به‌لبه بدون قاب سفید دور آن (درخواست کاربر) */}
       {hasMeals ? (
-        <SectionCard titleId="meals" icon={UtensilsCrossed} title="جدول اقامت و وعده‌ها">
-          <div className="overflow-x-auto rounded-2xl border border-line scrollbar-slim">
+        <section aria-labelledby="meals" className="min-w-0">
+          <SectionHead id="meals" icon={UtensilsCrossed} title="جدول اقامت و خدمات" />
+          <div className="overflow-x-auto rounded-3xl border border-line bg-card shadow-card scrollbar-slim">
             <table className="w-full text-right text-sm">
               <thead className="bg-forest-tint text-forest-ink">
                 <tr>
@@ -631,21 +805,12 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
               </tbody>
             </table>
           </div>
-        </SectionCard>
+        </section>
       ) : null}
 
-      {/* لوازم مورد نیاز */}
+      {/* لوازم مورد نیاز — بدون لیبل‌های «تعداد قلم» (درخواست کاربر) */}
       {gear.length > 0 ? (
-        <SectionCard
-          titleId="gear"
-          icon={Backpack}
-          title="لوازم مورد نیاز"
-          aside={
-            <span className="rounded-full bg-sky-brand px-3 py-1 text-xs font-bold text-white tabular-fa">
-              {toFa(gearTotal)} قلم
-            </span>
-          }
-        >
+        <SectionCard titleId="gear" icon={Backpack} title="لوازم مورد نیاز">
           <GearChecklist groups={gear} />
         </SectionCard>
       ) : null}
@@ -677,14 +842,15 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
         </SectionCard>
       ) : null}
 
-      {/* سوالات متداول */}
+      {/* سوالات متداول — آکاردئون بدون قاب سفید اضافه، هم‌عرض بقیهٔ بخش‌ها (درخواست کاربر) */}
       {p.faq.length > 0 ? (
-        <SectionCard titleId="faq" icon={CircleHelp} title="سوالات متداول">
+        <section aria-labelledby="faq" className="min-w-0">
+          <SectionHead id="faq" icon={CircleHelp} title="سوالات متداول" />
           <Accordion
             type="single"
             collapsible
             defaultValue="faq-0"
-            className="divide-y divide-line overflow-hidden rounded-2xl border border-line"
+            className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card shadow-card"
           >
             {p.faq.map((f, i) => (
               <AccordionItem key={i} value={`faq-${i}`} className="border-0">
@@ -695,7 +861,7 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
               </AccordionItem>
             ))}
           </Accordion>
-        </SectionCard>
+        </section>
       ) : null}
 
       {/* توصیه‌ها و خط قرمزها */}
@@ -794,7 +960,8 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
   // تاریخ‌ها: پایان‌یافته هم اعزام/بازگشت/ساعت را نشان می‌دهد؛ فقط به‌زودی و لغوشده پنهان‌اند
   const showSchedule = !upcoming && !isCancelled;
   const isFull = !noSchedule && (remaining <= 0 || p.status === "تکمیل ظرفیت");
-  const hidePrice = p.status === "لغو شده" || p.status === "به‌زودی";
+  // قیمت فقط در وضعیت‌های «در حال ثبت‌نام» و «تکمیل ظرفیت» نمایش داده می‌شود (سند بند ۱)
+  const showPrice = p.status === "در حال ثبت‌نام" || p.status === "تکمیل ظرفیت";
   const alreadyBooked = useAlreadyBooked(p.slug);
 
   const pageUrl = typeof window !== "undefined" ? window.location.href : "";
@@ -808,32 +975,22 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
       <SideCard aria-label="جزئیات ثبت‌نام">
         <h3 className="text-base font-extrabold text-forest-ink">جزئیات ثبت‌نام</h3>
 
-        <dl className="mt-3 divide-y divide-line text-sm">
-          <div className="flex items-center justify-between gap-3 py-3">
-            <dt className="text-smoke">اعضای گروه</dt>
-            <dd className="font-extrabold text-forest-ink tabular-fa">
-              {hidePrice ? (
-                "—"
-              ) : (
-                <>
-                  {faNumber(p.priceMember)} <span className="text-xs font-medium text-smoke">تومان</span>
-                </>
-              )}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-3 py-3">
-            <dt className="text-smoke">مهمان</dt>
-            <dd className="font-extrabold text-forest-ink tabular-fa">
-              {hidePrice ? (
-                "—"
-              ) : (
-                <>
-                  {faNumber(p.priceGuest)} <span className="text-xs font-medium text-smoke">تومان</span>
-                </>
-              )}
-            </dd>
-          </div>
-        </dl>
+        {showPrice ? (
+          <dl className="mt-3 divide-y divide-line text-sm">
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-smoke">هزینهٔ شرکت در برنامه</dt>
+              <dd className="font-extrabold text-forest-ink tabular-fa">
+                {p.isFree ? (
+                  "رایگان"
+                ) : (
+                  <>
+                    {faNumber(p.price)} <span className="text-xs font-medium text-smoke">تومان</span>
+                  </>
+                )}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
 
         {!noSchedule && !isFull && (
           <div className="mt-3 rounded-xl border border-line/70 bg-sand/40 p-3">
@@ -871,9 +1028,7 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
             ثبت‌نام شما انجام شد
           </div>
         ) : isFull ? (
-          <div className="mt-4 rounded-xl bg-bad-tint py-3 text-center text-sm font-bold text-bad">
-            ظرفیت این برنامه تکمیل است
-          </div>
+          <WaitlistBox program={p} />
         ) : ended ? (
           <div className="mt-4 rounded-xl bg-sand py-3 text-center text-sm font-bold text-smoke">
             {running
@@ -930,9 +1085,6 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
         )}
       </SideCard>
 
-      {/* امتیاز برنامه — نمایش میانگین + ستاره‌های قابل کلیک */}
-      <ProgramRating slug={p.slug} avg={p.rating} count={p.reviewsCount} />
-
       {/* چک‌لیست مدارک — ایستا (کلیک چیزی را تغییر نمی‌دهد) */}
       <SideCard>
         <h3 className="flex items-center gap-2 text-base font-extrabold text-forest-ink">
@@ -959,13 +1111,16 @@ function Sidebar({ program: p, similar }: { program: Program; similar: Program[]
       {/* اشتراک‌گذاری — باکس مشترک با صفحهٔ مقاله */}
       <ShareBox title={p.title} text={shareText} url={pageUrl} />
 
-      {/* برنامه‌های مشابه */}
+      {/* برنامه‌های پیشنهادی — فقط «در حال ثبت‌نام / تکمیل ظرفیت / به‌زودی»
+          از سمت API می‌آیند. آیتم‌ها با کارت فشردهٔ اختصاصی همین صفحه رندر
+          می‌شوند (SuggestedProgramCard) — جدا از کارت مشترک تقویم/علاقه‌مندی‌ها
+          تا تغییر آن‌ها به هم سرایت نکند (خواستهٔ کاربر). */}
       {similar.length > 0 ? (
         <SideCard>
-          <h3 className="mb-4 text-base font-extrabold text-forest-ink">برنامه‌های مشابه</h3>
+          <h3 className="mb-4 text-base font-extrabold text-forest-ink">برنامه‌های پیشنهادی</h3>
           <div className="space-y-3">
             {similar.map((s) => (
-              <ProgramMiniCard key={s.id} program={s} />
+              <SuggestedProgramCard key={s.id} program={s} />
             ))}
           </div>
         </SideCard>
@@ -1017,7 +1172,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
   const maxPeople = Math.max(1, Math.min(8, remaining));
   const atCap = guests >= maxPeople;
   /** سطح دشواری بالا → جعبهٔ هشدار پیش از ثبت‌نام */
-  const isHard = p.difficulty === "دشوار" || p.difficulty === "فنی";
+  const isHard = isHardDifficulty(p.difficulty);
   /** ایمیل حساب داخل باکس و قفل (فقط وقتی حساب ایمیل دارد) */
   const emailLocked = Boolean(sessionUser?.email?.trim());
 
@@ -1162,7 +1317,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[13px]">
                 <span className="text-smoke">مبلغ قابل پرداخت</span>
-                <b className="text-forest-ink">{faPrice(p.priceMember * guests)}</b>
+                <b className="text-forest-ink">{p.isFree ? "رایگان" : faPrice(p.price * guests)}</b>
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[13px]">
                 <span className="text-smoke">کد پیگیری</span>
@@ -1207,7 +1362,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
             <DialogHeader className="text-right">
               <DialogTitle className="text-lg text-forest-ink">ثبت‌نام در برنامه</DialogTitle>
               <DialogDescription className="text-sm leading-7">
-                {p.title} — {p.startDateLabel}
+                {p.title} — {faDateParts(p.startISO)?.yearLabel ?? p.startDateLabel}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3.5">
@@ -1315,7 +1470,7 @@ function BookingModal({ program: p, open, onOpenChange }: { program: Program; op
               </div>
               <div className="rounded-xl bg-forest-tint p-3.5 text-sm flex items-center justify-between">
                 <span className="text-smoke">مبلغ قابل پرداخت ({toFa(guests)} نفر)</span>
-                <b className="text-forest-ink">{faPrice(p.priceMember * guests)}</b>
+                <b className="text-forest-ink">{p.isFree ? "رایگان" : faPrice(p.price * guests)}</b>
               </div>
 
               {isHard ? (
@@ -1393,10 +1548,7 @@ function GearChecklist({ groups }: { groups: { group: string; items: string[] }[
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {groups.map((g) => (
         <div key={g.group} className="rounded-2xl border border-line p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="font-bold text-forest-ink">{g.group}</h3>
-            <span className="text-xs text-smoke tabular-fa">{toFa(g.items.length)} قلم</span>
-          </div>
+          <h3 className="mb-3 font-bold text-forest-ink">{g.group}</h3>
           <ul className="space-y-2">
             {g.items.map((it) => (
               <li key={it} className="flex items-center gap-2 text-sm text-smoke">

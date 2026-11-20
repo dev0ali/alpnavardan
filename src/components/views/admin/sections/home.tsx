@@ -30,6 +30,7 @@ import {
   SectionCard,
   SelectField,
   TextField,
+  useExclusiveOpen,
 } from "@/components/admin/admin-ui";
 import {
   Dialog,
@@ -102,6 +103,9 @@ import type { SiteStats } from "@/lib/types";
 import { refreshSettings } from "@/lib/use-settings";
 import { cn } from "@/lib/utils";
 import { previewSrc } from "@/lib/media-preview";
+import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
+import { HOME_HERO_FOCUS_DEFAULT, HOME_HERO_FRAME, sanitizeHeroFocus } from "@/lib/hero-crop";
+import { HERO_IMG } from "@/lib/images";
 
 /* ── Hero editor ── */
 
@@ -124,7 +128,12 @@ function HeroPreview({ hero }: { hero: HomeHeroConfig }) {
   return (
     <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-line shadow-card">
       {hero.image ? (
-        <img src={previewSrc(hero.image)} alt={hero.imageAlt || "پیش‌نمایش هیرو"} className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={previewSrc(hero.image)}
+          alt={hero.imageAlt || "پیش‌نمایش هیرو"}
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ objectPosition: sanitizeHeroFocus(hero.imageFocus, HOME_HERO_FOCUS_DEFAULT) }}
+        />
       ) : (
         <div className="absolute inset-0 bg-forest-tint" />
       )}
@@ -181,7 +190,7 @@ function HeroEditor({
   onChange: (h: HomeHeroConfig) => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("site-customize");
   const set = <K extends keyof HomeHeroConfig>(key: K, value: string) =>
     onChange({ ...hero, [key]: value });
   const facts = [hero.facts[0] ?? "", hero.facts[1] ?? "", hero.facts[2] ?? ""];
@@ -265,9 +274,13 @@ function HeroEditor({
                     </button>
                   </div>
                 ) : (
-                  <span className="grid h-16 w-28 place-items-center rounded-lg border border-dashed border-line bg-sand text-[11px] text-smoke">
-                    پیش‌فرض گروه
-                  </span>
+                  /* تصویر پیش‌فرض گروه — همان چیزی که سایت الان نشان می‌دهد (خواستهٔ کاربر) */
+                  <div className="relative">
+                    <img src={previewSrc(HERO_IMG)} alt="تصویر پیش‌فرض هیرو صفحه اصلی" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                    <span className="absolute bottom-1 right-1 rounded-full bg-ink/70 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
+                      پیش‌فرض گروه
+                    </span>
+                  </div>
                 )}
                 <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
                   <ImagePlus className="size-4" />
@@ -275,6 +288,17 @@ function HeroEditor({
                 </Button>
               </div>
             </Field>
+            {/* کادر برداشت هم‌مقیاس هیروی صفحه اصلی — روی تصویر اثرگذار (انتخابی یا پیش‌فرض گروه) */}
+            <div className="pt-1">
+              <HeroFocusPicker
+                image={hero.image || HERO_IMG}
+                frameW={HOME_HERO_FRAME.w}
+                frameH={HOME_HERO_FRAME.h}
+                focus={hero.imageFocus}
+                defaultFocus={HOME_HERO_FOCUS_DEFAULT}
+                onChange={(v) => set("imageFocus", v)}
+              />
+            </div>
             <TextField label="متن جایگزین تصویر (Alt)" value={hero.imageAlt} onChange={(v) => set("imageAlt", v)} placeholder="توضیح کوتاه تصویر برای موتورهای جستجو" />
           </div>
         </div>
@@ -1039,7 +1063,7 @@ function SectionsManager({
     [next[index], next[target]] = [next[target], next[index]];
     onChange(next);
   };
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("site-customize");
   const [editing, setEditing] = useState<HomeSectionItem | null>(null);
 
   return (
@@ -1132,7 +1156,7 @@ function HomeGalleryManager() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editItem, setEditItem] = useState<HomeGalleryAdminItem | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("site-customize");
 
   const galleryQuery = useQuery({
     queryKey: ["admin-home-gallery"],

@@ -6,10 +6,13 @@ import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { SectionHeader, Stars, InitialsAvatar, GridSkeleton, CountUp, Reveal } from "@/components/site/ui-bits";
-import { ProgramCard, HomePeakCard, ReportCard, ArticleCard } from "@/components/site/cards";
+import { ProgramCard, HomePeakCard } from "@/components/site/cards";
+import { ReportGridCard } from "@/components/site/report-cards";
+import { ArticleGridCard } from "@/components/site/article-cards";
 import { HomeWeatherBand } from "@/components/site/home-weather";
 import { GalleryLightbox } from "@/components/site/gallery-lightbox";
 import { HERO_IMG } from "@/lib/images";
+import { HOME_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { DEFAULT_HOME_HERO, parseHeroTitle, sanitizeArticlesConfig, sanitizeNewsletterConfig, sanitizePeaksConfig, sanitizeProgramsConfig, sanitizeReportsConfig, sanitizeTeamConfig, sanitizeTestimonialsConfig, type ArticlesSectionConfig, type HomeConfig, type HomeSectionKey, type ProgramsSectionConfig, type ReportsSectionConfig } from "@/lib/home-config";
 import { usePageTitle } from "@/lib/use-page-title";
 import { statIcon } from "@/lib/stats-icons";
@@ -236,7 +239,7 @@ export function HomeView() {
             <Reveal>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {homeReports.map((r) => (
-                  <ReportCard key={r.id} report={r} pinned={r.slug === reportsData?.headerSlug} />
+                  <ReportGridCard key={r.id} report={r} pinned={r.slug === reportsData?.headerSlug} />
                 ))}
               </div>
             </Reveal>
@@ -256,7 +259,7 @@ export function HomeView() {
             <Reveal>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {homeArticles.map((a) => (
-                  <ArticleCard key={a.slug} article={a} pinned={a.slug === articlesData?.headerSlug} />
+                  <ArticleGridCard key={a.slug} article={a} pinned={a.slug === articlesData?.headerSlug} />
                 ))}
               </div>
             </Reveal>
@@ -438,7 +441,7 @@ export function HomeView() {
                 ثبت‌نام در گروه
                 <ArrowLeft className="size-4" aria-hidden="true" />
               </button>
-              <Link href="/calendar">
+              <Link href="/programs/calendar">
                 <span className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white font-semibold text-sm md:text-base transition-all duration-200 cursor-pointer hover:-translate-y-0.5">
                   <Calendar className="size-4" aria-hidden="true" />
                   مشاهده تقویم سفرها
@@ -460,7 +463,15 @@ export function HomeView() {
       <section className="relative min-h-[640px] md:min-h-[720px] -mt-16 lg:-mt-20 overflow-hidden flex flex-col justify-between bg-forest-deep">
         <div className="absolute inset-0">
           {heroImage && (
-            <Image src={heroImage} alt={hero.imageAlt || "قله دماوند در سپیده‌دم"} fill priority className="object-cover object-center" sizes="100vw" />
+            <Image
+              src={heroImage}
+              alt={hero.imageAlt || "قله دماوند در سپیده‌دم"}
+              fill
+              priority
+              className="object-cover"
+              style={{ objectPosition: sanitizeHeroFocus(hero.imageFocus, HOME_HERO_FOCUS_DEFAULT) }}
+              sizes="100vw"
+            />
           )}
         </div>
         <div className="absolute inset-0 hero-overlay" />

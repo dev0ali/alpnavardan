@@ -174,7 +174,22 @@ function UrlImageField({
 export function SettingsSection() {
   const { data, isPending, dataUpdatedAt, refetch } = useQuery({
     queryKey: ["admin-settings"],
-    queryFn: () => adminApi<{ ok: boolean; settings: SiteSettings }>("/api/admin/settings"),
+    // درخواست اول گاهی به‌دلیل سرد بودن مسیر/اتصال شکست می‌خورد (خطای «بارگذاری
+    // تنظیمات ممکن نشد» فقط در باز شدن اول) — دو تلاش بی‌صدا و بعد تلاش نهایی
+    // با اعلام خطا؛ نتیجه: باز شدن اول بدون خطا (خواستهٔ کاربر).
+    queryFn: async () => {
+      type Res = { ok: boolean; settings: SiteSettings } | null;
+      let res: Res = await adminApi<NonNullable<Res>>("/api/admin/settings", { silent: true });
+      if (!res?.settings) {
+        await new Promise((r) => setTimeout(r, 900));
+        res = await adminApi<NonNullable<Res>>("/api/admin/settings", { silent: true });
+      }
+      if (!res?.settings) {
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await adminApi<NonNullable<Res>>("/api/admin/settings");
+      }
+      return res;
+    },
     retry: false,
   });
 

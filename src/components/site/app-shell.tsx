@@ -86,6 +86,11 @@ export default function AppShell({ initialPath }: { initialPath?: string }) {
     if (first === "admin") navigate("/cgpanel", { replace: true });
   }, [first]);
 
+  // مسیر قدیمی /calendar → /programs/calendar (زیرمجموعهٔ برنامه‌ها — بدون ری‌لود)
+  useEffect(() => {
+    if (first === "calendar") navigate("/programs/calendar", { replace: true });
+  }, [first]);
+
   // صفحات پنل مدیریت ایندکس نشوند — هدر سراسری X-Robots-Tag در middleware هم هست
   useEffect(() => {
     if (!isAdminRoute) return;
@@ -145,7 +150,8 @@ export default function AppShell({ initialPath }: { initialPath?: string }) {
 
   // Detail pages get a reading-progress bar
   const isDetail =
-    (first === "programs" || first === "reports" || first === "articles" || first === "peaks") && !!second;
+    (first === "programs" || first === "reports" || first === "articles" || first === "peaks") &&
+    !!second && !(first === "programs" && second === "calendar");
 
   let view: React.ReactNode;
   switch (first) {
@@ -153,7 +159,8 @@ export default function AppShell({ initialPath }: { initialPath?: string }) {
       view = <HomeView />;
       break;
     case "programs":
-      view = second ? <ProgramDetailView slug={second} /> : <ProgramsListView />;
+      // «calendar» زیرمسیر تقویم است، نه اسلاگ برنامه
+      view = second === "calendar" ? <CalendarView /> : second ? <ProgramDetailView slug={second} /> : <ProgramsListView />;
       break;
     case "calendar":
       view = <CalendarView />;

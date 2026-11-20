@@ -10,14 +10,13 @@ import { isPanelRole, ROLE_FA } from "@/lib/roles";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Menu, ChevronDown, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon, ShieldCheck, Bell } from "lucide-react";
+import { Menu, ChevronDown, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Bookmark, Search, SunMoon, ShieldCheck, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/hooks/use-hash-route";
 import { LoginModal } from "./login-modal";
 import { SearchDialog } from "./search-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { NotificationBell } from "./notification-bell";
-import { useWishlist } from "@/lib/wishlist";
 import { toFa } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
 import { parseSiteMenu, parseMenuSideButtons, staticPageSlug } from "@/lib/site-settings";
@@ -88,7 +87,6 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   const { user, openLogin, authHydrated, setUser } = useUi();
   const session = useAuth((s) => s.user);
   const panelUser = isPanelRole(session?.role) ? session : null;
-  const wishCount = useWishlist((s) => s.slugs.length);
   const settings = useSettings();
   /** شمارندهٔ نخواندهٔ صندوق اعلان — همان کش زنگوله (react-query)؛ برای نشان قرمز منوی موبایل */
   const { data: notifData } = useQuery({
@@ -261,22 +259,17 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
               {sideBtns.favorites && (
               <Link
                 href="/favorites"
-                aria-label={`علاقه‌مندی‌ها (${toFa(wishCount)})`}
+                aria-label="علاقه‌مندی‌ها"
                 className={cn(
-                  "relative size-10 grid place-items-center rounded-full border transition-colors",
+                  "size-10 grid place-items-center rounded-full border transition-colors",
                   currentPath === "favorites"
-                    ? "bg-bad-tint border-bad/40 text-bad"
+                    ? "bg-bad-tint border-mark/40 text-mark"
                     : onHero
                       ? "border-white/25 bg-white/10 text-white hover:bg-white/20 hover:border-white/40"
-                      : "border-line bg-card text-ink/70 hover:text-bad hover:border-bad/40"
+                      : "border-line bg-card text-ink/70 hover:text-mark hover:border-mark/40"
                 )}
               >
-                <Heart className={cn("size-4.5", wishCount > 0 && "fill-bad text-bad")} />
-                {wishCount > 0 && (
-                  <span className="absolute -top-1 -left-1 min-w-4.5 h-4.5 px-1 rounded-full bg-bad text-white text-[10px] font-bold grid place-items-center shadow-card">
-                    {toFa(wishCount)}
-                  </span>
-                )}
+                <Bookmark className="size-4.5" />
               </Link>
               )}
             </div>
@@ -455,13 +448,8 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                     onClick={() => setDrawerOpen(false)}
                     className="flex items-center justify-between rounded-lg px-4 py-2.5 text-[15px] font-medium text-ink hover:bg-sand transition-colors"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      علاقه‌مندی‌های من
-                      {wishCount > 0 && (
-                        <span className="rounded-full bg-bad text-white text-[10px] font-bold px-1.5 py-0.5">{toFa(wishCount)}</span>
-                      )}
-                    </span>
-                    <Heart className="size-4 text-bad" />
+                    علاقه‌مندی‌های من
+                    <Bookmark className={cn("size-4", currentPath === "favorites" ? "text-mark" : "text-smoke")} />
                   </Link>
                   )}
                   {user ? (

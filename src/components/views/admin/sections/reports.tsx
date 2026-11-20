@@ -75,9 +75,8 @@ import {
   SelectField,
   SectionCard,
   TextField,
-  LockedAuthorFields,
-  useAuthorFromSession,
 } from "@/components/admin/admin-ui";
+import { AuthorPicker, useAuthorPicker } from "@/components/admin/author-picker";
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { SeoTab, useSeoRecord } from "@/components/admin/seo-tab";
 import { EMPTY_SEO, type SeoData } from "@/lib/seo";
@@ -99,7 +98,7 @@ import {
 } from "@/lib/weather-conditions";
 import { previewSrc } from "@/lib/media-preview";
 
-const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"] as const;
+const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"] as const;
 const PROVINCE_OPTIONS: string[] = [...PROVINCES];
 
 /** سمت پیش‌فرض سرپرست و مسئولین — عین کادر برنامه‌ها */
@@ -550,7 +549,7 @@ function ReportEditor({
   const [confirmPublish, setConfirmPublish] = useState(false);
   /** تأییدیهٔ انتشار یک‌بار صادر شده — جلوگیری از حلقهٔ بازشدن مجدد دیالوگ */
   const publishArmed = useRef(false);
-  const authorLock = useAuthorFromSession();
+  const { me, isAdmin, myRole, authors } = useAuthorPicker();
   /** دیالوگ مدیریت شرایط جوی صعود */
   const [weatherManagerOpen, setWeatherManagerOpen] = useState(false);
 
@@ -794,8 +793,9 @@ function ReportEditor({
           })
           .filter((c) => c.name),
       },
-      author: authorLock.name,
-      authorRole: authorLock.role,
+      // نویسنده — مدیر: انتخابی از لیست کاربران؛ ویرایشگر: حساب خودش (قفل)
+      author: isAdmin ? f.author : (me?.fullName ?? f.author),
+      authorRole: isAdmin ? f.authorRole : myRole,
     };
     const res = await adminApi("/api/admin/reports", { method: f.id ? "PUT" : "POST", body: payload });
     if (!res) {
@@ -1305,8 +1305,17 @@ function ReportEditor({
                   <CategoryManagerButton kind="reports" label="دسته‌بندی" />
                 </div>
               </div>
-              {/* فیلد «نقش نویسنده» حذف شد — نقش از «نقش کاربر در گروه» در پروفایل خود نویسنده خوانده می‌شود */}
-              <LockedAuthorFields author={authorLock.name} authorRole={authorLock.role} showRole={false} />
+              {/* نویسنده — مدیر از لیست کاربران انتخاب می‌کند؛ ویرایشگر روی خودش قفل است */}
+              <AuthorPicker
+                value={f.author}
+                authors={authors}
+                lockedName={isAdmin ? undefined : (me?.fullName ?? "")}
+                lockedRole={isAdmin ? undefined : myRole}
+                onChange={(name, role) => {
+                  set("author", name);
+                  set("authorRole", role);
+                }}
+              />
               <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
                 <div>
                   <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
@@ -1399,6 +1408,15 @@ function ReportEditor({
 export function ReportsSection() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ReportForm>(emptyForm);
+  /* نویسندهٔ پیش‌فرض گزارش جدید — کاربر واردشده (مدیر بعداً می‌تواند تغییرش دهد) */
+  const { me, myRole } = useAuthorPicker();
+  const openNew = () => {
+    const f = emptyForm();
+    f.author = me?.fullName ?? "";
+    f.authorRole = myRole;
+    setForm(f);
+    setEditorOpen(true);
+  };
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
@@ -1499,7 +1517,7 @@ export function ReportsSection() {
             />
           </div>
           <CategoryManagerButton kind="reports" label="دسته‌بندی" />
-          <Button size="sm" className="gap-1.5" onClick={() => { setForm(emptyForm()); setEditorOpen(true); }}>
+          <Button size="sm" className="gap-1.5" onClick={() => openNew()}>
             <Plus className="size-4" />
             گزارش جدید
           </Button>

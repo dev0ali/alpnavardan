@@ -1,0 +1,11 @@
+{
+  "path": "src/app/api/bookings/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "select: price به‌جای priceMember",
+      "old": "          difficulty: true,\n          durationDays: true,\n          priceMember: true,\n          maxAlt: true,",
+      "new": "          difficulty: true,\n          durationDays: true,\n          price: true,\n          isFree: true,\n          maxAlt: true,"
+    }
+  ]
+}

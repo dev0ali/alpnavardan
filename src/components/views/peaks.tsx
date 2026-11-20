@@ -11,17 +11,14 @@ import {
   Compass,
   ArrowLeft,
   ArrowUpDown,
-  ChevronDown,
   ChevronLeft,
-  ChevronRight,
-  Map,
   Route,
 } from "lucide-react";
 import { PeakCard } from "@/components/site/cards";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { AppLink } from "@/components/site/app-link";
 import { PageHero } from "./view-helpers";
-import { EmptyState, GridSkeleton, ActiveChips } from "@/components/site/ui-bits";
+import { EmptyState, GridSkeleton, ActiveChips, PaginationRTL } from "@/components/site/ui-bits";
 import {
   UnderHeroBox,
   UnderHeroSearch,
@@ -139,9 +136,9 @@ function PeaksStatsAndFilters({
   );
 }
 
-/* ── کشوی نقشه — کارت قرصی بزرگ با هالهٔ آبی، شمارندهٔ پویا و دکمهٔ «نمایش نقشه».
-      نقشه فقط وقتی کشو باز است mount می‌شود و با هر بار باز کردن، دوباره لود
-      می‌شود (کلید تازه = ریمونت کامل)؛ داخل باکس کاملاً لب‌به‌لب است. ── */
+/* ── کشوی نقشه — نوار مرجع wanderlust-report-card: کارت سفید ساده با هالهٔ سایه،
+      بج مربع‌گردِ آبیِ روشن و آیکون نقشهٔ ایران، عنوان درشت + زیرنویس خاکستری و
+      دکمهٔ دایره‌ای فلش در انتهای چپ؛ کلیک = باز/بسته شدن نقشهٔ تعاملی زیر نوار. ── */
 function PeaksMapDrawer({
   peaks,
 }: {
@@ -161,49 +158,27 @@ function PeaksMapDrawer({
     setOpen(true);
   };
   return (
-    <section className="overflow-hidden rounded-[28px] border border-line bg-card shadow-atlas-soft transition-all duration-500 hover:shadow-atlas-lift hover:ring-1 hover:ring-sky-brand/15">
+    <section className="overflow-hidden rounded-3xl border border-line bg-card shadow-panel transition-colors duration-300 hover:border-sky-brand/40">
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         aria-controls="peaks-map-panel"
-        className="group/map relative flex w-full cursor-pointer items-center justify-between gap-4 overflow-hidden p-4 text-right sm:p-5"
+        className="group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-right transition-colors duration-300 hover:bg-forest-tint/60"
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-l from-forest-tint via-card to-card"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-20 size-44 rounded-full bg-sky-brand/15 blur-3xl transition duration-700 group-hover/map:scale-125"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-l from-transparent via-sky-brand/50 to-transparent opacity-0 transition-opacity duration-500 group-hover/map:opacity-100"
-        />
-
-        {/* راست: آیکون نقشهٔ ایران داخل دایرهٔ سفید + عنوان و توضیح */}
-        <span className="relative flex min-w-0 items-center gap-4">
-          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-card shadow-atlas-soft ring-1 ring-sky-brand/25 transition duration-500 group-hover/map:scale-105 group-hover/map:ring-sky-brand/50">
-            <img src="/iran-map-blue.svg" alt="" className="size-9 object-contain" />
-          </span>
-          <span className="min-w-0">
-            <span className="flex items-center gap-2">
-              <span className="h-5 w-1 shrink-0 rounded-full bg-sky-brand" aria-hidden="true" />
-              <span className="block text-base font-black text-forest-ink">نقشهٔ قله‌ها</span>
-            </span>
-            <span className="mt-1 block truncate text-xs text-smoke">
-              موقعیت {toFa(peaks.length)} قله را روی نقشهٔ ایران ببینید
-            </span>
-          </span>
+        {/* راست: بج نقشهٔ ایران + عنوان و توضیح */}
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-forest-tint">
+          <img src="/iran-map-blue.svg" alt="" className="size-7 object-contain" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-bold text-forest-ink">نقشهٔ قله‌ها</span>
+          <span className="block text-xs text-smoke">موقعیت قله‌ها را روی نقشهٔ ایران ببینید</span>
         </span>
 
-        {/* چپ: دکمهٔ قرصی + فلش چرخان */}
-        <span className="relative inline-flex shrink-0 items-center gap-2 rounded-full bg-forest-tint px-4 py-2.5 text-xs font-bold text-forest-ink transition duration-300 group-hover/map:bg-forest group-hover/map:text-white">
-          <Map className="size-4" aria-hidden="true" />
-          نمایش نقشه
-          <ChevronDown
-            className={cn("size-4 transition duration-500", open ? "rotate-180" : "rotate-0")}
+        {/* چپ: دکمهٔ دایره‌ای فلش — باز: رو به پایین، بسته: رو به چپ (عین رفرنس) */}
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest-tint text-sky-brand transition-transform duration-300 group-hover:-translate-x-1">
+          <ChevronLeft
+            className={cn("size-5 transition-transform duration-500", open ? "-rotate-90" : "rotate-0")}
             aria-hidden="true"
           />
         </span>
@@ -225,62 +200,6 @@ function PeaksMapDrawer({
         </div>
       </div>
     </section>
-  );
-}
-
-/** صفحه‌بندی — حتی با یک صفحه هم شمارهٔ صفحه نمایش داده می‌شود. */
-function PeaksPagination({
-  page,
-  pageCount,
-  onChange,
-}: {
-  page: number;
-  pageCount: number;
-  onChange: (p: number) => void;
-}) {
-  const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
-  const navBtn =
-    "inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-line bg-card px-3 text-[12px] font-bold text-smoke transition-colors hover:border-lake/60 hover:text-forest-ink disabled:cursor-not-allowed disabled:opacity-40";
-  return (
-    <nav aria-label="صفحه‌بندی قله‌ها" className="mt-7 flex flex-wrap items-center justify-center gap-2">
-      <button
-        type="button"
-        onClick={() => onChange(page - 1)}
-        disabled={page <= 1}
-        aria-label="صفحهٔ قبل"
-        className={navBtn}
-      >
-        <ChevronRight className="size-4" aria-hidden="true" />
-        <span className="hidden sm:inline">قبلی</span>
-      </button>
-      {pages.map((n) => (
-        <button
-          key={n}
-          type="button"
-          onClick={() => onChange(n)}
-          aria-label={`صفحهٔ ${toFa(n)}`}
-          aria-current={n === page ? "page" : undefined}
-          className={cn(
-            "tabular-fa grid size-9 cursor-pointer place-items-center rounded-full text-[13px] font-bold transition-colors",
-            n === page
-              ? "bg-forest text-white shadow-card"
-              : "border border-line bg-card text-smoke hover:border-lake/60 hover:text-forest-ink"
-          )}
-        >
-          {toFa(n)}
-        </button>
-      ))}
-      <button
-        type="button"
-        onClick={() => onChange(page + 1)}
-        disabled={page >= pageCount}
-        aria-label="صفحهٔ بعد"
-        className={navBtn}
-      >
-        <span className="hidden sm:inline">بعدی</span>
-        <ChevronLeft className="size-4" aria-hidden="true" />
-      </button>
-    </nav>
   );
 }
 
@@ -459,7 +378,7 @@ export function PeaksView() {
           </div>
 
           {/* همیشه شمارهٔ صفحه هست، حتی وقتی کمتر از ۶ قله داریم */}
-          <PeaksPagination page={currentPage} pageCount={pageCount} onChange={setPage} />
+          <PaginationRTL page={currentPage} totalPages={pageCount} onChange={setPage} alwaysShow />
         </section>
 
         {/* دعوت به اقدام — از فهرست قله‌ها به برنامه‌های صعود */}

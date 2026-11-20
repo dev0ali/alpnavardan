@@ -88,7 +88,16 @@ async function applyDatabase(client: PrismaClient, opened: Opened, sections: Bac
         const data = rows
           .filter((r) => !(model === "setting" && r.key === SCHEDULE_SETTING_KEY))
           .filter((r) => !(model === "setting" && typeof r.key === "string" && !isRestorableSettingKey(r.key)))
-          .map((r) => coerceRow(r, fields));
+          .map((r) => {
+            const out = coerceRow(r, fields);
+            // اصلاحیهٔ بند ۱۰ — بکاپ‌های قدیمی: ستون price ندارند (قیمت دوگانه بود).
+            // اگر price غایب/صفر است و priceGuest موجود، از priceGuest پر می‌شود؛
+            // بکاپ‌های جدید priceGuest ندارند و دست‌نخورده می‌مانند.
+            if (model === "program" && !(Number(out.price) > 0) && r.priceGuest != null) {
+              out.price = r.priceGuest;
+            }
+            return out;
+          });
         await host[model].deleteMany({});
         for (let i = 0; i < data.length; i += CHUNK) {
           await host[model].createMany({ data: data.slice(i, i + CHUNK) });

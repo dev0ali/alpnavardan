@@ -4,7 +4,12 @@ import { crudHandlers, guard, parseJson, type FieldSpec } from "@/lib/admin-help
 import { isValidMountainForecastUrl } from "@/lib/mountain-forecast-shared";
 import { toFa } from "@/lib/fa";
 import { sweepExpiredPrograms } from "@/lib/sweep";
-import { notifyProgramDateChanged, notifyProgramRegistrationOpened, notifyProgramCancelledToRequesters } from "@/lib/program-notify";
+import {
+  notifyProgramDateChanged,
+  notifyProgramRegistrationOpened,
+  notifyProgramCancelledToRequesters,
+  notifyWaitlistCapacityOpened,
+} from "@/lib/program-notify";
 import { purgeProgramNotifications } from "@/lib/notifications";
 import { cancelProgramBookings, isCancelTransition } from "@/lib/program-cancel";
 import { recordSlugChange, clearSlugRedirects, takeSlugAddress } from "@/lib/slug-redirect";
@@ -24,16 +29,14 @@ const SPEC: FieldSpec = {
   durationDays: "int",
   nights: "int",
   maxAlt: "int",
-  priceMember: "int",
-  priceGuest: "int",
+  price: "int",
+  isFree: "bool",
   startDateLabel: "string",
   endDateLabel: "string",
   startISO: "string",
   endISO: "string",
   regDeadlineLabel: "string",
   capacity: "int",
-  rating: "float",
-  reviewsCount: "int",
   image: "string",
   summary: "string",
   description: "string",
@@ -72,12 +75,10 @@ const handlers = crudHandlers({
     durationDays: 0,
     nights: 0,
     maxAlt: 0,
-    priceMember: 0,
-    priceGuest: 0,
+    price: 0,
+    isFree: false,
     capacity: 0,
     booked: 0,
-    rating: 0,
-    reviewsCount: 0,
     departureTime: "",
     returnTime: "",
     startDateLabel: "",
@@ -119,6 +120,15 @@ const handlers = crudHandlers({
     if (data.capacity !== undefined && (!Number.isFinite(Number(data.capacity)) || Number(data.capacity) < 0)) {
       return "ظرفیت برنامه باید عددی غیرمنفی باشد.";
     }
+    // وضعیت‌های «در حال ثبت‌نام» و «تکمیل ظرفیت» بدون قیمت یا سوییچ رایگان مجاز نیستند (سند بند ۱)
+    const status = String(data.status ?? "");
+    if (status === "در حال ثبت‌نام" || status === "تکمیل ظرفیت") {
+      const price = Math.round(Number(data.price ?? 0));
+      const isFree = data.isFree === true;
+      if (!isFree && !(price > 0)) {
+        return "برای وضعیت «در حال ثبت‌نام» یا «تکمیل ظرفیت»، قیمت برنامه را وارد کنید یا سوییچ «برنامهٔ رایگان» را فعال کنید.";
+      }
+    }
     return null;
   },
   // ظرفیت جدید نمی‌تواند کمتر از ثبت‌نام‌های فعال باشد — وگرنه شمارندهٔ booked
@@ -149,6 +159,33 @@ const handlers = crudHandlers({
     const slug = String(item.slug ?? "");
     const old = String(prev.slug ?? "");
     if (slug && old && slug !== old) await recordSlugChange("program", old, slug);
+
+    // ── بازگشایی/بسته‌شدن خودکار ظرفیت (اصلاحیهٔ بند ۴) ──
+    // بازگشایی خودکار «تکمیل ظرفیت → در حال ثبت‌نام» فقط وقتی:
+    //  ۱) ظرفیت در همین ذخیره افزایش یافته باشد،
+    //  ۲) وضعیت قبلی «تکمیل ظرفیت» بوده باشد،
+    //  ۳) ادمین وضعیت را هم‌زمان عوض نکرده باشد.
+    // هیچ sweep سراسری نیست — برنامه‌هایی که عمداً دستی «تکمیل ظرفیت» اند
+    // (مثل ظرفیت بستهٔ اطلاعاتی) با ذخیره‌های عادی باز نمی‌شوند.
+    const capacity = Math.round(Number(item.capacity ?? 0));
+    const prevCapacity = Math.round(Number(prev.capacity ?? 0));
+    const booked = Math.round(Number(item.booked ?? 0));
+    const wasFull = String(prev.status ?? "") === "تکمیل ظرفیت";
+    const statusUntouched = String(item.status ?? "") === String(prev.status ?? "");
+    if (wasFull && statusUntouched && capacity > prevCapacity && capacity - booked > 0) {
+      await db.program.update({ where: { slug }, data: { status: "در حال ثبت‌نام" } });
+      await notifyWaitlistCapacityOpened(slug);
+      return;
+    }
+    // تغییر دستی وضعیت «تکمیل ظرفیت» → «در حال ثبت‌نام» → فقط اعلان به نوبت لیست انتظار
+    if (wasFull && String(item.status ?? "") === "در حال ثبت‌نام" && capacity - booked > 0) {
+      await notifyWaitlistCapacityOpened(slug);
+      return;
+    }
+    // بسته‌شدن: «در حال ثبت‌نام» ولی ظرفیت پر → «تکمیل ظرفیت» (بدون اعلان)
+    if (String(item.status ?? "") === "در حال ثبت‌نام" && capacity - booked <= 0) {
+      await db.program.update({ where: { slug }, data: { status: "تکمیل ظرفیت" } });
+    }
   },
   afterCreate: async (item) => {
     await takeSlugAddress("program", String(item.slug ?? ""));
@@ -159,13 +196,20 @@ const handlers = crudHandlers({
  * وقتی ذخیرهٔ ادمین موفق بود و وضعیت برنامه «در حال ثبت‌نام» شد، به کاربرانی که
  * در حالت «به‌زودی» درخواست اطلاع‌رسانی داده‌اند خبر بده (best-effort — هرگز
  * ذخیره را خراب نمی‌کند).
+ * توجه: «شروع ثبت‌نام» فقط از «به‌زودی» فعال می‌شود؛ برگشت از «تکمیل ظرفیت»
+ * فقط اعلان «بازشدن ظرفیت» دارد (سند بند ۷).
  */
-async function maybeNotifyOpened(body: Record<string, unknown> | null, res: Response): Promise<void> {
+async function maybeNotifyOpened(
+  body: Record<string, unknown> | null,
+  res: Response,
+  prev?: { status: string } | null
+): Promise<void> {
   try {
     if (!res.ok || !body) return;
     if (String(body.status ?? "") !== "در حال ثبت‌نام") return;
     const slug = String(body.slug ?? "").trim();
     if (!slug) return;
+    if (prev && String(prev.status ?? "") !== "به‌زودی") return;
     await notifyProgramRegistrationOpened(slug);
   } catch {
     /* ignore — اطلاع‌رسانی نباید ذخیرهٔ ادمین را متوقف کند */
@@ -177,6 +221,8 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   // auto-expiry so the admin list always mirrors the public status
   await sweepExpiredPrograms();
+  // توجه: sweep ظرفیت حذف شد (اصلاحیهٔ بند ۴) — بازگشایی فقط با شرط‌های
+  // سه‌گانه در afterUpdate یا لغو/کاهش ثبت‌نام انجام می‌شود.
   return handlers.GET();
 }
 
@@ -198,11 +244,11 @@ export async function PUT(req: NextRequest) {
   const prev = id
     ? await db.program.findUnique({
         where: { id },
-        select: { status: true, startISO: true, endISO: true, startDateLabel: true },
+        select: { status: true, startISO: true, endISO: true, startDateLabel: true, capacity: true, booked: true },
       }).catch(() => null)
     : null;
   const res = await handlers.PUT(req);
-  await maybeNotifyOpened(body, res);
+  await maybeNotifyOpened(body, res, prev);
   try {
     if (res.ok && isCancelTransition(prev?.status, String(body?.status ?? ""))) {
       const slug = String(body?.slug ?? "").trim();

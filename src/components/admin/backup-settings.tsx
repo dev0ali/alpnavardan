@@ -7,7 +7,7 @@ import { AlertTriangle, ChevronDown, Download, HardDriveDownload, ListChecks, Lo
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { AdminLoading, Field, SectionCard } from "@/components/admin/admin-ui";
+import { AdminLoading, Field, SectionCard, useExclusiveOpen } from "@/components/admin/admin-ui";
 import { cn } from "@/lib/utils";
 import { adminApi } from "@/components/admin/api";
 import { AutoBackupCard } from "@/components/admin/backup-auto";
@@ -117,7 +117,7 @@ export function BackupSectionsPicker({
 
 /** بکاپ دستی: دانلود فایل .alpbak رمزگذاری‌شده برای کل سایت یا بخش‌های انتخابی. */
 function ManualBackupCard() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("settings-backup");
   const { data, isLoading } = useQuery({
     queryKey: ["admin-backup-sections"],
     queryFn: () => adminApi<{ ok: boolean; sections: BackupSectionInfo[] }>("/api/admin/backup"),

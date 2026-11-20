@@ -257,6 +257,7 @@ export function NotificationsSection() {
         desc="پیام در صندوق اعلانات (زنگولهٔ هدر) کاربران می‌نشیند؛ مخاطب می‌تواند همه، اعضای ویژهٔ سایت یا کاربران مشخصی باشد که انتخاب می‌کنید."
         icon={Megaphone}
         collapsible
+        exclusiveGroup="notifications"
       >
         <div className="space-y-3">
           <Field label="عنوان">
@@ -389,6 +390,7 @@ export function NotificationsSection() {
         desc="رفتار همهٔ اعلان‌های سایت — مشخص کنید هر اعلان فقط در صندوق بنشیند یا همراه پیامک/ایمیل/ربات هم ارسال شود؛ قالب متنی هر کدام هم قابل ویرایش است."
         icon={SlidersHorizontal}
         collapsible
+        exclusiveGroup="notifications"
       >
         <NotifyChannelsBox />
       </SectionCard>
@@ -398,6 +400,7 @@ export function NotificationsSection() {
         desc="آخرین پیام‌های مدیران به کاربران + پیام خوش‌آمدگویی خودکار تازه‌وردها — یک خط از هر پیام؛ با علامت چشم متن کامل باز می‌شود."
         icon={Inbox}
         collapsible
+        exclusiveGroup="notifications"
       >
         <div className="space-y-3">
           {sentPending ? (

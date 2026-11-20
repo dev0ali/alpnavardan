@@ -1,0 +1,26 @@
+{
+  "path": "src/lib/program-notify.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "بند ۴: حذف کامل تابع sweep سراسری syncProgramCapacity",
+      "old": "/**\n * همگام‌سازی وضعیت ظرفیت (سند بند ۷):\n * - باقی‌ماندهٔ مثبت و وضعیت «تکمیل ظرفیت» → «در حال ثبت‌نام» + اعلان به نوبت لیست انتظار.\n * - باقی‌ماندهٔ صفر/منفی و وضعیت «در حال ثبت‌نام» → «تکمیل ظرفیت» (بدون اعلان).\n *\n * این تابع شبکۀ ایمنی است: هر جا ظرفیت تغییر می‌کند (ذخیرهٔ ادمین، لغو ثبت‌نام،\n * sweep) صدا زده می‌شود تا وضعیت و اعلان‌ها همیشه با واقعیت هم‌راستا باشند.\n * خروجی: تعداد برنامه‌هایی که وضعیتشان اصلاح شد.\n */\nexport async function syncProgramCapacity(slug?: string): Promise<number> {\n  try {\n    const whereOpen = {\n      ...(slug ? { slug } : {}),\n      status: \"تکمیل ظرفیت\" as const,\n    };\n    // بازشدن: «تکمیل ظرفیت» ولی جا خالی → «در حال ثبت‌نام»\n    const stale = await db.program.findMany({\n      where: whereOpen,\n      select: { slug: true, capacity: true, booked: true },\n    });\n    let fixed = 0;\n    for (const p of stale) {\n      if (p.capacity - p.booked > 0) {\n        await db.program.update({ where: { slug: p.slug }, data: { status: \"در حال ثبت‌نام\" } });\n        fixed += 1;\n        // اعلان «بازشدن ظرفیت» به نوبت لیست انتظار (اگر کسی هست)\n        await notifyWaitlistCapacityOpened(p.slug);\n      }\n    }\n\n    // بسته‌شدن: «در حال ثبت‌نام» ولی ظرفیت پر → «تکمیل ظرفیت»\n    await db.program.updateMany({\n      where: {\n        ...(slug ? { slug } : {}),\n        status: \"در حال ثبت‌نام\",\n        booked: { gte: db.program.fields.capacity },\n      },\n      data: { status: \"تکمیل ظرفیت\" },\n    });\n\n    return fixed;\n  } catch {\n    return 0;\n  }\n}\n",
+      "new": ""
+    },
+    {
+      "desc": "بند ۷: قالب جدا برای لیست‌انتظاری‌ها در تغییر تاریخ",
+      "old": "    const send = async (memberId: string, phone?: string, email?: string, fullName?: string) => {\n      if (!memberId || seen.has(memberId)) return; // ثبت‌نام‌شده + لیست‌انتظاری → یک پیام\n      seen.add(memberId);\n      const res = await dispatchNotify({\n        typeKey: \"program-date\",\n        target: { memberId, phone: phone ?? \"\", email: email ?? \"\" },\n        vars: {\n          \"نام_کوچک\": firstNameOf(fullName ?? \"\"),\n          \"نام_برنامه\": programTitle,\n          \"تاریخ_رفت_برنامه\": label,\n          ...(endDateLabel?.trim() ? { \"تاریخ_برگشت_برنامه\": endDateLabel.trim() } : {}),\n          \"لینک_برنامه\": `/programs/${programSlug}`,\n        },",
+      "new": "    // قالب لیست‌انتظاری‌ها جدا است (اصلاحیهٔ بند ۷) — «ثبت‌نام شما معتبر است»\n    // دربارهٔ ایشان درست نیست؛ آن‌ها هنوز ثبت‌نام نکرده‌اند.\n    const send = async (\n      memberId: string,\n      phone?: string,\n      email?: string,\n      fullName?: string,\n      waitlist = false\n    ) => {\n      if (!memberId || seen.has(memberId)) return; // ثبت‌نام‌شده + لیست‌انتظاری → یک پیام\n      seen.add(memberId);\n      const res = await dispatchNotify({\n        typeKey: waitlist ? \"program-date-waitlist\" : \"program-date\",\n        target: { memberId, phone: phone ?? \"\", email: email ?? \"\" },\n        vars: {\n          ...(waitlist ? {} : { \"نام_کوچک\": firstNameOf(fullName ?? \"\") }),\n          \"نام_برنامه\": programTitle,\n          \"تاریخ_رفت_برنامه\": label,\n          ...(endDateLabel?.trim() ? { \"تاریخ_برگشت_برنامه\": endDateLabel.trim() } : {}),\n          \"لینک_برنامه\": `/programs/${programSlug}`,\n        },"
+    },
+    {
+      "desc": "بند ۷: فراخوانی waitlist با پرچم قالب جدا",
+      "old": "    for (const w of waitlist) {\n      await send(w.memberId);\n    }",
+      "new": "    for (const w of waitlist) {\n      await send(w.memberId, undefined, undefined, undefined, true);\n    }"
+    },
+    {
+      "desc": "بند ۷: قالب جدا برای لغو برنامه به درخواست‌دهنده‌ها (بدون کد پیگیری و نام کوچک)",
+      "old": "      const res = await dispatchNotify({\n        typeKey: \"program-cancel\",\n        target: { memberId: req.memberId },\n        vars: { \"نام_برنامه\": programTitle, \"لینک_برنامه\": `/programs/${programSlug}` },",
+      "new": "      const res = await dispatchNotify({\n        // قالب درخواست‌دهنده‌ها جدا است (اصلاحیهٔ بند ۷) — بدون کد پیگیری و نام کوچک\n        typeKey: \"program-cancel-requesters\",\n        target: { memberId: req.memberId },\n        vars: { \"نام_برنامه\": programTitle, \"لینک_برنامه\": `/programs/${programSlug}` },"
+    }
+  ]
+}

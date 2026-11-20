@@ -11,7 +11,6 @@ import {
   ChevronRight,
   Users,
   Mountain,
-  MapPin,
   Tent,
   Flag,
   Undo2,
@@ -19,13 +18,12 @@ import {
   X,
   Hand,
   CalendarClock,
-  Clock,
 } from "lucide-react";
 import { DifficultyBadge } from "@/components/site/ui-bits";
 import { CategoryIcon, NearestDepartureCard, UnderHeroFrame } from "@/components/site/under-hero";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { PageHero } from "./view-helpers";
-import { programFallbackImage } from "@/components/site/cards";
+import { programFallbackImage, ProgramRowCard } from "@/components/site/cards";
 import {
   FA_MONTHS,
   FA_WEEKDAYS,
@@ -344,7 +342,7 @@ export function CalendarView() {
   return (
     <div>
       {/* hero — one consistent structure (icon + title + subtitle + rule), editable from the admin */}
-      <PageHero pageKey="calendar" breadcrumbItems={[HOME_CRUMB, { label: "تقویم سفرها" }]} />
+      <PageHero pageKey="calendar" breadcrumbItems={[HOME_CRUMB, { label: "برنامه‌ها", href: "/programs" }, { label: "تقویم سفرها" }]} />
 
       {/* محتوا روی لبهٔ هیرو بالا می‌آید (همان قاب مشترک «زیر هیرو» بقیهٔ صفحات):
           بخشی از کارتِ نزدیک‌ترین اعزام داخل هیرو می‌نشیند و بقیهٔ محتوا — تقویم و
@@ -694,7 +692,7 @@ export function CalendarView() {
                 { label: "آسان", dot: "bg-ok" },
                 { label: "متوسط", dot: "bg-sun" },
                 { label: "دشوار", dot: "bg-warn" },
-                { label: "فنی", dot: "bg-bad" },
+                { label: "دشوار-فنی", dot: "bg-bad" },
               ].map((l) => (
                 <span key={l.label} className="inline-flex items-center gap-1.5">
                   <span className={cn("size-1.5 rounded-full", l.dot)} />
@@ -787,78 +785,9 @@ export function CalendarView() {
             </div>
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
-              {monthPrograms.map((p) => {
-                const d = faDateParts(p.startISO);
-                const past = d?.past ?? false;
-                const ended = past || isEndedProgram(p);
-                const color = difficultyColor(p.difficulty);
-                return (
-                  <Link
-                    key={p.slug}
-                    href={`/programs/${p.slug}`}
-                    className={cn(
-                      "group relative flex overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:border-forest/35 hover:shadow-card",
-                      past && "opacity-70",
-                    )}
-                  >
-                    {/* نوار رنگی سختی در ابتدای کارت */}
-                    <span aria-hidden="true" className={cn("absolute inset-y-0 start-0 z-10 w-[3px]", color.dot)} />
-
-                    <div className="relative w-[76px] shrink-0 self-stretch overflow-hidden sm:w-32">
-                      <Image
-                        src={p.image || programFallbackImage(p.slug)}
-                        alt={p.title}
-                        fill
-                        className={cn(
-                          "object-cover transition-transform duration-500 group-hover:scale-105",
-                          ended && "grayscale",
-                        )}
-                        sizes="(min-width: 640px) 128px, 76px"
-                      />
-                      <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-l from-transparent to-black/15" />
-                    </div>
-
-                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3 sm:p-3.5">
-                      <div className="flex flex-wrap items-start justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-forest-tint px-1.5 py-0.5 text-[10.5px] font-bold text-forest-ink">
-                          <CalendarDays className="size-3 shrink-0" aria-hidden="true" />
-                          {faWeekdayDate(p.startISO)}
-                        </span>
-                        {ended ? (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-line bg-ink/[0.06] px-1.5 py-0.5 text-[9.5px] font-bold text-smoke">
-                            <CheckCircle2 className="size-2.5 shrink-0" aria-hidden="true" />
-                            اتمام
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-line bg-card px-1.5 py-0.5 text-[9.5px] font-bold text-ink/70">
-                            <span className={cn("size-1.5 rounded-full", STATUS_DOT[p.status] ?? "bg-smoke")} />
-                            {p.status}
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="line-clamp-2 text-[13.5px] font-bold leading-snug transition-colors group-hover:text-forest-ink sm:text-[14.5px]">
-                        {p.title}
-                      </h3>
-
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <DifficultyBadge difficulty={p.difficulty} className="h-5 px-2 text-[10px]" />
-                        <span className="inline-flex items-center gap-1 text-[10.5px] text-smoke">
-                          <MapPin className="size-3 shrink-0" aria-hidden="true" />
-                          {p.province}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[10.5px] text-smoke">
-                          <Clock className="size-3 shrink-0" aria-hidden="true" />
-                          {toFa(p.durationDays)} روز
-                        </span>
-                        <span className="ms-auto whitespace-nowrap text-[13px] font-extrabold tabular-fa text-forest-ink">
-                          {faPrice(p.priceMember)}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+              {monthPrograms.map((p) => (
+                <ProgramRowCard key={p.slug} program={p} />
+              ))}
             </div>
           )}
         </section>
@@ -940,7 +869,11 @@ export function CalendarView() {
                       )}
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <DifficultyBadge difficulty={item.p.difficulty} className="h-4 px-1.5 text-[9px]" />
-                        <span className="text-[11px] font-extrabold tabular-fa text-forest-ink">{faPrice(item.p.priceMember)}</span>
+                        {(item.p.status === "در حال ثبت‌نام" || item.p.status === "تکمیل ظرفیت") ? (
+                          <span className="text-[11px] font-extrabold tabular-fa text-forest-ink">
+                            {item.p.isFree ? "رایگان" : faPrice(item.p.price)}
+                          </span>
+                        ) : null}
                         {!ended && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-line bg-card px-1.5 py-0.5 text-[9px] font-bold text-ink/70">
                             <span className={cn("size-1.5 rounded-full", STATUS_DOT[item.p.status] ?? "bg-smoke")} />

@@ -27,7 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Field, MiniIconBtn } from "@/components/admin/admin-ui";
+import { Field, MiniIconBtn, useExclusiveOpen } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
@@ -157,10 +157,10 @@ export function WeatherSettingsTab({
   patchWxDisplay: (mut: (c: WeatherDisplayConfig) => WeatherDisplayConfig) => void;
 }) {
   /* ── باکس ۱: ترجمه — کشویی، پیش‌فرض بسته ── */
-  const [weatherBoxOpen, setWeatherBoxOpen] = useState(false);
+  const [weatherBoxOpen, setWeatherBoxOpen] = useExclusiveOpen("settings-weather");
 
   /* ── باکس ۲: نمایش آب و هوا — کشویی، پیش‌فرض بسته (خواستهٔ کاربر) ── */
-  const [wxDisplayOpen, setWxDisplayOpen] = useState(false);
+  const [wxDisplayOpen, setWxDisplayOpen] = useExclusiveOpen("settings-weather");
   const [editing, setEditing] = useState<null | "audience" | "home" | "detail">(null);
   const [cacheClearing, setCacheClearing] = useState(false);
 
@@ -183,7 +183,7 @@ export function WeatherSettingsTab({
   };
 
   /* ── باکس ۳: سامانه اعلام وضعیت هشدار — ذخیرهٔ فوری با API خودش ── */
-  const [alertBoxOpen, setAlertBoxOpen] = useState(false);
+  const [alertBoxOpen, setAlertBoxOpen] = useExclusiveOpen("settings-weather");
   const [alertEditing, setAlertEditing] = useState(false);
   const alertQuery = useQuery({
     queryKey: ["admin-weather-alert"],

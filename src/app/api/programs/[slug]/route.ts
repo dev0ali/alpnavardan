@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { effectiveStatus } from "@/lib/status";
 import { applyGuideLabels } from "@/lib/guide-label";
-import { applyTrackAltitudes } from "@/lib/track-altitude";
+import { applyPeakAltitudes } from "@/lib/peak-altitude";
 import { storedSeo } from "@/lib/seo-server";
 import { decodePathSegment, encodePathSegment } from "@/lib/slug";
 import { findRedirect } from "@/lib/slug-redirect";
@@ -22,6 +22,10 @@ const hydrate = (r: Record<string, unknown>) => ({
   guide: JSON.parse(String(r.guide)),
 });
 
+/** وضعیت‌های مجاز «برنامه‌های پیشنهادی» صفحهٔ جزئیات — فقط برنامه‌های
+ *  قابل پیگیری؛ پایان‌یافته، لغوشده و در حال اجرا پیشنهاد نمی‌شوند (خواستهٔ کاربر). */
+const SUGGEST_STATUSES = ["در حال ثبت‌نام", "تکمیل ظرفیت", "به‌زودی"];
+
 /** GET /api/programs/[slug] — single program + similar programs. */
 export async function GET(
   req: NextRequest,
@@ -37,14 +41,16 @@ export async function GET(
     if (to) return NextResponse.redirect(new URL(`/api/programs/${encodePathSegment(to)}`, req.url), 301);
     return NextResponse.json({ error: "برنامه یافت نشد" }, { status: 404 });
   }
+  // کاندیدها بدون سقف خوانده می‌شوند؛ وضعیتِ مؤثر (تاریخ‌گذشته = «پایان یافته»)
+  // داخل hydrate اعمال می‌شود و فیلترِ پیشنهادی بعد از آن، قبل از برشِ ۲تایی
   const similarRows = await db.program.findMany({
     where: { slug: { not: slug }, published: true, OR: [{ province: program.province }, { difficulty: program.difficulty }] },
-    take: 2,
     orderBy: { createdAt: "desc" },
   });
-  const [programHydrated, ...similar] = await applyTrackAltitudes(
+  const [programHydrated, ...similarAll] = await applyPeakAltitudes(
     await applyGuideLabels([hydrate(program), ...similarRows.map(hydrate)])
   );
+  const similar = similarAll.filter((s) => SUGGEST_STATUSES.includes(s.status)).slice(0, 2);
   // لینک هواشناسی دقیق — لینک اختصاصی برنامه؛ اگر خالی بود از قلهٔ هم‌نام ارث می‌برد
   let forecastUrl = program.forecastUrl?.trim() ?? "";
   if (!forecastUrl && program.peakName.trim()) {

@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EmptyHint, Field, MiniIconBtn, SectionCard, TextField } from "@/components/admin/admin-ui";
+import { EmptyHint, Field, MiniIconBtn, SectionCard, TextField, useExclusiveOpen } from "@/components/admin/admin-ui";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { cn } from "@/lib/utils";
 import {
@@ -54,6 +54,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { previewSrc } from "@/lib/media-preview";
+import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
+import { PAGE_HERO_FOCUS_DEFAULT, PAGE_HERO_FRAME } from "@/lib/hero-crop";
 
 const ICON_MAP: Record<string, LucideIcon> = {
   mountain: Mountain,
@@ -104,11 +106,14 @@ function PageHeroDialog({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [subtitle, setSubtitle] = useState(initial?.subtitle ?? "");
   const [image, setImage] = useState(initial?.image ?? "");
+  const [imageFocus, setImageFocus] = useState(initial?.imageFocus ?? "");
   const [imageAlt, setImageAlt] = useState(initial?.imageAlt ?? "");
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** تصویر اثرگذار هیرو — انتخاب پنل یا پیش‌فرض همین صفحه */
+  const effectiveImage = image.trim() || def.image;
 
   const save = () => {
-    onSave(def.key, { eyebrow: eyebrow.trim(), icon: icon.trim(), title: title.trim(), subtitle: subtitle.trim(), image: image.trim(), imageAlt: imageAlt.trim() });
+    onSave(def.key, { eyebrow: eyebrow.trim(), icon: icon.trim(), title: title.trim(), subtitle: subtitle.trim(), image: image.trim(), imageAlt: imageAlt.trim(), imageFocus: imageFocus.trim() });
   };
 
   return (
@@ -177,6 +182,14 @@ function PageHeroDialog({
                     <Trash2 className="size-3.5" />
                   </button>
                 </div>
+              ) : def.image ? (
+                /* تصویر پیش‌فرض صفحه — دیده می‌شود تا وضعیت فعلی هیرو معلوم باشد (خواستهٔ کاربر) */
+                <div className="relative">
+                  <img src={previewSrc(def.image)} alt="تصویر پیش‌فرض این صفحه" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                  <span className="absolute bottom-1 right-1 rounded-full bg-ink/70 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
+                    پیش‌فرض
+                  </span>
+                </div>
               ) : (
                 <span className="grid h-16 w-28 place-items-center rounded-lg border border-dashed border-line bg-sand text-[11px] text-smoke">
                   <ImageIcon className="size-4 text-smoke/70" />
@@ -187,6 +200,19 @@ function PageHeroDialog({
               </Button>
             </div>
           </Field>
+          {/* کادر برداشت هم‌مقیاس هیرو — روی تصویر اثرگذار (انتخابی یا پیش‌فرض) */}
+          {effectiveImage ? (
+            <div className="pt-1">
+              <HeroFocusPicker
+                image={effectiveImage}
+                frameW={PAGE_HERO_FRAME.w}
+                frameH={PAGE_HERO_FRAME.h}
+                focus={imageFocus}
+                defaultFocus={PAGE_HERO_FOCUS_DEFAULT}
+                onChange={setImageFocus}
+              />
+            </div>
+          ) : null}
           <TextField label="متن جایگزین تصویر (Alt)" value={imageAlt} onChange={setImageAlt} placeholder={def.imageAlt} hint="توضیح کوتاه تصویر برای موتورهای جستجو — خالی = عنوان صفحه." />
           <p className="rounded-xl bg-card px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
             رنگ آیکون داخل لیبل بالای عنوان، خودکار از «رنگ تاکیدی هیرو» در باکس «هیرو صفحه اصلی» گرفته میشود تا همهٔ صفحات همرنگ بمانند.
@@ -252,7 +278,7 @@ export function PageHeroesEditor({
   value: Record<string, PageHeroItem>;
   onChange: (next: Record<string, PageHeroItem>) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("site-customize");
   const [editing, setEditing] = useState<PageHeroDef | null>(null);
 
   const rows: PageHeroDef[] = [
@@ -271,7 +297,7 @@ export function PageHeroesEditor({
   ];
 
   const saveRow = (page: string, item: PageHeroItem) => {
-    const empty = !item.eyebrow && !item.icon && !item.title && !item.subtitle && !item.image && !item.imageAlt;
+    const empty = !item.eyebrow && !item.icon && !item.title && !item.subtitle && !item.image && !item.imageAlt && !item.imageFocus;
     const next = { ...value };
     if (empty) delete next[page];
     else next[page] = item;

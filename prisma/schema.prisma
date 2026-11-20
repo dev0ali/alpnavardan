@@ -20,8 +20,11 @@ model Program {
   durationDays     Int
   nights           Int
   maxAlt           Int
-  priceMember      Int
-  priceGuest       Int
+  /** هزینهٔ واحد برنامه (تومان) — «بدون قیمت» به معنی رایگان نیست؛ رایگان‌بودن با isFree جدا اعلام می‌شود */
+  price            Int      @default(0)
+  /** برنامهٔ رایگان — روشن یعنی بدون هزینه؛ فیلد قیمت در پنل قفل می‌شود */
+  isFree           Boolean  @default(false)
+
   startDateLabel   String
   endDateLabel     String
   startISO         String
@@ -29,8 +32,7 @@ model Program {
   regDeadlineLabel String
   capacity         Int
   booked           Int
-  rating           Float
-  reviewsCount     Int
+
   image            String
   summary          String
   description      String
@@ -81,7 +83,11 @@ model Peak {
   simorgh       Boolean @default(false)
 }
 
-/** امتیاز کاربران لاگین‌شده به برنامه‌ها و گزارش‌ها (B6). */
+/**
+ * امتیاز کاربران لاگین‌شده به گزارش‌ها و مقالات.
+ * شاخهٔ program حذف شده است (سند تغییرات ۱۴۰۵/۰۸/۲۶) — امتیاز برنامه از
+ * سایت برداشته شد؛ این جدول فقط برای kind="report" و "article" است.
+ */
 model Rating {
   id        String   @id @default(cuid())
   kind      String
@@ -306,18 +312,51 @@ model BookingOp {
   @@index([memberId, createdAt])
 }
 
-/** درخواست اطلاع‌رسانی شروع ثبت‌نام — کاربر در حالت «به‌زودی» انتخاب می‌کند */
+/** درخواست اطلاع‌رسانی کاربران برای برنامه‌ها:
+ *  - kind="notify"   → «خبرم کن» در حالت «به‌زودی» (شروع ثبت‌نام)
+ *  - kind="waitlist" → «لیست انتظار» در حالت «تکمیل ظرفیت» (بازشدن ظرفیت)
+ * هر کاربر برای هر برنامه فقط یک ردیف دارد (کلید یکتای دوستونی) — درخواست
+ * تازه، ردیف قبلی را با upsert بازنویسی می‌کند (notifiedAt=null, createdAt=now). */
 model ProgramNotifyRequest {
   id          String    @id @default(cuid())
   programSlug String
   memberId    String
+  /** notify | waitlist */
+  kind        String    @default("notify")
+  /** نام ثبت‌شده در درخواست لیست انتظار (قابل ویرایش کاربر) */
+  fullName    String    @default("")
+  /** موبایل ثبت‌شده در درخواست لیست انتظار (قابل ویرایش کاربر) */
+  phone       String    @default("")
+  /** تعداد نفرات درخواستی لیست انتظار */
+  guests      Int       @default(1)
+  /** همراه داشتن وسیله نقلیه شخصی */
+  hasVehicle  Boolean   @default(false)
+  /** توضیح اختیاری کاربر */
+  note        String    @default("")
+  /** ادمین درخواست را دیده است (پرچم پنل) */
+  seenByAdmin Boolean   @default(false)
   createdAt   DateTime  @default(now())
   /** زمان ارسال اطلاع‌رسانی — null یعنی هنوز ارسال نشده (ضد تکرار) */
   notifiedAt  DateTime?
 
   @@unique([programSlug, memberId])
-  @@index([programSlug])
+  @@index([programSlug, kind, notifiedAt])
   @@index([memberId])
+}
+
+/** نشان (بوکمارک) محتوا برای هر عضو — جایگزین علاقه‌مندی کوکی‌محور قدیمی؛
+    فقط اعضای واردشده می‌توانند محتوا را نشان کنند و فهرست در دیتابیس می‌ماند.
+    kind: "program" (پیش‌فرض — ردیف‌های قدیمی) | "report" | "article";
+    programSlug: اسلاگ محتوا در جدولِ همان kind. */
+model MemberBookmark {
+  id          String   @id @default(cuid())
+  memberId    String
+  kind        String   @default("program")
+  programSlug String
+  createdAt   DateTime @default(now())
+
+  @@unique([memberId, kind, programSlug])
+  @@index([memberId, kind])
 }
 
 /** چالش ورود با کد یک‌بارمصرف — فقط هش HMAC کد ذخیره می‌شود؛ خودِ کد هرگز. */

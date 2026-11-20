@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic";
  */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
+  if (slug === "calendar") return { title: "تقویم سفرها" };
   const data = await programPageData(slug);
   if (!data) return { robots: { index: false, follow: false } };
   return seoToMetadata(data.eff, {
@@ -27,6 +28,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProgramPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+
+  // «تقویم سفرها» زیرمجموعهٔ برنامه‌هاست — برنامهٔ معمولی نیست
+  if (slug === "calendar") return <AppShell initialPath="/programs/calendar" />;
+
   const data = await programPageData(slug);
   if (!data) {
     // نشانی قدیمی (اسلاگ تغییرکرده) → ریدایرکت دائمی به نشانی جدید — نه ۴۰۴

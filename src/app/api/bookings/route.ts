@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { normalizeDigits } from "@/lib/fa";
 import { isPanelRole } from "@/lib/roles";
+import { applyPeakAltitudes } from "@/lib/peak-altitude";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,8 @@ export async function GET(req: NextRequest) {
           status: true,
           difficulty: true,
           durationDays: true,
-          priceMember: true,
+          price: true,
+          isFree: true,
           maxAlt: true,
           guide: true,
         },
@@ -78,5 +80,13 @@ export async function GET(req: NextRequest) {
     })
   );
 
-  return NextResponse.json({ items: items.filter((i) => i.program), total: items.length });
+  // ارتفاع اسمی قله از پروفایل قلهٔ هم‌نام (اصلاحیهٔ بند ۸) — همان منبع کارت‌ها
+  // و هیرو؛ گواهی ثبت‌نام (certificate/certificate-image) هم همین عدد را می‌بیند.
+  const withProgram = items.filter((i) => i.program);
+  const programs = await applyPeakAltitudes(withProgram.map((i) => i.program));
+  withProgram.forEach((item, idx) => {
+    item.program = programs[idx];
+  });
+
+  return NextResponse.json({ items: withProgram, total: items.length });
 }

@@ -21,8 +21,8 @@ export const BACKUP_SECTIONS = [
   {
     key: "users",
     label: "کاربران",
-    description: "حساب‌ها، نقش‌ها، پروفایل، مدارک هویتی و نشست‌های فعال دستگاه‌ها (تب امنیت)",
-    models: ["member", "memberSession"],
+    description: "حساب‌ها، نقش‌ها، پروفایل، نشان‌های برنامه، مدارک هویتی و نشست‌های فعال دستگاه‌ها (تب امنیت)",
+    models: ["member", "memberSession", "memberBookmark"],
     // فایل‌های مدارک در فضای خصوصی (کنار دیتابیس) نگهداری می‌شوند، نه در public
     dirs: [],
     dataDirs: ["uploads/docs"],
@@ -94,7 +94,7 @@ export const BACKUP_SECTIONS = [
   {
     key: "polls",
     label: "نظرسنجی‌ها",
-    description: "امتیازهای ثبت‌شده کاربران",
+    description: "امتیازهای ثبت‌شده کاربران به گزارش‌ها و مقالات",
     models: ["rating"],
     dirs: [],
     dataDirs: [],

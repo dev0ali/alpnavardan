@@ -7,7 +7,7 @@ import { AlertTriangle, Loader2, RotateCcw, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Field, SectionCard } from "@/components/admin/admin-ui";
+import { Field, SectionCard, useExclusiveOpen } from "@/components/admin/admin-ui";
 import { cn } from "@/lib/utils";
 import { adminApi } from "@/components/admin/api";
 import { AUTO_LIST_KEY, type AutoBackupFile } from "@/components/admin/backup-auto";
@@ -27,7 +27,7 @@ const MAX_BYTES = 300 * 1024 * 1024;
 
 /** ریستور بکاپ: کل سایت یا بخش‌های انتخابی، از فایل آپلودی یا از بکاپ‌های خودکار سرور. */
 export function RestoreCard() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("settings-backup");
   const { data: sectionsData } = useQuery({
     queryKey: ["admin-backup-sections"],
     queryFn: () => adminApi<{ ok: boolean; sections: SectionInfo[] }>("/api/admin/backup"),

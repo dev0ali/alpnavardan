@@ -35,6 +35,7 @@ import {
   pageHeroIconKey,
   parsePageHeroes,
 } from "@/lib/site-settings";
+import { PAGE_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { PageBreadcrumb, HOME_CRUMB, type CrumbItem } from "@/components/site/page-breadcrumb";
 import { Breadcrumb } from "@/components/site/ui-bits";
 import { RichHtml } from "@/components/site/rich-html";
@@ -144,7 +145,15 @@ export function PageHero({
 
   return (
     <section className="page-hero relative h-[460px] overflow-hidden">
-      <Image src={image} alt={alt} fill priority className="object-cover object-[center_30%]" sizes="100vw" />
+      <Image
+        src={image}
+        alt={alt}
+        fill
+        priority
+        className="object-cover"
+        style={{ objectPosition: sanitizeHeroFocus(cfg?.imageFocus, PAGE_HERO_FOCUS_DEFAULT) }}
+        sizes="100vw"
+      />
       <div className="atlas-hero-fade absolute inset-0" aria-hidden="true" />
       <div className="relative z-10 mx-auto flex h-full max-w-[1200px] flex-col px-4 md:px-6">
         {/* مسیر صفحه — زیر منوی سایت، روی خود عکس (لیبل‌های شیشه‌ای هیرو) */}
@@ -155,21 +164,21 @@ export function PageHero({
           {eyebrow || badges ? (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {eyebrow ? (
-                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-sm font-medium text-white backdrop-blur-md">
-                  <Icon className="size-4" style={{ color: accent }} aria-hidden="true" />
+                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+                  <Icon className="size-3.5" style={{ color: accent }} aria-hidden="true" />
                   {eyebrow}
                 </span>
               ) : null}
               {badges}
             </div>
           ) : null}
-          <h1 className="font-display text-5xl font-black leading-tight text-white drop-shadow-sm md:text-6xl">
+          <h1 className="font-display text-[28px] font-black leading-tight text-white drop-shadow-sm md:text-[40px]">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-4 max-w-md text-lg leading-relaxed text-white/90">{subtitle}</p>
+            <p className="mt-2.5 max-w-md text-[15px] leading-relaxed text-white/90 md:text-base">{subtitle}</p>
           ) : null}
-          {meta ? <div className="mt-5 flex flex-wrap items-center gap-2.5 text-sm">{meta}</div> : null}
+          {meta ? <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">{meta}</div> : null}
         </div>
       </div>
     </section>

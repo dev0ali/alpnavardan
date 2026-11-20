@@ -71,8 +71,7 @@ async function makeProgram(cap, booked = 0) {
       durationDays: 1,
       nights: 0,
       maxAlt: 2000,
-      priceMember: 0,
-      priceGuest: 0,
+      price: 1000000,
       startDateLabel: "آزمایش",
       endDateLabel: "آزمایش",
       startISO: new Date(Date.now() + 30 * 864e5).toISOString(),
@@ -236,7 +235,7 @@ console.log(`\n── S5) ثبت‌نام هم‌زمان با تغییر ظرف
     fetch(`${BASE}/api/admin/programs`, {
       method: "PUT",
       headers: H,
-      body: JSON.stringify({ id: prog0.id, slug, capacity, title: "برنامه آزمایش فشار فاز ۲", peakName: "آزمایش", category: "یک‌روزه", province: "تهران", difficulty: "ساده", status: "در حال ثبت‌نام", durationDays: 1, nights: 0, maxAlt: 2000, priceMember: 0, priceGuest: 0, startISO: prog0.startISO, endISO: prog0.endISO, published: true }),
+      body: JSON.stringify({ id: prog0.id, slug, capacity, title: "برنامه آزمایش فشار فاز ۲", peakName: "آزمایش", category: "یک‌روزه", province: "تهران", difficulty: "ساده", status: "در حال ثبت‌نام", durationDays: 1, nights: 0, maxAlt: 2000, price: 1000000, startISO: prog0.startISO, endISO: prog0.endISO, published: true }),
     }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
 
   // هم‌زمان: ۱۰ ثبت‌نام + افزایش ظرفیت به ۸ + تلاش برای کاهش به ۲ (باید رد شود چون booked>2)

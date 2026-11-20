@@ -7,7 +7,7 @@ import { Code2, Loader2, Lock, Mail, MessageSquareText, RotateCcw, Save, Send, S
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { AdminLoading, Field, SectionCard, SelectField, TextField } from "@/components/admin/admin-ui";
+import { AdminLoading, Field, SectionCard, SelectField, TextField, useExclusiveOpen } from "@/components/admin/admin-ui";
 import { cn } from "@/lib/utils";
 import { adminApi } from "@/components/admin/api";
 
@@ -151,7 +151,7 @@ function EmailTemplateBox() {
 
   const [tpl, setTpl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("settings-messaging");
 
   const saved = data?.emailTemplate ?? "";
   const current = tpl ?? saved;
@@ -316,8 +316,8 @@ function MessagingEditor({
   const [testMailTo, setTestMailTo] = useState("");
   const [testSmsTo, setTestSmsTo] = useState("");
   const [testing, setTesting] = useState<"mail" | "sms" | null>(null);
-  const [mailOpen, setMailOpen] = useState(false);
-  const [smsOpen, setSmsOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useExclusiveOpen("settings-messaging");
+  const [smsOpen, setSmsOpen] = useExclusiveOpen("settings-messaging");
 
   const isDirty =
     JSON.stringify({ smtp, sms, secrets }) !== JSON.stringify({ smtp: loaded.smtp, sms: loaded.sms, secrets: EMPTY_SECRETS });

@@ -1,0 +1,16 @@
+{
+  "path": "src/app/api/admin/bookings/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "بند ۴: حذف بازگشایی داخل تراکنش (به بعد از commit منتقل می‌شود)",
+      "old": "        // بازگشایی خودکار ثبت‌نام اگر جا آزاد شده باشد (قرینهٔ بسته‌شدن خودکار)\n        if (program && freed > 0) {\n          await tx.program\n            .updateMany({\n              where: { slug: b.programSlug, status: \"تکمیل ظرفیت\", booked: { lt: program.capacity } },\n              data: { status: \"در حال ثبت‌نام\" },\n            })\n            .catch(() => undefined);\n        }\n        bump(\"cancelSuccess\");",
+      "new": "        bump(\"cancelSuccess\");"
+    },
+    {
+      "desc": "بند ۴: بازگشایی پس از commit برای لغو و کاهش guests + اعلان لیست انتظار",
+      "old": "    // آزادسازی ظرفیت (لغو رزرو فعال یا کاهش نفراتش) ← اعلان «بازشدن ظرفیت»\n    // به نوبت لیست انتظار — best-effort؛ تابع خودش بررسی می‌کند جا خالی هست.\n    const freedByCancel = hasStatus && booking.status === \"لغوشده\" && prevStatus !== \"لغوشده\";\n    const freedByShrink = booking.status !== \"لغوشده\" && before ? booking.guests < before.guests : false;\n    if (freedByCancel || freedByShrink) {\n      await notifyWaitlistCapacityOpened(booking.programSlug).catch(() => undefined);\n    }",
+      "new": "    // آزادسازی ظرفیت (لغو رزرو فعال یا کاهش نفراتش) ← بازگشایی خودکار + اعلان\n    // «بازشدن ظرفیت» به نوبت لیست انتظار (اصلاحیهٔ بند ۴ — کاهش guests هم\n    // بازگشایی می‌کند) — پس از commit و best-effort؛ هرگز ذخیره را خراب نمی‌کند.\n    const freedByCancel = hasStatus && booking.status === \"لغوشده\" && prevStatus !== \"لغوشده\";\n    const freedByShrink = booking.status !== \"لغوشده\" && before ? booking.guests < before.guests : false;\n    if (freedByCancel || freedByShrink) {\n      const fresh = await db.program\n        .findUnique({\n          where: { slug: booking.programSlug },\n          select: { status: true, capacity: true, booked: true },\n        })\n        .catch(() => null);\n      if (fresh && fresh.status === \"تکمیل ظرفیت\" && fresh.capacity - fresh.booked > 0) {\n        await db.program\n          .update({ where: { slug: booking.programSlug }, data: { status: \"در حال ثبت‌نام\" } })\n          .catch(() => undefined);\n      }\n      await notifyWaitlistCapacityOpened(booking.programSlug).catch(() => undefined);\n    }"
+    }
+  ]
+}

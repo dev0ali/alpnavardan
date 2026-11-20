@@ -4,8 +4,10 @@
  * صفحهٔ جزئیات گزارش سفر — چیدمان بر پایهٔ سایت مرجع.
  *
  * ساختار (از بالا به پایین):
- *  1) هیروی سینمایی (پوستهٔ هیروی خودِ سایت) با چیدمان آیتم‌های سایت مرجع:
- *     مسیر صفحه در بالا، بج‌ها بالای عنوان، زیرعنوان و فراداده (لوکیشن/تاریخ) زیر عنوان؛
+ *  1) هیروی سینمایی (پوستهٔ هیروی خودِ سایت) با فونت‌ها و چیدمان لیبل‌های هیروی
+ *     مشترک (مانند جزئیات برنامه — ولی کامپوننت جدا): مسیر صفحه در بالا، بج
+ *     «گزارش سفرها · دسته‌بندی» بالای عنوان، زیرعنوان و قرص‌های فراداده (تاریخ
+ *     اجرا، مدت روز/شب، سختی، لوکیشن) زیر عنوان؛
  *  2) کارت شناور: نوار آمار (۴ کاشی) + نوار نویسنده و پیوندهای بخش‌ها؛
  *  3) بدنهٔ دوستونه — روایت (باکس سفید)، گالری، مسیر GPS، باکس نویسنده و بازخورد
  *     (کنار هم)، دیدگاه‌ها | ستون کناری: جزئیات برنامه و اشتراک‌گذاری؛
@@ -17,10 +19,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
 import {
+  BookOpen,
   CalendarDays,
-  ChevronRight,
   ClipboardList,
   Clock,
+  Clock3,
   FileText,
   Footprints,
   Gauge,
@@ -31,10 +34,8 @@ import {
   Maximize2,
   MessageCircle,
   MessagesSquare,
-  Mountain,
   MountainSnow,
   Send,
-  Tent,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -51,7 +52,8 @@ import { AuthorCard } from "@/components/site/author-card";
 import { ArticleSectionTitle } from "@/components/site/article-story";
 import { ReportStatTile } from "@/components/site/report-cards";
 import { cn } from "@/lib/utils";
-import { faDateParts, toFa } from "@/lib/fa";
+import { faDateParts, faRangeLabel, toFa } from "@/lib/fa";
+import { tripEndDayISO } from "@/lib/status";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
@@ -90,9 +92,20 @@ function ReportRealTrack({ trackSlug }: { trackSlug: string }) {
 }
 
 /* ── هیروی گزارش ─────────────────────────────────────────────
-   پوستهٔ هیروی سایت خودمان (page-hero + لایهٔ محو‌شونده + سایهٔ متن) و چیدمان
-   آیتم‌های سایت مرجع: مسیر صفحه بالا، بج‌ها بالای عنوان، زیرعنوان و فراداده زیر آن.
-   مدت سفر فقط در بج‌ها بالای عنوان می‌آید (در ردیف فراداده تکرار نمی‌شود). */
+   پوستهٔ هیروی خود سایت (page-hero + محو‌شونده + سایهٔ متن) با فونت‌ها و
+   چیدمان لیبل‌های «هیروی مشترک» (مانند جزئیات برنامه) — ولی کامپوننت
+   مستقل می‌ماند تا بعداً یکدست شود:
+    - بج «گزارش سفرها · دسته‌بندی» بالای عنوان (شکل بج جزئیات برنامه)
+    - عنوان و زیرعنوان با همان اندازهٔ فونت هیروی مشترک
+    - قرص‌های شیشه‌ای فراداده زیر عنوان: تاریخ اجرای سفر (بازهٔ شمسی
+      خلاصه، همان فرمت جزئیات برنامه)، مدت (روز/شب)، درجه سختی و لوکیشن
+   بلوک محتوا با justify-end به انتهای هیرو چسبیده تا باکس شناورِ زیر
+   هیرو با فاصله‌ای ثابت و کم، به لیبل‌های زیر عنوان نزدیک بماند. */
+
+/** قرص شیشه‌ای فرادادهٔ هیرو — همان استایل قرص‌های هیروی مشترک (جزئیات برنامه) */
+const HERO_META_PILL =
+  "inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3 py-1.5 backdrop-blur-md";
+
 function ReportHero({
   report,
   location,
@@ -102,7 +115,12 @@ function ReportHero({
   location: string;
   durationFull: string;
 }) {
-  const isNature = (report.type ?? "").includes("طبیعت");
+  // تاریخ اجرای سفر — همان بازهٔ خلاصهٔ شمسی جزئیات برنامه (faRangeLabel)؛
+  // تاریخ بازگشت خالی → از مدت سفر ساخته می‌شود؛ گزارش قدیمی بدون ISO → لیبل خودش
+  const dateRange = faRangeLabel(
+    report.dateISO ?? "",
+    tripEndDayISO(report.dateISO ?? "", report.endISO, report.durationDays) ?? report.endISO ?? ""
+  );
   return (
     <section className="page-hero relative h-[620px] overflow-hidden md:h-[680px]">
       {report.cover ? (
@@ -126,7 +144,7 @@ function ReportHero({
         aria-hidden="true"
       />
 
-      {/* محو شدگی سایت مرجع — تیره در بالا، روشن در میانه و حل شدنِ کاملِ
+      {/* محو شدگی — تیره در بالا، روشن در میانه و حل شدنِ کاملِ
           تصویر در پس‌زمینه در ۲۵٪ پایانی (به‌جای «کات شدن» تصویر). */}
       <div
         className="absolute inset-0"
@@ -137,67 +155,60 @@ function ReportHero({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 mx-auto flex h-full max-w-[1200px] flex-col px-4 pt-5 md:px-6 md:pt-12">
-        {/* ناوبری بالای هیرو — مسیر صفحه + آیتم بازگشت در گوشهٔ مقابل */}
-        <div className="flex items-start justify-between gap-3">
+      <div className="relative z-10 mx-auto flex h-full max-w-[1200px] flex-col px-4 md:px-6">
+        {/* مسیر صفحه — همان جایگاه و فاصلهٔ هیروی مشترک (روی عکس، بالا) */}
+        <div className="pt-5">
           <Breadcrumb
             items={[HOME_CRUMB, { label: "گزارش‌ها", href: "/reports" }, { label: report.title }]}
             tone="dark"
           />
-          <Link
-            href="/reports"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <ChevronRight className="size-3.5" aria-hidden="true" />
-            بازگشت به گزارش‌ها
-          </Link>
         </div>
 
-        {/* بلوک محتوا — بالای هیرو می‌نشیند (مثل سایت مرجع) تا محو شدگیِ
-            پایین هیرو فرصت داشته باشد. */}
-        <div className="atlas-hero-text mt-14 max-w-2xl text-right text-white md:mt-20">
-          {/* بج‌ها — بالای عنوان (درجه سختی | دسته | مدت) */}
-          <div className="flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-xs font-bold text-ink-on-sun">
-              <Gauge className="size-3.5" aria-hidden="true" />
-              {report.difficulty}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
-              {isNature ? (
-                <Tent className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Mountain className="size-3.5" aria-hidden="true" />
-              )}
-              {report.type ?? "کوهنوردی"}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
-              <Clock className="size-3.5" aria-hidden="true" />
-              {durationFull}
+        {/* بلوک محتوا — چسبیده به انتهای هیرو (justify-end): فاصلهٔ ثابت و کم
+            تا باکس شناور زیر هیرو، مستقل از ارتفاع عنوان/زیرعنوان.
+            padding پایین = میزان بالا آمدن باکس (112/176px) + فاصلهٔ مطلوب. */}
+        <div className="atlas-hero-text flex max-w-2xl flex-1 flex-col justify-end pb-[164px] text-right text-white md:pb-[236px]">
+          {/* بج بالای عنوان — «گزارش سفرها · دسته‌بندی» (شکل بج جزئیات برنامه) */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
+              <BookOpen className="size-3.5" aria-hidden="true" />
+              گزارش سفرها · {report.type ?? "کوهنوردی"}
             </span>
           </div>
 
-          <h1 className="font-display mt-5 text-[32px] font-black leading-tight text-white drop-shadow-sm md:text-[52px]">
+          <h1 className="font-display text-[28px] font-black leading-tight text-white drop-shadow-sm md:text-[40px]">
             {report.title}
           </h1>
 
           {report.subtitle ? (
-            <p className="mt-4 max-w-2xl text-[15px] leading-8 text-white/95 md:text-lg">
+            <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-white/90 md:text-base">
               {report.subtitle}
             </p>
           ) : null}
 
-          {/* فراداده — فقط لوکیشن و تاریخ (مدت سفر بالای عنوان آمده) */}
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/90">
-            {location ? (
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <MapPin className="size-4 text-sun" aria-hidden="true" />
-                {location}
+          {/* فراداده — قرص‌های شیشه‌ای مانند جزئیات برنامه:
+              تاریخ اجرا | مدت (روز/شب) | سختی | لوکیشن */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
+            {dateRange || report.dateLabel ? (
+              <span className={HERO_META_PILL}>
+                <CalendarDays className="size-3.5" aria-hidden="true" />
+                {dateRange || report.dateLabel}
               </span>
             ) : null}
-            {report.dateLabel ? (
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="size-4 text-sun" aria-hidden="true" />
-                {report.dateLabel}
+            <span className={HERO_META_PILL}>
+              <Clock3 className="size-3.5" aria-hidden="true" />
+              {report.durationDays > 0
+                ? `${toFa(report.durationDays)} روز / ${toFa(report.nights)} شب`
+                : durationFull}
+            </span>
+            <span className={HERO_META_PILL}>
+              <Gauge className="size-3.5" aria-hidden="true" />
+              سختی: {report.difficulty || "—"}
+            </span>
+            {location ? (
+              <span className={HERO_META_PILL}>
+                <MapPin className="size-3.5" aria-hidden="true" />
+                {location}
               </span>
             ) : null}
           </div>

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ThemeProvider } from "next-themes";
 import { useUi } from "@/lib/store";
 import { useRecent } from "@/lib/recent";
+import { useBookmarksSync } from "@/lib/bookmarks";
 import { useReading } from "@/lib/reading";
 import { useAuth } from "@/lib/admin-auth-client";
 import { AchievementWatcher } from "./achievement-watcher";
@@ -57,6 +58,9 @@ export function SiteProviders({ children }: { children: React.ReactNode }) {
         /* آفلاین — نشست محلی دست‌نخورده می‌ماند */
       });
   }, []);
+
+  // نشان‌های برنامهٔ کاربر — با هر تغییر حساب از سرور بارگذاری می‌شود
+  useBookmarksSync();
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

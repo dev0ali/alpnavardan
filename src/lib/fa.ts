@@ -115,15 +115,6 @@ export const FA_MONTHS = [
   "اسفند",
 ];
 
-/** Season of a Jalali month (1–12) — drives the program-card season chip. */
-export type FaSeasonTone = "spring" | "summer" | "autumn" | "winter";
-export function seasonOfJalaliMonth(jm: number): { label: string; tone: FaSeasonTone } {
-  if (jm <= 3) return { label: "بهاره", tone: "spring" };
-  if (jm <= 6) return { label: "تابستانه", tone: "summer" };
-  if (jm <= 9) return { label: "پاییزه", tone: "autumn" };
-  return { label: "زمستانه", tone: "winter" };
-}
-
 /** Difficulty → color token mapping (audit P1 #7: no purple). */
 export const DIFFICULTY_COLORS: Record<
   string,
@@ -132,11 +123,18 @@ export const DIFFICULTY_COLORS: Record<
   "آسان": { bg: "bg-ok-tint", text: "text-ok", dot: "bg-ok" },
   "متوسط": { bg: "bg-sun-tint", text: "text-sun-deep", dot: "bg-sun" },
   "دشوار": { bg: "bg-warn-tint", text: "text-warn", dot: "bg-warn" },
-  "فنی": { bg: "bg-bad-tint", text: "text-bad", dot: "bg-bad" },
+  "دشوار-فنی": { bg: "bg-bad-tint", text: "text-bad", dot: "bg-bad" },
 };
 
 export function difficultyColor(d: string) {
   return DIFFICULTY_COLORS[d] ?? DIFFICULTY_COLORS["متوسط"];
+}
+
+/** درجهٔ سختی «سخت» — دشوار یا دشوار-فنی.
+    آیکون درجه روی کارت برنامه برای این دو سطح قرمز می‌شود و
+    دیالوگ ثبت‌نام صفحهٔ جزئیات هم جعبهٔ هشدار نمایش می‌دهد. */
+export function isHardDifficulty(d: string): boolean {
+  return d === "دشوار" || d === "دشوار-فنی";
 }
 
 /** Program status → badge classes. بج روی تصویر کارت هم می‌نشیند — پلیت سفید مات تا متن همیشه خوانا بماند. */
@@ -331,6 +329,29 @@ export function faDateParts(
     yearLabel: `${toFa(p.jd)} ${FA_MONTHS[p.jm - 1]} ${toFa(p.jy)}`,
     past: key < todayKey,
   };
+}
+
+/**
+ * بازهٔ تاریخ شمسی خلاصه‌شده — قرص تاریخ زیر عنوان جزئیات برنامه.
+ * مبنا تاریخ‌های ISO است (ستون‌های لیبلِ قدیمی دیتابیس ناهم‌فرمت‌اند:
+ * بعضی «۱۸ دی» بدون سالند و بعضی «۲۲ آذر ۱۴۰۵»).
+ *  - یک‌روزه (تاریخ رفت = برگشت): «۱۸ دی ۱۴۰۵»
+ *  - هم‌ماه: «۱۸ تا ۱۹ دی ۱۴۰۵»
+ *  - ماهِ متفاوت: «۲۹ دی تا ۱ بهمن ۱۴۰۵»
+ *  - سالِ متفاوت: «۲۹ دی ۱۴۰۵ تا ۲ بهمن ۱۴۰۶»
+ * تاریخ برگشت نامعتبر/خالی → فقط تاریخ رفت.
+ */
+export function faRangeLabel(startISO?: string, endISO?: string): string {
+  const s = isoToJalali((startISO ?? "").trim());
+  if (!s) return "";
+  const sMon = FA_MONTHS[s.jm - 1];
+  const sFull = `${toFa(s.jd)} ${sMon} ${toFa(s.jy)}`;
+  const e = isoToJalali((endISO ?? "").trim());
+  if (!e) return sFull;
+  if (s.jd === e.jd && s.jm === e.jm && s.jy === e.jy) return sFull;
+  if (s.jm === e.jm && s.jy === e.jy) return `${toFa(s.jd)} تا ${toFa(e.jd)} ${sMon} ${toFa(s.jy)}`;
+  if (s.jy === e.jy) return `${toFa(s.jd)} ${sMon} تا ${toFa(e.jd)} ${FA_MONTHS[e.jm - 1]} ${toFa(e.jy)}`;
+  return `${sFull} تا ${toFa(e.jd)} ${FA_MONTHS[e.jm - 1]} ${toFa(e.jy)}`;
 }
 
 /** Jalali (jy, jm) grid metadata: weekday index of day 1 (Sat=0) + days count. */

@@ -1,0 +1,16 @@
+{
+  "path": "src/app/api/programs/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "بند ۴: حذف import تابع sweep",
+      "old": "import { applyPeakAltitudes } from \"@/lib/peak-altitude\";\nimport { syncProgramCapacity } from \"@/lib/program-notify\";",
+      "new": "import { applyPeakAltitudes } from \"@/lib/peak-altitude\";"
+    },
+    {
+      "desc": "بند ۴: حذف فراخوانی sweep سراسری از فهرست عمومی",
+      "old": "  // auto-expiry: past-date programs are persistently flipped to «پایان یافته»\n  await sweepExpiredPrograms();\n  // همگام‌سازی وضعیت ظرفیت — «تکمیل ظرفیت» با جا خالی → «در حال ثبت‌نام» (+ اعلان لیست انتظار)\n  await syncProgramCapacity();",
+      "new": "  // auto-expiry: past-date programs are persistently flipped to «پایان یافته»\n  await sweepExpiredPrograms();\n  // توجه: هیچ sweep سراسریِ ظرفیت اینجا نیست (اصلاحیهٔ بند ۴) — برنامه‌هایی که\n  // عمداً دستی «تکمیل ظرفیت» اند نباید با هر بارگذاری صفحه باز شوند."
+    }
+  ]
+}

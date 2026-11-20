@@ -21,6 +21,11 @@
   box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.45), 0 22px 54px -24px rgb(0 0 0 / 0.6);
 }
 
+/* هالهٔ آیکون نشان (بوکمارک) روی لبهٔ عکس کارت — همان افکت رفرنس bookmark-program-cards */
+.icon-halo {
+  filter: drop-shadow(0 2px 4px oklch(25% .03 255 / .5));
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -86,6 +91,11 @@
   --color-warn-tint: var(--warn-tint);
   --color-bad: var(--bad);
   --color-bad-tint: var(--bad-tint);
+  --color-mid: var(--mid);
+  --color-mid-tint: var(--mid-tint);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-mark: var(--mark);
 }
 
 :root {
@@ -153,6 +163,12 @@
   --warn-tint: #fdefe3;
   --bad: #c0392b;
   --bad-tint: #fbeae8;
+  /* کارت‌های برنامهٔ نسل بوکمارک — پالت رفرنس bookmark-program-cards (عیناً همان رنگ‌ها) */
+  --mid: #dd881b;
+  --mid-tint: #fff2d8;
+  --info: #0079ba;
+  --info-tint: #ddf2ff;
+  --mark: #dd5230;
   --chart-grid: #e2e8f0;
   /* نقشهٔ قلهها: خشکی ماسهای بسیار روشن + دریای آبی-خاکستری کم رنگ (بدون شبکه) */
   --map-land-1: #fbf7ee;
@@ -243,6 +259,11 @@
   --warn-tint: #2b1f10;
   --bad: #c0392b;
   --bad-tint: #33201d;
+  --mid: #e69a35;
+  --mid-tint: #2d2412;
+  --info: #4aa8dd;
+  --info-tint: #0e2537;
+  --mark: #e8663f;
   --chart-grid: #273243;
   --map-land-1: #35342b;
   --map-land-2: #2c2b24;
@@ -333,6 +354,101 @@
   .shadow-float {
     box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.35), 0 4px 12px -8px rgba(15, 23, 42, 0.12);
   }
+  /* ── چیپ وضعیت برنامه روی کارت — الگوبرداری عیناً از رفرنس
+       trail-degree-adventure-cards.lovable.app:
+       قرص شیشه‌ای تیره با بلور، دایرهٔ آیکون به رنگ وضعیت و پینگِ
+       موج‌دار برای وضعیت‌های زنده (ثبت‌نام/اجرا). ── */
+  .status-chip {
+    --tone: oklch(55% 0.02 255);
+    color: oklch(99% 0 0);
+    -webkit-backdrop-filter: blur(10px) saturate(1.4);
+    backdrop-filter: blur(10px) saturate(1.4);
+    background: oklch(18% 0.02 255 / 0.42);
+    border: 1px solid oklch(100% 0 0 / 0.22);
+    border-radius: 9999px;
+    align-items: center;
+    gap: 0.4rem;
+    height: 1.75rem;
+    padding-inline: 0.3rem 0.7rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: inline-flex;
+    box-shadow: 0 4px 14px oklch(10% 0.02 255 / 0.25), inset 0 1px oklch(100% 0 0 / 0.18);
+  }
+  .status-icon {
+    background: var(--tone);
+    color: oklch(99% 0 0);
+    width: 1.25rem;
+    height: 1.25rem;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--tone) 35%, transparent);
+    border-radius: 9999px;
+    place-items: center;
+    display: grid;
+    position: relative;
+  }
+  .status-ping {
+    background: var(--tone);
+    border-radius: 9999px;
+    animation: 1.8s cubic-bezier(0, 0, 0.2, 1) infinite status-ping;
+    position: absolute;
+    inset: 0;
+  }
+  @keyframes status-ping {
+    75%,
+    to {
+      opacity: 0;
+      transform: scale(1.9);
+    }
+  }
+  /* رنگ دایرهٔ آیکون به ازای هر وضعیت (عین رفرنس) */
+  .status-ok {
+    --tone: oklch(64% 0.17 155);
+  } /* در حال ثبت‌نام — سبز */
+  .status-soon {
+    --tone: oklch(62% 0.14 240);
+  } /* به‌زودی — آبی */
+  .status-bad {
+    --tone: oklch(60% 0.21 27);
+  } /* لغو شده — قرمز */
+  .status-done {
+    --tone: oklch(58% 0.03 255);
+  } /* پایان یافته — خاکستری */
+  .status-live {
+    --tone: oklch(66% 0.17 55);
+  } /* در حال اجرا — نارنجی */
+  .status-full {
+    --tone: oklch(55% 0.18 300);
+  } /* تکمیل ظرفیت — بنفش */
+  /* چیپ دستهٔ کارت گزارش سفر (سبز — عین رفرنس trail-degree-adventure-cards) */
+  .status-report {
+    --tone: oklch(62% 0.13 160);
+  }
+  /* چیپ دستهٔ کارت مقاله (کهربایی — عین رفرنس) */
+  .status-article {
+    --tone: oklch(70% 0.15 75);
+  }
+  /* چیپ «سیمرغی» کارت قله — دایرهٔ کهربایی با ستاره (عین رفرنس trail-degree-adventure-cards) */
+  .status-simorgh {
+    --tone: oklch(76% 0.16 80);
+  }
+  /* سایهٔ محو پایین عکس کارت قله — نام قله و بج ارتفاع روی آن می‌نشینند (عین رفرنس) */
+  .image-bottom-shade {
+    background: linear-gradient(transparent, oklch(12% 0.02 255 / 0.25) 45%, oklch(12% 0.02 255 / 0.75));
+  }
+  /* نام قله روی عکس کارت قله — سفید درشت با سایهٔ مشکی نرم (عین رفرنس) */
+  .peak-name {
+    color: oklch(99% 0 0);
+    text-shadow: oklch(10% 0.02 255 / 0.6) 0 2px 12px;
+  }
+  .status-bad,
+  .status-done {
+    color: oklch(96% 0 0 / 0.92);
+  }
+  /* سایهٔ ملایم بالای تصویر کارت برنامه — عین رفرنس؛ جایگزین گرادیانت
+     پررنگ قبلی (۶۵٪→۳۰٪) با نسخهٔ کم‌سایهٔ نمونه (۴۵٪→۱۵٪، نصف ارتفاع) */
+  .image-top-shade {
+    background: linear-gradient(oklch(15% 0.02 255 / 0.45), oklch(15% 0.02 255 / 0.15) 55%, transparent);
+  }
   .hero-overlay {
     /* گرادیان تیره‌کنندهٔ هیرو — مثل رفرنس design-dewdrop-dashboard: سرمه‌ای خیلی تیرهٔ
        نیمه‌شفاف؛ تهِ تیره برای خوانایی متن، میانهٔ سبک برای دیده‌شدن عکس، بالای تیره‌تر
@@ -357,10 +473,13 @@
      گرادیانت هیرو به رنگ پسزمینهٔ صفحه محو میشود؛ گرادیانت کارت از پایینِ
      عکس تیره است تا نام قله و بج ارتفاع روی هر تصویری خوانا بمانند. */
   .atlas-hero-fade {
+    /* تیرگی تا پایین‌تر از ردیف قرص‌های هیرو ادامه می‌یابد (درخواست کاربر):
+       تا ~۸۰٪ ارتفاع حفظ و فقط در لبهٔ پایین — زیر باکس زیر هیرو — به کرم محو می‌شود */
     background: linear-gradient(
       180deg,
-      rgba(16, 26, 40, 0.35) 0%,
-      rgba(16, 26, 40, 0.55) 55%,
+      rgba(16, 26, 40, 0.4) 0%,
+      rgba(16, 26, 40, 0.62) 50%,
+      rgba(16, 26, 40, 0.62) 80%,
       var(--cream) 100%
     );
   }

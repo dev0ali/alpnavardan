@@ -26,9 +26,9 @@ async function main() {
   const prog = await p.program.create({ data: {
     slug: "test-cancel-prog", title: "برنامه تست لغو", peakName: "دماوند", category: "کوهنوردی",
     province: "تهران", difficulty: "متوسط", status: "در حال ثبت‌نام",
-    durationDays: 1, nights: 0, maxAlt: 4000, priceMember: 0, priceGuest: 0,
+    durationDays: 1, nights: 0, maxAlt: 4000, price: 0, isFree: false,
     startDateLabel: "۲۹ آذر", endDateLabel: "", startISO: "2026-12-20",
-    regDeadlineLabel: "", capacity: 10, booked: 0, reviewsCount: 0, rating: 0,
+    regDeadlineLabel: "", capacity: 10, booked: 0,
     image: "", summary: "", description: "", itinerary: "", meals: "", gear: "",
     faq: "", includes: "", excludes: "", guide: "",
   }});
@@ -43,7 +43,7 @@ async function main() {
   const res = await fetch(`${BASE}/api/admin/programs`, {
     method: "PUT",
     headers: { cookie: `cg_session=${t}`, "content-type": "application/json" },
-    body: JSON.stringify({ id: prog.id, slug: prog.slug, title: prog.title, peakName: prog.peakName, category: prog.category, province: prog.province, difficulty: "متوسط", status: "لغو شده", durationDays: 1, nights: 0, maxAlt: 4000, priceMember: 0, priceGuest: 0, startDateLabel: "۲۹ آذر", endDateLabel: "", startISO: "2026-12-20", capacity: 10, booked: 0 }),
+    body: JSON.stringify({ id: prog.id, slug: prog.slug, title: prog.title, peakName: prog.peakName, category: prog.category, province: prog.province, difficulty: "متوسط", status: "لغو شده", durationDays: 1, nights: 0, maxAlt: 4000, price: 0, isFree: false, startDateLabel: "۲۹ آذر", endDateLabel: "", startISO: "2026-12-20", capacity: 10, booked: 0 }),
   });
   console.log("cancel API:", res.status);
   await new Promise((r) => setTimeout(r, 1500));

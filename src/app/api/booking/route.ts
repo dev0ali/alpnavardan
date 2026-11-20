@@ -349,6 +349,12 @@ export async function POST(req: NextRequest) {
     })
     .catch(() => null);
 
+  // ── حذف ردیف لیست انتظار همین کاربر (اصلاحیهٔ بند ۵) ──
+  // ثبت‌نام موفق = دیگر نیازی به اطلاعِ بازشدن ظرفیت نیست. best-effort.
+  await db.programNotifyRequest
+    .deleteMany({ where: { programSlug, memberId: session.id, kind: "waitlist" } })
+    .catch(() => null);
+
   // اطلاع ثبت‌نام جدید به مدیران — کانال‌ها و قالب از «نوع ارسال پیام‌ها» (best-effort)
   await dispatchNotify({
     typeKey: "booking-new",

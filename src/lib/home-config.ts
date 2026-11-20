@@ -26,6 +26,8 @@ export interface HomeHeroConfig {
   secondaryHref: string;
   /** رنگ تاکیدی هیرو (دکمه اصلی، آیکون‌ها و واژه‌های $...$) — خالی = طلایی پیش‌فرض */
   accentColor: string;
+  /** محدودهٔ برداشت تصویر برای نمایش هیرو — «X% Y%» (object-position)؛ خالی = مرکز */
+  imageFocus: string;
   /** سه متن نوار دلایل زیر دکمه‌ها */
   facts: string[];
 }
@@ -474,6 +476,7 @@ export const DEFAULT_HOME_HERO: HomeHeroConfig = {
   secondaryLabel: "گزارش‌های صعود",
   secondaryHref: "/reports",
   accentColor: "",
+  imageFocus: "",
   facts: [...DEFAULT_HERO_FACTS],
 };
 
@@ -539,6 +542,7 @@ export function sanitizeHero(raw: unknown): HomeHeroConfig {
     description: str("description"),
     image: str("image"),
     imageAlt: str("imageAlt"),
+    imageFocus: typeof o.imageFocus === "string" ? o.imageFocus.trim().slice(0, 24) : "",
     primaryLabel: str("primaryLabel"),
     primaryHref: str("primaryHref"),
     secondaryLabel: str("secondaryLabel"),

@@ -5,8 +5,8 @@
  *
  * چیدمان (از بالا به پایین):
  *  1) هیروی سینمایی صفحه (تنظیم‌پذیر از پنل)؛
- *  2) باکس یکپارچهٔ زیر هیرو (under-hero): چهار خانهٔ آمار + ردیف تب‌های
- *     دسته + نوار جست‌وجو و فیلتر؛
+ *  2) باکس یکپارچهٔ زیر هیرو (under-hero): ردیف تب‌های دسته + نوار جست‌وجو
+ *     و فیلتر — بدون خانه‌های آمار، هم‌الگو با باکس زیر هیروی «برنامه‌ها»؛
  *  3) کارت ویژه (گزارش پین‌شده) — تمام‌عرض؛
  *  4) شبکهٔ سه‌ستونهٔ گزارش‌ها — هر صفحه ۶ کارت + صفحه‌بندی.
  *
@@ -17,7 +17,6 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Leaf, Mountain, Users } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { PageHero } from "./view-helpers";
@@ -36,7 +35,7 @@ const PAGE_SIZE = 6;
 const ALL = "همه";
 
 /** گزینه‌های درجهٔ سختی (به‌جز «همه») */
-const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "فنی"];
+const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"];
 
 /** ترتیب نمایش برچسب‌ها بعد از «همه»؛ دسته‌های تازه در ادامهٔ همین ردیف می‌آیند */
 const CATEGORY_ORDER = ["کوهنوردی", "طبیعتگردی"];
@@ -50,21 +49,10 @@ function categoryRank(name: string) {
   return i === -1 ? CATEGORY_ORDER.length : i;
 }
 
-interface ReportStats {
-  /** کل گزارش‌های منتشرشده */
-  total: number;
-  /** گزارش‌های کوهنوردی */
-  mountaineering: number;
-  /** گزارش‌های طبیعت‌گردی */
-  nature: number;
-  /** شمار نویسنده‌های یکتا */
-  authors: number;
-}
 
 interface Payload {
   items: Report[];
   headerSlug?: string;
-  stats?: ReportStats;
 }
 
 export function ReportsListView() {
@@ -82,7 +70,6 @@ export function ReportsListView() {
 
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const headerSlug = data?.headerSlug ?? "";
-  const stats = data?.stats;
 
   /** جست‌وجوی متنی + دسته + درجهٔ سختی + ترتیب نمایش */
   const filtered = useMemo(() => {
@@ -157,15 +144,9 @@ export function ReportsListView() {
     <div className="animate-in-fa">
       <PageHero pageKey="reports" breadcrumbItems={[HOME_CRUMB, { label: "گزارش‌ها" }]} />
 
-      {/* ── باکس یکپارچهٔ زیر هیرو: آمار + تب دسته + جستجو و فیلتر ── */}
+      {/* ── باکس یکپارچهٔ زیر هیرو: تب دسته + جستجو و فیلتر (بدون آمار — الگوی صفحهٔ برنامه‌ها) ── */}
       <UnderHeroBox
-        liftClassName="-mt-16 md:-mt-20"
-        stats={[
-          { icon: BookOpen, value: stats ? toFa(stats.total) : "—", label: "گزارش منتشرشده" },
-          { icon: Mountain, value: stats ? toFa(stats.mountaineering) : "—", label: "صعود کوهنوردی" },
-          { icon: Leaf, value: stats ? toFa(stats.nature) : "—", label: "سفر طبیعت‌گردی" },
-          { icon: Users, value: stats ? toFa(stats.authors) : "—", label: "نویسنده" },
-        ]}
+        liftClassName="-mt-10 md:-mt-12"
         toolbar={
           <FilterChipRow
             value={tab}
