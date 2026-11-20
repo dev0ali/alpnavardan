@@ -7,7 +7,7 @@ function getDatabaseUrl(): string {
 
   if (envUrl && envUrl.startsWith('file:')) {
     const rawPath = envUrl.slice('file:'.length).split('?')[0]
-    const absPath = path.isAbsolute(rawPath) ? rawPath : path.resolve(process.cwd(), rawPath)
+    const absPath = path.isAbsolute(rawPath) ? rawPath : path.resolve(/*turbopackIgnore: true*/ process.cwd(), rawPath)
     if (fs.existsSync(/*turbopackIgnore: true*/ absPath)) {
       return `file:${absPath}`
     }

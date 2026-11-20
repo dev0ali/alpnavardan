@@ -6,7 +6,7 @@
     "postinstall": "prisma generate",
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "dev:local": "next dev -p 3000",
-    "build": "next build && node scripts/prune-standalone.mjs && node -e \"const{cpSync,mkdirSync,existsSync}=require('fs');mkdirSync('.next/standalone/.next',{recursive:true});cpSync('.next/static','.next/standalone/.next/static',{recursive:true});cpSync('public','.next/standalone/public',{recursive:true});if(existsSync('db'))cpSync('db','.next/standalone/db',{recursive:true});if(existsSync('prisma'))cpSync('prisma','.next/standalone/prisma',{recursive:true});if(existsSync('.env'))cpSync('.env','.next/standalone/.env');console.log('standalone assets copied');\"",
+    "build": "node scripts/build.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
     "db:push": "prisma db push",

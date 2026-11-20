@@ -152,8 +152,8 @@ export function envFilePath(): string {
 export function currentBackupKeyHash(envPath = envFilePath()): string {
   const fromEnv = process.env.BACKUP_KEY?.trim();
   if (fromEnv) return fromEnv;
-  if (!existsSync(envPath)) return "";
-  const line = readFileSync(envPath, "utf8")
+  if (!existsSync(/*turbopackIgnore: true*/ envPath)) return "";
+  const line = readFileSync(/*turbopackIgnore: true*/ envPath, "utf8")
     .split(/\r?\n/)
     .find((l) => l.startsWith("BACKUP_KEY="));
   return line ? line.slice("BACKUP_KEY=".length).trim() : "";
@@ -161,7 +161,7 @@ export function currentBackupKeyHash(envPath = envFilePath()): string {
 
 /** نوشتن مقدار جدید در .env (جایگزینی خط موجود یا افزودن خط جدید) و به‌روزرسانی محیط جاری. */
 export function writeBackupKeyHash(hash: string, envPath = envFilePath()): void {
-  const content = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
+  const content = existsSync(/*turbopackIgnore: true*/ envPath) ? readFileSync(/*turbopackIgnore: true*/ envPath, "utf8") : "";
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content === "" ? [] : content.split(/\r?\n/);
   const entry = `BACKUP_KEY=${hash}`;
@@ -173,7 +173,7 @@ export function writeBackupKeyHash(hash: string, envPath = envFilePath()): void 
     lines.push(entry);
   }
   const tmp = `${envPath}.tmp`;
-  writeFileSync(tmp, lines.join(eol) + eol, "utf8");
-  renameSync(tmp, envPath);
+  writeFileSync(/*turbopackIgnore: true*/ tmp, lines.join(eol) + eol, "utf8");
+  renameSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ envPath);
   process.env.BACKUP_KEY = hash;
 }

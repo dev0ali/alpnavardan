@@ -49,14 +49,14 @@ function loadOrCreateSessionSecret(): string {
   // نشست‌ها). با AUTH_SECRET_FILE می‌توان مسیر را صریح مشخص کرد.
   const file = process.env.AUTH_SECRET_FILE?.trim() || join(dataDir(), ".auth-secret");
   try {
-    const existing = readFileSync(file, "utf8").trim();
+    const existing = readFileSync(/*turbopackIgnore: true*/ file, "utf8").trim();
     if (existing) return existing;
   } catch {
     // فایل نیست — پایین ساخته می‌شود
   }
   const generated = randomBytes(48).toString("base64url");
-  mkdirSync(dataDir(), { recursive: true });
-  writeFileSync(file, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
+  mkdirSync(/*turbopackIgnore: true*/ dataDir(), { recursive: true });
+  writeFileSync(/*turbopackIgnore: true*/ file, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
   console.warn(
     "[auth] AUTH_SECRET در env نیست — secret تصادفی نشست‌ها ساخته و در .auth-secret (کنار دیتابیس) ذخیره شد (بین ری‌استارت‌ها پایدار). برای کنترل صریح، AUTH_SECRET یا AUTH_SECRET_FILE را در env ست کنید."
   );
@@ -440,14 +440,14 @@ function initialAdminPassword(): string {
   if (ADMIN_PASSWORD) return ADMIN_PASSWORD;
   const file = join(process.cwd(), "db", ".admin-initial-password");
   try {
-    const existing = readFileSync(file, "utf8").trim();
+    const existing = readFileSync(/*turbopackIgnore: true*/ file, "utf8").trim();
     if (existing) return existing;
   } catch {
     // ساخته می‌شود
   }
   const generated = randomBytes(18).toString("base64url");
-  mkdirSync(join(process.cwd(), "db"), { recursive: true });
-  writeFileSync(file, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
+  mkdirSync(/*turbopackIgnore: true*/ join(process.cwd(), "db"), { recursive: true });
+  writeFileSync(/*turbopackIgnore: true*/ file, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
   console.warn(
     "[auth] ADMIN_PASSWORD در env نیست — رمز اولیهٔ حساب مدیر ساخته و در db/.admin-initial-password ذخیره شد (فایل را روی سرور بخوانید، وارد شوید و رمز را عوض کنید)."
   );

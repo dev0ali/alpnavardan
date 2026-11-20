@@ -22,7 +22,7 @@ export function dataDir(): string {
   if (url.startsWith("file:")) {
     const p = url.slice("file:".length).split("?")[0];
     if (p) {
-      const abs = path.isAbsolute(p) ? p : path.resolve(process.cwd(), p);
+      const abs = path.isAbsolute(p) ? p : path.resolve(/*turbopackIgnore: true*/ process.cwd(), p);
       const dir = path.dirname(abs);
       if (fs.existsSync(/*turbopackIgnore: true*/ dir)) {
         return dir;

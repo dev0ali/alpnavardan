@@ -20,9 +20,9 @@ export function maintenanceFile(cwd = process.cwd()): string {
 }
 
 export function readMaintenance(file = maintenanceFile()): MaintenanceState {
-  if (!existsSync(file)) return { enabled: false, since: null, reason: "" };
+  if (!existsSync(/*turbopackIgnore: true*/ file)) return { enabled: false, since: null, reason: "" };
   try {
-    const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<MaintenanceState>;
+    const raw = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as Partial<MaintenanceState>;
     return { enabled: raw.enabled === true, since: raw.since ?? null, reason: raw.reason ?? "" };
   } catch {
     return { enabled: false, since: null, reason: "" };
@@ -36,8 +36,8 @@ export function setMaintenance(enabled: boolean, reason = "", file = maintenance
     reason: enabled ? reason : "",
   };
   const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify(state), "utf8");
-  renameSync(tmp, file);
+  writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(state), "utf8");
+  renameSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ file);
   cache = null;
 }
 
