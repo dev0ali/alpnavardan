@@ -1,220 +1,316 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FileText, Flame, Pin, Sparkles, ThumbsUp, ThumbsDown, Send, Loader2, MessagesSquare } from "lucide-react";
+import { BookOpen, Clock, Flame, Layers, Loader2, MessagesSquare, Send, Sparkles, Tags } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/site/ui-bits";
-import { ArticleCard } from "@/components/site/cards";
+import {
+  ArticleFeaturedCard,
+  ArticleGridCard,
+  ArticleMiniRow,
+} from "@/components/site/article-cards";
+import {
+  UnderHeroBox,
+  UnderHeroSearch,
+  type UnderHeroStat,
+} from "@/components/site/under-hero";
+import {
+  ArticleBackLink,
+  ArticleByline,
+  ArticleFeedback,
+  ArticleHero,
+  ArticleSectionTitle,
+  ArticleTocRail,
+  ArticleTopicChips,
+  ArticleUtilityBar,
+} from "@/components/site/article-story";
+import { ShareBox } from "@/components/site/share-box";
 import { RichHtml } from "@/components/site/rich-html";
-import { SectionHeaderlessHero } from "./view-helpers";
-import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
-import { faNumber, toFa } from "@/lib/fa";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { PageHero } from "./view-helpers";
+import { EmptyState, PaginationRTL } from "@/components/site/ui-bits";
+import { toFa } from "@/lib/fa";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useRecent } from "@/lib/recent";
 import { useReading } from "@/lib/reading";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
-import { iconFor } from "@/lib/category-icons";
-import type { LucideIcon } from "lucide-react";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import type { Article, CommentItem } from "@/lib/types";
+import { useSeoMeta } from "@/lib/use-seo-meta";
+import { navigate } from "@/hooks/use-hash-route";
+import { decodePathSegment, encodePathSegment } from "@/lib/slug";
+import { type SeoData } from "@/lib/seo";
 
-const PAGE_SIZE = 7;
+const PAGE_SIZE = 6;
 
 interface Payload {
   items: Article[];
-  popular: Article[];
   headerSlug?: string;
-  /** تب‌های دسته‌بندی با آیکون — رجیستری پنل ∪ دسته‌های واقعی (سمت سرور) */
-  categories?: { name: string; icon: string }[];
+  /** آمار کلی سایت — نوار آمار صفحه */
+  stats?: { articles: number; readTime: number; topics: number; tagTotal: number };
+}
+
+/** رنگ نشان رتبه در باند کشف — رتبهٔ اول طلایی، دوم آبی، بقیه خنثی */
+const RANK_TONES = [
+  "bg-sun text-ink-on-sun",
+  "bg-forest text-white",
+  "bg-forest-tint text-forest-ink",
+  "bg-sand text-ink/60",
+  "bg-sand text-ink/60",
+];
+
+/** اسکلتون هماهنگ با شبکهٔ سه‌ستونهٔ کارت‌ها */
+function ArticleGridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="overflow-hidden rounded-2xl border border-line bg-card">
+          <div className="aspect-[16/10] skeleton-fa" />
+          <div className="space-y-3 p-5">
+            <div className="h-5 w-4/5 rounded skeleton-fa" />
+            <div className="h-4 w-full rounded skeleton-fa" />
+            <div className="h-4 w-2/3 rounded skeleton-fa" />
+            <div className="h-9 w-full rounded-lg skeleton-fa" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function ArticlesListView() {
-  const [tab, setTab] = useState("همه");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
   const { data, isLoading } = useQuery({
-    queryKey: ["articles", tab],
-    queryFn: () =>
-      fetch(`/api/articles?tab=${encodeURIComponent(tab)}`).then((r) => r.json() as Promise<Payload>),
+    queryKey: ["articles"],
+    queryFn: () => fetch(`/api/articles`).then((r) => r.json() as Promise<Payload>),
   });
 
-  const items = data?.items ?? [];
-  // تب‌ها = دسته‌های رجیستری پنل با آیکون — از پاسخ سرور می‌آیند تا با فیلترشدن فهرست کوچک نشوند
-  const TABS = useMemo<{ name: string; Icon?: LucideIcon }[]>(
-    () => [{ name: "همه" }, ...(data?.categories ?? []).map((c) => ({ name: c.name, Icon: iconFor(c.icon) }))],
-    [data?.categories]
-  );
-
+  const items = useMemo(() => data?.items ?? [], [data?.items]);
   const headerSlug = data?.headerSlug ?? "";
-  const header = headerSlug ? items.find((a) => a.slug === headerSlug) : undefined;
-  // همهٔ مقاله‌ها (مقالهٔ پین‌شده همیشه اول) — ۷ تا در هر صفحه
-  const ordered = header ? [header, ...items.filter((a) => a.slug !== headerSlug)] : items;
+  const stats = data?.stats;
 
-  const pageCount = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount - 1);
-  const pageItems = ordered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
-  // جدیدترین — بر اساس تاریخ انتشار (مستقل از پین)
-  const newest = [...items]
-    .sort((a, b) => (b.publishedISO || "").localeCompare(a.publishedISO || ""))
-    .slice(0, 5);
+  // جست‌وجوی زنده روی عنوان، خلاصه، نویسنده و برچسب‌ها
+  const q = query.trim().toLowerCase();
+  const searched = useMemo(() => {
+    if (!q) return items;
+    return items.filter((a) =>
+      [a.title, a.excerpt, a.author, ...(a.tags ?? [])].join(" ").toLowerCase().includes(q)
+    );
+  }, [items, q]);
+
+  /* لنگر بصری صفحه: مقالهٔ پین‌شدهٔ سایت، وگرنه نخستین نتیجهٔ فهرست. */
+  const featured = searched.find((a) => a.slug === headerSlug) ?? searched[0];
+  const rest = featured ? searched.filter((a) => a.slug !== featured.slug) : [];
+
+  const totalPages = Math.max(1, Math.ceil(rest.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = rest.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  /* ریل‌های کشف — پربازدیدترین و جدیدترینِ همهٔ مقالات */
+  const popular = useMemo(() => [...items].sort((a, b) => b.views - a.views).slice(0, 5), [items]);
+  const newest = useMemo(
+    () =>
+      [...items]
+        .sort((a, b) => (b.publishedISO || "").localeCompare(a.publishedISO || ""))
+        .slice(0, 5),
+    [items]
+  );
+  const topTags = useMemo(() => {
+    const counter = new Map<string, number>();
+    for (const a of items) for (const t of a.tags ?? []) counter.set(t, (counter.get(t) ?? 0) + 1);
+    return [...counter.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+  }, [items]);
+
+  const resetAll = () => {
+    setQuery("");
+    setPage(1);
+  };
+
+  /* آمار صفحه — چهار خانهٔ باکس زیر هیرو (خانهٔ چهارم: مجموع برچسب‌ها) */
+  const statTiles: UnderHeroStat[] = [
+    { icon: BookOpen, value: toFa(stats?.articles ?? 0), label: "مقالهٔ آموزشی" },
+    { icon: Clock, value: `${toFa(stats?.readTime ?? 0)} دقیقه`, label: "میانگین مطالعه" },
+    { icon: Layers, value: toFa(stats?.topics ?? 0), label: "دستهٔ موضوعی" },
+    { icon: Tags, value: toFa(stats?.tagTotal ?? 0), label: "برچسب‌ها" },
+  ];
 
   return (
     <div className="animate-in-fa">
-      <SectionHeaderlessHero title="مقالات آموزشی" subtitle="دانش کوهستان، پیش از پا گذاشتن بر مسیر" imageKey="articlesHero" />
+      <PageHero pageKey="articles" overlap="sm" breadcrumbItems={[HOME_CRUMB, { label: "مقالات" }]} />
 
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
-        {/* Tabs — دسته‌بندی‌ها */}
-        <div className="flex gap-1 border-b border-line overflow-x-auto no-scrollbar mb-8" role="tablist" aria-label="دسته‌بندی مقالات">
-          {TABS.map((t) => (
-            <button
-              key={t.name}
-              role="tab"
-              aria-selected={tab === t.name}
-              onClick={() => {
-                setTab(t.name);
-                setPage(0);
+      {/* ── باکس یکپارچهٔ زیر هیرو — آمار + جست‌وجو ── */}
+      <UnderHeroBox
+        stats={statTiles}
+        liftClassName="-mt-10 md:-mt-12"
+        filters={
+          <>
+            <UnderHeroSearch
+              value={query}
+              onChange={(v) => {
+                setQuery(v);
+                setPage(1);
               }}
-              className={cn(
-                "relative flex items-center gap-1.5 px-4 py-2.5 text-[15px] font-medium whitespace-nowrap transition-colors",
-                tab === t.name ? "text-forest-ink font-bold" : "text-smoke hover:text-ink"
+              placeholder="جست‌وجو در مقالات — عنوان، خلاصه یا برچسب…"
+              label="جست‌وجو در مقالات آموزشی"
+            />
+            <p className="shrink-0 rounded-full bg-card px-3.5 py-1.5 text-xs font-bold text-forest-ink ring-1 ring-line">
+              {q ? (
+                <>
+                  «<b>{query}</b>» — {toFa(searched.length)} نتیجه
+                </>
+              ) : (
+                <>{toFa(items.length)} مقاله</>
               )}
-            >
-              {t.Icon ? <t.Icon className="size-4" /> : null}
-              {t.name}
-              {tab === t.name && <span className="absolute bottom-0 right-2 left-2 h-[3px] rounded-full bg-forest" />}
-            </button>
-          ))}
+            </p>
+          </>
+        }
+      />
+
+      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8 pb-14">
+        {/* ── کارت ویژه — لنگر بصری صفحه ── */}
+        <div className="mt-6">
+          {isLoading ? (
+            <div className="h-[380px] rounded-3xl skeleton-fa md:h-[420px]" />
+          ) : featured ? (
+            <ArticleFeaturedCard article={featured} pinned={featured.slug === headerSlug} />
+          ) : null}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-8 items-start">
-          {/* Main — همهٔ مقاله‌ها به سبک کارت مستطیلی، زیر هم، ۷ تا در صفحه */}
-          <div className="min-w-0 space-y-6 lg:order-2">
-            {isLoading ? (
-              <GridSkeleton count={4} />
-            ) : ordered.length === 0 ? (
-              <EmptyState
-                title="مقاله‌ای یافت نشد"
-                text="از سربرگ‌های دیگر استفاده کنید یا همه مقالات را ببینید."
-                actionLabel="مشاهده همه"
-                onAction={() => setTab("همه")}
-              />
-            ) : (
-              pageItems.map((a) =>
-                a.slug === headerSlug ? (
-                  /* نشان پین — گوشهٔ راست‌بالای کارت پین‌شده */
-                  <div key={a.slug} className="relative">
-                    <ArticleCard article={a} featured />
-                    <span
-                      className="absolute -top-2.5 right-4 z-10 grid size-7 place-items-center rounded-full bg-sun text-ink-on-sun shadow-card"
-                      title="مقالهٔ پین‌شده"
-                      aria-label="مقالهٔ پین‌شده"
-                    >
-                      <Pin className="size-3.5" />
-                    </span>
-                  </div>
-                ) : (
-                  <ArticleCard key={a.slug} article={a} featured />
-                )
-              )
-            )}
+        {/* ── شبکهٔ مقاله‌ها ── */}
+        <div className="mt-10">
+          {/* سرصفحهٔ بخش — تیتر + توضیح */}
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="h-7 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-forest to-lake" />
+              <h2 className="text-[22px] leading-snug text-forest-ink md:text-[26px]">
+                {q ? "نتایج جست‌وجو" : "همهٔ مقالات"}
+              </h2>
+            </div>
+            <p className="text-xs text-smoke">
+              {toFa(rest.length)} مقاله
+            </p>
           </div>
 
-          {/* Sidebar — سمت راست مقاله‌ها: پربازدیدترین + جدیدترین */}
-          <aside className="space-y-6 lg:order-1 lg:sticky lg:top-36">
-            <div className="bg-card rounded-2xl border border-line shadow-card p-5">
-              <h3 className="font-bold text-forest-ink flex items-center gap-2 mb-4">
-                <Flame className="size-5 text-sun" />
+          {isLoading ? (
+            <ArticleGridSkeleton count={6} />
+          ) : pageItems.length === 0 ? (
+            <EmptyState
+              title="مقاله‌ای یافت نشد"
+              text="عبارت جست‌وجو را تغییر دهید."
+              actionLabel="نمایش همهٔ مقالات"
+              onAction={resetAll}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {pageItems.map((a) => (
+                <ArticleGridCard key={a.slug} article={a} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* شماره‌گذاری پایین فهرست — تا وقتی مقاله‌ای هست می‌ماند (حتی تک‌صفحه‌ای، مثل /reports)؛
+            در حالت خالی (جست‌وجوی بی‌نتیجه) چیز اضافه‌ای نشان نمی‌دهیم */}
+        {!isLoading && rest.length > 0 ? (
+          <PaginationRTL page={safePage} totalPages={totalPages} onChange={setPage} alwaysShow />
+        ) : null}
+
+        {/* ── باند کشف — سه ستون کشف (پربازدید / جدید / موضوعات) ── */}
+        <section className="mt-14" aria-label="کشف مقالات">
+          <div className="mb-5 flex items-center gap-3">
+            <span aria-hidden="true" className="h-7 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-forest to-lake" />
+            <h2 className="text-[22px] leading-snug text-forest-ink md:text-[26px]">بیشتر بخوانید</h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {/* پربازدیدترین — با رتبه‌بندی */}
+            <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
+              <h3 className="mb-4 flex items-center gap-2 font-bold text-forest-ink">
+                <Flame className="size-5 text-sun" aria-hidden="true" />
                 پربازدیدترین
               </h3>
-              <ol className="space-y-4">
-                {(data?.popular ?? []).map((a) => (
+              <ol className="space-y-1">
+                {popular.map((a, i) => (
                   <li key={a.slug}>
-                    <a href={`/articles/${a.slug}`} className="group flex items-start gap-3">
-                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
-                        <FileText className="size-4" />
-                      </span>
-                      <div>
-                        <h4 className="text-sm font-bold leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
-                          {a.title}
-                        </h4>
-                        <span className="text-xs text-smoke mt-1 block">{faNumber(a.views)} بازدید</span>
-                      </div>
-                    </a>
+                    <ArticleMiniRow
+                      article={a}
+                      rank={i + 1}
+                      rankClass={RANK_TONES[i]}
+                      meta={
+                        <>
+                          <Clock className="size-3" aria-hidden="true" />
+                          {toFa(a.readTime)} دقیقه مطالعه
+                        </>
+                      }
+                    />
                   </li>
                 ))}
               </ol>
             </div>
 
-            <div className="bg-card rounded-2xl border border-line shadow-card p-5">
-              <h3 className="font-bold text-forest-ink flex items-center gap-2 mb-4">
-                <Sparkles className="size-5 text-sun" />
+            {/* جدیدترین — با زمان مطالعه */}
+            <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
+              <h3 className="mb-4 flex items-center gap-2 font-bold text-forest-ink">
+                <Sparkles className="size-5 text-sun" aria-hidden="true" />
                 جدیدترین
               </h3>
-              <ol className="space-y-4">
+              <ol className="space-y-1">
                 {newest.map((a) => (
                   <li key={a.slug}>
-                    <a href={`/articles/${a.slug}`} className="group flex items-start gap-3">
-                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
-                        <FileText className="size-4" />
-                      </span>
-                      <div>
-                        <h4 className="text-sm font-bold leading-6 group-hover:text-forest-ink transition-colors line-clamp-2">
-                          {a.title}
-                        </h4>
-                        <span className="text-xs text-smoke mt-1 block">{a.publishedLabel}</span>
-                      </div>
-                    </a>
+                    <ArticleMiniRow
+                      article={a}
+                      meta={
+                        <>
+                          <Clock className="size-3" aria-hidden="true" />
+                          {toFa(a.readTime)} دقیقه مطالعه
+                        </>
+                      }
+                    />
                   </li>
                 ))}
               </ol>
             </div>
-          </aside>
-        </div>
 
-        {/* صفحه‌بندی — ۷ مقاله در هر صفحه، پایین کل محتوا */}
-        {ordered.length > 0 && pageCount > 1 ? (
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={safePage === 0}
-              onClick={() => setPage(safePage - 1)}
-              className="gap-1"
-            >
-              <ChevronRight className="size-4" />
-              قبلی
-            </Button>
-            {Array.from({ length: pageCount }).map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setPage(i)}
-                aria-label={`صفحهٔ ${toFa(i + 1)}`}
-                className={`grid size-9 place-items-center rounded-lg text-sm font-bold transition-colors ${
-                  i === safePage ? "bg-forest text-white" : "border border-line text-smoke hover:border-forest hover:text-forest-ink"
-                }`}
-              >
-                {toFa(i + 1)}
-              </button>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={safePage >= pageCount - 1}
-              onClick={() => setPage(safePage + 1)}
-              className="gap-1"
-            >
-              بعدی
-              <ChevronLeft className="size-4" />
-            </Button>
+            {/* موضوعات پربحث — ورودی جست‌وجو */}
+            <div className="rounded-2xl border border-line bg-card p-5 shadow-card md:col-span-2 xl:col-span-1">
+              <h3 className="mb-1 flex items-center gap-2 font-bold text-forest-ink">
+                <Tags className="size-5 text-sun" aria-hidden="true" />
+                موضوعات پربحث
+              </h3>
+              <p className="mb-4 text-[11px] leading-6 text-smoke">
+                روی هر موضوع بزنید تا مقاله‌های مرتبط فیلتر شود.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {topTags.map(([tag, count]) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => {
+                      setQuery(tag);
+                      setPage(1);
+                    }}
+                    aria-pressed={query.trim() === tag}
+                    className={cn(
+                      "cursor-pointer rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
+                      query.trim() === tag
+                        ? "border-forest bg-forest text-white"
+                        : "border-line bg-sand/60 text-ink/75 hover:border-forest/40 hover:text-forest-ink"
+                    )}
+                  >
+                    {tag}
+                    <span className="ms-1 text-[10px] opacity-70">{toFa(count)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        ) : null}
+        </section>
       </div>
     </div>
   );
@@ -222,12 +318,36 @@ export function ArticlesListView() {
 
 /* ── Article detail ── */
 export function ArticleDetailView({ slug }: { slug: string }) {
-  const [feedback, setFeedback] = useState<"yes" | "no" | null>(null);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["article", slug],
-    queryFn: () => fetch(`/api/articles/${slug}`).then((r) => r.json() as Promise<{ article: Article; related: Article[] }>),
+    queryFn: () => fetch(`/api/articles/${slug}`).then((r) => r.json() as Promise<{ article: Article; related: Article[]; seo?: SeoData | null }>),
   });
+  // سئوی صفحه — عنوان/توضیحات/Canonical/Robots/OG + اسکیمای Article (ناوبری درون‌برنامه‌ای)
+  const art = data?.article;
+  // اسلاگ زندهٔ مقاله — ورود از نشانی قدیمی (ریدایرکت‌شده) → canonical و
+  // نوار آدرس بی‌درنگ به نشانی نهایی اصلاح می‌شوند (encodePathSegment ضد Double Encoding)
+  const seoPath = `/articles/${encodePathSegment(art?.slug ?? slug)}`;
+  useSeoMeta({
+    type: "article",
+    seo: data?.seo,
+    title: art?.title || slug,
+    description: art?.excerpt || "",
+    image: art?.cover,
+    path: seoPath,
+    breadcrumbTrail: art
+      ? [
+          { name: "خانه", url: "/" },
+          { name: "مقالات", url: "/articles" },
+          { name: art.title, url: seoPath },
+        ]
+      : undefined,
+    schema: art ? { kind: "article", datePublished: art.publishedISO || undefined, authorName: art.author } : undefined,
+  });
+  // نشانی قدیمی در نوار آدرس (لینک کش‌شده) → جایگزینی بی‌صدا با نشانی نهایی
+  useEffect(() => {
+    if (art && decodePathSegment(slug) !== art.slug) navigate(seoPath, { replace: true });
+  }, [art, slug, seoPath]);
   const recordRecent = useRecent((s) => s.record);
   const user = useUi((s) => s.user);
   const recordArticleRead = useReading((s) => s.recordArticle);
@@ -240,7 +360,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
         slug: data.article.slug,
         title: data.article.title,
         image: data.article.cover,
-        meta: `${data.article.category} · ${toFa(data.article.readTime)} دقیقه مطالعه`,
+        meta: `${toFa(data.article.readTime)} دقیقه مطالعه`,
       });
       recordArticleRead(data.article.slug);
     }
@@ -257,6 +377,56 @@ export function ArticleDetailView({ slug }: { slug: string }) {
   const [sending, setSending] = useState(false);
   const session = useAuth((st) => st.user);
   useEditWindowTicker();
+
+  /* کادر متن دیدگاه — با هر خط جدید بزرگ می‌شود (اسکرول داخلی ندارد) */
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const autoGrow = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useEffect(() => {
+    autoGrow(bodyRef.current);
+  }, [body]);
+
+  /* ── فهرست عناوین — تیترهای h2 متن مقاله پس از رندر شناسه‌گذاری می‌شوند
+     (هم برای محتوای HTML ویرایشگر و هم متن سادهٔ قدیمی) ── */
+  const storyRef = useRef<HTMLDivElement>(null);
+  const [toc, setToc] = useState<{ id: string; text: string }[]>([]);
+  const [activeId, setActiveId] = useState("");
+  useEffect(() => {
+    const root = storyRef.current;
+    if (!root) return;
+    const items: { id: string; text: string }[] = [];
+    root.querySelectorAll("h2").forEach((h, i) => {
+      if (!h.id) h.id = `sec-${i + 1}`;
+      const text = (h.textContent ?? "").trim();
+      if (text) items.push({ id: h.id, text });
+    });
+    setToc(items);
+  }, [data?.article?.content]);
+  // برجسته‌سازی آیتم فعال فهرست هنگام اسکرول (تیترها + دیدگاه‌ها)
+  // آستانهٔ فعال‌شدن عمداً بالاتر از بالای صفحه است: کافی است تیتر کمی از
+  // وسط صفحه بالاتر رسیده باشد تا آیتم فهرست هایلایت شود.
+  useEffect(() => {
+    const ids = [...toc.map((t) => t.id), "comments"];
+    const onScroll = () => {
+      const threshold = Math.max(130, Math.round(window.innerHeight * 0.4));
+      let current = "";
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= threshold) current = id;
+      }
+      setActiveId(current);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [toc]);
 
   const submitComment = async (e?: React.MouseEvent) => {
     if (e && !useUi.getState().requireAuth(e, "ثبت دیدگاه")) return;
@@ -276,7 +446,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
       });
       const out = await res.json();
       if (out.ok) {
-        toast.success("دیدگاه شما ثبت شد؛ سپاس از همراهی شما.");
+        toast.success("دیدگاه شما ثبت شد؛ پس از تایید مدیر نمایش داده می‌شود.");
         setName("");
         setBody("");
         qc.invalidateQueries({ queryKey: ["article-comments", slug] });
@@ -310,165 +480,166 @@ export function ArticleDetailView({ slug }: { slug: string }) {
 
   const a = data.article;
 
+  const tocItems = [...toc, { id: "comments", text: "دیدگاه‌ها" }];
+
   return (
     <div className="animate-in-fa">
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-5 pb-2">
-        <nav aria-label="مسیر صفحه" className="flex items-center gap-1 text-sm text-smoke">
-          <a href="/" className="hover:text-forest-ink">خانه</a>
-          <span className="opacity-50">‹</span>
-          <a href="/articles" className="hover:text-forest-ink">مقالات</a>
-          <span className="opacity-50">‹</span>
-          <span className="font-medium text-forest-ink">{a.title}</span>
-        </nav>
-      </div>
+      {/* ── هیرو ادیتوریال ── */}
+      <ArticleHero article={a} commentCount={comments.length} />
 
-      <header className="mx-auto max-w-[820px] px-4 md:px-6 pt-4 text-center">
-        <div className="flex items-center justify-center gap-2 mb-3">
-          <span className="rounded-full bg-forest-tint text-forest-ink px-3 py-1 text-xs font-bold">{a.category}</span>
-          <span className="text-xs text-smoke">{a.level}</span>
-        </div>
-        <h1 className="text-[28px] md:text-[38px] text-forest-ink leading-snug">{a.title}</h1>
-        <p className="text-sm text-smoke mt-3 flex flex-wrap items-center justify-center gap-x-2.5">
-          <b className="text-ink">{a.author}</b>
-          <span className="opacity-40">|</span>
-          {a.authorRole}
-          <span className="opacity-40">|</span>
-          {a.publishedLabel}
-          <span className="opacity-40">|</span>
-          {toFa(a.readTime)} دقیقه مطالعه
-        </p>
-      </header>
+      {/* ── نوار راهنمای مطالعه (چسبان) — بازگشت + موقعیت زنده ── */}
+      <ArticleUtilityBar sections={tocItems} activeId={activeId} />
 
-      {/* تصویر شاخص — وقتی مقاله کاور ندارد رندر نشود (src خالی خطای کنسول می‌سازد) */}
-      {a.cover ? (
-        <div className="mx-auto max-w-[1100px] px-4 md:px-6 mt-8">
-          <div className="relative aspect-[16/7] rounded-2xl overflow-hidden shadow-card">
-            <img src={a.cover} alt={a.title} className="absolute inset-0 w-full h-full object-cover" />
+      {/* ── بدنهٔ دوستونه — ستون مقاله + سایدبار چسبان ── */}
+      <div className="mx-auto grid max-w-[1152px] items-start gap-8 px-4 py-8 md:px-6 lg:grid-cols-[minmax(0,1fr)_290px]">
+        {/* ستون اصلی — «برگهٔ کاغذ»؛ عرض ستون دقیقاً اندازهٔ متن + بالشتک کارت
+            است تا فاصلهٔ خالیِ چپ و راستِ متن داخل کارت برابر شود. */}
+        <article className="mx-auto w-full min-w-0 max-w-[calc(68ch+5rem)] space-y-6">
+          {/* برگهٔ سفیدِ خواندن — عرض متن محدود است (حدود ۶۸ کاراکتر) */}
+          <section aria-labelledby="article-body">
+            <ArticleSectionTitle id="article-body" icon={BookOpen}>
+              متن مقاله
+            </ArticleSectionTitle>
+            <div className="rounded-3xl border border-line bg-card p-6 shadow-card md:p-10">
+              <div id="content" ref={storyRef} className="article-story-scope max-w-[68ch] scroll-mt-28">
+                <RichHtml
+                  html={a.content}
+                  className="text-[15px] leading-8 text-ink/90"
+                  plainClassName="space-y-5 text-[15px] leading-8 text-ink/90"
+                />
+              </div>
+            </div>
+          </section>
+
+          <ArticleTopicChips tags={a.tags} />
+
+          {/* نویسنده + بازخورد — کنار هم (عین صفحهٔ گزارش سفر) */}
+          <div className="grid gap-6 md:grid-cols-2">
+            <ArticleByline article={a} />
+            <ArticleFeedback slug={a.slug} />
           </div>
-        </div>
-      ) : null}
 
-      {/* Body — rich HTML از ادیتور یا رندر سازگارِ متن سادهٔ قدیمی */}
-      <RichHtml
-        html={a.content}
-        className="mx-auto max-w-[720px] px-4 md:px-6 mt-10 text-[15.5px] leading-9 text-ink/90 text-right"
-        plainClassName="mx-auto max-w-[720px] px-4 md:px-6 mt-10 space-y-5 text-[15.5px] leading-9 text-ink/90 text-right"
-      />
-
-      {/* Tags */}
-      <div className="mx-auto max-w-[720px] px-4 md:px-6 mt-8 flex flex-wrap gap-2">
-        {a.tags.map((t) => (
-          <span key={t} className="rounded-full bg-sand text-ink/75 px-3.5 py-1 text-[13px]">
-            #{t}
-          </span>
-        ))}
-      </div>
-
-      {/* Feedback widget */}
-      <div className="mx-auto max-w-[720px] px-4 md:px-6 mt-8">
-        <div className="bg-card rounded-2xl border border-line p-5 text-center">
-          <p className="font-bold text-[15px]">آیا این مقاله برای شما مفید بود؟</p>
-          <div className="flex items-center justify-center gap-3 mt-4">
-            <button
-              onClick={() => {
-                setFeedback("yes");
-                toast.success("سپاس از بازخورد شما!");
-              }}
-              className={cn(
-                "inline-flex items-center gap-2 h-11 px-6 rounded-xl border font-bold text-sm transition-colors",
-                feedback === "yes" ? "bg-ok-tint border-ok/40 text-ok" : "border-line hover:border-ok hover:text-ok"
-              )}
-            >
-              <ThumbsUp className="size-4" />
-              بله
-            </button>
-            <button
-              onClick={() => {
-                setFeedback("no");
-                toast.success("نظر شما ثبت شد؛ محتوای مقالات را بهبود می‌دهیم.");
-              }}
-              className={cn(
-                "inline-flex items-center gap-2 h-11 px-6 rounded-xl border font-bold text-sm transition-colors",
-                feedback === "no" ? "bg-bad-tint border-bad/40 text-bad" : "border-line hover:border-bad hover:text-bad"
-              )}
-            >
-              <ThumbsDown className="size-4" />
-              خیر
-            </button>
+          {/* اشتراک‌گذاری — در موبایل داخل ستون متن؛ در دسکتاپ سایدبار */}
+          <div className="lg:hidden">
+            <ShareBox
+              title={a.title}
+              text={`${a.title} | گروه کوهنوردی آلپ نوردان تهران`}
+            />
           </div>
-        </div>
-      </div>
 
-      {/* Comments (دیدگاه‌ها) */}
-      <div className="mx-auto max-w-[820px] px-4 md:px-6 mt-12">
-        <h2 className="text-2xl text-forest-ink mb-5 flex items-center gap-2">
-          <MessagesSquare className="size-5 text-sun" />
-          دیدگاه‌ها ({toFa(comments.length)})
-        </h2>
-        <div className="space-y-3 mb-6">
-          {comments.length === 0 && (
-            <p className="text-smoke text-sm bg-card border border-dashed border-line rounded-xl p-5 text-center">
-              هنوز دیدگاهی ثبت نشده؛ نخستین نفر باشید.
-            </p>
-          )}
-          {comments.map((c) => (
-            <div key={c.id} className="bg-card rounded-xl border border-line p-4 flex gap-3">
-              <InitialsAvatar name={c.name} size={40} />
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <b className="text-sm">{c.name}</b>
-                  <span className="text-xs text-smoke">{c.dateLabel}</span>
-                  <OwnCommentActions
-                    comment={c}
-                    className="ms-auto"
-                    onEdited={(id, body, dateLabel) =>
-                      qc.setQueryData<{ comments: CommentItem[] }>(["article-comments", slug], (old) =>
-                        old
-                          ? { comments: old.comments.map((x) => (x.id === id ? { ...x, body, dateLabel } : x)) }
-                          : old
-                      )
-                    }
-                    onDeleted={(id) =>
-                      qc.setQueryData<{ comments: CommentItem[] }>(["article-comments", slug], (old) =>
-                        old ? { comments: old.comments.filter((x) => x.id !== id) } : old
-                      )
-                    }
-                  />
+          {/* ── دیدگاه‌ها ── */}
+          <section id="comments" className="scroll-mt-28 space-y-4 pt-4">
+            <ArticleSectionTitle icon={MessagesSquare} meta={`${toFa(comments.length)} دیدگاه ثبت‌شده`}>
+              دیدگاه‌ها
+            </ArticleSectionTitle>
+
+            {comments.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-line bg-card p-6 text-center text-sm text-smoke">
+                هنوز دیدگاهی ثبت نشده؛ نخستین نفر باشید.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {comments.map((c) => (
+                  <div key={c.id} className="flex gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+                    <InitialsAvatar name={c.name} size={40} src={c.avatar} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <b className="text-sm">{c.name}</b>
+                        <span className="text-xs text-smoke">{c.dateLabel}</span>
+                        <OwnCommentActions
+                          comment={c}
+                          className="ms-auto"
+                          onEdited={(id, body, dateLabel) =>
+                            qc.setQueryData<{ comments: CommentItem[] }>(["article-comments", slug], (old) =>
+                              old
+                                ? { comments: old.comments.map((x) => (x.id === id ? { ...x, body, dateLabel } : x)) }
+                                : old
+                            )
+                          }
+                          onDeleted={(id) =>
+                            qc.setQueryData<{ comments: CommentItem[] }>(["article-comments", slug], (old) =>
+                              old ? { comments: old.comments.filter((x) => x.id !== id) } : old
+                            )
+                          }
+                        />
+                      </div>
+                      <p className="mt-1 text-sm leading-7 text-ink/85">{c.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* فرم دیدگاه */}
+            <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
+              <h3 className="mb-3 font-bold">دیدگاه خود را بنویسید...</h3>
+              {user ? (
+                <div className="grid gap-3 sm:grid-cols-[260px_1fr]">
+                  <div className="flex items-center gap-2">
+                    <InitialsAvatar name={user.name} size={40} src={session?.avatar} />
+                    <Input
+                      value={name || user.name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="نام شما"
+                      className="h-11 min-w-0 flex-1 bg-sand/60"
+                      aria-label="نام شما"
+                      readOnly
+                      tabIndex={-1}
+                    />
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <Textarea
+                      ref={bodyRef}
+                      value={body}
+                      onChange={(e) => {
+                        setBody(e.target.value);
+                        autoGrow(e.target);
+                      }}
+                      placeholder="متن دیدگاه…"
+                      rows={1}
+                      className="min-h-11 resize-none overflow-y-auto py-2.5"
+                      aria-label="متن دیدگاه"
+                    />
+                    <Button
+                      onClick={(e) => submitComment(e)}
+                      disabled={sending}
+                      className="h-11 shrink-0 bg-forest px-5 hover:bg-forest-deep"
+                      aria-label="ارسال دیدگاه"
+                    >
+                      {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-sm leading-7 mt-1 text-ink/85">{c.body}</p>
-              </div>
+              ) : (
+                <button
+                  onClick={(e) => useUi.getState().requireAuth(e, "ثبت دیدگاه")}
+                  className="w-full cursor-pointer rounded-xl border border-dashed border-forest/35 bg-forest-tint/50 p-4 text-center text-sm font-bold text-forest-ink transition-colors hover:bg-forest-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  برای ثبت دیدگاه، ابتدا وارد حساب خود شوید
+                </button>
+              )}
             </div>
-          ))}
-        </div>
-        <div className="bg-card rounded-2xl border border-line p-5">
-          <h3 className="font-bold mb-3">دیدگاه خود را بنویسید...</h3>
-          {user ? (
-            <div className="grid sm:grid-cols-[220px_1fr] gap-3">
-              <Input value={name || user.name} onChange={(e) => setName(e.target.value)} placeholder="نام شما" className="h-11 bg-sand/60" aria-label="نام شما" readOnly tabIndex={-1} />
-              <div className="flex gap-2">
-                <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="متن دیدگاه…" className="min-h-11 h-11 py-2.5 resize-none" aria-label="متن دیدگاه" />
-                <Button onClick={(e) => submitComment(e)} disabled={sending} className="h-11 px-5 bg-forest hover:bg-forest-deep shrink-0" aria-label="ارسال دیدگاه">
-                  {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <button
-              onClick={(e) => useUi.getState().requireAuth(e, "ثبت دیدگاه")}
-              className="w-full rounded-xl border border-dashed border-forest/35 bg-forest-tint/50 hover:bg-forest-tint transition-colors p-4 text-center text-sm font-bold text-forest-ink"
-            >
-              برای ثبت دیدگاه، ابتدا وارد حساب خود شوید
-            </button>
-          )}
-        </div>
+          </section>
+        </article>
+
+        {/* ── سایدبار چسبان — فهرست عناوین + اشتراک‌گذاری (فقط دسکتاپ) ── */}
+        <aside className="hidden space-y-4 lg:sticky lg:top-36 lg:block lg:self-start">
+          <ArticleTocRail sections={tocItems} activeId={activeId} />
+          <ShareBox
+            title={a.title}
+            text={`${a.title} | گروه کوهنوردی آلپ نوردان تهران`}
+          />
+        </aside>
       </div>
 
-      {/* Related */}
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
-        <h2 className="text-2xl text-forest-ink mb-5">مقالات مرتبط</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* ── مقالات مرتبط ── */}
+      <div className="mx-auto max-w-[1152px] px-4 pb-14 md:px-6">
+        <ArticleSectionTitle icon={Sparkles} meta={<ArticleBackLink href="/articles" label="همهٔ مقالات" />}>
+          مقالات مرتبط
+        </ArticleSectionTitle>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {data.related.map((rel) => (
-            <ArticleCard key={rel.slug} article={rel} />
+            <ArticleGridCard key={rel.slug} article={rel} />
           ))}
         </div>
       </div>

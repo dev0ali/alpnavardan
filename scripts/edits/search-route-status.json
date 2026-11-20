@@ -1,0 +1,11 @@
+{
+  "path": "src/app/api/search/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "select: افزودن status",
+      "old": "        difficulty: true,\n        price: true,\n        isFree: true,\n      },",
+      "new": "        difficulty: true,\n        price: true,\n        isFree: true,\n        status: true,\n      },"
+    }
+  ]
+}

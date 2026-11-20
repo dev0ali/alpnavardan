@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Lock, Mail, MessageSquareText, RotateCcw, Save, Send, ShieldCheck } from "lucide-react";
+import { Code2, Loader2, Lock, Mail, MessageSquareText, RotateCcw, Save, Send, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { AdminLoading, Field, SectionCard, SelectField, TextField } from "@/components/admin/admin-ui";
+import { AdminLoading, Field, SectionCard, SelectField, TextField, useExclusiveOpen } from "@/components/admin/admin-ui";
+import { cn } from "@/lib/utils";
 import { adminApi } from "@/components/admin/api";
 
 /**
@@ -48,6 +49,30 @@ interface MessagingData {
 }
 
 const EMPTY_SECRETS = { smtpPass: "", smsApiKey: "", smsPassword: "" };
+
+/** مقدار پیش‌فرض قالب ایمیل — فقط برای دکمهٔ «بازگردانی پیش‌فرض» (سرور همین را دارد). */
+const DEFAULT_EMAIL_TEMPLATE_VALUE = `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f2efe6;font-family:Tahoma,'Segoe UI',Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2efe6;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3ded0;">
+        <tr><td style="background:#2D5016;padding:22px 28px;text-align:center;">
+          <div style="color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:0.5px;">{نام_گروه}</div>
+        </td></tr>
+        <tr><td style="padding:28px;">
+          <h2 style="margin:0 0 14px;color:#2D5016;font-size:18px;line-height:1.8;">{عنوان}</h2>
+          <div style="color:#3f3f46;font-size:14px;line-height:2.1;white-space:pre-line;">{متن}</div>
+        </td></tr>
+        <tr><td style="background:#f7f5ee;padding:16px 28px;text-align:center;color:#8a8a8a;font-size:12px;line-height:1.9;">
+          این پیام به‌صورت خودکار از سوی {نام_گروه} ارسال شده است.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
 
 const ENCRYPTION_OPTIONS = ["STARTTLS (پورت ۵۸۷)", "SSL (پورت ۴۶۵)"] as const;
 const PROVIDER_OPTIONS = ["سفارشی (POST با JSON)", "کاوه‌نگار", "قاصدک"] as const;
@@ -106,7 +131,151 @@ function SecretField({
   );
 }
 
-export function MessagingSettingsTab() {
+
+/* ── قالب ایمیل — باکس آخر تب «ایمیل و SMS» (خواستهٔ کاربر) ── */
+
+/**
+ * قالب HTML ایمیل‌های سایت — همهٔ ایمیل‌های اعلان‌ها (تایید ثبت‌نام، لغو
+ * برنامه، بازیابی رمز و…) داخل همین قالب ارسال می‌شوند. جای‌نگهدارها:
+ * {عنوان}، {متن} و {نام_گروه}. پیش‌نمایش زنده با نمونهٔ واقعی رندر می‌شود.
+ * خودکفا است (دکمهٔ ذخیرهٔ خودش را دارد) و با نوار ذخیرهٔ تب تداخل ندارد.
+ */
+function EmailTemplateBox() {
+  const qc = useQueryClient();
+  const { data, isPending } = useQuery({
+    queryKey: ["notify-channels"],
+    queryFn: () => adminApi<{ ok: boolean; emailTemplate: string; clubName: string }>("/api/admin/notify-channels"),
+    retry: false,
+    select: (d) => (d && typeof d.emailTemplate === "string" ? d : undefined),
+  });
+
+  const [tpl, setTpl] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useExclusiveOpen("settings-messaging");
+
+  const saved = data?.emailTemplate ?? "";
+  const current = tpl ?? saved;
+  const dirty = tpl !== null && tpl !== saved;
+
+  // پیش‌نمایش — جای‌نگهدارها با نمونه پر می‌شوند
+  const previewHtml = useMemo(
+    () =>
+      current
+        .replaceAll("{عنوان}", "نمونهٔ عنوان ایمیل")
+        .replaceAll("{متن}", "این یک پیش‌نمایش زندهٔ قالب ایمیل است — متن واقعی اعلان اینجا می‌نشیند.")
+        .replaceAll("{نام_گروه}", (data?.clubName || "گروه کوهنوردی").trim()),
+    [current, data?.clubName]
+  );
+
+  const save = async (value?: string) => {
+    if (saving) return;
+    setSaving(true);
+    const res = await adminApi<{ ok: boolean }>("/api/admin/notify-channels", {
+      method: "PUT",
+      body: { emailTemplate: value ?? current },
+    });
+    setSaving(false);
+    if (res?.ok) {
+      setTpl(null);
+      toast.success("قالب ایمیل ذخیره شد.", { description: "همهٔ ایمیل‌های اعلان‌ها از این پس با این قالب ارسال می‌شوند." });
+      void qc.invalidateQueries({ queryKey: ["notify-channels"] });
+    }
+  };
+
+  if (isPending) return <AdminLoading label="در حال بارگذاری قالب ایمیل…" />;
+
+  return (
+    <SectionCard
+      title="قالب ایمیل"
+      desc="کد HTML قالب همهٔ ایمیل‌های اعلان‌ها — با جای‌نگهدارهای {عنوان}، {متن} و {نام_گروه}"
+      icon={Code2}
+      onHeaderToggle={() => setOpen((v) => !v)}
+      headerExpanded={open}
+    >
+      <div
+        className={cn(
+          "grid transition-all duration-300",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="pt-1">
+            <Field
+              label="کد HTML قالب ایمیل"
+              hint="حتماً جدول‌بندی و استایل درون‌خطی (مثل style=...) استفاده کنید — سرویس‌های ایمیل CSS خارجی را پشتیبانی نمی‌کنند. سه جای‌نگهدار مجاز است: {عنوان}، {متن}، {نام_گروه}."
+            >
+              <textarea
+                dir="ltr"
+                rows={12}
+                value={current}
+                onChange={(e) => setTpl(e.target.value)}
+                spellCheck={false}
+                className="w-full resize-y rounded-lg border border-line bg-card p-3 font-mono text-[11px] leading-5 text-left text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/30"
+                aria-label="کد HTML قالب ایمیل"
+              />
+            </Field>
+
+            {/* پیش‌نمایش زنده — iframe ایزوله تا استایل قالب به پنل نشت نکند */}
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs font-bold text-forest-ink">پیش‌نمایش زنده (با دادهٔ نمونه)</p>
+              <div className="overflow-hidden rounded-xl border border-line bg-sand/40">
+                <iframe
+                  title="پیش‌نمایش قالب ایمیل"
+                  srcDoc={previewHtml}
+                  className="h-[340px] w-full border-0 bg-transparent"
+                  sandbox=""
+                />
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-smoke">
+                {dirty ? "تغییرات ذخیره‌نشده دارید." : "قالب ذخیره شده."}
+              </p>
+              <div className="flex items-center gap-2">
+                {dirty ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setTpl(null)}>
+                    <RotateCcw className="size-4" />
+                    انصراف
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => {
+                    if (window.confirm("قالب به پیش‌فرض کارخانه بازگردانده شود؟")) void save(DEFAULT_EMAIL_TEMPLATE_VALUE);
+                  }}
+                >
+                  <RotateCcw className="size-4" />
+                  بازگردانی پیش‌فرض
+                </Button>
+                <Button type="button" size="sm" className="gap-1.5" disabled={!dirty || saving} onClick={() => void save()}>
+                  {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                  ذخیرهٔ قالب
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </SectionCard>
+  );
+}
+
+export interface MessagingTabApi {
+  save: () => Promise<void>;
+  reset: () => void;
+}
+
+export function MessagingSettingsTab({
+  apiRef,
+  onStatus,
+}: {
+  apiRef?: React.MutableRefObject<MessagingTabApi | null>;
+  onStatus?: (s: { isDirty: boolean; saving: boolean }) => void;
+}) {
   const queryClient = useQueryClient();
   const { data, isPending, dataUpdatedAt, refetch } = useQuery({
     queryKey: ["admin-messaging"],
@@ -126,10 +295,18 @@ export function MessagingSettingsTab() {
       </div>
     );
   }
-  return <MessagingEditor key={dataUpdatedAt} initial={data} />;
+  return <MessagingEditor key={dataUpdatedAt} initial={data} apiRef={apiRef} onStatus={onStatus} />;
 }
 
-function MessagingEditor({ initial }: { initial: MessagingData }) {
+function MessagingEditor({
+  initial,
+  apiRef,
+  onStatus,
+}: {
+  initial: MessagingData;
+  apiRef?: React.MutableRefObject<MessagingTabApi | null>;
+  onStatus?: (s: { isDirty: boolean; saving: boolean }) => void;
+}) {
   const queryClient = useQueryClient();
   const [loaded, setLoaded] = useState(initial);
   const [smtp, setSmtp] = useState<SmtpForm>(initial.smtp);
@@ -139,6 +316,8 @@ function MessagingEditor({ initial }: { initial: MessagingData }) {
   const [testMailTo, setTestMailTo] = useState("");
   const [testSmsTo, setTestSmsTo] = useState("");
   const [testing, setTesting] = useState<"mail" | "sms" | null>(null);
+  const [mailOpen, setMailOpen] = useExclusiveOpen("settings-messaging");
+  const [smsOpen, setSmsOpen] = useExclusiveOpen("settings-messaging");
 
   const isDirty =
     JSON.stringify({ smtp, sms, secrets }) !== JSON.stringify({ smtp: loaded.smtp, sms: loaded.sms, secrets: EMPTY_SECRETS });
@@ -191,6 +370,25 @@ function MessagingEditor({ initial }: { initial: MessagingData }) {
     setSaving(false);
   };
 
+  // نوار ذخیرهٔ بیرونی (SettingsEditor) این تب را ذخیره می‌کند —
+  // نوار داخلی حذف شده تا دو دکمهٔ موازی وجود نداشته باشد.
+  useEffect(() => {
+    onStatus?.({ isDirty, saving });
+  }, [isDirty, saving, onStatus]);
+
+  useEffect(() => {
+    if (apiRef) apiRef.current = { save, reset };
+    return () => {
+      if (apiRef) apiRef.current = null;
+    };
+  });
+
+  useEffect(() => {
+    return () => {
+      onStatus?.({ isDirty: false, saving: false });
+    };
+  }, []);
+
   const sendTest = async (channel: "email" | "sms") => {
     const to = (channel === "email" ? testMailTo : testSmsTo).trim();
     if (!to) {
@@ -215,12 +413,28 @@ function MessagingEditor({ initial }: { initial: MessagingData }) {
       </p>
 
       {/* ── SMTP ── */}
-      <SectionCard title="سرور ایمیل (SMTP)" desc="برای ارسال ایمیل از هر بخش سایت — مثل اطلاع‌رسانی ثبت‌نام و بازیابی رمز." icon={Mail}>
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-sand/60 px-3.5 py-2.5">
-          <span className="text-xs font-bold text-forest-ink">ارسال ایمیل فعال باشد</span>
-          <Switch checked={smtp.enabled} onCheckedChange={(v) => setS("enabled", v)} aria-label="فعال‌سازی ایمیل" />
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <SectionCard
+        title="سرور ایمیل (SMTP)"
+        desc="برای ارسال ایمیل از هر بخش سایت — مثل اطلاع‌رسانی ثبت‌نام و بازیابی رمز."
+        icon={Mail}
+        onHeaderToggle={() => setMailOpen((v) => !v)}
+        headerExpanded={mailOpen}
+        action={
+          <label className="flex items-center gap-2 text-xs font-bold text-forest-ink" onClick={(e) => e.stopPropagation()}>
+            {smtp.enabled ? "روشن" : "خاموش"}
+            <Switch checked={smtp.enabled} onCheckedChange={(v) => setS("enabled", v)} aria-label="فعال‌سازی ایمیل" />
+          </label>
+        }
+      >
+        <div
+          className={cn(
+            "grid transition-all duration-300",
+            mailOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className="pt-1">
+        <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="هاست SMTP" value={smtp.host} onChange={(v) => setS("host", v)} placeholder="mail.example.ir" dir="ltr" hint="معمولاً mail.دامنه یا smtp.دامنه — از هاست ایمیل‌تان بگیرید." />
           <TextField label="پورت" value={smtp.port} onChange={(v) => setS("port", v)} placeholder="587" dir="ltr" />
           <SelectField label="نوع رمزنگاری" value={encToLabel(smtp.encryption)} onChange={(v) => setS("encryption", encFromLabel(v))} options={ENCRYPTION_OPTIONS} hint="با پورت ۵۸۷ معمولاً STARTTLS و با ۴۶۵ معمولاً SSL." />
@@ -240,15 +454,34 @@ function MessagingEditor({ initial }: { initial: MessagingData }) {
             ارسال تست
           </Button>
         </div>
+            </div>
+          </div>
+        </div>
       </SectionCard>
 
       {/* ── SMS ── */}
-      <SectionCard title="پنل پیامک (SMS)" desc="کلید و خط اختصاصی پنل پیامک — برای اطلاع‌رسانی و کدهای تأیید." icon={MessageSquareText}>
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-sand/60 px-3.5 py-2.5">
-          <span className="text-xs font-bold text-forest-ink">ارسال پیامک فعال باشد</span>
-          <Switch checked={sms.enabled} onCheckedChange={(v) => setM("enabled", v)} aria-label="فعال‌سازی پیامک" />
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <SectionCard
+        title="پنل پیامک (SMS)"
+        desc="کلید و خط اختصاصی پنل پیامک — برای اطلاع‌رسانی و کدهای تأیید."
+        icon={MessageSquareText}
+        onHeaderToggle={() => setSmsOpen((v) => !v)}
+        headerExpanded={smsOpen}
+        action={
+          <label className="flex items-center gap-2 text-xs font-bold text-forest-ink" onClick={(e) => e.stopPropagation()}>
+            {sms.enabled ? "روشن" : "خاموش"}
+            <Switch checked={sms.enabled} onCheckedChange={(v) => setM("enabled", v)} aria-label="فعال‌سازی پیامک" />
+          </label>
+        }
+      >
+        <div
+          className={cn(
+            "grid transition-all duration-300",
+            smsOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className="pt-1">
+        <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label="سرویس پیامک" value={provToLabel(sms.provider)} onChange={(v) => setM("provider", provFromLabel(v))} options={PROVIDER_OPTIONS} hint="پروتکل ارسال متناسب با سرویس انتخاب می‌شود؛ «سفارشی» یعنی POST سراسری JSON." />
           <TextField label="نشانی API" value={sms.baseUrl} onChange={(v) => setM("baseUrl", v)} placeholder="https://…" dir="ltr" hint="خالی = نشانی پیش‌فرض همان سرویس." />
           <SecretField label="کلید API" value={secrets.smsApiKey} onChange={(v) => setSecrets((s) => ({ ...s, smsApiKey: v }))} hasValue={sms.hasApiKey} placeholder={sms.hasApiKey ? "••••••" : "کلید پنل پیامک"} />
@@ -267,27 +500,13 @@ function MessagingEditor({ initial }: { initial: MessagingData }) {
             ارسال تست
           </Button>
         </div>
-      </SectionCard>
-
-      {/* sticky save bar */}
-      <div className="sticky bottom-4 z-20">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-card backdrop-blur">
-          <p className="flex items-center gap-1.5 text-xs text-smoke">
-            <Lock className="size-3.5" />
-            {isDirty ? "تغییرات ذخیره‌نشده دارید." : "همهٔ تغییرات ذخیره شده‌اند."}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={!isDirty || saving} onClick={reset}>
-              <RotateCcw className="size-4" />
-              انصراف
-            </Button>
-            <Button size="sm" className="bg-forest hover:bg-forest-deep" disabled={!isDirty || saving} onClick={() => void save()}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-              {saving ? "در حال ذخیره…" : "ذخیره تغییرات"}
-            </Button>
+            </div>
           </div>
         </div>
-      </div>
+      </SectionCard>
+
+      {/* قالب ایمیل — آخرین باکس تب (خواستهٔ کاربر) */}
+      <EmailTemplateBox />
     </div>
   );
 }

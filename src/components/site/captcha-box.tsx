@@ -28,10 +28,16 @@ export function CaptchaBox({
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let alive = true;
+  // ریست وضعیت با تغییر resetKey — تنظیم state حین رندر (الگوی رسمی React)
+  const [lastReset, setLastReset] = useState(resetKey);
+  if (lastReset !== resetKey) {
+    setLastReset(resetKey);
     setLoading(true);
     setFailed(false);
+  }
+
+  useEffect(() => {
+    let alive = true;
     (async () => {
       try {
         const res = await fetch("/api/auth/captcha");
@@ -41,6 +47,7 @@ export function CaptchaBox({
           setToken(d.token);
           setSvg(d.svg);
           setAnswer("");
+          setFailed(false);
           onChange(null);
         } else {
           setFailed(true);
@@ -54,7 +61,6 @@ export function CaptchaBox({
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
 
   const changeAnswer = (v: string) => {

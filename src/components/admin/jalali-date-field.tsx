@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 import { Field } from "@/components/admin/admin-ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FA_MONTHS, faDateParts, isoToJalali, jalaliToGregorian, jalaliMonthLength } from "@/lib/fa";
+import { cn } from "@/lib/utils";
 
 /**
  * JalaliDateField — انتخاب تاریخ شمسی برای فرم‌های ادمین (B8).
@@ -25,12 +26,20 @@ export function JalaliDateField({
   onChange,
   hint,
   withTime = false,
+  disabled = false,
+  timeDisabled = false,
+  timeAddon,
 }: {
   label: string;
   value: string;
   onChange: (iso: string) => void;
   hint?: string;
   withTime?: boolean;
+  disabled?: boolean;
+  /** فقط ورودی ساعت قفل می‌شود (تاریخ همچنان قابل انتخاب است) */
+  timeDisabled?: boolean;
+  /** عنصر دلخواه کنار ورودی ساعت (مثل سوییچ «اعلام در گروه») — فقط وقتی withTime */
+  timeAddon?: ReactNode;
 }) {
   const { date, time } = splitIso(value || "");
   const j = useMemo(() => isoToJalali(date), [date]);
@@ -67,8 +76,8 @@ export function JalaliDateField({
 
   return (
     <Field label={label} hint={hint}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Select dir="rtl" value={j ? String(j.jd) : ""} onValueChange={(v) => setPart(undefined, undefined, Number(v))}>
+      <div className={cn("flex flex-wrap items-center gap-2", disabled && "pointer-events-none opacity-60")} aria-disabled={disabled}>
+        <Select dir="rtl" disabled={disabled} value={j ? String(j.jd) : ""} onValueChange={(v) => setPart(undefined, undefined, Number(v))}>
           <SelectTrigger className="h-10 w-[86px] bg-card" aria-label="روز">
             <SelectValue placeholder="روز" />
           </SelectTrigger>
@@ -80,7 +89,7 @@ export function JalaliDateField({
             ))}
           </SelectContent>
         </Select>
-        <Select dir="rtl" value={j ? String(j.jm) : ""} onValueChange={(v) => setPart(undefined, Number(v))}>
+        <Select dir="rtl" disabled={disabled} value={j ? String(j.jm) : ""} onValueChange={(v) => setPart(undefined, Number(v))}>
           <SelectTrigger className="h-10 w-[132px] bg-card" aria-label="ماه">
             <SelectValue placeholder="ماه" />
           </SelectTrigger>
@@ -92,7 +101,7 @@ export function JalaliDateField({
             ))}
           </SelectContent>
         </Select>
-        <Select dir="rtl" value={j ? String(j.jy) : ""} onValueChange={(v) => setPart(Number(v))}>
+        <Select dir="rtl" disabled={disabled} value={j ? String(j.jy) : ""} onValueChange={(v) => setPart(Number(v))}>
           <SelectTrigger className="h-10 w-[110px] bg-card" aria-label="سال">
             <SelectValue placeholder="سال" />
           </SelectTrigger>
@@ -105,14 +114,19 @@ export function JalaliDateField({
           </SelectContent>
         </Select>
         {withTime && (
-          <input
-            type="time"
-            dir="ltr"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            aria-label="ساعت"
-            className="h-10 rounded-md border border-line bg-card px-2 text-left text-sm tabular-nums"
-          />
+          <>
+            <input
+              type="time"
+              dir="ltr"
+              value={time}
+              disabled={disabled || timeDisabled}
+              onChange={(e) => setTime(e.target.value)}
+              aria-label="ساعت"
+              title={timeDisabled ? "ساعت حرکت در گروه اعلام می‌شود" : undefined}
+              className="h-10 rounded-md border border-line bg-card px-2 text-left text-sm tabular-nums disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            {timeAddon}
+          </>
         )}
       </div>
       {preview && (

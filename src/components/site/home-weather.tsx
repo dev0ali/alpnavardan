@@ -17,6 +17,15 @@ import {
   Mountain,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/admin-auth-client";
+import { useSettings } from "@/lib/use-settings";
+import { effectiveWeatherProvider, parseWeatherDisplay, weatherApiProvider } from "@/lib/site-settings";
+import { MfWeatherCards } from "@/components/site/mf-weather-cards";
+import {
+  DEFAULT_WEATHER_CONFIG,
+  sanitizeWeatherConfig,
+  type HomeConfig,
+} from "@/lib/home-config";
 
 /**
  * «پنجرهٔ صعود هفته» — live weather band on the home page.
@@ -44,16 +53,21 @@ interface WeatherItem {
   tempFa: string;
   windFa: string;
   advisory?: { level: "good" | "caution" | "danger"; title: string; text: string };
-  source?: "open-meteo" | "mock";
+  source?: "open-meteo" | "openweathermap" | "meteosource" | "mock";
 }
-
-const PEAKS = ["دماوند", "علم‌کوه", "سبلان", "توچال"];
 
 const ADVISORY_META = {
   good: { label: "پنجرهٔ مناسب", chip: "bg-ok-tint text-ok", ring: "hover:ring-ok/40" },
   caution: { label: "احتیاط", chip: "bg-warn-tint text-warn", ring: "hover:ring-warn/40" },
   danger: { label: "خطر", chip: "bg-bad-tint text-bad", ring: "hover:ring-bad/40" },
 } as const;
+
+const SOURCE_FOOTER: Record<string, string> = {
+  "open-meteo": "پیش‌بینی زندهٔ Open-Meteo با برچسب‌های فارسی — به‌روزرسانی هر ۲۰ دقیقه",
+  openweathermap: "پیش‌بینی زندهٔ OpenWeatherMap — به‌روزرسانی هر ۲۰ دقیقه",
+  meteosource: "پیش‌بینی زندهٔ MeteoSource — به‌روزرسانی هر ۲۰ دقیقه",
+  mock: "دادهٔ نمایشی امروز",
+};
 
 function WeatherTile({ w }: { w: WeatherItem }) {
   const Icon = WICON[w.icon] ?? Sun;
@@ -101,12 +115,62 @@ function WeatherTile({ w }: { w: WeatherItem }) {
 }
 
 export function HomeWeatherBand() {
-  const { data, isError } = useQuery({
-    queryKey: ["weather", "home-band"],
-    queryFn: () =>
-      fetch(`/api/weather?peaks=${encodeURIComponent(PEAKS.join(","))}`).then((r) => r.json() as Promise<{ items: WeatherItem[] }>),
-    staleTime: 10 * 60 * 1000,
+  // کانفیگ بخش از پنل (قله‌ها) — ارائه‌دهنده از تنظیمات سایت (نمایش آب و هوا) می‌آید
+  const { data: homeCfg } = useQuery({
+    queryKey: ["home-config"],
+    queryFn: () => fetch("/api/home-config").then((r) => r.json() as Promise<HomeConfig>),
+    staleTime: 5 * 60 * 1000,
   });
+  const settings = useSettings();
+  const session = useAuth((s) => s.user);
+  const wx = parseWeatherDisplay(settings.weatherDisplay);
+  // مرجع واحد سرویس‌دهنده: میهمان / عضو (تنظیمات ← هواشناسی ← نمایش آب و هوا)
+  const homeProvider = effectiveWeatherProvider(wx, !!session);
+  const wcfg = homeCfg
+    ? sanitizeWeatherConfig(homeCfg.sections.find((s) => s.key === "weather")?.config)
+    : DEFAULT_WEATHER_CONFIG;
+  const peaksKey = wcfg.peaks.join(",");
+
+  const { data, isError } = useQuery({
+    queryKey: ["weather", "home-band", peaksKey, homeProvider],
+    queryFn: () =>
+      fetch(`/api/weather?peaks=${encodeURIComponent(peaksKey)}&provider=${weatherApiProvider(homeProvider)}`).then(
+        (r) => r.json() as Promise<{ items: WeatherItem[] }>
+      ),
+    staleTime: 10 * 60 * 1000,
+    // در حالت mountain-forecast باکس جدولی رندر می‌شود — این کوئری لازم نیست
+    enabled: homeProvider !== "mountain-forecast" && peaksKey.length > 0,
+  });
+
+  // ارائه‌دهندهٔ mountain-forecast (کرولر) — باکس‌های نمایشی جدول دقیق با کش خودکار
+  if (homeProvider === "mountain-forecast") {
+    return (
+      <section
+        aria-label="پنجرهٔ صعود هفته — پیش‌بینی دقیق قله‌های شاخص"
+        className="border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
+      >
+        <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-[22px] md:text-2xl text-forest-ink flex items-center gap-2">
+                <CloudSun className="size-5.5 text-lake" />
+                پنجرهٔ صعود هفته
+              </h2>
+              <p className="text-sm text-smoke mt-1">پیش‌بینی دقیق قله‌های شاخص از جدول mountain-forecast</p>
+            </div>
+            <Link
+              href="/peaks"
+              className="text-sm font-medium text-forest-ink hover:text-forest-ink-strong transition-colors inline-flex items-center gap-1"
+            >
+              همهٔ قله‌ها و جزئیات هوا
+              <Wind className="size-4" />
+            </Link>
+          </div>
+          <MfWeatherCards />
+        </div>
+      </section>
+    );
+  }
 
   if (isError) return null;
   const items = data?.items ?? [];
@@ -115,7 +179,7 @@ export function HomeWeatherBand() {
   return (
     <section
       aria-label="پنجرهٔ صعود هفته — پیش‌بینی هوا در قله‌های شاخص"
-      className="mt-14 border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
+      className="border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
     >
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -138,7 +202,7 @@ export function HomeWeatherBand() {
         {data && items.length === 0 ? null : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {items.length === 0
-              ? Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[132px] rounded-xl border border-line bg-card/60 skeleton-fa" />)
+              ? Array.from({ length: wcfg.peaks.length || 4 }).map((_, i) => <div key={i} className="h-[132px] rounded-xl border border-line bg-card/60 skeleton-fa" />)
               : items.map((w) => <WeatherTile key={w.peak} w={w} />)}
           </div>
         )}
@@ -146,7 +210,7 @@ export function HomeWeatherBand() {
         {items.length > 0 && (
           <p className="text-[11px] text-smoke mt-4 flex items-center gap-1.5">
             <Gauge className="size-3.5" />
-            پیش‌بینی زندهٔ Open-Meteo با برچسب‌های فارسی — {source === "open-meteo" ? "به‌روزرسانی هر ۲۰ دقیقه" : "دادهٔ نمایشی امروز"} · برای برنامه‌ریزی دقیق‌تر صفحهٔ هر قله را ببینید.
+            {SOURCE_FOOTER[source ?? "mock"]} · برای برنامه‌ریزی دقیق‌تر صفحهٔ هر قله را ببینید.
           </p>
         )}
       </div>

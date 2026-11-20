@@ -23,7 +23,8 @@ export async function sweepExpiredPrograms(): Promise<number> {
     const today = todayISO();
     const expired = await db.program.updateMany({
       where: {
-        startISO: { lt: today },
+        // برنامه‌های «به‌زودی» بدون تاریخ (startISO خالی) هرگز «پایان یافته» نمی‌شوند
+        startISO: { lt: today, not: "" },
         status: { in: ACTIVE_STATUSES },
       },
       data: { status: "پایان یافته" },

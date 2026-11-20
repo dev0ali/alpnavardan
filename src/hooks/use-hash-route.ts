@@ -31,9 +31,16 @@ function parsePath(): RouteInfo {
  * Clean-URL router — the site is a single Next.js page («/») and the gateway
  * rewrites every non-API path back to it, so navigation happens through the
  * History API and the address bar shows real paths (/programs, /programs/slug…).
+ *
+ * initial (اختیاری): مسیر اولیهٔ سمت سرور برای مسیرهای SSR (articles/[slug] و
+ * مشابه) تا اولین رندر سرور و کلاینت یکسان باشد و صفحهٔ اصلی وسط راه فلش نزند.
  */
-export function useHashRoute(): RouteInfo {
-  const [route, setRoute] = useState<RouteInfo>({ segments: [], path: "" });
+export function useHashRoute(initial?: RouteInfo): RouteInfo {
+  // روی سرور مقدار initial (یا خالی)؛ در اولین رندر کلاینت همان مسیر واقعی
+  // پارس می‌شود — هر دو یکسان‌اند چون مسیر SSR همان URL درخواست است.
+  const [route, setRoute] = useState<RouteInfo>(() =>
+    typeof window === "undefined" ? (initial ?? { segments: [], path: "" }) : parsePath()
+  );
 
   useEffect(() => {
     const onChange = () => setRoute(parsePath());

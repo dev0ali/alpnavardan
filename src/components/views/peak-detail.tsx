@@ -5,8 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { navigate } from "@/hooks/use-hash-route";
-import { Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Droplets, Snowflake, Thermometer, Mountain, Layers, MapPin, CalendarCheck2, Compass, Camera, Images, ArrowLeft, Gauge, Route, Sunrise, Sunset, TriangleAlert, BadgeCheck, Map, Navigation } from "lucide-react";
-import { Breadcrumb, EmptyState, GridSkeleton } from "@/components/site/ui-bits";
+import { decodePathSegment, peakUrlName } from "@/lib/slug";
+import { Mountain, Layers, MapPin, CalendarCheck2, Compass, Camera, Images, ArrowLeft, Route, ChartSpline, CloudSun, Footprints } from "lucide-react";
+import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
+import { WeatherSection } from "@/components/site/weather-panel";
+import { SectionHead } from "@/components/site/section-card";
+import { HeroShell } from "@/components/site/hero-shell";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { ProgramCard } from "@/components/site/cards";
 import { ElevationChart } from "@/components/site/elevation-chart";
 import { Lightbox } from "@/components/site/lightbox";
@@ -15,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { faNumber, toFa } from "@/lib/fa";
 import { useRecent } from "@/lib/recent";
 import type { Peak, Program, GalleryPhoto } from "@/lib/types";
+import { usePageTitle } from "@/lib/use-page-title";
 
 interface PeakPhoto extends GalleryPhoto {
   caption?: string;
@@ -37,7 +43,7 @@ function faDecimal(n: number): string {
 
 /**
  * بخش «مسیرهای GPS ثبت‌شدهٔ این قله» (6-b) — چندمسیره: انتخابگر چیپی مسیر
- * (مسیر ویژه به‌صورت پیش‌فرض) + TrackView ویکی‌لوک‌استایل + پیوند برنامهٔ مرتبط.
+ * (مسیر ویژه به‌صورت پیش‌فرض) + TrackView ویکی‌لوک‌استایل.
  */
 function PeakTracksSection({ name, tracks }: { name: string; tracks: PeakTrackItem[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -46,11 +52,8 @@ function PeakTracksSection({ name, tracks }: { name: string; tracks: PeakTrackIt
   if (!selected) return null;
 
   return (
-    <section aria-label={`مسیرهای GPS قله ${name}`}>
-      <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2">
-        <Route className="size-5 text-sun" />
-        مسیرهای GPS قله {name}
-      </h2>
+    <section aria-labelledby="peak-tracks">
+      <SectionHead id="peak-tracks" icon={Route} title={`مسیرهای GPS قله ${name}`} />
       <p className="text-sm text-smoke mt-1.5 mb-4">
         مسیرهای GPS ثبت‌شدهٔ این قله — مسیر موردنظر را برای نقشه و پروفایل ارتفاع انتخاب کنید.
       </p>
@@ -66,7 +69,7 @@ function PeakTracksSection({ name, tracks }: { name: string; tracks: PeakTrackIt
             className={cn(
               "rounded-xl border px-4 py-2.5 text-right transition-colors",
               selected.id === t.id
-                ? "border-forest bg-forest text-white shadow-card"
+                ? "border-sky-brand bg-sky-brand text-white shadow-card"
                 : "border-line bg-card text-ink hover:border-forest/40 hover:bg-forest-tint/50"
             )}
           >
@@ -79,141 +82,6 @@ function PeakTracksSection({ name, tracks }: { name: string; tracks: PeakTrackIt
       </div>
 
       <TrackView track={selected} />
-
-      {selected.programSlug ? (
-        <div className="mt-4">
-          <Link
-            href={`/programs/${selected.programSlug}`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-forest px-4 h-10 text-white text-sm font-bold hover:bg-forest-deep transition-colors"
-          >
-            مشاهده برنامهٔ مرتبط
-            <ArrowLeft className="size-4" />
-          </Link>
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
-  sun: Sun,
-  "cloud-sun": CloudSun,
-  "cloud-fog": CloudFog,
-  wind: Wind,
-  cloud: Cloud,
-  "cloud-rain": CloudRain,
-  snow: CloudSnow,
-  storm: CloudLightning,
-};
-
-interface WeatherItem {
-  peak: string;
-  condition: string;
-  icon: string;
-  tempFa: string;
-  windFa: string;
-  humidityFa: string;
-  snowLineFa: string;
-  sunrise?: string;
-  sunset?: string;
-  advisory?: { level: "good" | "caution" | "danger"; title: string; text: string };
-  source?: "open-meteo" | "mock";
-  daily?: { label: string; icon: string; tMaxFa: string; tMinFa: string }[];
-}
-
-/** Compact single-peak weather card (shares /api/weather with the peaks list). */
-function PeakWeather({ name }: { name: string }) {
-  const { data } = useQuery({
-    queryKey: ["weather", name],
-    queryFn: () =>
-      fetch(`/api/weather?peaks=${encodeURIComponent(name)}`).then((r) => r.json() as Promise<{ items: WeatherItem[] }>),
-  });
-  const w = data?.items?.[0];
-  if (!w) return null;
-  const Icon = WICON[w.icon] ?? Sun;
-
-  return (
-    <section aria-label={`وضعیت هوا در قله ${name}`} className="rounded-2xl border border-line bg-gradient-to-l from-lake-tint via-white to-lake-tint/40 p-5">
-      <h2 className="font-bold text-forest-ink flex items-center gap-2 mb-4">
-        <Thermometer className="size-5 text-lake" />
-        وضعیت هوا در این قله
-      </h2>
-      <div className="flex items-center gap-5 flex-wrap">
-        <div className="flex items-center gap-4">
-          <Icon className="size-12 text-sun" />
-          <div>
-            <div className="font-display text-4xl text-forest-ink leading-none">{w.tempFa}°</div>
-            <div className="text-xs text-smoke mt-1">{w.condition}</div>
-          </div>
-        </div>
-        <div className="flex-1 min-w-[220px] grid grid-cols-3 lg:grid-cols-5 gap-2 text-center">
-          {[
-            { icon: Wind, label: "باد", value: w.windFa },
-            { icon: Droplets, label: "رطوبت", value: w.humidityFa },
-            { icon: Snowflake, label: "خط برف", value: w.snowLineFa },
-            { icon: Sunrise, label: "طلوع", value: w.sunrise ?? "—" },
-            { icon: Sunset, label: "غروب", value: w.sunset ?? "—" },
-          ].map(({ icon: I, label, value }) => (
-            <div key={label} className="bg-card rounded-xl border border-line py-3 px-2">
-              <I className="size-4.5 text-lake mx-auto" />
-              <div className="text-[13px] font-bold text-ink mt-1">{value}</div>
-              <div className="text-[11px] text-smoke">{label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-      {w.daily && w.daily.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-line grid grid-cols-5 gap-2">
-          {w.daily.map((d) => {
-            const DIcon = WICON[d.icon] ?? Sun;
-            return (
-              <div key={d.label} className="text-center bg-card border border-line rounded-lg py-2" title={`${d.label}: بیشینه ${d.tMaxFa} · کمینه ${d.tMinFa}`}>
-                <span className="block text-[10px] font-medium text-smoke leading-none">{d.label}</span>
-                <DIcon className="size-4.5 mx-auto mt-1.5 text-lake" />
-                <span className="block text-[11px] font-bold text-ink mt-1.5 leading-none" dir="ltr">
-                  {d.tMaxFa} / {d.tMinFa}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {w.advisory && (
-        <div
-          className={cn(
-            "mt-4 rounded-xl border p-3.5 flex items-start gap-3",
-            w.advisory.level === "danger" && "border-bad/30 bg-bad/10",
-            w.advisory.level === "caution" && "border-sun/40 bg-sun/10",
-            w.advisory.level === "good" && "border-ok/30 bg-ok/10"
-          )}
-          role="status"
-        >
-          {w.advisory.level === "danger" ? (
-            <TriangleAlert className="size-5 shrink-0 text-bad mt-0.5" />
-          ) : w.advisory.level === "caution" ? (
-            <CloudSun className="size-5 shrink-0 text-[#a8760c] mt-0.5" />
-          ) : (
-            <BadgeCheck className="size-5 shrink-0 text-ok mt-0.5" />
-          )}
-          <div>
-            <div
-              className={cn(
-                "text-sm font-bold",
-                w.advisory.level === "danger" && "text-bad",
-                w.advisory.level === "caution" && "text-[#8a5f0a]",
-                w.advisory.level === "good" && "text-ok"
-              )}
-            >
-              {w.advisory.title}
-            </div>
-            <p className="text-[13px] text-ink/80 leading-6 mt-0.5">{w.advisory.text}</p>
-          </div>
-        </div>
-      )}
-      <p className="text-[11px] text-smoke mt-3 flex items-center gap-1.5">
-        <Gauge className="size-3.5" />
-        باد (کیلومتر/ساعت) · رطوبت (٪) · خط برف (متر) — {w.source === "open-meteo" ? "دادهٔ زندهٔ Open-Meteo" : "داده نمایشی روزانه"}
-      </p>
     </section>
   );
 }
@@ -224,6 +92,8 @@ export function PeakDetailView({ slug }: { slug: string }) {
     queryKey: ["peak", slug],
     queryFn: () => fetch(`/api/peaks/${slug}`).then((r) => (r.ok ? (r.json() as Promise<PeakBundle>) : Promise.reject(new Error("404")))),
   });
+  // Page title — the peak name; the slug until data arrives
+  usePageTitle(data?.peak?.name || slug);
   const recordRecent = useRecent((s) => s.record);
 
   // لایت‌باکس گالری قله (6-b)
@@ -238,6 +108,14 @@ export function PeakDetailView({ slug }: { slug: string }) {
     enabled: peakName !== "",
   });
   const tracks = tracksData?.items ?? [];
+
+  // نشانی قدیمی/غیراستاندارد قله (فاصله‌دار یا نام تغییرکرده) → جایگزینی بی‌صدا
+  // با فرم استاندارد خط‌تیره‌ای از نام زندهٔ قله
+  useEffect(() => {
+    if (data?.peak && peakUrlName(decodePathSegment(slug)) !== peakUrlName(data.peak.name)) {
+      navigate(`/peaks/${encodeURIComponent(peakUrlName(data.peak.name))}`, { replace: true });
+    }
+  }, [data, slug]);
 
   // Remember this peak in the visitor's «بازدیدهای اخیر» trail.
   useEffect(() => {
@@ -255,7 +133,7 @@ export function PeakDetailView({ slug }: { slug: string }) {
   if (isLoading) {
     return (
       <div className="animate-in-fa">
-        <div className="h-[320px] -mt-16 lg:-mt-20 skeleton-fa" />
+        <div className="h-[264px] skeleton-fa" />
         <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
           <GridSkeleton count={3} />
         </div>
@@ -277,8 +155,6 @@ export function PeakDetailView({ slug }: { slug: string }) {
   }
 
   const { peak, programs, photos } = data;
-  const hasCoords = peak.lat !== 0 || peak.lng !== 0;
-  const mapQuery = hasCoords ? `${peak.lat},${peak.lng}` : encodeURIComponent(`${peak.province} ${peak.name}`);
 
   const facts = [
     { icon: Mountain, label: "ارتفاع", value: `${faNumber(peak.height)} متر` },
@@ -290,27 +166,35 @@ export function PeakDetailView({ slug }: { slug: string }) {
   return (
     <div className="animate-in-fa">
       {/* ── HERO ── */}
-      <section className="relative h-[320px] md:h-[400px] -mt-16 lg:-mt-20 overflow-hidden">
-        <Image src={peak.image} alt={`قله ${peak.name}`} fill priority className="object-cover" sizes="100vw" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/45 to-ink/25" />
-        <div className="relative h-full mx-auto max-w-[1200px] px-4 md:px-6 flex flex-col justify-end pb-8">
-          <Breadcrumb
-            onDark
-            items={[
-              { label: "خانه", href: "/" },
-              { label: "قله‌ها", href: "/peaks" },
-              { label: peak.name },
-            ]}
-          />
-          <div className="flex items-end justify-between gap-4 flex-wrap mt-5">
-            <h1 className="font-display text-white text-[40px] md:text-[56px] leading-tight">{peak.name}</h1>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/12 backdrop-blur border border-white/25 px-4 py-2 text-white font-bold" dir="ltr">
-              <Mountain className="size-5 text-sun" />
-              <span dir="rtl">{faNumber(peak.height)} متر</span>
+      <HeroShell
+        image={peak.image}
+        imageAlt={`قله ${peak.name}`}
+        breadcrumbItems={[HOME_CRUMB, { label: "قله‌ها", href: "/peaks" }, { label: peak.name }]}
+        kicker={`قله‌های ایران · ${peak.range}`}
+        title={peak.name}
+        subtitle={peak.description || undefined}
+        overlap="none"
+        meta={
+          <>
+            <span className="inline-flex items-center gap-2">
+              <Mountain className="size-4 shrink-0 text-sun" aria-hidden="true" />
+              {faNumber(peak.height)} متر
             </span>
-          </div>
-        </div>
-      </section>
+            <span className="inline-flex items-center gap-2">
+              <Layers className="size-4 shrink-0 text-sun" aria-hidden="true" />
+              {peak.range}
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <MapPin className="size-4 shrink-0 text-sun" aria-hidden="true" />
+              استان {peak.province}
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <CalendarCheck2 className="size-4 shrink-0 text-sun" aria-hidden="true" />
+              بهترین فصل: {peak.bestSeason}
+            </span>
+          </>
+        }
+      />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8 pb-4">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -327,18 +211,17 @@ export function PeakDetailView({ slug }: { slug: string }) {
               ))}
             </div>
 
-            {/* About */}
-            <section className="bg-card rounded-2xl border border-line p-6 md:p-8 shadow-card">
-              <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2">
-                <Compass className="size-5 text-sun" />
-                درباره قله {peak.name}
-              </h2>
-              <p className="text-[15px] leading-8 text-ink mt-4">{peak.description}</p>
-              <p className="text-sm leading-7 text-smoke mt-4 pt-4 border-t border-line">
-                این قله در رده <b className="text-ink">{peak.range}</b> و در استان <b className="text-ink">{peak.province}</b> قرار دارد و
-                بهترین زمان صعود آن <b className="text-ink">{peak.bestSeason}</b> است. تاکنون{" "}
-                <b className="text-forest-ink">{toFa(peak.programsCount)} برنامه</b> گروه برای این قله برگزار یا در دست اجرا بوده است.
-              </p>
+            {/* About — تیتر بیرون از باکس، متن داخل کارت سفید */}
+            <section aria-labelledby="peak-about">
+              <SectionHead id="peak-about" icon={Compass} title={`درباره قله ${peak.name}`} />
+              <div className="rounded-3xl border border-line bg-card p-6 shadow-card md:p-8">
+                <p className="text-[15px] leading-8 text-ink">{peak.description}</p>
+                <p className="text-sm leading-7 text-smoke mt-4 pt-4 border-t border-line">
+                  این قله در رده <b className="text-ink">{peak.range}</b> و در استان <b className="text-ink">{peak.province}</b> قرار دارد و
+                  بهترین زمان صعود آن <b className="text-ink">{peak.bestSeason}</b> است. تاکنون{" "}
+                  <b className="text-forest-ink">{toFa(peak.programsCount)} برنامه</b> گروه برای این قله برگزار یا در دست اجرا بوده است.
+                </p>
+              </div>
             </section>
 
             {/* مسیرهای GPS — چندمسیره (6-b)؛ در نبود مسیر GPS، پروفایل قدیمی مسیر حفظ می‌شود */}
@@ -350,11 +233,8 @@ export function PeakDetailView({ slug }: { slug: string }) {
             ) : tracks.length > 0 ? (
               <PeakTracksSection name={peak.name} tracks={tracks} />
             ) : peak.route && peak.route.length >= 2 ? (
-              <section>
-                <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2 mb-4">
-                  <Route className="size-5 text-sun" />
-                  پروفایل مسیر صعود
-                </h2>
+              <section aria-labelledby="peak-route">
+                <SectionHead id="peak-route" icon={ChartSpline} title="پروفایل مسیر صعود" />
                 <ElevationChart
                   variant="route"
                   itinerary={peak.route.map((w, i) => ({ day: i + 1, title: w.title, desc: "", alt: w.alt }))}
@@ -362,51 +242,30 @@ export function PeakDetailView({ slug }: { slug: string }) {
               </section>
             ) : null}
 
-            {/* Weather */}
-            <PeakWeather name={peak.name} />
-
-            {/* Map — real Google Maps embed */}
-            <section>
-              <h2 className="text-xl font-bold text-forest-ink mb-4">موقعیت روی نقشه</h2>
-              <iframe
-                src={`https://maps.google.com/maps?q=${mapQuery}&z=${hasCoords ? 11 : 9}&hl=fa&output=embed`}
-                className="w-full h-[380px] rounded-2xl border border-line bg-sand"
-                loading="lazy"
-                title={hasCoords ? `موقعیت قله ${peak.name} روی نقشه گوگل` : `موقعیت تقریبی قله ${peak.name} روی نقشه گوگل`}
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <a
-                  href={`https://www.google.com/maps?q=${mapQuery}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-forest px-4 h-10 text-white text-sm font-bold hover:bg-forest-deep transition-colors"
-                >
-                  <Map className="size-4" />
-                  مشاهده در گوگل‌مپ
-                </a>
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${mapQuery}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-4 h-10 text-forest-ink text-sm font-bold hover:bg-forest-tint transition-colors"
-                >
-                  <Navigation className="size-4" />
-                  مسیر یابی
-                </a>
-                {!hasCoords && <span className="text-[11px] text-smoke">مختصات دقیق این قله ثبت نشده — موقعیت تقریبی نمایش داده می‌شود.</span>}
-              </div>
-            </section>
+            {/* آب و هوا — پنل واحد دوتبه (عمومی + دقیقِ اعضا) */}
+            <WeatherSection
+              peakName={peak.name}
+              forecastUrl={peak.forecastUrl}
+              context={{ type: "peak", slug: peak.name }}
+              headingId="peak-weather"
+            />
 
             {/* Related programs */}
-            <section>
-              <div className="flex items-end justify-between gap-4 mb-5">
-                <h2 className="text-xl font-bold text-forest-ink">برنامه‌های این قله</h2>
-                <Link href="/programs" className="text-sm font-medium text-forest-ink hover:text-forest-ink-strong transition-colors inline-flex items-center gap-1">
-                  همه برنامه‌ها
-                  <ArrowLeft className="size-4" />
-                </Link>
-              </div>
+            <section aria-labelledby="peak-programs">
+              <SectionHead
+                id="peak-programs"
+                icon={Footprints}
+                title="برنامه‌های این قله"
+                aside={
+                  <Link
+                    href="/programs"
+                    className="text-sm font-medium text-forest-ink hover:text-forest-ink-strong transition-colors inline-flex items-center gap-1"
+                  >
+                    همه برنامه‌ها
+                    <ArrowLeft className="size-4" />
+                  </Link>
+                }
+              />
               {programs.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-line bg-card p-8 text-center">
                   <p className="text-smoke text-[15px]">فعلاً برنامه‌ای برای این قله در تقویم نیست.</p>
@@ -425,13 +284,8 @@ export function PeakDetailView({ slug }: { slug: string }) {
 
             {/* Photos — گالری واقعی با لایت‌باکس (6-b) */}
             {photos.length > 0 && (
-              <section>
-                <div className="flex items-end justify-between gap-4 mb-5">
-                  <h2 className="text-xl font-bold text-forest-ink flex items-center gap-2">
-                    <Images className="size-5 text-sun" />
-                    تصاویر این قله
-                  </h2>
-                </div>
+              <section aria-labelledby="peak-photos">
+                <SectionHead id="peak-photos" icon={Images} title="تصاویر این قله" />
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {photos.map((g, i) => (
                     <button
@@ -466,9 +320,6 @@ export function PeakDetailView({ slug }: { slug: string }) {
               <Link href="/programs" className="mt-5 flex items-center justify-center gap-2 h-12 rounded-lg bg-sun hover:bg-sun-deep text-ink-on-sun font-bold transition-colors">
                 مشاهده برنامه‌های صعود
                 <ArrowLeft className="size-4" />
-              </Link>
-              <Link href="/membership" className="mt-2.5 flex items-center justify-center gap-2 h-12 rounded-lg border border-white/40 text-white hover:bg-white/10 font-bold text-sm transition-colors">
-                عضویت در گروه
               </Link>
             </div>
 

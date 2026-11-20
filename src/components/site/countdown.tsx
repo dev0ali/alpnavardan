@@ -3,11 +3,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Hourglass } from "lucide-react";
 import { toFa } from "@/lib/fa";
+import { departureMs } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 /**
- * Live countdown to a program departure. `iso` is «YYYY-MM-DD» (legacy rows —
- * departure assumed 08:00 Tehran) or «YYYY-MM-DDTHH:mm» (real departure time
+ * Live countdown to a program departure. `iso` is «YYYY-MM-DD» (rows without a
+ * time — departure assumed 00:00 Tehran) or «YYYY-MM-DDTHH:mm» (real departure time
  * from the admin form). Renders placeholder boxes on the server, ticks every
  * second once mounted. `variant="boxes"` = segmented cards; `variant="inline"`
  * = one compact line for chips/sticky bars.
@@ -53,11 +54,8 @@ export function Countdown({
     return () => clearInterval(t);
   }, [mounted]);
 
-  // ساعت اعزام واقعی از ISO («…THH:mm») — ردیف‌های قدیمی فقط تاریخ‌اند → فرض ۰۸:۰۰ تهران
-  const [isoDate, isoTime] = iso.trim().split("T");
-  const departureClock =
-    isoTime && /^\d{2}:\d{2}/.test(isoTime) ? `${isoTime.slice(0, 5)}:00` : "08:00:00";
-  const target = new Date(`${isoDate}T${departureClock}+03:30`).getTime();
+  // ساعت اعزام واقعی — منطق واحد در lib/status (بدون ساعت → فرض ۰۰:۰۰ تهران)
+  const target = departureMs(iso) ?? 0;
   const past = target - (mounted ? now : 0) <= 0;
 
   if (variant === "inline") {

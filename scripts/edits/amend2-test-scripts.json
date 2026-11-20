@@ -1,0 +1,59 @@
+{
+  "edits_notes": "به‌روزرسانی ۴ اسکریپت تست به ستون‌های جدید قیمت (اصلاحیه بند ۱۰) — هر فایل جداگانه",
+  "files": [
+    {
+      "path": "scripts/phase2_recovery_test.mjs",
+      "crlf": true,
+      "edits": [
+        {
+          "desc": "قیمت واحد",
+          "old": "      priceMember: 0, priceGuest: 0, startDateLabel: \"آزمایش\", endDateLabel: \"آزمایش\",",
+          "new": "      price: 1000000, startDateLabel: \"آزمایش\", endDateLabel: \"آزمایش\","
+        },
+        {
+          "desc": "حذف ستون‌های امتیاز حذف‌شده",
+          "old": "      regDeadlineLabel: \"\", capacity: cap, booked, rating: 0, reviewsCount: 0, image: \"\",",
+          "new": "      regDeadlineLabel: \"\", capacity: cap, booked, image: \"\","
+        }
+      ]
+    },
+    {
+      "path": "scripts/notifications_bug_test.mjs",
+      "crlf": true,
+      "edits": [
+        {
+          "desc": "قیمت واحد + حذف ستون‌های امتیاز",
+          "old": "    priceMember: 0, priceGuest: 0, startDateLabel: \"\", endDateLabel: \"\", startISO: \"\",\n    regDeadlineLabel: \"\", capacity: 5, booked: 0, rating: 0, reviewsCount: 0,",
+          "new": "    price: 1000000, startDateLabel: \"\", endDateLabel: \"\", startISO: \"\",\n    regDeadlineLabel: \"\", capacity: 5, booked: 0,"
+        }
+      ]
+    },
+    {
+      "path": "scripts/security_fix_test.mjs",
+      "crlf": true,
+      "edits": [
+        {
+          "desc": "قیمت واحد",
+          "old": "    priceMember: 0,\n    priceGuest: 0,",
+          "new": "    price: 1000000,"
+        }
+      ]
+    },
+    {
+      "path": "scripts/phase2_stress_test.mjs",
+      "crlf": true,
+      "edits": [
+        {
+          "desc": "قیمت واحد (ساخت برنامهٔ آزمایشی)",
+          "old": "      priceMember: 0,\n      priceGuest: 0,",
+          "new": "      price: 1000000,"
+        },
+        {
+          "desc": "قیمت واحد (PUT ادمین)",
+          "old": "body: JSON.stringify({ id: prog0.id, slug, capacity, title: \"برنامه آزمایش فشار فاز ۲\", peakName: \"آزمایش\", category: \"یک‌روزه\", province: \"تهران\", difficulty: \"ساده\", status: \"در حال ثبت‌نام\", durationDays: 1, nights: 0, maxAlt: 2000, priceMember: 0, priceGuest: 0, startISO: prog0.startISO, endISO: prog0.endISO, published: true }),",
+          "new": "body: JSON.stringify({ id: prog0.id, slug, capacity, title: \"برنامه آزمایش فشار فاز ۲\", peakName: \"آزمایش\", category: \"یک‌روزه\", province: \"تهران\", difficulty: \"ساده\", status: \"در حال ثبت‌نام\", durationDays: 1, nights: 0, maxAlt: 2000, price: 1000000, startISO: prog0.startISO, endISO: prog0.endISO, published: true }),"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "path": "src/lib/backup/sections.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "حذف بخش نظرسنجی‌ها (مدل rating حذف شده — سند بند ۳)",
+      "old": "  {\n    key: \"polls\",\n    label: \"نظرسنجی‌ها\",\n    description: \"امتیازهای ثبت‌شده کاربران\",\n    models: [\"rating\"],\n    dirs: [],\n    dataDirs: [],\n  },\n",
+      "new": ""
+    }
+  ]
+}

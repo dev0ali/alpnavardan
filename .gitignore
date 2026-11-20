@@ -31,21 +31,7 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-#.env*
-!.env.example
-
-# SQLite database — real user data (password hashes, personal info)
-#db/*.db
-db/*.db-journal
-db/*.db-wal
-db/*.db-shm
-db/*.db.bak
-db/*.db.bak.*
-db/*.db.old
-db/backups/
-*.sqlite
-*.sqlite3
-*.db.dump
+.env*
 
 # vercel
 .vercel
@@ -56,6 +42,7 @@ db/backups/
 next-env.d.ts
 local-*
 .claude
+.opencode
 .z-ai-config
 *.log
 dev.log
@@ -66,3 +53,33 @@ prompt
 server.log
 # Skills directory
 /skills/
+# db safety copies moved out of the deploy package (git history keeps them)
+/db-backups/
+
+# بکاپ اکسترکت‌شدهٔ قدیمی و خروجی ابزارها — در استقرار و گیت نمی‌آیند
+/tool-results/
+# خروجی‌ها و بسته‌های دانلود — هرگز در گیت نمی‌آیند (ممکن است دادهٔ runtime داشته باشند)
+/download/
+# بستهٔ دانلودیِ کپی‌شده در ریشهٔ پروژه — همان خطر دادهٔ runtime؛ فقط در پوشه می‌ماند
+/*.zip
+# بستهٔ موقتی داخل public برای دانلود از سایت دیپلوی‌شده — در گیت نمی‌آید ولی با publish سرو می‌شود
+/public/*.zip
+
+# اسکرین‌شات‌های راستی‌آزمایی — در گیت نمی‌آیند
+/download/*.png
+
+# فایل‌های runtime ولی SQLite (WAL) — هرگز کامیت نمی‌شوند؛ دادهٔ واقعی در custom.db است
+/db/custom.db-wal
+/db/custom.db-shm
+/db/*.db-wal
+/db/*.db-shm
+
+# اسرار runtime — هرگز کامیت نمی‌شوند (AUTH_SECRET صریح یا فایل کنار دیتابیس)
+/db/.auth-secret
+/db/.admin-initial-password
+# تصاویر چسبانده‌شده در چت — مربوط به سورس نیست
+/upload/
+
+# دیتابیس و مدارک کاربران — از ۲۰۲۶-۱۱-۰۸ عمداً ردیابی می‌شوند: بازیابی سندباکس
+# فقط محتوای گیت را برمی‌گرداند و دادهٔ ردیابی‌نشده در هر recycle پاک می‌شود.
+# (WAL/SHM و اسرار runtime همچنان در بخش‌های بالا مستثنا هستند)

@@ -1,0 +1,16 @@
+{
+  "path": "src/lib/types.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "Program: price/isFree جایگزین priceMember/priceGuest",
+      "old": "  durationDays: number;\n  nights: number;\n  maxAlt: number;\n  priceMember: number;\n  priceGuest: number;",
+      "new": "  durationDays: number;\n  nights: number;\n  maxAlt: number;\n  /** هزینهٔ واحد برنامه (تومان) — صفر = قیمت ثبت‌نشده */\n  price: number;\n  /** برنامهٔ رایگان — به‌جای مبلغ «رایگان» نمایش داده می‌شود */\n  isFree: boolean;"
+    },
+    {
+      "desc": "Program: حذف rating/reviewsCount",
+      "old": "  capacity: number;\n  booked: number;\n  rating: number;\n  reviewsCount: number;\n  image: string;",
+      "new": "  capacity: number;\n  booked: number;\n  image: string;"
+    }
+  ]
+}

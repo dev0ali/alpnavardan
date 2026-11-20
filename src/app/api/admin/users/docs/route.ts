@@ -2,18 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { guardAdmin, apiErr } from "@/lib/admin-helpers";
+import { randomDocFileName } from "@/lib/filename";
+import { docsDir } from "@/lib/data-dir";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/admin/users/docs — آپلود مدرک کاربر (PDF یا تصویر).
- * فایل در public/uploads/docs ذخیره می‌شود و URL آن برگردده می‌شود؛
+ * فایل در فضای خصوصی (کنار دیتابیس، خارج از public) ذخیره می‌شود و فقط از
+ * مسیر احراز هویت‌شدهٔ /api/auth/docs/[name] برای مالکش یا نقش پنل سرو می‌گردد؛
  * خود فهرست مدارک در Member.docsJson نگهداری می‌شود.
  */
 
 const MAX_SIZE = 8 * 1024 * 1024; // ۸ مگابایت
 const ALLOWED_EXT = new Set(["pdf", "jpg", "jpeg", "png", "webp"]);
-const DOCS_ROOT = path.join(process.cwd(), "public", "uploads", "docs");
+// فضای خصوصی — خارج از public؛ سرو فقط از مسیر احراز هویت‌شدهٔ /api/auth/docs/[name]
+const DOCS_ROOT = docsDir();
 
 const MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf",
@@ -47,16 +51,9 @@ export async function POST(req: NextRequest) {
     return apiErr("نوع فایل مجاز نیست.");
   }
 
-  const stemBase = rawName
-    .slice(0, dot > 0 ? dot : rawName.length)
-    .replace(/[\u0000-\u001F\u007F]/g, "")
-    .replace(/[/\\?%*:|"<>'`$;&{}]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 60)
-    .trim() || "مدرک";
-  const stamp = Date.now().toString(36);
-  const fileName = `${stemBase}-${stamp}.${ext}`;
+  // نام کاملاً تصادفی (پچ ۲۰۲۶-۱۱-۰۸) — نام اصلی فایل هیچ‌جا ذخیره نمی‌شود؛
+  // برچسب نمایشی در پنل = نام خود مدرک است (سمت کلاینت از doc.name می‌سازد).
+  const fileName = randomDocFileName(ext);
 
   try {
     await mkdir(DOCS_ROOT, { recursive: true });
@@ -69,8 +66,8 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    url: `/uploads/docs/${encodeURIComponent(fileName)}`,
+    url: `/api/auth/docs/${encodeURIComponent(fileName)}`,
     ext,
-    name: stemBase,
+    name: fileName.slice(0, fileName.lastIndexOf(".")),
   });
 }

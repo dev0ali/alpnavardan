@@ -20,8 +20,11 @@ model Program {
   durationDays     Int
   nights           Int
   maxAlt           Int
-  priceMember      Int
-  priceGuest       Int
+  /** هزینهٔ واحد برنامه (تومان) — «بدون قیمت» به معنی رایگان نیست؛ رایگان‌بودن با isFree جدا اعلام می‌شود */
+  price            Int      @default(0)
+  /** برنامهٔ رایگان — روشن یعنی بدون هزینه؛ فیلد قیمت در پنل قفل می‌شود */
+  isFree           Boolean  @default(false)
+
   startDateLabel   String
   endDateLabel     String
   startISO         String
@@ -29,8 +32,7 @@ model Program {
   regDeadlineLabel String
   capacity         Int
   booked           Int
-  rating           Float
-  reviewsCount     Int
+
   image            String
   summary          String
   description      String
@@ -42,8 +44,19 @@ model Program {
   excludes         String
   guide            String
   departureTime    String   @default("")
+  returnTime       String   @default("")
   trackSlug        String   @default("")
+  /** لینک پیش‌بینی دقیق mountain-forecast (اختیاری) — خالی = ارث‌بری از قلهٔ هم‌نام */
+  forecastUrl      String   @default("")
+  /** بازهٔ کش پیش‌بینی دقیق به ساعت — آپشن پنل زیر لینک؛ پیش‌فرض ۶ ساعت */
+  forecastCacheHours Int    @default(6)
+  /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
+  published        Boolean  @default(true)
   createdAt        DateTime @default(now())
+
+  /** فهرست‌های عمومی و مرتب‌سازی بر اساس تاریخ شروع */
+  @@index([published, startISO])
+  @@index([status])
 }
 
 model Peak {
@@ -52,7 +65,6 @@ model Peak {
   height        Int
   province      String
   range         String
-  difficulty    String
   status        String
   bestSeason    String
   image         String
@@ -64,10 +76,18 @@ model Peak {
   programsCount Int
   route         String @default("[]")
   trackSlug     String @default("")
+  /** لینک پیش‌بینی دقیق mountain-forecast (اختیاری) — خالی = تب دقیق در صفحهٔ قله نمایش داده نمی‌شود */
+  forecastUrl   String @default("")
+  /** بازهٔ کش پیش‌بینی دقیق به ساعت — آپشن پنل زیر لینک؛ پیش‌فرض ۶ ساعت */
+  forecastCacheHours Int @default(6)
   simorgh       Boolean @default(false)
 }
 
-/** امتیاز کاربران لاگین‌شده به برنامه‌ها و گزارش‌ها (B6). */
+/**
+ * امتیاز کاربران لاگین‌شده به گزارش‌ها و مقالات.
+ * شاخهٔ program حذف شده است (سند تغییرات ۱۴۰۵/۰۸/۲۶) — امتیاز برنامه از
+ * سایت برداشته شد؛ این جدول فقط برای kind="report" و "article" است.
+ */
 model Rating {
   id        String   @id @default(cuid())
   kind      String
@@ -85,8 +105,6 @@ model Article {
   excerpt        String
   content        String
   cover          String
-  category       String
-  level          String
   author         String
   authorRole     String
   readTime       Int
@@ -95,12 +113,35 @@ model Article {
   views          Int
   tags           String
   kind           String   @default("مقاله")
+  /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
+  published      Boolean  @default(true)
+}
+
+/**
+ * بازخورد خواننده روی مقاله («آیا این مقاله برای شما مفید بود؟»).
+ * هر بازدیدکننده فقط یک رأی برای هر مقاله دارد (کلید یکتای مقاله+بازدیدکننده)
+ * — شمارش لایک/دیسلایک در ستون «بازخورد» جدول مقالات پنل خوانده می‌شود.
+ */
+model ArticleFeedback {
+  id          String   @id @default(cuid())
+  articleSlug String
+  /** شناسهٔ بازدیدکننده (کوکی alenord_vid) یا شناسهٔ عضو واردشده */
+  visitorId   String
+  /** ۱ = مفید بود، ‎-۱ = مفید نبود */
+  value       Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([articleSlug, visitorId])
+  @@index([articleSlug])
 }
 
 model Report {
   id            String @id @default(cuid())
   slug          String @unique
   title         String
+  /** زیرعنوان گزارش — زیر تیتر در هیرو نمایش داده می‌شود (پر کردنش در پنل الزامی است) */
+  subtitle      String @default("")
   excerpt       String
   cover         String
   author        String
@@ -110,6 +151,10 @@ model Report {
   programTitle  String
   difficulty    String
   durationLabel String
+  /** مدت سفر (روز) — نمایش «X روز و Y شب» */
+  durationDays  Int    @default(0)
+  /** مدت سفر (شب) */
+  nights        Int    @default(0)
   content       String
   stats         String
   images        String
@@ -117,8 +162,41 @@ model Report {
   /** لوکیشن سفر — درج هر دو فیلد در پنل الزامی است */
   province      String   @default("")
   cityRegion    String   @default("")
+  /** تاریخ بازگشت سفر (ISO) — در تب «زمانبندی گزارش» پنل؛ خالی = دادهٔ قدیمی */
+  endISO        String   @default("")
+  /** شرایط جوی صعود — مقدار انتخابی از فهرست قابل ادیتِ پنل */
+  weather       String   @default("")
+  /** منبع آب در مسیر — «دارد» | «ندارد» | «نامشخص» (پیش‌فرض) */
+  waterSource   String   @default("نامشخص")
+  /** سرپرست و مسئولین سفر — GuideInfo JSON (فرمت همان فیلد برنامه‌ها) */
+  guide         String   @default("{}")
+  /** روزشمار و مسیر — ItineraryDay[] JSON (فرمت همان روزشمار برنامه‌ها) */
+  itinerary     String   @default("[]")
   likes         Int
+  /** میانگین امتیاز ۱ تا ۵ کاربران — هنگام ثبت رأی در /api/ratings به‌روز می‌شود */
+  rating        Float    @default(0)
   trackSlug     String   @default("")
+  /** وضعیت انتشار — خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود */
+  published     Boolean  @default(true)
+}
+
+/**
+ * بازخورد خواننده روی گزارش سفر («آیا این گزارش برای شما مفید بود؟»).
+ * هر بازدیدکننده فقط یک رأی برای هر گزارش دارد (کلید یکتای گزارش+بازدیدکننده)
+ * — شمارش رأی مثبت/منفی در ستون «بازخورد» جدول گزارش‌های پنل مدیریت خوانده می‌شود.
+ */
+model ReportFeedback {
+  id         String   @id @default(cuid())
+  reportSlug String
+  /** شناسهٔ بازدیدکننده (کوکی alenord_vid) یا شناسهٔ عضو واردشده */
+  visitorId  String
+  /** ۱ = مفید بود، ‎-۱ = مفید نبود */
+  value      Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([reportSlug, visitorId])
+  @@index([reportSlug])
 }
 
 model Comment {
@@ -131,6 +209,13 @@ model Comment {
   createdAt   DateTime @default(now())
   /** حساب نویسنده دیدگاه — برای ویرایش/حذف ۵ دقیقه‌ای خود نویسنده */
   ownerId     String   @default("")
+  /** تایید مدیر — فقط دیدگاه‌های تاییدشده در صفحات عمومی نمایش داده می‌شوند */
+  approved    Boolean  @default(false)
+  /** زمان تایید/رد توسط مدیر */
+  approvedAt  DateTime?
+
+  @@index([reportSlug, approved, createdAt])
+  @@index([articleSlug, createdAt])
 }
 
 model GalleryImage {
@@ -158,6 +243,8 @@ model Testimonial {
   rating       Int
   programLabel String
   initials     String
+  /** عکس پروفایل دستی نظر — در کارت «صدای همراهان ما» صفحه اصلی نمایش داده می‌شود */
+  avatar       String @default("")
 }
 
 model Booking {
@@ -180,8 +267,96 @@ model Booking {
   createdAt    DateTime  @default(now())
   /** ادمین بخش ثبت‌نام‌ها را بعد از این ثبت‌نام باز کرده (نشان قرمز سایدبار) */
   seenByAdmin  Boolean   @default(false)
+  /** یادآوری ۸ ساعته ارسال شده (جلوگیری از تکرار در اجراهای بعدی کرون) */
+  reminderSentAt DateTime?
+  /** عملیات ثبت‌نامِ سازندهٔ این رکورد — پیوند به BookingOp برای بازیابی پس از Crash */
+  opId         String?   @unique
+  /** «memberId:programSlug» فقط برای ثبت‌نام‌های فعال (لغوشده = null).
+   *  ایندکس یکتای SQLite چند null می‌پذیرد → در سطح دیتابیس حداکثر یک
+   *  ثبت‌نام فعال برای هر کاربر در هر برنامه تضمین می‌شود؛ پس از لغو،
+   *  کلید پاک می‌شود و ثبت‌نام مجدد ممکن است. */
+  activeKey    String?   @unique
 
   @@index([memberId])
+  @@index([programSlug, status])
+  @@index([trackingCode])
+  @@index([createdAt])
+}
+
+/** لاگ پایدار عملیات ثبت‌نام — ستون فقرات بازیابی پس از Crash و Idempotency.
+ *
+ *  چرخهٔ عمر: reserving → (تراکنش اتمیک) reserved → confirmed
+ *             └→ failed   (قبل/هنگام رزرو — هیچ ظرفیتی گرفته نشده)
+ *             └→ released (رزرو شده ولی رکورد ساخته نشد — ظرفیت توسط Recovery آزاد شد)
+ *
+ *  Recovery Worker عملیات‌های نیمه‌تمامِ کهنه را تعیین تکلیف می‌کند؛ همهٔ
+ *  گذارها UPDATE شرطی‌اند پس اجرای چندباره بی‌اثر است (idempotent). */
+model BookingOp {
+  id             String   @id @default(cuid())
+  /** کلید Idempotency ارسالی کلاینت — تکرار درخواست با همان کلید، ثبت‌نام جدید نمی‌سازد */
+  idempotencyKey String?  @unique
+  memberId       String
+  programSlug    String
+  guests         Int      @default(1)
+  /** reserving | reserved | confirmed | failed | released */
+  status         String   @default("reserving")
+  /** شناسهٔ Booking ساخته‌شده — پس از confirm پر می‌شود */
+  bookingId      String?
+  /** علت وضعیت (خطا، ظرفیت، لغو و…) — بدون دادهٔ حساس */
+  note           String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([programSlug])
+  @@index([memberId, createdAt])
+}
+
+/** درخواست اطلاع‌رسانی کاربران برای برنامه‌ها:
+ *  - kind="notify"   → «خبرم کن» در حالت «به‌زودی» (شروع ثبت‌نام)
+ *  - kind="waitlist" → «لیست انتظار» در حالت «تکمیل ظرفیت» (بازشدن ظرفیت)
+ * هر کاربر برای هر برنامه فقط یک ردیف دارد (کلید یکتای دوستونی) — درخواست
+ * تازه، ردیف قبلی را با upsert بازنویسی می‌کند (notifiedAt=null, createdAt=now). */
+model ProgramNotifyRequest {
+  id          String    @id @default(cuid())
+  programSlug String
+  memberId    String
+  /** notify | waitlist */
+  kind        String    @default("notify")
+  /** نام ثبت‌شده در درخواست لیست انتظار (قابل ویرایش کاربر) */
+  fullName    String    @default("")
+  /** موبایل ثبت‌شده در درخواست لیست انتظار (قابل ویرایش کاربر) */
+  phone       String    @default("")
+  /** تعداد نفرات درخواستی لیست انتظار */
+  guests      Int       @default(1)
+  /** همراه داشتن وسیله نقلیه شخصی */
+  hasVehicle  Boolean   @default(false)
+  /** توضیح اختیاری کاربر */
+  note        String    @default("")
+  /** ادمین درخواست را دیده است (پرچم پنل) */
+  seenByAdmin Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  /** زمان ارسال اطلاع‌رسانی — null یعنی هنوز ارسال نشده (ضد تکرار) */
+  notifiedAt  DateTime?
+
+  @@unique([programSlug, memberId])
+  @@index([programSlug, kind, notifiedAt])
+  @@index([memberId])
+}
+
+/** نشان (بوکمارک) محتوا برای هر عضو — جایگزین علاقه‌مندی کوکی‌محور قدیمی؛
+    فقط اعضای واردشده می‌توانند محتوا را نشان کنند و فهرست در دیتابیس می‌ماند.
+    kind: "program" (پیش‌فرض — ردیف‌های قدیمی) | "report" | "article";
+    programSlug: اسلاگ محتوا در جدولِ همان kind. */
+model MemberBookmark {
+  id          String   @id @default(cuid())
+  memberId    String
+  kind        String   @default("program")
+  programSlug String
+  createdAt   DateTime @default(now())
+
+  @@unique([memberId, kind, programSlug])
+  @@index([memberId, kind])
 }
 
 /** چالش ورود با کد یک‌بارمصرف — فقط هش HMAC کد ذخیره می‌شود؛ خودِ کد هرگز. */
@@ -197,6 +372,23 @@ model OtpChallenge {
   createdAt     DateTime  @default(now())
 
   @@index([identifierKey, createdAt])
+}
+
+/** چالش تأیید موبایل/ایمیل در تنظیمات حساب — کد ۶ رقمی با عمر ۱۰ دقیقه. */
+model VerifyChallenge {
+  id            String    @id @default(cuid())
+  /** "phone" | "email" */
+  kind          String
+  /** موبایل نرمال‌شده یا ایمیل lowercase */
+  targetKey     String
+  /** HMAC-SHA256(code, AUTH_SECRET) — بازگشت‌پذیر نیست */
+  codeHash      String
+  attempts      Int       @default(0)
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([kind, targetKey, createdAt])
 }
 
 /** چالش بازیابی رمز عبور — کد ۸ رقمی ایمیلی با عمر ۱۵ دقیقه؛ فقط هش HMAC ذخیره می‌شود. */
@@ -248,6 +440,73 @@ model Member {
   labelColor   String   @default("")
   /** مدارک کاربر — [{id,name,url,ext,dateLabel}] */
   docsJson     String   @default("[]")
+  /** موبایل با کد پیامکی تأیید شده (قفل پس از تأیید) */
+  phoneVerified Boolean @default(false)
+  /** ایمیل با کد تأیید شده */
+  emailVerified Boolean @default(false)
+  /** اطلاع‌رسانی برنامه‌های جدید — پیش‌فرض غیرفعال */
+  notifyNewProgram Boolean @default(false)
+  /** پیامک اطلاع‌رسانی برنامه‌های جدید — پیش‌فرض فعال */
+  notifyNewProgramSms Boolean @default(true)
+  /** پیامک یادآوری ۸ ساعت پیش از برنامه — پیش‌فرض فعال */
+  notifyReminder Boolean @default(true)
+  /** ارسال اعلان‌ها به ربات تلگرام کاربر — پیش‌فرض فعال (بعد از اتصال ربات) */
+  notifyChannelTelegram Boolean @default(true)
+  /** ارسال اعلان‌ها به ربات بلهٔ کاربر — پیش‌فرض فعال (بعد از اتصال ربات) */
+  notifyChannelBale Boolean @default(true)
+  /** شناسهٔ گفتگوی متصل در تلگرام — پس از اتصال ربات پر می‌شود */
+  telegramChatId String @default("")
+  /** شناسهٔ گفتگوی متصل در بله — پس از اتصال ربات پر می‌شود */
+  baleChatId String @default("")
+
+  /* ‎— کد یکبارمصرف آفلاین (اپلیکیشن احراز هویتی / TOTP) — */
+  /** رمز پایه‌ه base32 — خالی = فعال نشده. الگوریتم همان کد پیامکی است (SHA1/۶رقم/۳۰ثانیه) */
+  otpSecret     String   @default("")
+  /** پس از تأیید کد تازه در پنل true می‌شود — فقط آن‌وقت ورود آفلاین باز است */
+  otpEnabled    Boolean  @default(false)
+  /** زمان تأیید نهایی فعال‌سازی */
+  otpEnrolledAt DateTime?
+  /** آخرین گام زمانی مصرف‌شده — جلوگیری از استفادهٔ دوباره از همان کد */
+  otpLastStep   Int      @default(0)
+
+  /* ورود دو مرحله‌ای (2FA) — هر دو مسیر ورود دو عامل می‌خواهند.
+   * پیش‌نیاز فعال‌سازی: رمز عبور + کد آفلاین اپلیکیشن (TOTP). */
+  twoFactorEnabled Boolean   @default(false)
+  /** زمان فعال‌سازی ورود دو مرحله‌ای */
+  twoFactorAt      DateTime?
+
+  /** ورود با موبایل/ایمیل و جستجوی پنل — ایندکس (غیر یکتا؛ خانواده‌ها ممکن است شماره مشترک داشته باشند) */
+  @@index([phone])
+  @@index([email])
+}
+
+
+/**
+ * نشست‌های فعال هر کاربر (دستگاه‌های واردشده) — بخش «امنیت» پروفایل.
+ * توکن نشست (کوکی cg_session) با «sid» به ردیف این جدول گره می‌خورد؛ ابطال
+ * ردیف = بی‌اعتبار شدن فوری همان توکن. توکن‌های قدیمیِ بدون sid به‌صورت تنبل
+ * با sid مشتق‌شده از هش خودِ توکن ثبت می‌شوند (بدون خروج اجباری کاربران).
+ * طبق سیاست حریم خصوصی، خودِ User-Agent خام ذخیره نمی‌شود — فقط برچسب
+ * تحلیل‌شدهٔ دستگاه/مرورگر (همان تحلیلگر آمار بازدید).
+ */
+model MemberSession {
+  id         String    @id @default(cuid())
+  memberId   String
+  /** IP لحظهٔ ورود — فقط برای نمایش به خود کاربر/مدیر */
+  ip         String    @default("")
+  /** برچسب دستگاه: دسکتاپ | موبایل | تبلت | نامشخص */
+  device     String    @default("")
+  /** برچسب مرورگر: کروم | فایرفاکس | سافاری | … */
+  browser    String    @default("")
+  createdAt  DateTime  @default(now())
+  /** آخرین درخواست با این نشست — به‌صورت throttle شده به‌روز می‌شود */
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  /** زمان ابطال — ردیف ابطال‌شده دیگر نشست معتبری نمی‌سازد */
+  revokedAt  DateTime?
+
+  @@index([memberId, revokedAt])
+  @@index([expiresAt])
 }
 
 model ContactMessage {
@@ -266,6 +525,46 @@ model NewsletterSubscriber {
   id        String   @id @default(cuid())
   email     String   @unique
   createdAt DateTime @default(now())
+}
+
+/**
+ * ØªÙØ¸ÛÙØ§Øª Ø³Ø¦ÙÛ ÙØ´ØªØ±Ú© ÙÙÙ-Ø§ÙÙØ§Ø¹ ÙØ­ØªÙØ§ (SEO Manager) â ÛÚ© ÙØ¯Ù ÙØ­Ø¯ Ú©Ù Ø§Ø² Ø·Ø±ÛÙ
+ * contentType + contentId Ø¨Ù ÙØ­ØªÙØ§ ÙØµÙ ÙÛØ´ÙØ¯Ø ÙÙØ§ÙØ§Øª Ù Ú¯Ø²Ø§Ø±Ø´ÙØ§Û Ø³ÙØ± Ø§Ø² ÙÙÛÙ Ø³Ø§Ø®ØªØ§Ø± ÙØ­Ø¯Ø§Ø¯ Ø§Ø³ØªÙØ§Ø¯Ù ÙÛâÚ©ÙÙØ¯.
+ *
+ * contentType: "article" (contentId = slug) | "report" (contentId = id)
+ *            | "program" (contentId = id) | "page" (contentId = id ØµÙØ­Ù-Ø¯Ø³ØªÛ
+ *            ÛØ§ Ú©ÙÛØ¯ about/terms/privacy Ø¨Ø±Ø§Û ØµÙØ­Ø§Øª Ø§ÛØ³ØªØ§)
+ */
+model SeoMeta {
+  id              String   @id @default(cuid())
+  contentType     String
+  contentId       String
+  seoTitle        String   @default("")
+  metaDescription String   @default("")
+  focusKeyphrase  String   @default("")
+  canonicalUrl    String   @default("")
+  indexable       Boolean  @default(true)
+  followLinks     Boolean  @default(true)
+  ogTitle         String   @default("")
+  ogDescription   String   @default("")
+  ogImage         String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([contentType, contentId])
+  @@index([contentType])
+}
+
+/** ریدایرکت دائمی اسلاگ‌های تغییرکرده — نشانی قدیمی → نشانی جدید (بدون زنجیره). */
+model SlugRedirect {
+  id          String   @id @default(cuid())
+  contentType String
+  fromSlug    String
+  toSlug      String
+  createdAt   DateTime @default(now())
+
+  @@unique([contentType, fromSlug])
+  @@index([contentType, toSlug])
 }
 
 model Setting {
@@ -300,6 +599,8 @@ model Track {
   pointsCount    Int      @default(0)
   pointsJson     String
   waypointsJson  String   @default("[]")
+  /** مختصات محل پارک خودرو برای ناوبری (lat/lng/name/ele) — پیش‌فرض خالی */
+  parkingLocationJson String @default("{}")
   originalName   String   @default("")
   fileType       String   @default("")
   fileUrl        String   @default("")
@@ -335,4 +636,217 @@ model ContentPreset {
   itemsJson String   @default("[]")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+
+/**
+ * لاگ پیامک/ایمیل — هر ارسالی از هر بخش سایت (اعتبارسنجی، یادآور، لغو برنامه،…)
+ * اینجا ثبت می‌شود: تاریخ، متن، مقصد و بخش فرستنده. ارسال‌های خودکار سایت با
+ * actor=«سیستم خودکار» و ارسال‌های دستی ادمین با نام خودش ثبت می‌شوند.
+ */
+model MessageLog {
+  id          String   @id @default(cuid())
+  /** "sms" | "email" */
+  channel     String
+  /** برچسب فارسی بخش فرستنده — مثل «ورود با کد یکبارمصرف» */
+  section     String   @default("")
+  /** شماره موبایل یا ایمیل مقصد */
+  destination String
+  /** موضوع ایمیل — برای پیامک خالی */
+  subject     String   @default("")
+  /** متن پیام (برای پیامک کامل و برای ایمیل همان متن متنی) */
+  body        String   @default("")
+  /** فرستنده — «سیستم خودکار» یا نام ادمین */
+  actor       String   @default("سیستم خودکار")
+  /** sent | failed | skipped */
+  status      String   @default("sent")
+  /** پیام خطای کوتاه در شکست/رد شدن */
+  error       String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([channel, createdAt])
+  @@index([createdAt])
+}
+
+/**
+ * لاگ تلاش‌های ورود/ثبت‌نام — موفق و ناموفق، از پنل ورود/ثبت‌نام سایت،
+ * به همراه شناسهٔ تلاش‌شده (شماره/ایمیل)، علت شکست و IP کلاینت.
+ */
+model AuthLog {
+  id        String   @id @default(cuid())
+  /** login | register | otp-request | otp-verify | password-reset */
+  event     String
+  /** روش تلاش — password | otp | … */
+  method    String   @default("")
+  /** شناسهٔ تلاش‌شده (شماره موبایل یا ایمیل) */
+  username  String   @default("")
+  success   Boolean
+  /** علت شکست یا توضیح کوتاه موفقیت */
+  reason    String   @default("")
+  ip        String   @default("")
+  userAgent String   @default("")
+  /** نقش حساب در ورود موفق — member | editor | admin */
+  role      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([event, createdAt])
+  @@index([createdAt])
+}
+
+/**
+ * لاگ فراخوانی‌های هواشناسی کوهستان — هر فراخوانی /api/mountain-forecast با
+ * نتیجه‌اش (کش، کرال موفق، کلاس خطا) روی سرور ذخیره می‌شود تا از پنل دیده شود.
+ */
+model WeatherLog {
+  id          String   @id @default(cuid())
+  url         String
+  /** نام قله/برنامهٔ درخواست‌شده */
+  peak        String   @default("")
+  /** ok | cache | 403 | 429 | 5xx | net | parse | budget | invalid | no-url */
+  status      String
+  durationMs  Int      @default(0)
+  detail      String   @default("")
+  /** عضو درخواست‌کننده */
+  requestedBy String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/** آمار بازدید صفحات سایت — هر بازدید صفحه یک سطر (نسخهٔ ۴، مبتنی بر کوکی).
+ *
+ *  تحلیل بازدید سایت — طراحی «حریم خصوصی اول»:
+ *   - بازدیدکنندهٔ یکتا با کوکی first-party (alenord_vid) شمرده می‌شود، نه IP —
+ *     چند کاربر پشت یک NAT چند بازدیدکننده‌اند و یک کاربر با IP متغیر یکی.
+ *   - نشست = پنجرهٔ ۳۰ دقیقه‌ای غیرفعالی (کوکی alenord_sid لغزنده).
+ *   - User-Agent خام هرگز ذخیره نمی‌شود؛ فقط نتایج تحلیل‌شده (دستگاه/مرورگر/ربات).
+ *   - IP در این جدول ذخیره نمی‌شود (سیاست نسخهٔ ۴): فقط برای اعضای واردشده و
+ *     جداگانه در MemberIpLog با نگهداری ۹۰ روزه؛ IP مهمان/ربات فقط گذرا برای
+ *     محدودساز نرخ استفاده می‌شود و جایی ثبت نمی‌گردد.
+ *   - مسیرهای پنل (admin/cgpanel) و صفحات مخصوص کاربر واردشده
+ *     (notifications/profile/favorites) از آمار عمومی مستثنا هستند.
+ *   - ربات‌ها جدا فلگ می‌شوند (isBot) و به‌صورت پیش‌فرض از آمار کنار می‌آیند.
+ */
+model PageVisit {
+  id        String   @id @default(cuid())
+  /** مسیر نرمال صفحه — مثل programs/damavand-south یا "" برای خانه */
+  path      String
+  /** شناسهٔ عضو/ادمین واردشده — خالی = میهمان */
+  userId    String   @default("")
+  /** نام نمایشی — نام کاربر یا «مهمان» */
+  actor     String   @default("مهمان")
+  /** شناسهٔ بازدیدکننده — کوکی alenord_vid (httpOnly، ۴۰۰ روز)؛ مستقل از IP */
+  visitorId String
+  /** شناسهٔ نشست — کوکی alenord_sid؛ با ۳۰ دقیقه غیرفعالی تازه می‌شود */
+  sessionId String
+  /** ربات/خزنده — آمار ربات‌ها در پنل جداگانه دیده می‌شود */
+  isBot     Boolean  @default(false)
+  /** دستگاه تحلیل‌شدهٔ User-Agent — desktop | mobile | tablet | unknown */
+  device    String   @default("unknown")
+  /** مرورگر تحلیل‌شدهٔ User-Agent — chrome | … | bot | other */
+  browser   String   @default("other")
+  /** منبع ورود — direct | internal | legacy | دامنهٔ ارجاع‌دهنده (بدون مسیر) */
+  referrer  String   @default("direct")
+  /** نام ربات برای تفکیک ترافیک ربات‌ها (googlebot | bingbot | …)؛ خالی برای بازدید انسانی */
+  botName   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path, createdAt])
+  @@index([visitorId, createdAt])
+  @@index([sessionId])
+  @@index([isBot, createdAt])
+  @@index([userId, createdAt])
+}
+
+/** لاگ IP اعضای واردشده — سیاست حریم خصوصی نسخهٔ ۴.
+ *
+ *  تصمیم صاحب سایت: IP فقط برای اعضای واردشده ذخیره می‌شود (نه مهمان و نه
+ *  ربات) و فقط به مدیر نمایش داده می‌شود. جدول جداگانه است تا:
+ *   - حذف دوره‌ای ۹۰ روزه (IP_RETENTION_DAYS در src/lib/member-ip.ts)
+ *     بدون دست زدن به آمار بازدید انجام شود؛
+ *   - رشدش خطی نباشد — کلید یکتا (userId, ip, device, browser) با upsert
+ *     فقط «آخرین دیده‌شدن» و «تعداد دفعات» را به‌روز می‌کند؛
+ *   - حذف حساب کاربر، ردیف‌های IP او را هم پاک کند (مسیر DELETE کاربران).
+ *
+ *  دسترسی: فقط APIهای زیر guardAdmin خروجی می‌دهند و هر پاسخِ حاوی IP عضو
+ *  در AuditLog ثبت می‌شود (چه کسی، کی، کاربری/چند کاربر).
+ */
+model MemberIpLog {
+  id          String   @id @default(cuid())
+  /** حساب عضو — Member.id */
+  userId      String
+  /** IP کلاینت — نرمال‌شده توسط getClientIp */
+  ip          String
+  /** دستگاه تحلیل‌شدهٔ همان بازدید — desktop | mobile | tablet | unknown */
+  device      String   @default("unknown")
+  /** مرورگر تحلیل‌شدهٔ همان بازدید */
+  browser     String   @default("other")
+  /** اولین باری که این ترکیب (عضو+IP+دستگاه+مرورگر) دیده شده */
+  firstSeenAt DateTime
+  /** آخرین باری که دیده شده — مبنای سیاست نگهداری ۹۰ روزه */
+  lastSeenAt  DateTime
+  /** تعداد بازدیدهای ثبت‌شده با همین ترکیب */
+  hits        Int      @default(1)
+
+  @@unique([userId, ip, device, browser])
+  @@index([userId])
+  @@index([lastSeenAt])
+}
+
+/**
+ * صندوق اعلانات — نوتیف‌های درون‌سایتی همهٔ کاربران و مدیران.
+ *
+ * مخاطب‌ها (audience):
+ *  - "all"      → همه؛ صندوق فقط بعد از ورود دیده می‌شود
+ *  - "members"  → همهٔ اعضای واردشده
+ *  - "admins"   → فقط نقش‌های پنلی (admin/editor) — مثل هشدار هواشناسی
+ *  - "user"     → یک نفر مشخص (memberId)
+ *
+ * کانال‌ها (channels JSON): {email,sms,telegram,bale} — برای آینده؛ delivery
+ * نتیجهٔ ارسال کانال‌ها را نگه می‌دارد. dedupeKey برای ضدتکرار خودکار‌هاست
+ * (مثل هشدار هواشناسی هر برنامه/روز/بازه فقط یک‌بار) — NULL = بدون ضدتکرار.
+ */
+model Notification {
+  id        String   @id @default(cuid())
+  audience  String
+  /** فقط برای audience="user" — شناسهٔ Member مقصد */
+  memberId  String   @default("")
+  /** weather-alert | admin-message | program | system */
+  kind      String   @default("system")
+  title     String
+  body      String   @default("")
+  /** لینک داخلی اختیاری — مثل /programs/damavand-south */
+  link      String   @default("")
+  /** کلید آیکون lucide برای نمایش در زنگوله */
+  icon      String   @default("bell")
+  /** info | warning | danger */
+  level     String   @default("info")
+  /** پرچم کانال‌های ارسال — JSON {email?,sms?,telegram?,bale?} */
+  channels  String   @default("{}")
+  /** نتیجهٔ ارسال کانال‌ها — JSON {email?:{sent,failed},...} */
+  delivery  String   @default("{}")
+  /** کلید ضدتکرار خودکار‌ها — یکتا؛ NULL = بدون محدودیت */
+  dedupeKey String?  @unique
+  /** فرستنده — نام ادمین یا «سیستم خودکار» */
+  actor     String   @default("سیستم خودکار")
+  createdAt DateTime @default(now())
+
+  @@index([audience, createdAt])
+  @@index([memberId, createdAt])
+  @@index([createdAt])
+}
+
+/** وضعیت خواندنٔ اعلان توسط هر کاربر — جدا از Notification چون broadcastها
+ *  یک سطر دارند ولی هر کاربر وضعیت خواندنٔ خودش را می‌خواهد. */
+model NotificationRead {
+  id             String   @id @default(cuid())
+  notificationId String
+  memberId       String
+  readAt         DateTime @default(now())
+  /** حذف‌شده دستی توسط این عضو — اعلان‌های پخش‌شده فقط برای او پنهان می‌شوند */
+  hidden         Boolean  @default(false)
+
+  @@unique([notificationId, memberId])
+  @@index([memberId])
 }

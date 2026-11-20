@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/admin-auth-client";
 interface ApiOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
+  /** true = بدون toast خطا (برای تلاش‌های تکراریِ خودکار — خطا فقط در تلاش نهایی اعلام می‌شود) */
+  silent?: boolean;
 }
 
 /**
@@ -27,12 +29,12 @@ export async function adminApi<T = Record<string, unknown>>(
     });
 
     if (res.status === 403) {
-      toast.error("این بخش فقط برای مدیر سایت است.");
+      if (!opts.silent) toast.error("این بخش فقط برای مدیر سایت است.");
       return null;
     }
     if (res.status === 401) {
       useAuth.getState().clear();
-      toast.error("نشست شما منقضی شده است — دوباره وارد شوید.");
+      if (!opts.silent) toast.error("نشست شما منقضی شده است — دوباره وارد شوید.");
       return null;
     }
 
@@ -41,12 +43,12 @@ export async function adminApi<T = Record<string, unknown>>(
       | null;
 
     if (!res.ok || (data && data.ok === false)) {
-      toast.error(data?.error ?? "خطای نامشخص در ارتباط با سرور.");
+      if (!opts.silent) toast.error(data?.error ?? "خطای نامشخص در ارتباط با سرور.");
       return null;
     }
     return data as T;
   } catch {
-    toast.error("ارتباط با سرور برقرار نشد.");
+    if (!opts.silent) toast.error("ارتباط با سرور برقرار نشد.");
     return null;
   }
 }

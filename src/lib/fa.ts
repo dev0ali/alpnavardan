@@ -32,6 +32,73 @@ export function faPlus(n: number): string {
   return `${toFa(n)}+`;
 }
 
+/* ── درصدهای سازگار (گزارش بازدید) ── */
+
+/**
+ * روش «بزرگ‌ترین باقی‌مانده» — درصدهای صحیح که جمعشان دقیقاً ۱۰۰ می‌ماند.
+ *
+ * چرا لازم است؟ گرد کردن سادهٔ n/مجموع ممکن است جمع را ۹۹ یا ۱۰۱ کند و
+ * در نمودارهای سهم (منابع ورود، دستگاه/مرورگر، عضو/مهمان) ناسازگاری چشمی
+ * بسازد. الگوریتم: سهم پایه = floor؛ سپس باقی‌ماندهٔ ۱۰۰ − جمع پایه‌ها
+ * به‌ترتیب بزرگ‌ترین باقی‌ماندهٔ اعشاری توزیع می‌شود (برابر‌ها به ترتیب ورودی).
+ *
+ * ورودی مقادیر خام است نه درصد — مثلاً largestRemainderPercents([962, 483, 55])
+ * خروجی [64, 32, 4] می‌دهد (جمع ۱۰۰).
+ */
+export function largestRemainderPercents(counts: number[]): number[] {
+  const total = counts.reduce((s, v) => s + Math.max(0, v), 0);
+  if (total <= 0) return counts.map(() => 0);
+  const exact = counts.map((v) => (Math.max(0, v) / total) * 100);
+  const floors = exact.map((v) => Math.floor(v));
+  let remainder = 100 - floors.reduce((s, v) => s + v, 0);
+  if (remainder <= 0) return floors;
+  // ترتیب توزیع: بزرگ‌ترین باقی‌ماندهٔ اعشاری؛ برابر‌ها به ترتیب ورودی
+  const order = exact
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  const out = [...floors];
+  // توزیع تک‌تک باقی‌مانده به بزرگ‌ترین کسرها — چرخه‌ای اگر لازم شد
+  let idx = 0;
+  while (remainder > 0 && order.length > 0) {
+    out[order[idx % order.length].i] += 1;
+    remainder -= 1;
+    idx += 1;
+  }
+  return out;
+}
+
+/** «۳٫۸٪» از عدد اعشاری — درصد اعشاری فارسی با ممیز فارسی. */
+export function faPct(n: number): string {
+  return toFa(Number(n.toFixed(1))).replace(".", "٫") + "٪";
+}
+
+/** «۶۲٪» از عدد صحیح. */
+export function faIntPct(n: number): string {
+  return toFa(Math.round(n)) + "٪";
+}
+
+/** بزرگ‌ترین باقی‌مانده با رقم اعشار — جمع دقیقاً ۱۰۰ با n رقم اعشار (مثل ۳۱٫۸+…=۱۰۰). */
+export function largestRemainderPercentsDec(counts: number[], decimals = 1): number[] {
+  const total = counts.reduce((s, v) => s + Math.max(0, v), 0);
+  if (total <= 0) return counts.map(() => 0);
+  const scale = 10 ** decimals; // ۱۰ برای یک رقم اعشار
+  const target = 100 * scale;
+  const exact = counts.map((v) => (Math.max(0, v) / total) * target);
+  const floors = exact.map((v) => Math.floor(v));
+  let remainder = target - floors.reduce((s, v) => s + v, 0);
+  const order = exact
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  const out = [...floors];
+  let idx = 0;
+  while (remainder > 0 && order.length > 0) {
+    out[order[idx % order.length].i] += 1;
+    remainder -= 1;
+    idx += 1;
+  }
+  return out.map((v) => Math.round(v * 10 ** 6) / 10 ** 6 / scale);
+}
+
 /** Persian month names for building labels. */
 export const FA_MONTHS = [
   "فروردین",
@@ -48,15 +115,6 @@ export const FA_MONTHS = [
   "اسفند",
 ];
 
-/** Season of a Jalali month (1–12) — drives the program-card season chip. */
-export type FaSeasonTone = "spring" | "summer" | "autumn" | "winter";
-export function seasonOfJalaliMonth(jm: number): { label: string; tone: FaSeasonTone } {
-  if (jm <= 3) return { label: "بهاره", tone: "spring" };
-  if (jm <= 6) return { label: "تابستانه", tone: "summer" };
-  if (jm <= 9) return { label: "پاییزه", tone: "autumn" };
-  return { label: "زمستانه", tone: "winter" };
-}
-
 /** Difficulty → color token mapping (audit P1 #7: no purple). */
 export const DIFFICULTY_COLORS: Record<
   string,
@@ -65,11 +123,18 @@ export const DIFFICULTY_COLORS: Record<
   "آسان": { bg: "bg-ok-tint", text: "text-ok", dot: "bg-ok" },
   "متوسط": { bg: "bg-sun-tint", text: "text-sun-deep", dot: "bg-sun" },
   "دشوار": { bg: "bg-warn-tint", text: "text-warn", dot: "bg-warn" },
-  "فنی": { bg: "bg-bad-tint", text: "text-bad", dot: "bg-bad" },
+  "دشوار-فنی": { bg: "bg-bad-tint", text: "text-bad", dot: "bg-bad" },
 };
 
 export function difficultyColor(d: string) {
   return DIFFICULTY_COLORS[d] ?? DIFFICULTY_COLORS["متوسط"];
+}
+
+/** درجهٔ سختی «سخت» — دشوار یا دشوار-فنی.
+    آیکون درجه روی کارت برنامه برای این دو سطح قرمز می‌شود و
+    دیالوگ ثبت‌نام صفحهٔ جزئیات هم جعبهٔ هشدار نمایش می‌دهد. */
+export function isHardDifficulty(d: string): boolean {
+  return d === "دشوار" || d === "دشوار-فنی";
 }
 
 /** Program status → badge classes. بج روی تصویر کارت هم می‌نشیند — پلیت سفید مات تا متن همیشه خوانا بماند. */
@@ -204,6 +269,13 @@ export function faTodayShort(date: Date = new Date()): string {
   return toFa(`${jy}/${String(jm).padStart(2, "0")}/${String(jd).padStart(2, "0")}`);
 }
 
+/** «۱۴۰۵/۰۷/۱۶» از تاریخ ISO «YYYY-MM-DD» — برای بازه‌های گزارش؛ نامعتبر = "". */
+export function faIsoShort(iso: string): string {
+  const p = isoToJalali(iso);
+  if (!p) return "";
+  return toFa(`${p.jy}/${String(p.jm).padStart(2, "0")}/${String(p.jd).padStart(2, "0")}`);
+}
+
 /* ── Jalali calendar grid helpers (تقویم برنامه سفر) ── */
 
 /** Jalali → Gregorian (inverse of gregorianToJalali). */
@@ -257,6 +329,29 @@ export function faDateParts(
     yearLabel: `${toFa(p.jd)} ${FA_MONTHS[p.jm - 1]} ${toFa(p.jy)}`,
     past: key < todayKey,
   };
+}
+
+/**
+ * بازهٔ تاریخ شمسی خلاصه‌شده — قرص تاریخ زیر عنوان جزئیات برنامه.
+ * مبنا تاریخ‌های ISO است (ستون‌های لیبلِ قدیمی دیتابیس ناهم‌فرمت‌اند:
+ * بعضی «۱۸ دی» بدون سالند و بعضی «۲۲ آذر ۱۴۰۵»).
+ *  - یک‌روزه (تاریخ رفت = برگشت): «۱۸ دی ۱۴۰۵»
+ *  - هم‌ماه: «۱۸ تا ۱۹ دی ۱۴۰۵»
+ *  - ماهِ متفاوت: «۲۹ دی تا ۱ بهمن ۱۴۰۵»
+ *  - سالِ متفاوت: «۲۹ دی ۱۴۰۵ تا ۲ بهمن ۱۴۰۶»
+ * تاریخ برگشت نامعتبر/خالی → فقط تاریخ رفت.
+ */
+export function faRangeLabel(startISO?: string, endISO?: string): string {
+  const s = isoToJalali((startISO ?? "").trim());
+  if (!s) return "";
+  const sMon = FA_MONTHS[s.jm - 1];
+  const sFull = `${toFa(s.jd)} ${sMon} ${toFa(s.jy)}`;
+  const e = isoToJalali((endISO ?? "").trim());
+  if (!e) return sFull;
+  if (s.jd === e.jd && s.jm === e.jm && s.jy === e.jy) return sFull;
+  if (s.jm === e.jm && s.jy === e.jy) return `${toFa(s.jd)} تا ${toFa(e.jd)} ${sMon} ${toFa(s.jy)}`;
+  if (s.jy === e.jy) return `${toFa(s.jd)} ${sMon} تا ${toFa(e.jd)} ${FA_MONTHS[e.jm - 1]} ${toFa(e.jy)}`;
+  return `${sFull} تا ${toFa(e.jd)} ${FA_MONTHS[e.jm - 1]} ${toFa(e.jy)}`;
 }
 
 /** Jalali (jy, jm) grid metadata: weekday index of day 1 (Sat=0) + days count. */

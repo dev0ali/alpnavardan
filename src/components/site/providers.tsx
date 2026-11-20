@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { ThemeProvider } from "next-themes";
 import { useUi } from "@/lib/store";
 import { useRecent } from "@/lib/recent";
+import { useBookmarksSync } from "@/lib/bookmarks";
 import { useReading } from "@/lib/reading";
 import { useAuth } from "@/lib/admin-auth-client";
 import { AchievementWatcher } from "./achievement-watcher";
+import { VisitTracker } from "./visit-tracker";
 
 /** App-level providers: theme (light/dark) + TanStack Query + session rehydration. */
 export function SiteProviders({ children }: { children: React.ReactNode }) {
@@ -57,11 +59,15 @@ export function SiteProviders({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
+  // نشان‌های برنامهٔ کاربر — با هر تغییر حساب از سرور بارگذاری می‌شود
+  useBookmarksSync();
+
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
         {children}
         <AchievementWatcher />
+        <VisitTracker />
       </QueryClientProvider>
     </ThemeProvider>
   );

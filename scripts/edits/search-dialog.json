@@ -1,0 +1,16 @@
+{
+  "path": "src/components/site/search-dialog.tsx",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "type: price/isFree",
+      "old": "  programs: { slug: string; title: string; image: string; province: string; cityRegion: string; peakName: string; difficulty: string; priceMember: number }[];",
+      "new": "  programs: { slug: string; title: string; image: string; province: string; cityRegion: string; peakName: string; difficulty: string; price: number; isFree: boolean; status: string }[];"
+    },
+    {
+      "desc": "نمایش قیمت در نتیجهٔ جستجو",
+      "old": "                        {p.province} · {p.cityRegion || p.peakName} · {faPrice(p.priceMember)}",
+      "new": "                        {p.province} · {p.cityRegion || p.peakName}\n                        {(p.status === \"در حال ثبت‌نام\" || p.status === \"تکمیل ظرفیت\")\n                          ? ` · ${p.isFree ? \"رایگان\" : faPrice(p.price)}`\n                          : \"\"}"
+    }
+  ]
+}

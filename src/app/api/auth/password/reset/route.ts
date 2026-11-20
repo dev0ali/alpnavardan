@@ -3,9 +3,10 @@ import { db } from "@/lib/db";
 import {
   findMemberByIdentifier,
   hashPassword,
-  sessionCookieFor,
+  createSession,
   MIN_PASSWORD_LEN,
 } from "@/lib/auth";
+import { revokeAllSessions } from "@/lib/sessions";
 import { getClientIp } from "@/lib/client-ip";
 import { addHit, ipBanStatus } from "@/lib/abuse";
 import { verifyResetCode } from "@/lib/password-reset";
@@ -19,6 +20,9 @@ export const dynamic = "force-dynamic";
  * - کد ۸ رقمی با سقف ۵ تلاش و عمر ۱۵ دقیقه (تک‌مصرف)؛ پس از آن باید کد تازه گرفت.
  * - کد غلط = خطای ورود ناموفق برای IP (به استخر بن ۳ ساعته می‌ریزد).
  * - موفق = هش رمز جدید + کوکی نشست (ورود خودکار، مثل ثبت‌نام).
+ * - استثنا: اگر ورود دو مرحله‌ای فعال باشد، نشست صادر نمی‌شود (ایمیلِ بازیابی
+ *   نباید بتواند عامل دوم را دور بزند) — کاربر با رمز جدید از صفحهٔ ورود
+ *   می‌آید و کد اپلیکیشن هم ازش پرسیده می‌شود.
  */
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as
@@ -42,6 +46,7 @@ export async function POST(req: NextRequest) {
   }
 
   const ip = getClientIp(req);
+  const userAgent = req.headers.get("user-agent") ?? "";
   const ban = ipBanStatus(ip);
   if (ban.banned) {
     return NextResponse.json(
@@ -63,6 +68,9 @@ export async function POST(req: NextRequest) {
         { status: 429 }
       );
     }
+    if (result.reason === "reused") {
+      return NextResponse.json({ ok: false, error: "این کد همین حالا استفاده شد — کد تازه بگیرید." }, { status: 401 });
+    }
     // کد غلط/منقضی — مثل ورود ناموفق شمرده می‌شود (ضد brute-force)
     addHit(`loginfail:${ip}`, 15 * 60_000);
     return NextResponse.json(
@@ -81,6 +89,9 @@ export async function POST(req: NextRequest) {
     data: { passwordHash: hashPassword(newPassword) },
   });
 
+  // با بازنشانی رمز از ایمیل بازیابی، همهٔ دستگاه‌های قبلی ابطال می‌شوند
+  await revokeAllSessions(member.id);
+
   const user = {
     id: updated.id,
     fullName: updated.fullName,
@@ -95,8 +106,17 @@ export async function POST(req: NextRequest) {
     hasPassword: true,
     label: updated.label,
     labelColor: updated.labelColor,
+    phoneVerified: updated.phoneVerified,
+    emailVerified: updated.emailVerified,
+    notifyNewProgram: updated.notifyNewProgram,
+      notifyNewProgramSms: updated.notifyNewProgramSms,
+    notifyReminder: updated.notifyReminder,
   };
-  const res = NextResponse.json({ ok: true, user, isPanel: isPanelRole(updated.role) });
-  res.cookies.set(sessionCookieFor(updated));
+  const res = NextResponse.json({ ok: true, user, isPanel: isPanelRole(updated.role), loggedIn: !updated.twoFactorEnabled });
+  // با بازیابی ایمیلی، همهٔ دستگاه‌های قبلی ابطال شده‌اند؛ نشست تازه فقط برای
+  // حساب‌های بدون ورود دومرحله‌ای (وگرنه عامل دوم دور زده می‌شد)
+  if (!updated.twoFactorEnabled) {
+    res.cookies.set(await createSession(updated, { ip, userAgent }));
+  }
   return res;
 }

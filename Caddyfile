@@ -1,0 +1,33 @@
+:81 {
+        # بهینه‌ساز تصویر Next (/_next/image) در این سایت استفاده نمی‌شود
+        # (images.unoptimized: true — همهٔ تصاویر مستقیم سرو می‌شوند).
+        # بستن مسیر = حذف سطح حملهٔ پردازش تصویر از پروکسی (پچ ۲۰۲۶-۱۱-۰۸).
+        @next_image_optimizer path /_next/image*
+        respond @next_image_optimizer 404
+
+        # فشرده‌سازی پاسخ‌های متنی (HTML/JS/CSS/SVG/JSON) — بدون این، خروجی
+        # خام Node از پشت پراکسی سرو می‌شود و بارگذاری صفحه کند است.
+        encode zstd gzip
+
+        @transform_port_query {
+                query XTransformPort=*
+        }
+
+        handle @transform_port_query {
+                reverse_proxy localhost:{query.XTransformPort} {
+                        header_up Host {host}
+                        header_up X-Forwarded-For {remote_host}
+                        header_up X-Forwarded-Proto {scheme}
+                        header_up X-Real-IP {remote_host}
+                }
+        }
+
+        handle {
+                reverse_proxy localhost:3000 {
+                        header_up Host {host}
+                        header_up X-Forwarded-For {remote_host}
+                        header_up X-Forwarded-Proto {scheme}
+                        header_up X-Real-IP {remote_host}
+                }
+        }
+}

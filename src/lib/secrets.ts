@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
+import { getSessionSecret } from "@/lib/auth";
 
 /**
  * رمزنگاری اسرارِ تنظیمات (رمز SMTP، کلید پیامک) پیش از ذخیره در دیتابیس.
@@ -6,8 +7,9 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypt
  * چرا؟ جدول Setting در فایل SQLite کنار بقیهٔ داده‌هاست؛ اگر فایل دیتابیس
  * (بکاپ، دیسک، دسترسی ناخواسته) لو برود، متنِ رمزها خوانا نباشد.
  * - الگوریتم: AES-256-GCM با IV تصادفی ۱۲ بایتی (تمامیت‌سنجی داخلی دارد)
- * - کلید: SHA-256 از AUTH_SECRET — همان رازی که نشست‌ها را امضا می‌کند و
- *   فقط در environment سرور است، نه در دیتابیس. بدون آن، رمزگشایی ناممکن است.
+ * - کلید: SHA-256 از secret متمرکز نشست (auth.ts — env یا db/.auth-secret).
+ *   منبع واحد با امضای نشست‌ها؛ دیگر هرگز از رشتهٔ خالی SHA256("") ساخته
+ *   نمی‌شود (پچ ۲۰۲۶-۱۱-۰۸ — ۱-۳ گزارش بررسی).
  * - فرمت ذخیره‌سازی: `v1:<base64-iv>:<base64-ciphertext+tag>`
  *
  * فقط سمت سرور استفاده شود (node:crypto) — هرگز در کامپوننت کلاینت ایمپورت نشود.
@@ -16,9 +18,9 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypt
 const PREFIX = "v1:";
 
 function key(): Buffer {
-  // AUTH_SECRET در این پروژه اجباری است (auth.ts بدون آن بالا نمی‌آید)
-  const secret = process.env.AUTH_SECRET?.trim() ?? "";
-  return createHash("sha256").update(secret, "utf8").digest();
+  // secret متمرکز از auth.ts: env AUTH_SECRET یا فایل .auth-secret کنار دیتابیس
+  // (تصادفی و پایدار) — هیچ‌گاه رشتهٔ خالی/پیش‌فرضِ قابل پیش‌بینی نیست.
+  return createHash("sha256").update(getSessionSecret(), "utf8").digest();
 }
 
 /** متن ساده → رشتهٔ رمزنگاری‌شده برای ذخیره در DB. ورودی خالی → خالی. */

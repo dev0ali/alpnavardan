@@ -10,13 +10,14 @@ const SPEC: FieldSpec = {
   rating: "int",
   programLabel: "string",
   initials: "string",
+  avatar: "string",
 };
 
 const cfg = {
   model: "testimonial",
   auditLabel: "نظرسنجی",
   spec: SPEC,
-  createDefaults: { rating: 5, initials: "", programLabel: "", name: "", role: "", content: "" },
+  createDefaults: { rating: 5, initials: "", programLabel: "", name: "", role: "", content: "", avatar: "" },
   validate: (data: Record<string, unknown>) =>
     !String(data.name ?? "").trim() || !String(data.content ?? "").trim()
       ? "نام و متن نظرسنجی الزامی است."

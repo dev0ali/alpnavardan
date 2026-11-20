@@ -299,7 +299,7 @@ function calloutHtml(kind: CalloutKind): string {
 
 /* ── رنگ متن — پالت گسترده (۸×۵) ── */
 
-const TEXT_COLORS: string[] = [
+export const TEXT_COLORS: string[] = [
   // خاکستری‌ها
   "#000000", "#1a1a1a", "#404040", "#6b7280", "#9ca3af", "#c0c6cf", "#e5e7eb", "#ffffff",
   // قرمز و نارنجی
@@ -312,7 +312,7 @@ const TEXT_COLORS: string[] = [
   "#172554", "#1e3a63", "#1d4ed8", "#4a90d9", "#93c5fd", "#0e7490", "#155e75", "#67e8f9",
 ];
 
-const CUSTOM_COLORS_KEY = "rich-editor-custom-colors";
+export const CUSTOM_COLORS_KEY = "rich-editor-custom-colors";
 
 /** پنجرهٔ رنگ انتخابی سیستم باز است — بسته‌شدن پاپ‌اور تا اتمام آن مسدود شود */
 const nativeColorBusy = { current: false };
@@ -320,8 +320,9 @@ const nativeColorBusy = { current: false };
 /**
  * PaletteBody — بدنهٔ پالت رنگ، مشترک بین «رنگ متن» و «هایلایت»:
  * شبکهٔ ۴۰ رنگ + رنگ‌های ذخیره‌شدهٔ مشترک (localStorage) + رنگ دلخواه با HEX.
+ * (اکسپورت‌شده تا فیلدهای رنگ بیرون ادیتور — مثل نوار شمارنده — هم از همین باکس استفاده کنند)
  */
-function PaletteBody({
+export function PaletteBody({
   title,
   currentHex,
   customColors,
@@ -745,7 +746,6 @@ export function RichTextEditor({
     resetHistory(el?.innerHTML ?? initial);
     document.execCommand("defaultParagraphSeparator", false, "p");
     document.execCommand("styleWithCSS", false, "true");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const emit = useCallback(() => {
@@ -1005,7 +1005,8 @@ export function RichTextEditor({
     const newLi = document.createElement("li");
     newLi.setAttribute("style", STEP_LI_STYLE);
     newLi.innerHTML = stepLi(idx + 2, after).replace(/^<li[^>]*>|<\/li>$/g, "");
-    li.nextSibling ? ol.insertBefore(newLi, li.nextSibling) : ol.appendChild(newLi);
+    if (li.nextSibling) ol.insertBefore(newLi, li.nextSibling);
+    else ol.appendChild(newLi);
 
     // شماره‌ها را از اول مرتب کن (درج در میانه هم درست بماند)
     const items = Array.from(ol.children).filter((n): n is HTMLLIElement => n.tagName === "LI");
@@ -1247,9 +1248,8 @@ export function RichTextEditor({
       (s) => s.getAttribute("contenteditable") !== "false"
     );
     if (cloneText) cloneText.textContent = after;
-    li.nextSibling
-      ? li.parentElement!.insertBefore(newLi, li.nextSibling)
-      : li.parentElement!.appendChild(newLi);
+    if (li.nextSibling) li.parentElement!.insertBefore(newLi, li.nextSibling);
+    else li.parentElement!.appendChild(newLi);
     if (sel && cloneText) {
       const r = document.createRange();
       r.selectNodeContents(cloneText);

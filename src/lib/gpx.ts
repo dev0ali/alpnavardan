@@ -324,6 +324,69 @@ export function cumulativeMeters(points: TrackPoint[]): number[] {
 }
 
 /**
+ * جهت‌گیریِ ویکی‌لوکی — «شروع از چپ، قله در راست». اگر فایل از قله به پایین
+ * ثبت شده باشد (بیشینهٔ ارتفاع در ۴۵٪ اولِ مسافت و انتها پایین‌تر)، ترتیبِ
+ * نمایش برعکس می‌شود تا پروفایل از مبدأ (چپ) به قله (راست) بالا برود.
+ *
+ * منبعِ مشترکِ نمودارِ ارتفاعِ نقشه (TrackView در سایت عمومی) و نمودارِ کوچکِ
+ * کارتِ مسیر در پنل — تا شکلِ این دو دقیقاً یکی باشد.
+ */
+export function orientAscend<T extends TrackPoint>(points: T[]): T[] {
+  const n = points.length;
+  if (n < 10 || points.some((p) => typeof p.ele !== "number")) return points;
+  const eles = points.map((p) => (typeof p.ele === "number" ? p.ele : 0));
+  const cum = cumulativeMeters(points);
+  const total = cum[n - 1];
+  if (total <= 0) return points;
+  let maxIdx = 0;
+  for (let i = 1; i < n; i++) if (eles[i] > eles[maxIdx]) maxIdx = i;
+  const frac = cum[maxIdx] / total;
+  const endsLower = eles[n - 1] < eles[maxIdx] - 30;
+  return frac < 0.45 && endsLower ? [...points].reverse() : points;
+}
+
+/**
+ * پروفایلِ ارتفاعِ نمونه‌شده — برای نمودارِ کوچکِ کارتِ مسیر در پنل.
+ *
+ * محورِ افقی مثل نمودارِ ارتفاعِ نقشه (مسافتِ تجمعی) و جهت‌گیری هم مثل همان
+ * (orientAscend) است، پس شکلِ نمودارِ کارت با نمودارِ صفحهٔ جزئیات هم‌خوان
+ * می‌ماند. هر سطل، نزدیک‌ترین ارتفاع به میانهٔ خودش را می‌گیرد.
+ * اگر فایل ارتفاع نداشته باشد، آرایهٔ خالی برمی‌گردد.
+ */
+export function elevationProfile(points: TrackPoint[], buckets = 64): number[] {
+  if (points.length < 2) return [];
+  if (!points.some((p) => typeof p.ele === "number" && Number.isFinite(p.ele))) return [];
+
+  const oriented = orientAscend(points);
+  const vals = oriented.map((p) => (typeof p.ele === "number" && Number.isFinite(p.ele) ? p.ele : 0));
+  const cum = cumulativeMeters(oriented);
+  const total = cum[cum.length - 1] ?? 0;
+  const n = Math.max(2, Math.min(buckets, vals.length));
+
+  const out = new Array<number>(n).fill(NaN);
+  const best = new Array<number>(n).fill(Infinity);
+  for (let i = 0; i < vals.length; i++) {
+    const frac = total > 0 ? cum[i] / total : i / (vals.length - 1);
+    const b = Math.min(n - 1, Math.max(0, Math.floor(frac * n)));
+    const mid = ((b + 0.5) / n) * total;
+    const d = Math.abs(cum[i] - mid);
+    if (d < best[b]) {
+      best[b] = d;
+      out[b] = vals[i];
+    }
+  }
+  // سطل‌هایی که نقطه‌ای نداشتند → آخرین مقدارِ معتبر
+  let last = vals[0];
+  return out.map((v) => {
+    if (Number.isFinite(v)) {
+      last = v;
+      return v;
+    }
+    return last;
+  });
+}
+
+/**
  * Compute ride stats from parsed points:
  * distance (haversine, km, 2 decimals), elevation min/max/start/end, total
  * gain/loss (m), and duration (min) from first/last <time> stamps when at
@@ -403,4 +466,36 @@ export function simplify(points: TrackPoint[], max = 1200): TrackPoint[] {
   const last = points[points.length - 1];
   if (out[out.length - 1] !== last) out.push(last);
   return out;
+}
+
+/* ── Serialize back to GPX 1.1 ── */
+
+/**
+ * نقاط ویرایش‌شدهٔ ادیتور (+نشانگرها) را به GPX 1.1 تبدیل می‌کند —
+ * همان خروجی دکمهٔ «دانلود GPX» ویرایشگر مسیر.
+ */
+export function buildGpx(
+  name: string,
+  points: { lat: number; lng: number; ele?: number; t?: string }[],
+  waypoints: { lat: number; lng: number; name: string; ele?: number }[]
+): string {
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const coord = (n: number) => String(Math.round(n * 1000000) / 1000000);
+  const eleTag = (e: number | undefined) =>
+    typeof e === "number" && Number.isFinite(e) ? `<ele>${Math.round(e * 10) / 10}</ele>` : "";
+  let xml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<gpx version="1.1" creator="Alpnavardan" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `  <metadata><name>${esc(name)}</name></metadata>\n` +
+    `  <trk><name>${esc(name)}</name><trkseg>\n`;
+  for (const p of points) {
+    xml += `    <trkpt lat="${coord(p.lat)}" lon="${coord(p.lng)}">${eleTag(p.ele)}${p.t ? `<time>${esc(p.t)}</time>` : ""}</trkpt>\n`;
+  }
+  xml += `  </trkseg></trk>\n`;
+  for (const w of waypoints) {
+    xml += `  <wpt lat="${coord(w.lat)}" lon="${coord(w.lng)}">${eleTag(w.ele)}<name>${esc(w.name)}</name></wpt>\n`;
+  }
+  xml += `</gpx>\n`;
+  return xml;
 }

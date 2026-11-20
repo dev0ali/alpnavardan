@@ -1,0 +1,26 @@
+{
+  "path": "src/app/api/admin/bookings/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "import اعلان بازشدن ظرفیت",
+      "old": "import { resolveBookingMemberId } from \"@/lib/program-notify\";",
+      "new": "import { resolveBookingMemberId, notifyWaitlistCapacityOpened } from \"@/lib/program-notify\";"
+    },
+    {
+      "desc": "before: guests هم خوانده شود (برای تشخیص کاهش نفرات)",
+      "old": "  // وضعیت قبلی — بیرون از تراکنش برای اطلاع‌رسانی تغییر وضعیت به کاربر\n  const before = await db.booking.findUnique({ where: { id }, select: { status: true } });\n  const prevStatus = before?.status ?? \"\";",
+      "new": "  // وضعیت قبلی — بیرون از تراکنش برای اطلاع‌رسانی تغییر وضعیت به کاربر\n  const before = await db.booking.findUnique({ where: { id }, select: { status: true, guests: true } });\n  const prevStatus = before?.status ?? \"\";"
+    },
+    {
+      "desc": "پس از تراکنش: اعلان بازشدن ظرفیت در لغو/کاهش نفرات (سند بند ۷)",
+      "old": "    if (!booking) return apiErr(\"رکورد مورد نظر یافت نشد.\", 404);\n\n    // تغییر وضعیت رزرو (تایید/رد/لغو/بررسی) ← اعلان به کاربر ثبت‌نام‌کننده —",
+      "new": "    if (!booking) return apiErr(\"رکورد مورد نظر یافت نشد.\", 404);\n\n    // آزادسازی ظرفیت (لغو رزرو فعال یا کاهش نفراتش) ← اعلان «بازشدن ظرفیت»\n    // به نوبت لیست انتظار — best-effort؛ تابع خودش بررسی می‌کند جا خالی هست.\n    const freedByCancel = hasStatus && booking.status === \"لغوشده\" && prevStatus !== \"لغوشده\";\n    const freedByShrink = booking.status !== \"لغوشده\" && before ? booking.guests < before.guests : false;\n    if (freedByCancel || freedByShrink) {\n      await notifyWaitlistCapacityOpened(booking.programSlug).catch(() => undefined);\n    }\n\n    // تغییر وضعیت رزرو (تایید/رد/لغو/بررسی) ← اعلان به کاربر ثبت‌نام‌کننده —"
+    },
+    {
+      "desc": "DELETE: اعلان بازشدن ظرفیت پس از آزادسازی",
+      "old": "        if (program) {\n          await db.program\n            .updateMany({\n              where: { slug: b.programSlug, status: \"تکمیل ظرفیت\", booked: { lt: program.capacity } },\n              data: { status: \"در حال ثبت‌نام\" },\n            })\n            .catch(() => undefined);\n        }\n      }\n      log.info(\"admin-delete-freed-seats\", { bookingId: id, programSlug: b.programSlug, freed });",
+      "new": "        if (program) {\n          await db.program\n            .updateMany({\n              where: { slug: b.programSlug, status: \"تکمیل ظرفیت\", booked: { lt: program.capacity } },\n              data: { status: \"در حال ثبت‌نام\" },\n            })\n            .catch(() => undefined);\n        }\n      }\n      // اعلان «بازشدن ظرفیت» به نوبت لیست انتظار (سند بند ۷) — best-effort\n      await notifyWaitlistCapacityOpened(b.programSlug).catch(() => undefined);\n      log.info(\"admin-delete-freed-seats\", { bookingId: id, programSlug: b.programSlug, freed });"
+    }
+  ]
+}

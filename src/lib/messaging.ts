@@ -267,6 +267,45 @@ export async function saveMessaging(patch: {
   return { changed };
 }
 
+/* ── لاگ پیام‌ها — هر پیامک/ایمیل از هر بخش سایت اینجا ثبت می‌شود ──
+ * خواستهٔ کاربر: تاریخ + متن + مقصد + بخش فرستنده در لاگ باشد؛ ارسال‌های
+ * خودکار سایت با «سیستم خودکار» ثبت می‌شوند نه «مدیر». ثبت هرگز ارسال را
+ * نمی‌شکند (try/catch). */
+
+export type MessageChannel = "sms" | "email";
+export type MessageStatus = "sent" | "failed" | "skipped";
+
+/** ثبت یک ارسال در جدول MessageLog — امن برای فراخوانی در همهٔ مسیرها. */
+export async function logMessageSend(entry: {
+  channel: MessageChannel;
+  /** برچسب فارسی بخش فرستنده — مثل «بازیابی رمز عبور» */
+  section: string;
+  destination: string;
+  subject?: string;
+  body: string;
+  /** فرستنده — پیش‌فرض «سیستم خودکار» */
+  actor?: string;
+  status: MessageStatus;
+  error?: string;
+}): Promise<void> {
+  try {
+    await db.messageLog.create({
+      data: {
+        channel: entry.channel === "email" ? "email" : "sms",
+        section: entry.section.trim().slice(0, 80),
+        destination: entry.destination.trim().slice(0, 200),
+        subject: (entry.subject ?? "").trim().slice(0, 200),
+        body: entry.body.slice(0, 4000),
+        actor: (entry.actor ?? "").trim().slice(0, 80) || "سیستم خودکار",
+        status: entry.status,
+        error: (entry.error ?? "").slice(0, 300),
+      },
+    });
+  } catch (e) {
+    console.error("[message-log]", e);
+  }
+}
+
 /* ── ارسال ایمیل ── */
 
 export interface SendResult {
@@ -277,6 +316,30 @@ export interface SendResult {
 }
 
 export async function sendMail(opts: {
+  to: string;
+  subject: string;
+  text?: string;
+  html?: string;
+  /** برچسب بخش فرستنده برای لاگ — مثل «بازیابی رمز عبور» */
+  section?: string;
+  /** فرستنده برای لاگ — پیش‌فرض «سیستم خودکار» */
+  actor?: string;
+}): Promise<SendResult> {
+  const result = await sendMailInner(opts);
+  await logMessageSend({
+    channel: "email",
+    section: opts.section ?? "",
+    destination: opts.to,
+    subject: opts.subject,
+    body: opts.text ?? opts.html ?? "",
+    actor: opts.actor,
+    status: result.skipped ? "skipped" : result.ok ? "sent" : "failed",
+    error: result.ok ? "" : result.message,
+  });
+  return result;
+}
+
+async function sendMailInner(opts: {
   to: string;
   subject: string;
   text?: string;
@@ -324,7 +387,28 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
   });
 }
 
-export async function sendSms(opts: { to: string; message: string }): Promise<SendResult> {
+export async function sendSms(opts: {
+  to: string;
+  message: string;
+  /** برچسب بخش فرستنده برای لاگ — مثل «ورود با کد یکبارمصرف» */
+  section?: string;
+  /** فرستنده برای لاگ — پیش‌فرض «سیستم خودکار» */
+  actor?: string;
+}): Promise<SendResult> {
+  const result = await sendSmsInner(opts);
+  await logMessageSend({
+    channel: "sms",
+    section: opts.section ?? "",
+    destination: opts.to,
+    body: opts.message,
+    actor: opts.actor,
+    status: result.skipped ? "skipped" : result.ok ? "sent" : "failed",
+    error: result.ok ? "" : result.message,
+  });
+  return result;
+}
+
+async function sendSmsInner(opts: { to: string; message: string }): Promise<SendResult> {
   const { sms } = await getMessagingConfig();
   if (!sms.enabled) return { ok: false, message: "سرویس پیامک در تنظیمات فعال نیست.", skipped: true };
   const to = normalizeDigits(opts.to).trim();

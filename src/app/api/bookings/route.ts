@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { normalizeDigits } from "@/lib/fa";
 import { isPanelRole } from "@/lib/roles";
+import { applyPeakAltitudes } from "@/lib/peak-altitude";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,9 @@ export const dynamic = "force-dynamic";
  * امنیتی (رفع حفرهٔ قبلی): این مسیر بدون احراز هویت، همهٔ ثبت‌نام‌های هر شماره
  * (شامل کد پیگیری که کلید لغو ثبت‌نام است) را برمی‌گرداند. اکنون:
  * - بدون نشست معتبر → 401
- * - کاربر عادی فقط ثبت‌نام‌های شمارهٔ خودش را می‌بیند؛ عدم تطابق → 403
+ * - کاربر عادی فقط ثبت‌نام‌های شمارهٔ خودش + شناسهٔ حساب خودش را می‌بیند؛
+ *   شمارهٔ دیگری → 403. تطبیق با شناسهٔ حساب باعث می‌شود کاربران قدیمیِ
+ *   بدون موبایل هم ثبت‌نام‌هایشان را ببینند.
  * - admin/editor برای پشتیبانی به همهٔ شماره‌ها دسترسی دارند
  * بدنهٔ خطا هم `items: []` دارد تا فرانت‌های فعلی بدون crash پردازش کنند.
  */
@@ -26,20 +29,29 @@ export async function GET(req: NextRequest) {
   }
 
   const phone = normalizeDigits(req.nextUrl.searchParams.get("phone") ?? "").trim();
-  if (!phone || !/^09\d{9}$/.test(phone)) {
-    return NextResponse.json({ items: [], total: 0 });
-  }
-
-  const isSelf = normalizeDigits(user.phone ?? "").trim() === phone;
-  if (!isSelf && !isPanelRole(user.role)) {
+  const ownPhone = normalizeDigits(user.phone ?? "").trim();
+  const phoneValid = /^09\d{9}$/.test(phone);
+  const isSelf = !!phone && phone === ownPhone;
+  // شمارهٔ دیگری برای غیرپنلی‌ها ممنوع؛ ولی شمارهٔ خالی/نامعتبر دیگر به‌معنی
+  // «هیچ‌چیز» نیست — ثبت‌نام‌های شناسهٔ حساب همیشه برگردانده می‌شوند تا برای
+  // همهٔ کاربران (قدیمی و جدید، با موبایل یا بدون آن) کار کند
+  if (phone && !isSelf && !isPanelRole(user.role)) {
     return NextResponse.json(
       { ok: false, items: [], total: 0, error: "دسترسی به ثبت‌نام‌های این شماره مجاز نیست." },
       { status: 403 }
     );
   }
 
+  const ors: { phone?: string; memberId?: string }[] = [];
+  if (phoneValid && (isSelf || isPanelRole(user.role))) ors.push({ phone });
+  // مدیر در حال دیدن شمارهٔ دیگری: فقط همان شماره (بدون قاطی شدن مال خودش)
+  if (!phoneValid || isSelf) ors.push({ memberId: user.id });
+  if (ors.length === 0) {
+    return NextResponse.json({ items: [], total: 0 });
+  }
+
   const bookings = await db.booking.findMany({
-    where: { phone },
+    where: { OR: ors },
     orderBy: { createdAt: "desc" },
   });
 
@@ -58,7 +70,8 @@ export async function GET(req: NextRequest) {
           status: true,
           difficulty: true,
           durationDays: true,
-          priceMember: true,
+          price: true,
+          isFree: true,
           maxAlt: true,
           guide: true,
         },
@@ -67,5 +80,13 @@ export async function GET(req: NextRequest) {
     })
   );
 
-  return NextResponse.json({ items: items.filter((i) => i.program), total: items.length });
+  // ارتفاع اسمی قله از پروفایل قلهٔ هم‌نام (اصلاحیهٔ بند ۸) — همان منبع کارت‌ها
+  // و هیرو؛ گواهی ثبت‌نام (certificate/certificate-image) هم همین عدد را می‌بیند.
+  const withProgram = items.filter((i) => i.program);
+  const programs = await applyPeakAltitudes(withProgram.map((i) => i.program));
+  withProgram.forEach((item, idx) => {
+    item.program = programs[idx];
+  });
+
+  return NextResponse.json({ items: withProgram, total: items.length });
 }

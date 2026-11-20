@@ -3,11 +3,10 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/peaks — searchable peak list. */
+/** GET /api/peaks — فهرست قلهها (بدون درجهٔ سختی) + آمار برنامهها و ترکها. */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const q = sp.get("q")?.trim() ?? "";
-  const difficulty = sp.get("difficulty") ?? "";
 
   const where: Record<string, unknown> = { status: { not: "پیش‌نویس" } };
   // Draft peaks (وضعیت «پیش‌نویس» from the admin peaks manager) stay private;
@@ -15,8 +14,15 @@ export async function GET(req: NextRequest) {
   if (q) {
     where.OR = [{ name: { contains: q } }, { province: { contains: q } }, { range: { contains: q } }];
   }
-  if (difficulty && difficulty !== "همه") where.difficulty = difficulty;
 
-  const peaks = await db.peak.findMany({ where, orderBy: { height: "desc" } });
-  return NextResponse.json({ items: peaks, total: peaks.length });
+  const [peaks, programsCount, tracksCount] = await Promise.all([
+    db.peak.findMany({ where, orderBy: { height: "desc" } }),
+    db.program.count(),
+    db.track.count({ where: { published: true } }),
+  ]);
+  return NextResponse.json({
+    items: peaks,
+    total: peaks.length,
+    meta: { programsCount, tracksCount },
+  });
 }

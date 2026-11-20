@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AdminLoading, DeleteButton, EmptyHint, Field } from "@/components/admin/admin-ui";
+import { AdminLoading, DeleteButton, EmptyHint, Field, MiniIconBtn } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { toFa } from "@/lib/fa";
 
@@ -25,11 +25,17 @@ import { toFa } from "@/lib/fa";
  * لیست برنامهٔ در حال ساخت اضافه می‌شود (ثبت نهایی با «ذخیره» برنامه).
  */
 
-export type PresetSection = "includes" | "excludes" | "faq";
+export type PresetSection = "includes" | "excludes" | "faq" | "gear";
 
 export interface FaqDraft {
   q: string;
   a: string;
+}
+
+/** پیش‌نویس ردیف الگوی تجهیزات — هم‌شکل GearGroup */
+export interface GearDraft {
+  group: string;
+  items: string[];
 }
 
 interface PresetRow {
@@ -44,6 +50,7 @@ export const PRESET_SECTION_FA: Record<PresetSection, string> = {
   includes: "توصیه‌ها",
   excludes: "خط قرمزها",
   faq: "سوالات متداول",
+  gear: "تجهیزات",
 };
 
 const asStrings = (items: unknown[]): string[] =>
@@ -54,21 +61,105 @@ const asFaq = (items: unknown[]): FaqDraft[] =>
     .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
     .map((r) => ({ q: String(r.q ?? ""), a: String(r.a ?? "") }));
 
-const nonEmptyCount = (section: PresetSection, items: (string | FaqDraft)[]): number =>
+const asGear = (items: unknown[]): GearDraft[] =>
+  items
+    .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
+    .map((r) => ({
+      group: String(r.group ?? ""),
+      items: (Array.isArray(r.items) ? r.items : []).map((v) => String(v ?? "")),
+    }));
+
+const nonEmptyCount = (section: PresetSection, items: (string | FaqDraft | GearDraft)[]): number =>
   section === "faq"
     ? (items as FaqDraft[]).filter((r) => r.q.trim()).length
-    : (items as string[]).filter((v) => v.trim()).length;
+    : section === "gear"
+      ? (items as GearDraft[]).filter((g) => g.group.trim() && g.items.some((it) => it.trim())).length
+      : (items as string[]).filter((v) => v.trim()).length;
 
 /* ── ویرایشگر ردیف‌های یک الگو ── */
+function GearItemsEditor({
+  groups,
+  onChange,
+}: {
+  groups: GearDraft[];
+  onChange: (next: GearDraft[]) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      {groups.map((g, gi) => (
+        <div key={gi} className="rounded-xl border border-line bg-card p-2.5">
+          <div className="flex items-center gap-2">
+            <Input
+              value={g.group}
+              placeholder={`نام گروه ${toFa(gi + 1)} — مثلاً پوشاک`}
+              aria-label={`نام گروه ${toFa(gi + 1)}`}
+              onChange={(e) => onChange(groups.map((x, j) => (j === gi ? { ...x, group: e.target.value } : x)))}
+            />
+            <button
+              type="button"
+              onClick={() => onChange(groups.filter((_, j) => j !== gi))}
+              className="grid size-8 shrink-0 place-items-center rounded-lg text-smoke transition-colors hover:bg-bad-tint hover:text-bad"
+              aria-label="حذف گروه"
+              title="حذف گروه"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          <div className="mt-2 space-y-1.5 border-r-2 border-forest-tint pr-3">
+            {g.items.map((it, ii) => (
+              <div key={ii} className="flex items-center gap-2">
+                <Input
+                  value={it}
+                  placeholder="قلم تجهیزات"
+                  aria-label={`قلم ${toFa(ii + 1)} گروه ${toFa(gi + 1)}`}
+                  onChange={(e) =>
+                    onChange(groups.map((x, j) => (j === gi ? { ...x, items: x.items.map((v, k) => (k === ii ? e.target.value : v)) } : x)))
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={() => onChange(groups.map((x, j) => (j === gi ? { ...x, items: x.items.filter((_, k) => k !== ii) } : x)))}
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-smoke transition-colors hover:bg-bad-tint hover:text-bad"
+                  aria-label="حذف قلم"
+                  title="حذف قلم"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-forest-ink"
+              onClick={() => onChange(groups.map((x, j) => (j === gi ? { ...x, items: [...x.items, ""] } : x)))}
+            >
+              <Plus className="size-3.5" />
+              افزودن قلم
+            </Button>
+          </div>
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange([...groups, { group: "", items: [""] }])}>
+        <Plus className="size-4" />
+        افزودن گروه
+      </Button>
+    </div>
+  );
+}
+
 function PresetItemsEditor({
   section,
   items,
   onChange,
 }: {
   section: PresetSection;
-  items: (string | FaqDraft)[];
-  onChange: (next: (string | FaqDraft)[]) => void;
+  items: (string | FaqDraft | GearDraft)[];
+  onChange: (next: (string | FaqDraft | GearDraft)[]) => void;
 }) {
+  if (section === "gear") {
+    return <GearItemsEditor groups={items as GearDraft[]} onChange={onChange as (next: GearDraft[]) => void} />;
+  }
   if (section === "faq") {
     const rows = items as FaqDraft[];
     return (
@@ -151,15 +242,15 @@ function PresetLibraryDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   /** ردیف‌های فعلی برنامه — برای «ذخیره لیست فعلی به‌عنوان الگو» */
-  currentItems: (string | FaqDraft)[];
+  currentItems: (string | FaqDraft | GearDraft)[];
   /** فراخوانی الگو در برنامه (افزودن ردیف‌ها) */
-  onApply: (items: (string | FaqDraft)[]) => void;
+  onApply: (items: (string | FaqDraft | GearDraft)[]) => void;
 }) {
   const qc = useQueryClient();
   const label = PRESET_SECTION_FA[section];
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
-  const [draftItems, setDraftItems] = useState<(string | FaqDraft)[]>([]);
+  const [draftItems, setDraftItems] = useState<(string | FaqDraft | GearDraft)[]>([]);
   const [saving, setSaving] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [savingCurrent, setSavingCurrent] = useState(false);
@@ -177,12 +268,12 @@ function PresetLibraryDialog({
     if (!p) {
       setEditingId("new");
       setDraftTitle("");
-      setDraftItems(section === "faq" ? [{ q: "", a: "" }] : [""]);
+      setDraftItems(section === "faq" ? [{ q: "", a: "" }] : section === "gear" ? [{ group: "", items: [""] }] : [""]);
       return;
     }
     setEditingId(p.id);
     setDraftTitle(p.title);
-    setDraftItems(section === "faq" ? asFaq(p.items) : asStrings(p.items));
+    setDraftItems(section === "faq" ? asFaq(p.items) : section === "gear" ? asGear(p.items) : asStrings(p.items));
   };
   const cancelEdit = () => {
     setEditingId(null);
@@ -247,7 +338,7 @@ function PresetLibraryDialog({
   };
 
   const apply = (p: PresetRow) => {
-    const items = section === "faq" ? asFaq(p.items) : asStrings(p.items);
+    const items = section === "faq" ? asFaq(p.items) : section === "gear" ? asGear(p.items) : asStrings(p.items);
     onApply(items);
     onOpenChange(false);
   };
@@ -291,14 +382,15 @@ function PresetLibraryDialog({
         ) : (
           <div className="space-y-2.5">
             {rows.map((p) => {
-              const count = section === "faq" ? asFaq(p.items).length : asStrings(p.items).length;
+              const count =
+                section === "faq" ? asFaq(p.items).length : section === "gear" ? asGear(p.items).length : asStrings(p.items).length;
               const editing = editingId === p.id;
               return (
                 <div key={p.id} className="rounded-xl border border-line bg-card p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="min-w-0 flex-1 text-sm font-extrabold text-forest-ink">{p.title}</p>
                     <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-smoke tabular-fa">
-                      {toFa(count)} ردیف
+                      {toFa(count)} {section === "gear" ? "گروه" : "ردیف"}
                     </span>
                     {!editing ? (
                       <>
@@ -306,10 +398,7 @@ function PresetLibraryDialog({
                           <Download className="size-3.5" />
                           فراخوانی
                         </Button>
-                        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => startEdit(p)}>
-                          <Pencil className="size-3.5" />
-                          ویرایش
-                        </Button>
+                        <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => startEdit(p)} />
                         <DeleteButton onConfirm={() => void removePreset(p)} message={`الگوی «${p.title}» حذف می‌شود. مطمئنید؟`} />
                       </>
                     ) : null}
@@ -374,8 +463,8 @@ export function PresetLibraryButton({
   onApply,
 }: {
   section: PresetSection;
-  currentItems: (string | FaqDraft)[];
-  onApply: (items: (string | FaqDraft)[]) => void;
+  currentItems: (string | FaqDraft | GearDraft)[];
+  onApply: (items: (string | FaqDraft | GearDraft)[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (

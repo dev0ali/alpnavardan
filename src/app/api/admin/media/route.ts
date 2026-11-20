@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile, unlink, access } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import { db } from "@/lib/db";
 import { guard, apiErr, parseJson } from "@/lib/admin-helpers";
 import { logAudit, auditDetail } from "@/lib/audit";
+import { mimeToRegenFormat, regenerateImage } from "@/lib/image-regen";
+import { finglishFileBase } from "@/lib/filename";
 
 export const dynamic = "force-dynamic";
 
@@ -18,32 +21,29 @@ const ALLOWED_MIME = new Set([
   "image/svg+xml",
   "image/gif",
 ]);
-const ALLOWED_EXT = new Set(["jpg", "jpeg", "png", "webp", "svg", "gif"]);
+const ALLOWED_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+// SVG به‌عنوان «ورودی» پذیرفته می‌شود اما هرگز خام ذخیره نمی‌شود — برای رفع
+// Stored-XSS (اسکریپت داخل SVG) روی سرور به PNG رستر می‌شود (فقط خروجی امن).
+// بقیهٔ فرمت‌ها هم از ۲۰۲۶-۱۱-۰۸ «بازتولید اجباری» می‌شوند (image-regen.ts):
+// بایت اصلی آپلود هرگز روی دیسک نمی‌نشیند — متادیتا حذف و استگانوگرافی LSB
+// با بازکدگذاری تخریب می‌شود؛ همان نام، همان پوشهٔ ماهانه.
 const MEDIA_ROOT = path.join(process.cwd(), "public", "uploads", "media");
 
-const ERR_TYPE = "فقط تصاویر JPG، PNG، WEBP، SVG یا GIF مجاز است.";
+const ERR_TYPE = "فقط تصاویر JPG، PNG، WEBP، SVG یا GIF مجاز است (SVG به‌صورت خودکار به PNG تبدیل می‌شود).";
 const ERR_SIZE = "حجم فایل بیش از حد مجاز است (۸ مگابایت).";
 
 /* ── Helpers ── */
 
-/** Clean a filename: strip path/control chars, keep unicode (Persian-safe) letters,
- *  replace spaces with dashes. Returns the stem + a safe lowercased extension. */
+/** Clean a filename for storage: path/control chars stripped, Persian letters
+ *  transliterated to Finglish (پچ ۲۰۲۶-۱۱-۰۸) — the stored name is always
+ *  lowercase latin/digits/dashes only. Returns stem + a safe lowercased ext. */
 function sanitizeName(raw: string): { stem: string; ext: string } {
   const base = raw.split(/[\\/]/).pop() ?? "";
   const dot = base.lastIndexOf(".");
-  let stem = dot > 0 ? base.slice(0, dot) : base;
-  const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-  stem = stem
-    .replace(/[\u0000-\u001F\u007F]/g, "")
-    .replace(/[/\\?%*:|"<>'`$;&{}]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[.\-]+/, "")
-    .replace(/[.\-]+$/, "")
-    .slice(0, 80)
-    .trim();
-  if (!stem) stem = "تصویر";
-  return { stem, ext: ALLOWED_EXT.has(ext) ? ext : "" };
+  const rawExt = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+  // فینگلیش + حذف هر نویسهٔ غیر انگلیسی؛ جایگزین = image
+  const stem = finglishFileBase(base, "image", 80);
+  return { stem, ext: ALLOWED_EXT.has(rawExt) ? rawExt : "" };
 }
 
 /** Basic magic-byte sniff (jpeg/png/gif/webp + svg text head). */
@@ -107,16 +107,24 @@ function transformOut(row: Record<string, unknown>) {
   return { ...row, tags: parseJson<string[]>(row.tags, []) };
 }
 
-/** Best-effort unlink of an uploaded file (never throws). */
-async function unlinkUpload(url: string): Promise<void> {
-  if (!url.startsWith("/uploads/")) return;
+/**
+ * حذف فایل آپلودشده از دیسک — best-effort اما «گزارش‌پذیر».
+ * خروجی true یعنی بعد از این فراخوانی فایل روی دیسک نیست (حذف شد یا اصلاً وجود نداشت).
+ * false یعنی حذف ناموفق بود (دسترسی/قفل و…) — فراخواننده باید به مدیر هشدار بدهد،
+ * چون حذف بی‌صدا باعث می‌شود رکورد پاک شود ولی فایل روی دیسک بماند.
+ */
+async function unlinkUpload(url: string): Promise<boolean> {
+  if (!url.startsWith("/uploads/")) return false;
+  const root = path.join(process.cwd(), "public");
+  const target = path.resolve(root, "." + url);
+  if (!target.startsWith(path.resolve(root, "uploads"))) return false; // path-escape guard
   try {
-    const root = path.join(process.cwd(), "public");
-    const target = path.resolve(root, "." + url);
-    if (!target.startsWith(path.resolve(root, "uploads"))) return; // path-escape guard
     await unlink(target);
-  } catch {
-    /* best-effort */
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return true; // قبلاً حذف شده — همان «پاک‌شده» است
+    console.error("[admin-media:unlink]", url, e);
+    return false;
   }
 }
 
@@ -220,14 +228,39 @@ export async function POST(req: NextRequest) {
   const photographerIn = String(form.get("photographer") ?? "").trim();
 
   // Validate everything first — one bad file aborts the batch with a clear Persian error.
-  const buffers: { file: File; buf: Buffer }[] = [];
+  const buffers: { file: File; buf: Buffer; forcedExt: string | null }[] = [];
   for (const file of files) {
     if (!ALLOWED_MIME.has(file.type)) return apiErr(ERR_TYPE, 415);
     if (file.size > MAX_SIZE) return apiErr(ERR_SIZE, 413);
-    const buf = Buffer.from(await file.arrayBuffer());
+    let buf: Buffer = Buffer.from(await file.arrayBuffer());
     const kind = await sniffKind(new Uint8Array(buf));
     if (!kind) return apiErr(ERR_TYPE, 415);
-    buffers.push({ file, buf });
+    let forcedExt: string | null = null;
+    if (kind === "image/svg+xml") {
+      // SVG می‌تواند حاوی اسکریپت/رویداد فعال باشد و با سرو هم‌مبدأ به Stored-XSS
+      // تبدیل شود؛ بنابراین به‌جای ذخیرهٔ متن SVG، نسخهٔ رستر PNG ذخیره می‌شود.
+      try {
+        buf = await sharp(buf, { density: 144 }).png().toBuffer();
+        forcedExt = "png";
+      } catch (e) {
+        console.error("[admin-media:svg-raster]", e);
+        return apiErr("فایل SVG قابل پردازش نیست؛ لطفاً PNG یا WEBP بارگذاری کنید.", 415);
+      }
+    } else {
+      // بازتولید اجباری هر تصویر رستری (ضد محتوای پنهان — ۲۰۲۶-۱۱-۰۸):
+      // فایل اصلی decode و با خط لولهٔ فشرده‌سازی دوباره encode می‌شود؛ فقط
+      // خروجیِ تازه روی دیسک می‌نشیند — با همان نامی که در نظر گرفته شده است.
+      const format = mimeToRegenFormat(kind);
+      if (format) {
+        try {
+          buf = await regenerateImage(buf, format, { animated: kind === "image/gif" || kind === "image/webp" });
+        } catch (e) {
+          console.error("[admin-media:regenerate]", file.name, e);
+          return apiErr(`فایل «${file.name}» قابل پردازش نیست؛ تصویر سالم دیگری بارگذاری کنید.`, 415);
+        }
+      }
+    }
+    buffers.push({ file, buf, forcedExt });
   }
 
   const now = new Date();
@@ -242,8 +275,9 @@ export async function POST(req: NextRequest) {
   try {
     await mkdir(dir, { recursive: true });
 
-    for (const { file, buf } of buffers) {
-      const { stem, ext } = sanitizeName(file.name);
+    for (const { file, buf, forcedExt } of buffers) {
+      const { stem, ext: nameExt } = sanitizeName(file.name);
+      const ext = forcedExt ?? nameExt;
       if (!ext) {
         errors.push(`«${file.name}»: ${ERR_TYPE}`);
         continue;
@@ -368,9 +402,9 @@ export async function DELETE(req: NextRequest) {
     if (!row) return apiErr("تصویر مورد نظر یافت نشد.", 404);
 
     await db.galleryImage.delete({ where: { id } });
-    await unlinkUpload(row.url);
+    const fileRemoved = await unlinkUpload(row.url);
     await logAudit("مدیر", "delete", "تصویر رسانه", id, auditDetail(row));
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, fileRemoved });
   } catch (e) {
     console.error("[admin-media:DELETE]", e);
     return apiErr("خطا در حذف تصویر.", 500);

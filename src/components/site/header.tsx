@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AppLink as Link } from "@/components/site/app-link";
 import { useTheme } from "next-themes";
 import { useUi } from "@/lib/store";
@@ -9,28 +10,18 @@ import { isPanelRole, ROLE_FA } from "@/lib/roles";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Menu, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Heart, Search, SunMoon, ShieldCheck } from "lucide-react";
+import { Menu, ChevronDown, ChevronLeft, UserRound, LogOut, Mountain, LogIn, Bookmark, Search, SunMoon, ShieldCheck, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/hooks/use-hash-route";
 import { LoginModal } from "./login-modal";
 import { SearchDialog } from "./search-dialog";
 import { ThemeToggle } from "./theme-toggle";
-import { useWishlist } from "@/lib/wishlist";
+import { NotificationBell } from "./notification-bell";
 import { toFa } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
-import { staticPageSlug } from "@/lib/site-settings";
+import { parseSiteMenu, parseMenuSideButtons, staticPageSlug } from "@/lib/site-settings";
 
-const NAV = [
-  { label: "صفحه اصلی", href: "/" },
-  { label: "برنامه‌ها", href: "/programs" },
-  { label: "تقویم سفرها", href: "/calendar" },
-  { label: "قله‌ها", href: "/peaks" },
-  { label: "گزارش سفرها", href: "/reports" },
-  { label: "مقالات", href: "/articles" },
-  { label: "گالری تصاویر", href: "/gallery" },
-  { label: "درباره ما", href: "/about" },
-  { label: "تماس", href: "/contact" },
-];
+/** آیتم‌های منوی اصلی — از پنل (صفحه اصلی ← منوی سایت)؛ پیش‌فرض همان ۹ آیتم همیشگی. */
 
 export function LogoMark({ className }: { className?: string }) {
   return (
@@ -53,9 +44,16 @@ export function BrandLogo({ logo, className }: { logo: string; className?: strin
 }
 
 function isActive(currentPath: string, href: string): boolean {
+  if (!href.startsWith("/")) return false;
   const target = href.replace("#", "");
   if (target === "/") return currentPath === "";
   return currentPath === target.replace(/^\//, "") || currentPath.startsWith(target.replace(/^\//, "") + "/");
+}
+
+/** فقط صفحهٔ اصلی هیرؤ تمام‌عرض زیر هدر دارد (هدر شفاف روی عکس می‌نشیند)؛
+ *  روی بقیهٔ صفحه‌ها هدر از ابتدا کدر است و هیرو پایین آن می‌افتد. */
+function pathHasHero(path: string): boolean {
+  return path === ""; // فقط صفحه اصلی
 }
 
 /** Drawer row — toggles light/dark theme from the mobile menu. */
@@ -85,19 +83,45 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const { user, openLogin, authHydrated, setUser } = useUi();
   const session = useAuth((s) => s.user);
   const panelUser = isPanelRole(session?.role) ? session : null;
-  const wishCount = useWishlist((s) => s.slugs.length);
   const settings = useSettings();
+  /** شمارندهٔ نخواندهٔ صندوق اعلان — همان کش زنگوله (react-query)؛ برای نشان قرمز منوی موبایل */
+  const { data: notifData } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () =>
+      fetch("/api/notifications?limit=1")
+        .then(async (r) => {
+          if (r.status === 401) return { unread: 0 };
+          const d = (await r.json()) as { unread?: number };
+          return { unread: d.unread ?? 0 };
+        })
+        .catch(() => ({ unread: 0 })),
+    enabled: !!user,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 15_000,
+  });
+  const unreadCount = notifData?.unread ?? 0;
+  /** آیتم‌های فعال منو — از پنل می‌آیند؛ غیرفعال‌ها نمایش داده نمی‌شوند */
+  const menu = useMemo(() => parseSiteMenu(settings.siteMenu).filter((m) => m.enabled), [settings.siteMenu]);
+  /** دکمه‌های کنار منو (جستجو/تم/علاقه‌مندی) — از پنل: سفارشی‌سازی سایت ← منوی سایت */
+  const sideBtns = useMemo(() => parseMenuSideButtons(settings.menuSideButtons), [settings.menuSideButtons]);
+
+  /** هدر روی هیرؤ عکس‌دار شفاف است و با اسکرول کدر می‌شود (رفرنس alpnavardan.ai.studio) */
+  const onHero = pathHasHero(currentPath) && !scrolled;
 
   /** نشانی «درباره ما» از تنظیمات سایت می‌آید — بقیهٔ مسیرها ثابت‌اند */
   const navHref = (href: string) => (href === "/about" ? `/${staticPageSlug(settings, "about")}` : href);
 
-  /** خروج — کوکی نشست سرور + هر دو استور کلاینت پاک می‌شوند. */
+  /** خروج — کوکی نشست سرور + هر دو استور کلاینت پاک می‌شوند؛ به صفحهٔ اصلی برمی‌گردیم
+      تا مثلاً از داخل پنل ادمین (/cgpanel) با 404 روبرو نشویم. */
   const signOut = () => {
     void logoutEverywhere();
     setUser(null);
+    if (window.location.pathname !== "/") navigate("/");
   };
 
   // ⌘K / Ctrl+K opens the global search
@@ -130,8 +154,12 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 w-full bg-cream/95 backdrop-blur border-b border-line transition-shadow print:hidden",
-        scrolled && "shadow-card"
+        "sticky top-0 z-50 w-full border-b transition-all duration-300 print:hidden",
+        // حالت شفاف: هدر کاملاً شفاف است — هیچ پس‌زمینه/خط تیره‌ای زیر منو نیست؛
+        // خوانایی متن‌ها با drop-shadow تأمین می‌شود (هیرو خودش لایهٔ تیره‌کننده دارد)
+        onHero
+          ? "bg-transparent border-transparent text-white"
+          : "bg-card/95 backdrop-blur-md border-line shadow-card text-ink"
       )}
     >
       <div className="mx-auto max-w-[1200px] px-4 md:px-6">
@@ -139,78 +167,131 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
           {/* Logo — rightmost in RTL */}
           <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label={`${settings.clubName} — صفحه اصلی`}>
             <BrandLogo logo={settings.logo} className="h-9 w-9 lg:h-10 lg:w-10" />
-            <span className="font-display text-2xl lg:text-[1.7rem] leading-none text-forest-ink pt-1.5">
+            <span className={cn("font-logo text-2xl lg:text-[1.7rem] leading-none pt-1.5", onHero ? "text-white drop-shadow" : "text-forest-ink")}>
               {settings.clubName}
             </span>
           </Link>
 
-          {/* Desktop nav — center */}
-          <nav aria-label="ناوبری اصلی" className="hidden lg:flex items-center gap-1 xl:gap-2">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={navHref(item.href)}
-                className={cn(
-                  "relative px-2.5 xl:px-3 py-2 text-[15px] font-medium rounded-md transition-colors hover:text-forest-ink whitespace-nowrap",
-                  isActive(currentPath, item.href) ? "text-forest-ink" : "text-smoke"
-                )}
-              >
-                {item.label}
-                {isActive(currentPath, item.href) && (
-                  <span className="absolute bottom-0 right-2.5 left-2.5 xl:right-3 xl:left-3 h-[3px] rounded-full bg-forest" />
-                )}
-              </Link>
-            ))}
+          {/* Desktop nav — center (از xl به بالا؛ بدون min-w-0 تا لینک‌ها روی هم نیفتند) */}
+          <nav aria-label="ناوبری اصلی" className="hidden shrink-0 items-center gap-0.5 xl:flex 2xl:gap-2">
+            {menu.map((item) => {
+              const kids = (item.children ?? []).filter((c) => c.enabled);
+              const active = isActive(currentPath, item.href) || kids.some((c) => isActive(currentPath, c.href));
+              const linkCls = cn(
+                "relative px-2 2xl:px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap",
+                onHero && "drop-shadow-sm hover:bg-white/10",
+                active
+                  ? onHero
+                    ? "text-white font-bold"
+                    : "text-forest-ink"
+                  : onHero
+                    ? "text-white/85 hover:text-white"
+                    : "text-smoke hover:text-forest-ink"
+              );
+              const underline = active && (
+                <span className={cn("absolute bottom-0 right-2 left-2 2xl:right-3 2xl:left-3 h-[3px] rounded-full", onHero ? "bg-sun" : "bg-forest")} />
+              );
+              if (kids.length === 0) {
+                return (
+                  <Link key={item.id} href={navHref(item.href)} className={linkCls}>
+                    {item.label}
+                    {underline}
+                  </Link>
+                );
+              }
+              return (
+                <div key={item.id} className="relative group">
+                  <Link href={navHref(item.href)} className={cn(linkCls, "inline-flex items-center gap-1")}>
+                    {item.label}
+                    <ChevronDown className="size-3.5 opacity-70 transition-transform group-hover:rotate-180" aria-hidden="true" />
+                    {underline}
+                  </Link>
+                  <div className="absolute right-0 top-full pt-2 opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 transition-all duration-200">
+                    <div className="min-w-52 overflow-hidden rounded-xl border border-line bg-card py-1.5 shadow-card-hover">
+                      {kids.map((c) => {
+                        const cActive = isActive(currentPath, c.href);
+                        return (
+                          <Link
+                            key={c.id}
+                            href={navHref(c.href)}
+                            className={cn(
+                              "mx-1.5 flex items-center justify-between rounded-lg px-3 py-2 text-[13.5px] transition-colors",
+                              cActive ? "bg-forest-tint font-bold text-forest-ink" : "text-ink hover:bg-sand"
+                            )}
+                          >
+                            {c.label}
+                            {cActive && <span className="size-1.5 rounded-full bg-forest" aria-hidden="true" />}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </nav>
 
-          {/* Auth — leftmost in RTL */}
-          <div className="hidden md:flex items-center gap-2.5 shrink-0">
-            <ThemeToggle />
-            <button
-              onClick={() => setSearchOpen(true)}
-              aria-label="جستجو در سایت (Ctrl+K)"
-              title="جستجو (Ctrl+K)"
-              className="size-10 grid place-items-center rounded-full border border-line bg-card text-ink/70 hover:text-forest-ink hover:border-forest/40 transition-colors"
-            >
-              <Search className="size-4.5" />
-            </button>
-            <Link
-              href="/favorites"
-              aria-label={`علاقه‌مندی‌ها (${toFa(wishCount)})`}
-              className={cn(
-                "relative size-10 grid place-items-center rounded-full border transition-colors",
-                currentPath === "favorites"
-                  ? "bg-bad-tint border-bad/40 text-bad"
-                  : "border-line bg-card text-ink/70 hover:text-bad hover:border-bad/40"
+          {/* Auth + hamburger — یک گروهِ انتهایی تا در عرض‌های md…xl پروفایل وسط هدر نیفتد */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="hidden md:flex items-center gap-2.5">
+            {/* دکمه‌های آیکنی — همان لحظه‌ای که منوی دسکتاپ پیدا می‌شود (xl / ۱۲۸۰px به بالا).
+                قبلاً از ۱۸۰۰px بود و روی لپ‌تاپ‌های رایج (۱۳۶۶/۱۴۴۰/۱۶۰۰) هرگز دیده نمی‌شدند؛
+                چون عرض محتوا همان ۱۲۰۰px است جا دارند. نمایش هر دکمه از پنل
+                (سفارشی‌سازی سایت ← منوی سایت ← دکمه‌های کنار منو) کنترل می‌شود */}
+            {sideBtns.theme || sideBtns.search || sideBtns.favorites ? (
+            <div className="hidden items-center gap-2.5 xl:flex">
+              {sideBtns.theme && <ThemeToggle onHero={onHero} />}
+              {sideBtns.search && (
+              <button
+                onClick={() => setSearchOpen(true)}
+                aria-label="جستجو در سایت (Ctrl+K)"
+                title="جستجو (Ctrl+K)"
+                className={cn(
+                  "size-10 grid place-items-center rounded-full border transition-colors",
+                  onHero
+                    ? "border-white/25 bg-white/10 text-white hover:bg-white/20 hover:border-white/40"
+                    : "border-line bg-card text-ink/70 hover:text-forest-ink hover:border-forest/40"
+                )}
+              >
+                <Search className="size-4.5" />
+              </button>
               )}
-            >
-              <Heart className={cn("size-4.5", wishCount > 0 && "fill-bad text-bad")} />
-              {wishCount > 0 && (
-                <span className="absolute -top-1 -left-1 min-w-4.5 h-4.5 px-1 rounded-full bg-bad text-white text-[10px] font-bold grid place-items-center shadow-card">
-                  {toFa(wishCount)}
-                </span>
+              {sideBtns.favorites && (
+              <Link
+                href="/favorites"
+                aria-label="علاقه‌مندی‌ها"
+                className={cn(
+                  "size-10 grid place-items-center rounded-full border transition-colors",
+                  currentPath === "favorites"
+                    ? "bg-bad-tint border-mark/40 text-mark"
+                    : onHero
+                      ? "border-white/25 bg-white/10 text-white hover:bg-white/20 hover:border-white/40"
+                      : "border-line bg-card text-ink/70 hover:text-mark hover:border-mark/40"
+                )}
+              >
+                <Bookmark className="size-4.5" />
+              </Link>
               )}
-            </Link>
+            </div>
+            ) : null}
             {!authHydrated ? (
-              <div className="h-9 w-24 rounded-full bg-sand animate-pulse" aria-hidden="true" />
+              <div className={cn("h-9 w-24 rounded-full animate-pulse", onHero ? "bg-white/15" : "bg-sand")} aria-hidden="true" />
             ) : user ? (
               <>
-                {panelUser && (
-                  <Button
-                    size="sm"
-                    className="hidden md:inline-flex gap-1.5 bg-forest hover:bg-forest-deep"
-                    onClick={() => navigate("/cgpanel")}
-                    title="ورود به پنل مدیریت"
-                  >
-                    <ShieldCheck className="size-4" />
-                    پنل ادمین
-                  </Button>
-                )}
+                {/* دکمهٔ مستقل «پنل ادمین» از کنار پروفایل حذف شد — آیتم آن در منوی کاربر بالای «پروفایل من» است (خواستهٔ کاربر) */}
+                {/* زنگولهٔ صندوق اعلانات — کنار نام کاربری، فقط بعد از ورود (خواستهٔ کاربر)؛
+                    نقش‌های پنلی اعلان‌های مدیران (مثل هشدار هواشناسی) را هم می‌بینند */}
+                <NotificationBell onHero={onHero} />
                 {/* غیرمودال: قفل اسکرول body در حالت مودال، هدرِ sticky را از چسبندگی
                     می‌اندازد و با اسکرول، نوار بالا ناپدید می‌شود */}
                 <DropdownMenu dir="rtl" modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <button className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-3 pr-1 hover:shadow-card transition-shadow">
+                    <button
+                      className={cn(
+                        "flex items-center gap-2 rounded-full border py-1 pl-3 pr-1 transition-colors hover:shadow-card",
+                        onHero ? "border-white/25 bg-white/10 text-white hover:bg-white/20" : "border-line bg-card hover:shadow-card"
+                      )}
+                    >
                       {session?.avatar ? (
                         <img src={session.avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
                       ) : (
@@ -218,7 +299,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                           {user.name.trim().charAt(0)}
                         </span>
                       )}
-                      <span className="text-sm font-medium">{user.name}</span>
+                      <span className="text-sm font-medium max-w-[110px] truncate">{user.name}</span>
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
@@ -226,6 +307,11 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       <DropdownMenuItem className="text-[11px] text-smoke pointer-events-none">
                         <ShieldCheck className="size-4 text-forest" />
                         {ROLE_FA[panelUser.role as keyof typeof ROLE_FA] ?? panelUser.role}
+                      </DropdownMenuItem>
+                    )}
+                    {panelUser && (
+                      <DropdownMenuItem onClick={() => navigate("/cgpanel")} className="font-bold text-[#0060B2] dark:text-[#5aabef]">
+                        <ShieldCheck className="size-4" /> پنل ادمین
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onClick={() => navigate("/profile")}>
@@ -240,15 +326,15 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
               </>
             ) : (
               <>
-                <Button variant="outline" size="sm" className="border-forest/30 text-forest-ink hover:bg-forest-tint" onClick={() => openLogin()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={onHero ? "border-white/35 bg-white/10 text-white hover:bg-white/20 hover:text-white" : "border-forest/30 text-forest-ink hover:bg-forest-tint"}
+                  onClick={() => openLogin()}
+                >
                   <LogIn className="size-4" />
                   ورود / ثبت‌نام
                 </Button>
-                <Link href="/membership" className="hidden xl:block">
-                  <Button size="sm" className="bg-sun hover:bg-sun-deep text-ink-on-sun font-bold">
-                    عضویت در گروه
-                  </Button>
-                </Link>
               </>
             )}
           </div>
@@ -257,8 +343,8 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
           {/* key={currentPath} remounts the sheet per route → drawer auto-closes on navigation */}
           <Sheet key={currentPath} open={drawerOpen} onOpenChange={setDrawerOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو">
-                <Menu className="size-6 text-ink" />
+              <Button variant="ghost" size="icon" className="xl:hidden" aria-label="باز کردن منو">
+                <Menu className={cn("size-6", onHero ? "text-white" : "text-ink")} />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-[300px] p-0 bg-cream">
@@ -266,7 +352,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                 <SheetTitle asChild>
                   <div className="flex items-center gap-2.5">
                     <BrandLogo logo={settings.logo} className="h-9 w-9" />
-                    <span dir="rtl" className="font-display text-2xl text-forest-ink leading-none pt-1.5">
+                    <span dir="rtl" className="font-logo text-2xl text-forest-ink leading-none pt-1.5">
                       {settings.clubShortName}
                     </span>
                   </div>
@@ -278,23 +364,70 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                 aria-label="منوی موبایل"
                 className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain p-4"
               >
-                {NAV.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={navHref(item.href)}
-                    onClick={() => setDrawerOpen(false)}
-                    className={cn(
-                      "flex items-center justify-between rounded-lg px-4 py-3 text-[15px] font-medium transition-colors",
-                      isActive(currentPath, item.href)
-                        ? "bg-forest-tint text-forest-ink"
-                        : "text-ink hover:bg-sand"
-                    )}
-                  >
-                    {item.label}
-                    <ChevronLeft className="size-4 opacity-60" />
-                  </Link>
-                ))}
+                {menu.map((item) => {
+                  const kids = (item.children ?? []).filter((c) => c.enabled);
+                  const active = isActive(currentPath, item.href) || kids.some((c) => isActive(currentPath, c.href));
+                  const rowCls = cn(
+                    "flex items-center justify-between rounded-lg px-4 py-3 text-[15px] font-medium transition-colors",
+                    active ? "bg-forest-tint text-forest-ink" : "text-ink hover:bg-sand"
+                  );
+                  if (kids.length === 0) {
+                    return (
+                      <Link
+                        key={item.id}
+                        href={navHref(item.href)}
+                        onClick={() => setDrawerOpen(false)}
+                        className={rowCls}
+                      >
+                        {item.label}
+                        <ChevronLeft className="size-4 opacity-60" />
+                      </Link>
+                    );
+                  }
+                  const open = expanded === item.id;
+                  return (
+                    <div key={item.id} className={cn("rounded-lg", active && "bg-forest-tint/50")}>
+                      <div className="flex items-center">
+                        <Link
+                          href={navHref(item.href)}
+                          onClick={() => setDrawerOpen(false)}
+                          className={cn("flex flex-1 items-center justify-between py-3 pr-4 text-[15px] font-medium transition-colors", active ? "text-forest-ink" : "text-ink")}
+                        >
+                          {item.label}
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setExpanded(open ? null : item.id)}
+                          aria-expanded={open}
+                          aria-label={`زیرمنوهای ${item.label}`}
+                          className="grid size-10 shrink-0 place-items-center rounded-lg text-smoke hover:bg-sand"
+                        >
+                          <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+                        </button>
+                      </div>
+                      {open && (
+                        <div className="space-y-0.5 pb-2 pr-4">
+                          {kids.map((c) => (
+                            <Link
+                              key={c.id}
+                              href={navHref(c.href)}
+                              onClick={() => setDrawerOpen(false)}
+                              className={cn(
+                                "flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm transition-colors",
+                                isActive(currentPath, c.href) ? "bg-forest-tint font-bold text-forest-ink" : "text-ink/80 hover:bg-sand"
+                              )}
+                            >
+                              <span className="size-1.5 rounded-full bg-forest/50" aria-hidden="true" />
+                              {c.label}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
                 <div className="mt-4 border-t border-line pt-4 flex flex-col gap-2">
+                  {sideBtns.search && (
                   <button
                     onClick={() => {
                       setDrawerOpen(false);
@@ -307,25 +440,23 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       Ctrl + K
                     </span>
                   </button>
-                  <DrawerThemeRow />
+                  )}
+                  {sideBtns.theme && <DrawerThemeRow />}
+                  {sideBtns.favorites && (
                   <Link
                     href="/favorites"
                     onClick={() => setDrawerOpen(false)}
                     className="flex items-center justify-between rounded-lg px-4 py-2.5 text-[15px] font-medium text-ink hover:bg-sand transition-colors"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      علاقه‌مندی‌های من
-                      {wishCount > 0 && (
-                        <span className="rounded-full bg-bad text-white text-[10px] font-bold px-1.5 py-0.5">{toFa(wishCount)}</span>
-                      )}
-                    </span>
-                    <Heart className="size-4 text-bad" />
+                    علاقه‌مندی‌های من
+                    <Bookmark className={cn("size-4", currentPath === "favorites" ? "text-mark" : "text-smoke")} />
                   </Link>
+                  )}
                   {user ? (
                     <>
                       {panelUser && (
                         <Button
-                          className="bg-forest hover:bg-forest-deep justify-between"
+                          className="justify-between !bg-[#0060B2] text-white hover:!bg-[#00589E] dark:!bg-[#1a76c9] dark:hover:!bg-[#2a8ada]"
                           onClick={() => {
                             setDrawerOpen(false);
                             navigate("/cgpanel");
@@ -345,6 +476,26 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       >
                         پروفایل من
                         <UserRound className="size-4" />
+                      </Button>
+                      {/* صندوق اعلان‌ها در موبایل — زنگوله فقط از md به بالاست؛
+                          بدون این آیتم کاربر موبایلی راهی به اعلان‌هایش نداشت */}
+                      <Button
+                        variant="outline"
+                        className="justify-between"
+                        onClick={() => {
+                          setDrawerOpen(false);
+                          navigate("/notifications");
+                        }}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          اعلان‌های من
+                          {unreadCount > 0 && (
+                            <span className="rounded-full bg-bad px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {toFa(unreadCount > 99 ? "۹۹+" : unreadCount)}
+                            </span>
+                          )}
+                        </span>
+                        <Bell className="size-4" />
                       </Button>
                       <Button
                         variant="outline"
@@ -370,15 +521,11 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       ورود / ثبت‌نام
                     </Button>
                   )}
-                  <Link href="/membership" onClick={() => setDrawerOpen(false)}>
-                    <Button variant="amber" className="w-full">
-                      عضویت در گروه
-                    </Button>
-                  </Link>
                 </div>
               </nav>
             </SheetContent>
           </Sheet>
+          </div>
         </div>
       </div>
       <LoginModal />

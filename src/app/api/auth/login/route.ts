@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureAdminUser, findMemberByIdentifier, sessionCookieFor, verifyPassword } from "@/lib/auth";
+import { ensureAdminUser, findMemberByIdentifier, createSession, verifyPassword } from "@/lib/auth";
+import { isValidTotpSecret } from "@/lib/totp";
+import { signPending2fa } from "@/lib/twofactor";
 import { normalizeDigits } from "@/lib/fa";
 import { isPanelRole } from "@/lib/roles";
 import { getClientIp } from "@/lib/client-ip";
 import { addHit, banIp, countHits, ipBanStatus } from "@/lib/abuse";
 import { verifyCaptcha } from "@/lib/captcha";
+import { logAuthAttempt } from "@/lib/auth-log";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +51,15 @@ export async function POST(req: NextRequest) {
   const identifier = String(body?.identifier ?? "").trim();
   const password = String(body?.password ?? "");
   if (!identifier || !password) {
+    await logAuthAttempt({
+      event: "login",
+      method: "password",
+      username: identifier,
+      success: false,
+      reason: "شناسه یا رمز عبور خالی بود",
+      ip: getClientIp(req),
+      userAgent: req.headers.get("user-agent") ?? "",
+    });
     return NextResponse.json(
       { ok: false, error: "ایمیل/شماره موبایل و رمز عبور الزامی است." },
       { status: 400 }
@@ -55,8 +67,12 @@ export async function POST(req: NextRequest) {
   }
 
   const ip = getClientIp(req);
+  const userAgent = req.headers.get("user-agent") ?? "";
   const ban = ipBanStatus(ip);
-  if (ban.banned) return bannedResponse(ban.retryAfterSec);
+  if (ban.banned) {
+    await logAuthAttempt({ event: "login", method: "password", username: identifier, success: false, reason: "IP محدود شده (بن فعال)", ip, userAgent });
+    return bannedResponse(ban.retryAfterSec);
+  }
 
   const normalized = normalizeDigits(identifier).trim();
   const accKey = `loginfail:acc:${normalized.toLowerCase()}`;
@@ -68,6 +84,7 @@ export async function POST(req: NextRequest) {
       // رد شدن پشت دروازهٔ کپچا هم «تلاش» شمرده می‌شود (اسکریپتِ بدون کپچا می‌سوزد)
       // و رفتار تهاجمیِ خالص هم به بن ۳ ساعته می‌رسد
       addHit(`loginfail:${ip}`, FAIL_WINDOW_MS);
+      await logAuthAttempt({ event: "login", method: "password", username: identifier, success: false, reason: "کپچای نامعتبر", ip, userAgent });
       if (countHits(`loginfail:${ip}`, BAN_WINDOW_MS) >= BAN_AFTER_FAILS) {
         banIp(ip, BAN_DURATION_MS);
         return bannedResponse(3 * 60 * 60);
@@ -82,9 +99,22 @@ export async function POST(req: NextRequest) {
   await ensureAdminUser();
 
   const member = await findMemberByIdentifier(normalized);
-  if (!member || !member.passwordHash || !verifyPassword(password, member.passwordHash)) {
+  // حساب موجود ولی بدون رمز — پیام روشن به‌جای «رمز اشتباه» گمراه‌کننده
+  if (member && !member.passwordHash) {
+    await logAuthAttempt({ event: "login", method: "password", username: identifier, success: false, reason: "حساب بدون رمز — باید با کد یکبارمصرف وارد شود", ip, userAgent });
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "این حساب رمز عبور ندارد؛ از ورود با «کد یکبارمصرف» استفاده کنید.",
+        noPassword: true,
+      },
+      { status: 401 }
+    );
+  }
+  if (!member || !verifyPassword(password, member.passwordHash)) {
     const n = addHit(`loginfail:${ip}`, FAIL_WINDOW_MS);
     addHit(accKey, FAIL_WINDOW_MS);
+    await logAuthAttempt({ event: "login", method: "password", username: identifier, success: false, reason: !member ? "حسابی با این شناسه یافت نشد" : "رمز عبور اشتباه", ip, userAgent });
     if (countHits(`loginfail:${ip}`, BAN_WINDOW_MS) >= BAN_AFTER_FAILS) {
       banIp(ip, BAN_DURATION_MS);
       return bannedResponse(3 * 60 * 60);
@@ -99,10 +129,33 @@ export async function POST(req: NextRequest) {
     );
   }
   if (member.isActive === false) {
+    await logAuthAttempt({ event: "login", method: "password", username: identifier, success: false, reason: "حساب غیرفعال", ip, userAgent });
     return NextResponse.json(
       { ok: false, error: "حساب کاربری شما غیرفعال شده است — با مدیر گروه تماس بگیرید." },
       { status: 403 }
     );
+  }
+
+  /* ورود دو مرحله‌ای — رمز درست بود؛ عامل دوم (کد اپلیکیشن) مانده.
+   * نشست هنوز ساخته نمی‌شود؛ توکن کوتاه‌عمر ۵ دقیقه‌ای برمی‌گردد و کاربر
+   * کد TOTP را در /api/auth/2fa/verify تأیید می‌کند (بدون پیامک). */
+  if (member.twoFactorEnabled) {
+    if (!member.otpEnabled || !isValidTotpSecret(member.otpSecret)) {
+      // وضعیت ناسازگار (مثلاً اپلیکیشن بعداً حذف شده) — مسیر رمز را نمی‌توان
+      // بدون عامل دوم تمام کرد؛ کاربر از مسیر کد یکبارمصرف وارد شود و تنظیمات را درست کند
+      await logAuthAttempt({ event: "login", method: "password", username: identifier, success: false, reason: "ورود دو مرحله‌ای فعال است اما اپلیکیشن احراز هویت تنظیم نیست", ip, userAgent });
+      return NextResponse.json(
+        { ok: false, error: "ورود دومرحله‌ای شما فعال است اما اپلیکیشن احراز هویت تنظیم نیست — از «کد یکبارمصرف» وارد شوید و در پروفایل، تب امنیت، تنظیمات را درست کنید." },
+        { status: 403 }
+      );
+    }
+    await logAuthAttempt({ event: "login-2fa", method: "password", username: identifier, success: true, reason: "رمز درست — در انتظار کد اپلیکیشن (مرحلهٔ ۲)", ip, userAgent, role: member.role });
+    return NextResponse.json({
+      ok: true,
+      requires2fa: true,
+      needs: "totp",
+      token: signPending2fa(member, "totp"),
+    });
   }
 
   const user = {
@@ -119,8 +172,23 @@ export async function POST(req: NextRequest) {
     hasPassword: true,
     label: member.label,
     labelColor: member.labelColor,
+    phoneVerified: member.phoneVerified,
+    emailVerified: member.emailVerified,
+    notifyNewProgram: member.notifyNewProgram,
+      notifyNewProgramSms: member.notifyNewProgramSms,
+    notifyReminder: member.notifyReminder,
   };
+  await logAuthAttempt({
+    event: "login",
+    method: "password",
+    username: identifier,
+    success: true,
+    reason: isPanelRole(member.role) ? "ورود موفق به پنل" : "ورود موفق",
+    ip,
+    userAgent,
+    role: member.role,
+  });
   const res = NextResponse.json({ ok: true, user, isPanel: isPanelRole(member.role) });
-  res.cookies.set(sessionCookieFor(member));
+  res.cookies.set(await createSession(member, { ip, userAgent }));
   return res;
 }

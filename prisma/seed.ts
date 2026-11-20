@@ -4,6 +4,7 @@
  * Run: bun prisma/seed.ts
  */
 import { PrismaClient } from "@prisma/client";
+import { randomBytes, scryptSync } from "crypto";
 
 const db = new PrismaClient();
 
@@ -55,6 +56,51 @@ const IMG = {
   ],
 };
 
+/**
+ * ساخت حساب مدیر در نصب‌های تازه — seed فقط محتواست و مدیر نمی‌ساخت؛ با این
+ * بلوک، روی دیتابیس خالیِ دیپلوی هم حساب مدیر با ADMIN_PASSWORD از env ساخته
+ * می‌شود (اگر env خالی باشد، سرور هنگام اولین تلاش ورود خودش رمز اولیه می‌سازد).
+ * هش دقیقاً همان قالب auth.ts است (s1$salt$hash با scrypt/۶۴ بایت).
+ */
+const ADMIN_SEED_EMAIL = (process.env.ADMIN_EMAIL ?? "").trim() || "arminkooh@alpnavardan.ir";
+
+function seedHashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `s1$${salt}$${hash}`;
+}
+
+async function ensureSeedAdmin(): Promise<void> {
+  const existing = await db.member.findFirst({ where: { email: ADMIN_SEED_EMAIL } });
+  if (existing) return;
+  const password = (process.env.ADMIN_PASSWORD ?? "").trim();
+  if (!password) {
+    console.log("Seed: ADMIN_PASSWORD در env نیست — حساب مدیر هنگام اولین تلاش ورود توسط سرور ساخته می‌شود.");
+    return;
+  }
+  await db.member.create({
+    data: {
+      fullName: "سید آرمین دریاباری",
+      firstName: "سید آرمین",
+      lastName: "دریاباری",
+      bio: "",
+      isActive: true,
+      email: ADMIN_SEED_EMAIL,
+      nationalId: "",
+      birthLabel: "",
+      phone: "",
+      plan: "",
+      city: "",
+      experience: "",
+      trackingCode: "",
+      role: "admin",
+      passwordHash: seedHashPassword(password),
+      docsJson: "[]",
+    },
+  });
+  console.log("Seed: حساب مدیر ساخته شد:", ADMIN_SEED_EMAIL);
+}
+
 async function main() {
   // wipe
   await db.comment.deleteMany();
@@ -78,21 +124,18 @@ async function main() {
         peakName: "دماوند",
         category: "صعود قله",
         province: "مازندران",
-        difficulty: "فنی",
+        difficulty: "دشوار-فنی",
         status: "در حال ثبت‌نام",
         durationDays: 5,
         nights: 4,
         maxAlt: 5610,
-        priceMember: 8500000,
-        priceGuest: 9500000,
+        price: 9500000,
         startDateLabel: "۲۵ مهر",
         endDateLabel: "۲۹ مهر ۱۴۰۴",
         startISO: "2025-10-17",
         regDeadlineLabel: "۳۰ شهریور ۱۴۰۴",
         capacity: 15,
         booked: 12,
-        rating: 4.9,
-        reviewsCount: 64,
         image: IMG.programs.damavandSouth,
         summary:
           "صعود بلندترین قله ایران و خاورمیانه از مسیر کلاسیک جنوبی؛ با دو شب سازگاری با ارتفاع در بارگاه سوم و بلوار، همراه با سرپرست فنی و تیم حمایتی کامل.",
@@ -139,16 +182,13 @@ async function main() {
         durationDays: 3,
         nights: 2,
         maxAlt: 4850,
-        priceMember: 6200000,
-        priceGuest: 7000000,
+        price: 7000000,
         startDateLabel: "۸ آبان",
         endDateLabel: "۱۰ آبان ۱۴۰۴",
         startISO: "2025-10-30",
         regDeadlineLabel: "۱۰ مهر ۱۴۰۴",
         capacity: 12,
         booked: 8,
-        rating: 4.8,
-        reviewsCount: 41,
         image: IMG.programs.alamkuhHakal,
         summary:
           "علم‌کوه، آلپ‌های ایران، از مسیر یخچالی هاکل؛ برنامه‌ای فشرده برای کوهنوردان با تجربه صعودهای بالای ۴٬۰۰۰ متر.",
@@ -191,16 +231,13 @@ async function main() {
         durationDays: 2,
         nights: 1,
         maxAlt: 2900,
-        priceMember: 1800000,
-        priceGuest: 2200000,
+        price: 2200000,
         startDateLabel: "۱۵ آبان",
         endDateLabel: "۱۶ آبان ۱۴۰۴",
         startISO: "2025-11-06",
         regDeadlineLabel: "۱ آبان ۱۴۰۴",
         capacity: 20,
         booked: 9,
-        rating: 4.7,
-        reviewsCount: 88,
         image: IMG.programs.trainingCamp,
         summary:
           "اردوی دوشبانه آموزش مبانی کوهپیمایی، نقشه‌خوانی و لایه‌بندی؛ مناسب ورود به دنیای کوهستان برای بزرگسالان و نوجوانان بالای ۱۴ سال.",
@@ -241,16 +278,13 @@ async function main() {
         durationDays: 3,
         nights: 2,
         maxAlt: 4811,
-        priceMember: 5400000,
-        priceGuest: 6200000,
+        price: 6200000,
         startDateLabel: "۲۲ آبان",
         endDateLabel: "۲۴ آبان ۱۴۰۴",
         startISO: "2025-11-13",
         regDeadlineLabel: "۵ آبان ۱۴۰۴",
         capacity: 14,
         booked: 5,
-        rating: 4.8,
-        reviewsCount: 37,
         image: IMG.programs.sabalan,
         summary:
           "قله افسانه‌ای آتشفشانی سبلان با دریاچه قله‌ای‌اش؛ از مسیر شمالشرقی با اقامت در چشمه‌های آب گرم سرعین.",
@@ -293,16 +327,13 @@ async function main() {
         durationDays: 1,
         nights: 0,
         maxAlt: 3964,
-        priceMember: 650000,
-        priceGuest: 850000,
+        price: 850000,
         startDateLabel: "۱ آبان",
         endDateLabel: "۱ آبان ۱۴۰۴",
         startISO: "2025-10-23",
         regDeadlineLabel: "۲۵ مهر ۱۴۰۴",
         capacity: 25,
         booked: 17,
-        rating: 4.6,
-        reviewsCount: 129,
         image: IMG.programs.tochal,
         summary:
           "صعود شبانه از درکه به پلنگ‌چال و تماشای طلوع بر روی کلان‌شهر تهران؛ برنامه یک‌روزه پایان هفته با بازگشت ظهر.",
@@ -339,16 +370,13 @@ async function main() {
         durationDays: 2,
         nights: 1,
         maxAlt: 1800,
-        priceMember: 2100000,
-        priceGuest: 2600000,
+        price: 2600000,
         startDateLabel: "۱۲ آذر",
         endDateLabel: "۱۳ آذر ۱۴۰۴",
         startISO: "2025-12-03",
         regDeadlineLabel: "۲۵ آبان ۱۴۰۴",
         capacity: 18,
         booked: 6,
-        rating: 4.9,
-        reviewsCount: 52,
         image: IMG.programs.zagrosSpring,
         summary:
           "دو روز در دل زاگرس؛ تماشای آبشار شی‌وی در خرم‌آباد و قایق‌سواری تنگ سولک با اقامت بوم‌گردی محلی و غذای سنتی.",
@@ -389,7 +417,6 @@ async function main() {
         height: 5610,
         province: "مازندران",
         range: "البرز مرکزی",
-        difficulty: "فنی",
         status: "برنامه فعال دارد",
         bestSeason: "تیر تا شهریور",
         image: IMG.peaks.damavand,
@@ -409,7 +436,6 @@ async function main() {
         height: 4850,
         province: "مازندران",
         range: "تخت سلیمان",
-        difficulty: "دشوار",
         status: "برنامه فعال دارد",
         bestSeason: "مرداد تا مهر",
         image: IMG.peaks.alamkuh,
@@ -429,7 +455,6 @@ async function main() {
         height: 4811,
         province: "اردبیل",
         range: "سبلان",
-        difficulty: "متوسط",
         status: "برنامه فعال دارد",
         bestSeason: "خرداد تا مهر",
         image: IMG.peaks.sabalan,
@@ -448,7 +473,6 @@ async function main() {
         height: 2750,
         province: "همدان",
         range: "الوند",
-        difficulty: "آسان",
         status: "برنامه فعال دارد",
         bestSeason: "بهار و تابستان",
         image: IMG.peaks.alvand,
@@ -467,7 +491,6 @@ async function main() {
         height: 3964,
         province: "تهران",
         range: "البرز مرکزی",
-        difficulty: "متوسط",
         status: "برنامه فعال دارد",
         bestSeason: "تمام سال",
         image: IMG.peaks.tochal,
@@ -486,7 +509,6 @@ async function main() {
         height: 4221,
         province: "چهارمحال و بختیاری",
         range: "زاگرس",
-        difficulty: "دشوار",
         status: "بدون برنامه فعال",
         bestSeason: "اردیبهشت تا خرداد",
         image: IMG.peaks.zardkuh,
@@ -511,8 +533,6 @@ async function main() {
         title: "راهنمای کامل انتخاب کفش کوهنوردی",
         excerpt: "کفش، مهم‌ترین سرمایه شما در کوهستان است؛ چطور سایز، زیره و ساق مناسب مسیرتان را انتخاب کنید؟",
         cover: IMG.articles.shoes,
-        category: "تجهیزات",
-        level: "مبتدی",
         author: "سارا محمدی",
         authorRole: "مسئول آموزش",
         readTime: 7,
@@ -539,8 +559,6 @@ async function main() {
         title: "شناخت و پیشگیری از ارتفاع‌زدگی",
         excerpt: "سردرد در بلوار دماوند شوخی‌بردار نیست؛ علائم هشدار ارتفاع‌زدگی و پروتکل واکنش صحیح را بشناسید.",
         cover: IMG.articles.altitude,
-        category: "ایمنی",
-        level: "متوسط",
         author: "مهرداد کاظمی",
         authorRole: "سرپرست فنی",
         readTime: 9,
@@ -564,8 +582,6 @@ async function main() {
         title: "تغذیه و آب‌رسانی در صعودهای بلند",
         excerpt: "در ارتفاع، اشتها سرکوب می‌شود؛ چطور روز صعود، انرژی کافی به بدن برسانیم؟",
         cover: IMG.articles.nutrition,
-        category: "تغذیه",
-        level: "متوسط",
         author: "نگار احمدی",
         authorRole: "مربی کوهنوردی",
         readTime: 6,
@@ -588,8 +604,6 @@ async function main() {
         title: "اصول لایه‌بندی پوشاک در کوهستان",
         excerpt: "سه لایه، هزار باد؛ هنر تنظیم دمای بدن با لباس به‌جای لباس‌های حجیم.",
         cover: IMG.articles.layers,
-        category: "تجهیزات",
-        level: "مبتدی",
         author: "سارا محمدی",
         authorRole: "مسئول آموزش",
         readTime: 5,
@@ -610,8 +624,6 @@ async function main() {
         title: "پیش‌بینی آب و هوا در کوهستان؛ از ابر تا تصمیم",
         excerpt: "هواشناسی کوهستان علم نیست، مهارت است؛ نشانه‌های طبیعی و منابع معتبر قبل و حین صعود.",
         cover: IMG.articles.weather,
-        category: "آب و هوا",
-        level: "حرفه‌ای",
         author: "مهرداد کاظمی",
         authorRole: "سرپرست فنی",
         readTime: 8,
@@ -634,8 +646,6 @@ async function main() {
         title: "مقدماتی طناب و ایمنی در صعودهای فنی",
         excerpt: "گره‌های ضروری، فاصله‌گذاری روی یخچال و اصول کمند؛ آنچه پیش از نخستین صعود فنی باید بلد باشید.",
         cover: IMG.articles.rope,
-        category: "ایمنی",
-        level: "حرفه‌ای",
         author: "مهدی رضایی",
         authorRole: "سرپرست یخچال",
         readTime: 10,
@@ -698,7 +708,7 @@ async function main() {
         dateLabel: "۵ مرداد ۱۴۰۴",
         dateISO: "2025-07-27",
         programTitle: "دماوند",
-        difficulty: "فنی",
+        difficulty: "دشوار-فنی",
         durationLabel: "۵ روز",
         province: "مازندران",
         cityRegion: "دماوند",
@@ -826,6 +836,8 @@ async function main() {
       },
     ],
   });
+
+  await ensureSeedAdmin();
 
   const counts = {
     programs: await db.program.count(),

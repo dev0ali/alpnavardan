@@ -6,6 +6,7 @@ import { getSessionUser, hashPassword, joinFullName, MAX_BIO_LEN, MIN_PASSWORD_L
 import { isValidEmail, isValidPhone, normalizeDigits, toFa } from "@/lib/fa";
 import { PANEL_ROLES, type PanelRole } from "@/lib/roles";
 import { defaultDocsFor, normalizeDocs, type UserDoc } from "@/lib/user-docs";
+import { sendWelcomeNotification, dispatchNotify } from "@/lib/notify-dispatch";
 
 export const dynamic = "force-dynamic";
 
@@ -235,6 +236,8 @@ export async function POST(req: NextRequest) {
       },
       select: SAFE_SELECT,
     });
+    // پیام خوش‌آمدگویی در صندوق اعلانات کاربرِ تازه‌ساخته‌شده (idempotent با dedupeKey)
+    await sendWelcomeNotification(member.id, member.fullName);
     await logAudit(actor, "create", "کاربر", member.id, `ساخت حساب ${member.fullName} با نقش ${role}`);
     return NextResponse.json({ ok: true, item: shape(member) });
   } catch (e) {
@@ -258,6 +261,8 @@ export async function PUT(req: NextRequest) {
 
   const data: Record<string, unknown> = {};
   const changes: string[] = [];
+  /** نام مدارکی که ادمین در همین ذخیره برای کاربر ارسال کرده — پس از ذخیره اعلان می‌شوند */
+  let docsSentNames: string[] = [];
 
   if (body?.firstName !== undefined || body?.lastName !== undefined || body?.fullName !== undefined) {
     // سازگاری با کلاینت قدیمی (fullName تکی) — اولویت با فیلدهای جدا
@@ -380,7 +385,16 @@ export async function PUT(req: NextRequest) {
     const docs = normalizeDocs(body.docs);
     if (!docs) return apiErr("ساختار مدارک نامعتبر است.");
     data.docsJson = JSON.stringify(docs);
-    if (data.docsJson !== target.docsJson) changes.push("مدارک");
+    if (data.docsJson !== target.docsJson) {
+      changes.push("مدارک");
+      // مدارک تازه‌ارسالیِ ادمین → اعلان صندوق برای کاربر (خواستهٔ کاربر)
+      const prevDocs = normalizeDocs(JSON.parse(target.docsJson || "[]")) ?? [];
+      const prevById = new Map(prevDocs.map((d) => [d.id, d]));
+      docsSentNames = docs
+        .filter((d) => d.adminFile && d.adminFile.url !== (prevById.get(d.id)?.adminFile?.url ?? ""))
+        .map((d) => d.name)
+        .slice(0, 10);
+    }
   }
 
   if (body?.newField !== undefined) {
@@ -430,6 +444,22 @@ export async function PUT(req: NextRequest) {
 
   try {
     const member = await db.member.update({ where: { id }, data, select: SAFE_SELECT });
+    // اعلان «مدرک برای شما ارسال شد» — فقط برای مدارک تازه‌ارسالی (best-effort)
+    // کانال‌ها و قالب متن از باکس «نوع ارسال پیام‌ها» (پنل اعلان‌ها)
+    for (const name of docsSentNames) {
+      await dispatchNotify({
+        typeKey: "doc-sent",
+        target: { memberId: id, phone: member.phone, email: member.email },
+        vars: {
+          "نام_کوچک": (member.firstName || member.fullName).trim().split(/\s+/)[0] || "",
+          "نام_مدرک": name,
+        },
+        link: "/profile",
+        icon: "file-check",
+        level: "info",
+        actor,
+      }).catch(() => null);
+    }
     await logAudit(actor, "update", "کاربر", id, `${member.fullName} — ${changes.join("، ")}`);
     return NextResponse.json({ ok: true, item: shape(member) });
   } catch (e) {
@@ -456,6 +486,8 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
+    // لاگ IP اعضا هم‌زمان با حساب صاحبش پاک می‌شود (سیاست حریم خصوصی نسخهٔ ۴)
+    await db.memberIpLog.deleteMany({ where: { userId: id } });
     await db.member.delete({ where: { id } });
     await logAudit(actor, "delete", "کاربر", id, `حذف حساب ${target.fullName}`);
     return NextResponse.json({ ok: true });

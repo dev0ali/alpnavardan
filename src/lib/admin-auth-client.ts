@@ -17,6 +17,8 @@ export interface SessionUser {
   lastName: string;
   /** معرفی کوتاه — زیر عکس پروفایل */
   bio: string;
+  /** نقش کاربر در گروه (مثل «سرپرست صعود») — نقش نویسندهٔ گزارش/مقاله */
+  teamRole?: string;
   /** حساب فعال است یا توسط مدیر غیرفعال شده */
   isActive: boolean;
   email: string;
@@ -28,6 +30,20 @@ export interface SessionUser {
   label: string;
   /** رنگ پس‌زمینهٔ برچسب (hex؛ خالی = پیش‌فرض) */
   labelColor: string;
+  /** موبایل با کد پیامکی تأیید شده */
+  phoneVerified: boolean;
+  /** ایمیل با کد تأیید شده */
+  emailVerified: boolean;
+  /** اطلاع‌رسانی برنامه‌های جدید (پیش‌فرض غیرفعال) */
+  notifyNewProgram: boolean;
+  /** پیامک اطلاع‌رسانی برنامه‌های جدید (پیش‌فرض فعال) */
+  notifyNewProgramSms: boolean;
+  /** پیامک یادآوری ۸ ساعت پیش از برنامه (پیش‌فرض فعال) */
+  notifyReminder: boolean;
+  /** ارسال اعلان‌ها به ربات تلگرام — پیش‌فرض فعال (بعد از اتصال ربات) */
+  notifyChannelTelegram: boolean;
+  /** ارسال اعلان‌ها به ربات بله — پیش‌فرض فعال (بعد از اتصال ربات) */
+  notifyChannelBale: boolean;
 }
 
 interface AuthState {

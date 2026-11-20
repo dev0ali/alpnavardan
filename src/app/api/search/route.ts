@@ -32,7 +32,9 @@ export async function GET(req: NextRequest) {
         cityRegion: true,
         peakName: true,
         difficulty: true,
-        priceMember: true,
+        price: true,
+        isFree: true,
+        status: true,
       },
       orderBy: { createdAt: "desc" },
       take: 4,
@@ -41,7 +43,7 @@ export async function GET(req: NextRequest) {
       where: {
         OR: [{ name: { contains: q } }, { province: { contains: q } }, { range: { contains: q } }],
       },
-      select: { name: true, height: true, province: true, range: true, image: true, difficulty: true },
+      select: { name: true, height: true, province: true, range: true, image: true },
       orderBy: { height: "desc" },
       take: 4,
     }),
@@ -49,7 +51,7 @@ export async function GET(req: NextRequest) {
       where: {
         OR: [{ title: { contains: q } }, { excerpt: { contains: q } }, { tags: { contains: q } }],
       },
-      select: { slug: true, title: true, cover: true, category: true, readTime: true },
+      select: { slug: true, title: true, cover: true, readTime: true },
       orderBy: { publishedISO: "desc" },
       take: 4,
     }),

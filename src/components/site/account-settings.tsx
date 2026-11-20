@@ -2,20 +2,23 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { BadgeCheck, ImagePlus, KeyRound, Loader2, Save, Trash2, UserRound } from "lucide-react";
+import { BadgeCheck, ImagePlus, Loader2, Mail, Pencil, Phone, Save, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUi } from "@/lib/store";
 import { useAuth, type SessionUser } from "@/lib/admin-auth-client";
 import { AvatarCropDialog } from "@/components/admin/avatar-crop-dialog";
+import { CaptchaBox, type CaptchaValue } from "@/components/site/captcha-box";
 import { ROLE_FA, type PanelRole } from "@/lib/roles";
 import { InitialsAvatar } from "@/components/site/ui-bits";
+import { normalizeDigits, toFa } from "@/lib/fa";
 
 /**
- * تنظیمات حساب در پنل کاربری — تغییر عکس پروفایل، نام نمایشی و رمز عبور.
+ * تنظیمات حساب در پنل کاربری — تغییر عکس پروفایل، نام نمایشی، موبایل و ایمیل.
  * همه‌چیز با کوکی نشست cg_session به /api/auth/* می‌رود؛ رمزها هش scrypt
  * سمت سرور ذخیره می‌شوند و آواتار به‌صورت dataURL فشرده (≤۳۰۰KB) نگه داشته می‌شود.
+ * تغییر رمز عبور و ابزارهای امنیتی در تب «امنیت» کنار همین تب‌اند.
  */
 
 function applyProfile(user: SessionUser) {
@@ -33,17 +36,28 @@ export function AccountSettings() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [savingPw, setSavingPw] = useState(false);
+  // موبایل/ایمیل + تأیید کد (کپچا فقط وقتی سرور دروازه بگذارد)
+  // هر کدام با دکمهٔ «ویرایش» باز می‌شوند و تغییرشان با کد ۶ رقمی تازه تأیید می‌شود
+  const [phone, setPhone] = useState(session?.phone ?? "");
+  const [phoneCode, setPhoneCode] = useState("");
+  const [phoneSent, setPhoneSent] = useState(false);
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [editingPhone, setEditingPhone] = useState(false);
+  const [email, setEmail] = useState(session?.email ?? "");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const [captchaFor, setCaptchaFor] = useState<"phone" | "email" | null>(null);
 
   if (!session) {
     return (
-      <div className="rounded-xl bg-sand border border-line px-4 py-5 text-center max-w-xl">
+      <div className="rounded-xl bg-sand border border-line px-4 py-5 text-center">
         <UserRound className="size-6 text-smoke mx-auto" />
         <p className="mt-2 text-sm leading-7 text-smoke">
-          تنظیمات حساب (عکس پروفایل و رمز عبور) به حساب واقعی شما نیاز دارد.
+          تنظیمات حساب (عکس پروفایل، موبایل و ایمیل) به حساب واقعی شما نیاز دارد.
           از دکمهٔ «ورود / ثبت‌نام» وارد شوید — با ثبت‌نام، حساب واقعی با رمز عبور برایتان ساخته می‌شود.
         </p>
       </div>
@@ -137,49 +151,171 @@ export function AccountSettings() {
     }
   };
 
-  const savePassword = async () => {
-    if (session.hasPassword && !current) {
-      toast.error("رمز عبور فعلی را وارد کنید.");
+  type GateData = { captchaRequired?: boolean; banned?: boolean; error?: string } | null;
+  /** دروازهٔ کپچا/بن — true یعنی پاسخ مصرف شد. */
+  const handleGate = (flow: "phone" | "email", data: GateData): boolean => {
+    if (!data) return false;
+    if (data.banned || data.captchaRequired) {
+      setCaptchaFor(flow);
+      setCaptchaKey((k) => k + 1);
+      setCaptcha(null);
+      toast.info(data.error ?? "برای ادامه، کد امنیتی تصویری را وارد کنید.");
+      return true;
+    }
+    return false;
+  };
+
+  const startEditPhone = () => {
+    setPhone(session?.phone ?? "");
+    setPhoneCode("");
+    setPhoneSent(false);
+    setEditingPhone(true);
+  };
+  const cancelEditPhone = () => {
+    setPhone(session?.phone ?? "");
+    setPhoneCode("");
+    setPhoneSent(false);
+    setEditingPhone(false);
+  };
+
+  const sendPhoneCode = async () => {
+    const p = normalizeDigits(phone).trim();
+    if (!/^09\d{9}$/.test(p)) {
+      toast.error("شماره موبایل معتبر (۰۹xxxxxxxxx) وارد کنید.");
       return;
     }
-    if (next.length < 8) {
-      toast.error("رمز عبور جدید باید دست‌کم ۸ نویسه باشد.");
-      return;
-    }
-    if (next !== confirm) {
-      toast.error("تکرار رمز عبور با رمز جدید یکسان نیست.");
-      return;
-    }
-    setSavingPw(true);
+    setPhoneBusy(true);
     try {
-      const res = await fetch("/api/auth/password", {
+      const res = await fetch("/api/auth/phone/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ current, next }),
+        body: JSON.stringify({ phone: p, ...(captcha?.answer && captchaFor === "phone" ? { captcha } : {}) }),
       });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null;
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; captchaRequired?: boolean; banned?: boolean } | null;
       if (!res.ok || !data?.ok) {
-        toast.error(data?.error ?? "تغییر رمز انجام نشد.");
+        if (!handleGate("phone", data)) toast.error(data?.error ?? "ارسال کد ناموفق بود.");
         return;
       }
-      toast.success(data.message ?? "رمز عبور به‌روزرسانی شد.");
-      setCurrent("");
-      setNext("");
-      setConfirm("");
-      useAuth.getState().setUser({ ...session, hasPassword: true });
+      setPhoneSent(true);
+      setPhoneCode("");
+      setCaptchaFor(null);
+      setCaptcha(null);
+      toast.success("کد تأیید ۶ رقمی پیامک شد (اعتبار ۱۰ دقیقه).");
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
     } finally {
-      setSavingPw(false);
+      setPhoneBusy(false);
+    }
+  };
+
+  const confirmPhone = async () => {
+    const p = normalizeDigits(phone).trim();
+    if (normalizeDigits(phoneCode).length !== 6) {
+      toast.error("کد ۶ رقمی را کامل وارد کنید.");
+      return;
+    }
+    setPhoneBusy(true);
+    try {
+      const res = await fetch("/api/auth/phone/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: p, code: normalizeDigits(phoneCode) }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
+      if (!res.ok || !data?.ok || !data.user) {
+        toast.error(data?.error ?? "تأیید شماره ناموفق بود.");
+        return;
+      }
+      applyProfile(data.user);
+      setPhoneSent(false);
+      setPhoneCode("");
+      setEditingPhone(false);
+      toast.success("شماره موبایل تأیید و ثبت شد.");
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setPhoneBusy(false);
+    }
+  };
+
+  const startEditEmail = () => {
+    setEmail(session?.email ?? "");
+    setEmailCode("");
+    setEmailSent(false);
+    setEditingEmail(true);
+  };
+  const cancelEditEmail = () => {
+    setEmail(session?.email ?? "");
+    setEmailCode("");
+    setEmailSent(false);
+    setEditingEmail(false);
+  };
+
+  const sendEmailCode = async () => {
+    const m = normalizeDigits(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) {
+      toast.error("ایمیل معتبر وارد کنید.");
+      return;
+    }
+    setEmailBusy(true);
+    try {
+      const res = await fetch("/api/auth/email/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: m, ...(captcha?.answer && captchaFor === "email" ? { captcha } : {}) }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; captchaRequired?: boolean; banned?: boolean } | null;
+      if (!res.ok || !data?.ok) {
+        if (!handleGate("email", data)) toast.error(data?.error ?? "ارسال کد ناموفق بود.");
+        return;
+      }
+      setEmailSent(true);
+      setEmailCode("");
+      setCaptchaFor(null);
+      setCaptcha(null);
+      toast.success("کد تأیید ۶ رقمی به ایمیل ارسال شد (اعتبار ۱۰ دقیقه).");
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const confirmEmail = async () => {
+    const m = normalizeDigits(email).trim().toLowerCase();
+    if (normalizeDigits(emailCode).length !== 6) {
+      toast.error("کد ۶ رقمی را کامل وارد کنید.");
+      return;
+    }
+    setEmailBusy(true);
+    try {
+      const res = await fetch("/api/auth/email/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: m, code: normalizeDigits(emailCode) }),
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; user?: SessionUser; error?: string } | null;
+      if (!res.ok || !data?.ok || !data.user) {
+        toast.error(data?.error ?? "تأیید ایمیل ناموفق بود.");
+        return;
+      }
+      applyProfile(data.user);
+      setEmailSent(false);
+      setEmailCode("");
+      setEditingEmail(false);
+      toast.success("ایمیل تأیید و ثبت شد.");
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setEmailBusy(false);
     }
   };
 
   return (
-    <div className="max-w-xl space-y-4">
-      {/* شناسنامه حساب */}
+    <div className="space-y-4">
+      {/* شناسنامه حساب — فقط سطح دسترسی (راست‌چین)؛ ایمیل پایین‌تر در بخش «موبایل و ایمیل» هست و تکرار نمی‌شود */}
       <div className="rounded-xl border border-line bg-card px-4 py-3.5 flex flex-wrap items-center gap-3">
         <BadgeCheck className="size-5 text-ok" />
-        <div className="min-w-0 flex-1 text-xs text-smoke">
-          <span dir="ltr" className="block truncate text-left">{session.email || session.phone || "بدون ایمیل/موبایل"}</span>
-        </div>
         <span className="rounded-full bg-forest-tint px-2.5 py-1 text-[11px] font-bold text-forest-ink">
           سطح دسترسی: {ROLE_FA[session.role as PanelRole] ?? session.role}
         </span>
@@ -244,51 +380,140 @@ export function AccountSettings() {
         </div>
       </div>
 
-      {/* رمز عبور */}
+      {/* شماره موبایل — نمایش + ویرایش؛ هر تغییر با کد ۶ رقمی پیامک تأیید می‌شود */}
       <div className="rounded-xl border border-line bg-card p-4">
-        <h3 className="font-bold text-[15px]">{session.hasPassword ? "تغییر رمز عبور" : "تنظیم رمز عبور"}</h3>
-        <p className="text-xs text-smoke mt-0.5">
-          {session.hasPassword
-            ? "با رمز فعلی و رمز جدید، ورود با رمز را به‌روزرسانی کنید."
-            : "حساب شما رمز ندارد (ورود با کد نمایشی) — با تنظیم رمز، ورود با رمز عبور فعال می‌شود."}
-        </p>
-        <div className="mt-3 space-y-2.5">
-          {session.hasPassword && (
-            <Input
-              type="password"
-              dir="ltr"
-              className="text-left h-10"
-              placeholder="رمز عبور فعلی"
-              value={current}
-              onChange={(e) => setCurrent(e.target.value)}
-              autoComplete="current-password"
-            />
-          )}
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Input
-              type="password"
-              dir="ltr"
-              className="text-left h-10"
-              placeholder="رمز عبور جدید (دست‌کم ۸ نویسه)"
-              value={next}
-              onChange={(e) => setNext(e.target.value)}
-              autoComplete="new-password"
-            />
-            <Input
-              type="password"
-              dir="ltr"
-              className="text-left h-10"
-              placeholder="تکرار رمز عبور جدید"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-            />
+        <h3 className="flex items-center gap-2 font-bold text-[15px]">
+          <Phone className="size-4 text-forest" />
+          شماره موبایل
+          {session.phone && session.phoneVerified ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2 py-0.5 text-[10px] font-bold text-ok">
+              <BadgeCheck className="size-3" />
+              تأیید شده
+            </span>
+          ) : null}
+        </h3>
+        <p className="text-xs text-smoke mt-0.5">با دکمهٔ ویرایش، شمارهٔ تازه را وارد کنید؛ کد ۶ رقمی پیامک می‌شود (اعتبار ۱۰ دقیقه).</p>
+        {!editingPhone && !phoneSent ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span dir="ltr" className="tabular-fa text-sm font-bold text-forest-ink">
+              {session.phone ? toFa(session.phone) : "—"}
+            </span>
+            <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={startEditPhone}>
+              <Pencil className="size-3.5" />
+              ویرایش
+            </Button>
           </div>
-          <Button size="sm" className="gap-1.5" onClick={() => void savePassword()} disabled={savingPw}>
-            {savingPw ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
-            {session.hasPassword ? "تغییر رمز" : "تنظیم رمز"}
-          </Button>
-        </div>
+        ) : (
+          <div className="mt-3 space-y-2.5">
+            <div className="flex gap-2">
+              <Input
+                dir="ltr"
+                inputMode="numeric"
+                className="text-left h-10 tabular-fa"
+                placeholder="۰۹۱۲…"
+                aria-label="شماره موبایل"
+                value={toFa(phone)}
+                onChange={(e) => {
+                  setPhone(e.target.value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))));
+                  setPhoneSent(false);
+                }}
+              />
+              <Button size="sm" className="h-10 shrink-0" onClick={() => void sendPhoneCode()} disabled={phoneBusy}>
+                {phoneBusy ? <Loader2 className="size-4 animate-spin" /> : "ارسال کد"}
+              </Button>
+            </div>
+            {phoneSent ? (
+              <div className="flex gap-2">
+                <Input
+                  dir="ltr"
+                  inputMode="numeric"
+                  className="text-left h-10 tabular-fa"
+                  placeholder="کد ۶ رقمی"
+                  aria-label="کد تأیید موبایل"
+                  value={toFa(phoneCode)}
+                  onChange={(e) => setPhoneCode(e.target.value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))))}
+                />
+                <Button size="sm" variant="outline" className="h-10 shrink-0" onClick={() => void confirmPhone()} disabled={phoneBusy}>
+                  تأیید
+                </Button>
+              </div>
+            ) : null}
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" className="h-9" onClick={cancelEditPhone} disabled={phoneBusy}>
+                انصراف
+              </Button>
+            </div>
+            {captchaFor === "phone" ? <CaptchaBox onChange={setCaptcha} resetKey={captchaKey} /> : null}
+          </div>
+        )}
+      </div>
+
+      {/* ایمیل — نمایش + ویرایش؛ هر تغییر با کد ۶ رقمی تازه تأیید می‌شود */}
+      <div className="rounded-xl border border-line bg-card p-4">
+        <h3 className="flex items-center gap-2 font-bold text-[15px]">
+          <Mail className="size-4 text-forest" />
+          ایمیل
+          {session.email && session.emailVerified ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2 py-0.5 text-[10px] font-bold text-ok">
+              <BadgeCheck className="size-3" />
+              تأیید شده
+            </span>
+          ) : null}
+        </h3>
+        <p className="text-xs text-smoke mt-0.5">با دکمهٔ ویرایش، ایمیل تازه را وارد کنید؛ کد ۶ رقمی ارسال می‌شود (اعتبار ۱۰ دقیقه).</p>
+        {!editingEmail && !emailSent ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span dir="ltr" className="text-sm font-bold text-forest-ink">
+              {session.email || "—"}
+            </span>
+            <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={startEditEmail}>
+              <Pencil className="size-3.5" />
+              ویرایش
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-2.5">
+            <div className="flex gap-2">
+              <Input
+                type="email"
+                dir="ltr"
+                className="text-left h-10"
+                placeholder="you@example.com"
+                aria-label="ایمیل"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailSent(false);
+                }}
+              />
+              <Button size="sm" className="h-10 shrink-0" onClick={() => void sendEmailCode()} disabled={emailBusy}>
+                {emailBusy ? <Loader2 className="size-4 animate-spin" /> : "ارسال کد"}
+              </Button>
+            </div>
+            {emailSent ? (
+              <div className="flex gap-2">
+                <Input
+                  dir="ltr"
+                  inputMode="numeric"
+                  className="text-left h-10 tabular-fa"
+                  placeholder="کد ۶ رقمی"
+                  aria-label="کد تأیید ایمیل"
+                  value={toFa(emailCode)}
+                  onChange={(e) => setEmailCode(e.target.value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))))}
+                />
+                <Button size="sm" variant="outline" className="h-10 shrink-0" onClick={() => void confirmEmail()} disabled={emailBusy}>
+                  تأیید
+                </Button>
+              </div>
+            ) : null}
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" className="h-9" onClick={cancelEditEmail} disabled={emailBusy}>
+                انصراف
+              </Button>
+            </div>
+            {captchaFor === "email" ? <CaptchaBox onChange={setCaptcha} resetKey={captchaKey} /> : null}
+          </div>
+        )}
       </div>
     </div>
   );

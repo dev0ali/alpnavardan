@@ -1,32 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   AlertTriangle,
+  Bot,
   Building2,
-  FileText,
+  ChevronDown,
+  CloudSun,
   Globe,
   Image as ImageIcon,
   Loader2,
   Mail,
-  PanelBottom,
   Phone,
   RotateCcw,
   Save,
   Share2,
+  LifeBuoy,
   type LucideIcon,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { AdminLoading, Field } from "@/components/admin/admin-ui";
 import { Input } from "@/components/ui/input";
 import { adminApi } from "@/components/admin/api";
-import { MessagingSettingsTab } from "@/components/admin/messaging-settings";
+import { MessagingSettingsTab, type MessagingTabApi } from "@/components/admin/messaging-settings";
+import { BackupSettingsTab } from "@/components/admin/backup-settings";
+import { BotsSettingsTab } from "@/components/admin/bots-settings-tab";
+import { WeatherSettingsTab } from "@/components/views/admin/sections/weather-tab";
+import { SeoSettingsTab } from "@/components/admin/seo-settings-tab";
 import { refreshSettings } from "@/lib/use-settings";
-import { SITE_SETTING_KEYS, type SiteSettings } from "@/lib/site-settings";
+import { cn } from "@/lib/utils";
+import {
+  iranPhoneProblem,
+  isValidIranPhone,
+  parseWeatherDisplay,
+  SITE_SETTING_KEYS,
+  waNumberFrom,
+  type SiteSettings,
+  type WeatherDisplayConfig,
+} from "@/lib/site-settings";
+import { previewSrc } from "@/lib/media-preview";
 
 /**
  * تنظیمات سایت — single source of truth for brand identity, contact info,
@@ -34,16 +52,17 @@ import { SITE_SETTING_KEYS, type SiteSettings } from "@/lib/site-settings";
  * (Setting rows in DB merged over SITE_SETTINGS_DEFAULTS on the server).
  */
 
-type TabKey = "identity" | "descriptions" | "contact" | "socials" | "footer" | "seo" | "messaging";
+type TabKey = "identity" | "contact" | "socials" | "seo" | "weather" | "messaging" | "bots" | "backup";
 
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
   { key: "identity", label: "هویت برند", icon: Building2 },
-  { key: "descriptions", label: "توضیحات", icon: FileText },
   { key: "contact", label: "تماس", icon: Phone },
   { key: "socials", label: "شبکه‌های اجتماعی", icon: Share2 },
-  { key: "footer", label: "فوتر و کپی‌رایت", icon: PanelBottom },
   { key: "seo", label: "SEO", icon: Globe },
+  { key: "weather", label: "هواشناسی", icon: CloudSun },
   { key: "messaging", label: "ایمیل و SMS", icon: Mail },
+  { key: "bots", label: "ربات‌ها", icon: Bot },
+  { key: "backup", label: "پشتیبانی و بازیابی", icon: LifeBuoy },
 ];
 
 /* ── local field widgets ── */
@@ -55,16 +74,32 @@ function LtrField({
   onChange,
   placeholder,
   hint,
+  error,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   hint?: string;
+  /** هشدار قرمز زیر فیلد — مثل شمارهٔ ناقص؛ خالی = بدون خطا */
+  error?: string;
 }) {
   return (
     <Field label={label} hint={hint}>
-      <Input dir="ltr" className="text-left" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <Input
+        dir="ltr"
+        className={cn("text-left", error && "border-bad focus-visible:ring-bad/30")}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={!!error}
+      />
+      {error ? (
+        <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-bad-tint px-2.5 py-2 text-[11px] font-medium leading-5 text-bad">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          {error}
+        </p>
+      ) : null}
     </Field>
   );
 }
@@ -104,7 +139,7 @@ function UrlThumb({ src }: { src: string }) {
   return (
     <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-card">
       {src && !broken ? (
-        <img src={src} alt="پیش‌نمایش" className="size-10 object-contain" onError={() => setBroken(true)} />
+        <img src={previewSrc(src)} alt="پیش‌نمایش" className="size-10 object-contain" onError={() => setBroken(true)} />
       ) : (
         <ImageIcon className="size-4 text-smoke/70" />
       )}
@@ -139,7 +174,22 @@ function UrlImageField({
 export function SettingsSection() {
   const { data, isPending, dataUpdatedAt, refetch } = useQuery({
     queryKey: ["admin-settings"],
-    queryFn: () => adminApi<{ ok: boolean; settings: SiteSettings }>("/api/admin/settings"),
+    // درخواست اول گاهی به‌دلیل سرد بودن مسیر/اتصال شکست می‌خورد (خطای «بارگذاری
+    // تنظیمات ممکن نشد» فقط در باز شدن اول) — دو تلاش بی‌صدا و بعد تلاش نهایی
+    // با اعلام خطا؛ نتیجه: باز شدن اول بدون خطا (خواستهٔ کاربر).
+    queryFn: async () => {
+      type Res = { ok: boolean; settings: SiteSettings } | null;
+      let res: Res = await adminApi<NonNullable<Res>>("/api/admin/settings", { silent: true });
+      if (!res?.settings) {
+        await new Promise((r) => setTimeout(r, 900));
+        res = await adminApi<NonNullable<Res>>("/api/admin/settings", { silent: true });
+      }
+      if (!res?.settings) {
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await adminApi<NonNullable<Res>>("/api/admin/settings");
+      }
+      return res;
+    },
     retry: false,
   });
 
@@ -171,6 +221,19 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
   const [draft, setDraft] = useState<SiteSettings>(initial);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<TabKey>("identity");
+  // زیرباکس‌های تب هواشناسی (نمایش آب و هوا) — کامپوننت استخراج‌شدهٔ weather-tab
+  const patchWxDisplay = (mut: (c: WeatherDisplayConfig) => WeatherDisplayConfig) =>
+    setDraft((d) => ({ ...d, weatherDisplay: JSON.stringify(mut(parseWeatherDisplay(d.weatherDisplay))) }));
+  // تب «ایمیل و SMS» فرم و API جدا دارد (PUT /api/admin/messaging) —
+  // نوار ذخیرهٔ بیرونیِ همین فایل آن را ذخیره می‌کند تا دو دکمه موازی نباشد.
+  const msgApiRef = useRef<MessagingTabApi | null>(null);
+  const [msgDirty, setMsgDirty] = useState(false);
+  const [msgSaving, setMsgSaving] = useState(false);
+  const isMessaging = tab === "messaging";
+  const handleMsgStatus = useCallback(({ isDirty: d, saving: s }: { isDirty: boolean; saving: boolean }) => {
+    setMsgDirty((prev) => (prev === d ? prev : d));
+    setMsgSaving((prev) => (prev === s ? prev : s));
+  }, []);
 
   /** Dirty tracking — any keystroke away from the loaded snapshot. */
   const isDirty = JSON.stringify(loaded) !== JSON.stringify(draft);
@@ -212,10 +275,10 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
           <div>
             <p className="text-sm font-extrabold text-forest-ink">هویت و تنظیمات سایت</p>
             <p className="mt-0.5 text-[11px] text-smoke">
-              این مقادیر در هدر، فوتر، صفحهٔ تماس، مودال ورود و متادیتای سایت استفاده می‌شوند.
+              این مقادیر در هدر، صفحهٔ تماس، مودال ورود و متادیتای سایت استفاده می‌شوند؛ فوتر از بخش «سفارشی‌سازی سایت» اداره می‌شود.
             </p>
           </div>
-          {isDirty && (
+          {(isDirty || msgDirty) && (
             <span className="rounded-full bg-sun-tint px-3 py-1 text-[11px] font-bold text-sun-deep">تغییرات ذخیره‌نشده</span>
           )}
         </div>
@@ -267,30 +330,20 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
               </div>
             </TabsContent>
 
-            {/* ── توضیحات ── */}
-            <TabsContent value="descriptions" className="mt-0 space-y-4">
-              <AreaField
-                label="خلاصه معرفی"
-                value={draft.shortDescription}
-                onChange={(v) => patch("shortDescription", v)}
-                hint="یک یا دو جمله — در توضیح متا و کارت‌های معرفی استفاده می‌شود."
-              />
-              <AreaField
-                label="معرفی کامل"
-                value={draft.fullDescription}
-                onChange={(v) => patch("fullDescription", v)}
-                rows={6}
-                hint="متن بلند معرفی گروه؛ تاریخچه، سرپرست و ارزش‌های فعالیت."
-              />
-            </TabsContent>
-
             {/* ── تماس ── */}
             <TabsContent value="contact" className="mt-0 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="نام سرپرست">
                   <Input value={draft.supervisorName} onChange={(e) => patch("supervisorName", e.target.value)} />
                 </Field>
-                <LtrField label="شماره تماس" value={draft.phone} onChange={(v) => patch("phone", v)} placeholder="09xxxxxxxxx" />
+                <LtrField
+                  label="شماره تماس"
+                  value={draft.phone}
+                  onChange={(v) => patch("phone", v)}
+                  placeholder="09xxxxxxxxx"
+                  hint="موبایل ۱۱ رقم (۰۹…) یا ثابت با کد شهر — در فوتر و صفحهٔ تماس نمایش داده می‌شود."
+                  error={iranPhoneProblem(draft.phone) || undefined}
+                />
                 <LtrField label="ایمیل" value={draft.email} onChange={(v) => patch("email", v)} placeholder="info@example.ir" />
                 <Field label="ساعات کاری">
                   <Input value={draft.workingHours} onChange={(e) => patch("workingHours", e.target.value)} />
@@ -307,9 +360,21 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
                 هر فیلد را خالی بگذارید تا آیکون آن از فوتر و صفحهٔ تماس حذف شود. لینک‌ها با آدرس کامل وارد شوند (https://…).
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <LtrField label="واتس‌اپ" value={draft.whatsapp} onChange={(v) => patch("whatsapp", v)} placeholder="https://wa.me/9891…" />
+                <LtrField
+                  label="واتس‌اپ"
+                  value={draft.whatsapp}
+                  onChange={(v) => patch("whatsapp", v)}
+                  placeholder="https://wa.me/9891…"
+                  hint="لینک مستقیم wa.me با شمارهٔ کامل (+98 و بعد ۱۰ رقم)."
+                  error={
+                    /wa\.me|api\.whatsapp/.test(draft.whatsapp.trim()) && waNumberFrom(draft.whatsapp) && !isValidIranPhone(waNumberFrom(draft.whatsapp))
+                      ? `شمارهٔ واتس‌اپ ناقص است — لینک به چت شمارهٔ ناموجود می‌رود؛ شمارهٔ کامل را از تنظیمات تماس وارد کنید.`
+                      : undefined
+                  }
+                />
                 <LtrField label="تلگرام" value={draft.telegram} onChange={(v) => patch("telegram", v)} placeholder="https://t.me/…" />
                 <LtrField label="اینستاگرام" value={draft.instagram} onChange={(v) => patch("instagram", v)} placeholder="https://instagram.com/…" />
+                <LtrField label="بله" value={draft.bale} onChange={(v) => patch("bale", v)} placeholder="https://ble.ir/…" />
                 <LtrField
                   label="سایر شبکه‌ها"
                   value={draft.otherSocials}
@@ -319,63 +384,64 @@ function SettingsEditor({ initial }: { initial: SiteSettings }) {
               </div>
             </TabsContent>
 
-            {/* ── فوتر و کپی‌رایت ── */}
-            <TabsContent value="footer" className="mt-0 space-y-4">
-              <AreaField
-                label="متن معرفی فوتر"
-                value={draft.footerDescription}
-                onChange={(v) => patch("footerDescription", v)}
-                hint="زیر نام گروه در ستون اول فوتر."
-              />
-              <Field
-                label="متن کپی‌رایت"
-                hint="عبارت {year} به‌صورت خودکار با سال جاری شمسی جایگزین می‌شود."
-              >
-                <Input value={draft.copyright} onChange={(e) => patch("copyright", e.target.value)} />
-              </Field>
+            {/* ── SEO — سه زیرتب: تنظیمات عمومی / Sitemap / Robots.txt ── */}
+            <TabsContent value="seo" className="mt-0">
+              <SeoSettingsTab draft={draft} patch={patch} />
             </TabsContent>
 
-            {/* ── SEO ── */}
-            <TabsContent value="seo" className="mt-0 space-y-4">
-              <Field label="عنوان پیش‌فرض سئو" hint="تا ~۶۰ نویسه؛ در تب مرورگر و نتایج گوگل نمایش داده می‌شود.">
-                <Input value={draft.seoTitle} onChange={(e) => patch("seoTitle", e.target.value)} />
-              </Field>
-              <AreaField
-                label="توضیح متا"
-                value={draft.seoDescription}
-                onChange={(v) => patch("seoDescription", v)}
-                hint="تا ~۱۶۰ نویسه؛ خلاصه‌ای جذاب از گروه برای نتایج جستجو."
-              />
-              <LtrField
-                label="دامنه سایت"
-                value={draft.domain}
-                onChange={(v) => patch("domain", v)}
-                hint="بدون https و www — مثل alpnavardan.ir"
-              />
+            {/* ── هواشناسی — تب استخراج‌شده: ترجمه + نمایش آب و هوا + سامانه هشدار ── */}
+            <TabsContent value="weather" className="mt-0">
+              <WeatherSettingsTab draft={draft} patch={patch} patchWxDisplay={patchWxDisplay} />
             </TabsContent>
 
             {/* ── ایمیل و SMS ── */}
             <TabsContent value="messaging" className="mt-0">
-              <MessagingSettingsTab />
+              <MessagingSettingsTab apiRef={msgApiRef} onStatus={handleMsgStatus} />
+            </TabsContent>
+
+            {/* ── ربات‌ها — از بخش اعلان‌ها به تنظیمات منتقل شد ── */}
+            <TabsContent value="bots" className="mt-0">
+              <BotsSettingsTab />
+            </TabsContent>
+
+            {/* ── پشتیبانی و بازیابی ── */}
+            <TabsContent value="backup" className="mt-0">
+              <BackupSettingsTab />
             </TabsContent>
           </div>
         </Tabs>
       </div>
 
-      {/* sticky save bar */}
-      <div className="sticky bottom-4 z-20">
+      {/* sticky save bar — روی تب‌های خودکفا (ربات‌ها/پشتیبانی) نمایش داده نمی‌شود؛
+          روی تب «ایمیل و SMS» همین نوار، تنظیمات پیام‌رسانی را ذخیره می‌کند */}
+      <div className={`sticky bottom-4 z-20 ${tab === "backup" || tab === "bots" ? "hidden" : ""}`}>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-card backdrop-blur">
           <p className="text-xs text-smoke">
-            {isDirty ? "تغییرات ذخیره‌نشده دارید." : "همهٔ تغییرات ذخیره شده‌اند."}
+            {(isMessaging && tab === "messaging" ? msgDirty : isDirty)
+              ? "تغییرات ذخیره‌نشده دارید."
+              : "همهٔ تغییرات ذخیره شده‌اند."}
+            {isMessaging && isDirty && (
+              <span className="mr-1 text-sun-deep">(تب‌های دیگر هم تغییر ذخیره‌نشده دارند.)</span>
+            )}
           </p>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={!isDirty || saving} onClick={reset}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={((isMessaging && tab === "messaging") ? !msgDirty || msgSaving : !isDirty || saving)}
+              onClick={() => (isMessaging && tab === "messaging" ? msgApiRef.current?.reset() : reset())}
+            >
               <RotateCcw className="size-4" />
               انصراف
             </Button>
-            <Button size="sm" className="bg-forest hover:bg-forest-deep" disabled={!isDirty || saving} onClick={() => void save()}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-              {saving ? "در حال ذخیره…" : "ذخیره تغییرات"}
+            <Button
+              size="sm"
+              className="bg-forest hover:bg-forest-deep"
+              disabled={((isMessaging && tab === "messaging") ? !msgDirty || msgSaving : !isDirty || saving)}
+              onClick={() => void (isMessaging && tab === "messaging" ? msgApiRef.current?.save() : save())}
+            >
+              {((isMessaging && tab === "messaging") ? msgSaving : saving) ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              {((isMessaging && tab === "messaging") ? msgSaving : saving) ? "در حال ذخیره…" : "ذخیره تغییرات"}
             </Button>
           </div>
         </div>

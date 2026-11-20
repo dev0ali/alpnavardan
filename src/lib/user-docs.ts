@@ -103,7 +103,9 @@ export function materializeTemplate(tpl: DocTemplate): UserDoc {
 
 const isDocFile = (v: unknown): v is DocFile =>
   !!v && typeof v === "object" &&
-  typeof (v as DocFile).url === "string" && (v as DocFile).url.startsWith("/uploads/docs/");
+  typeof (v as DocFile).url === "string" &&
+  // مسیر جدید احراز هویت‌شده + پیشوند قدیمی public برای بکاپ‌های پیشین
+  ((v as DocFile).url.startsWith("/api/auth/docs/") || (v as DocFile).url.startsWith("/uploads/docs/"));
 
 /** پاک‌سازی و اعتبارسنجی آرایه مدارک رسیده از کلاینت. */
 export function normalizeDocs(raw: unknown): UserDoc[] | null {

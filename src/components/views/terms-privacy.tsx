@@ -1,7 +1,9 @@
 "use client";
 
-import { FileText, ShieldCheck, LifeBuoy, ScrollText, UserCheck, Database, Cookie } from "lucide-react";
+import { FileText, LifeBuoy, UserCheck, Database, Cookie } from "lucide-react";
 import { RichHtml } from "@/components/site/rich-html";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { PageHero } from "./view-helpers";
 import { useSettings } from "@/lib/use-settings";
 
 /** Static legal pages — «شرایط استفاده» و «حریم خصوصی» (linked from login modal + newsletter). */
@@ -46,6 +48,13 @@ const PRIVACY: { title: string; body: string[]; icon: React.ComponentType<{ clas
   },
   {
     icon: Cookie,
+    title: "آمار بازدید و نشست کاربری",
+    body: [
+      "بازدید صفحات سایت به‌صورت تجمیعی و بدون ذخیرهٔ IP اندازه‌گیری می‌شود؛ بازدیدکنندهٔ یکتا با کوکی فنی «alenord_vid» (عمر ۴۰۰ روز) و نشست با کوکی «alenord_sid» (۳۰ دقیقه) شمرده می‌شود. آدرس IP فقط برای حساب‌های واردشده و صرفاً برای امنیت و تشخیص سوءاستفاده (مثل تلاش‌های مکرر ورود) نگه‌داری می‌شود، حداکثر تا ۹۰ روز و پس از آن به‌صورت خودکار حذف می‌گردد؛ نمایش آن تنها برای مدیر سایت است. ربات‌ها و بازدیدکنندگان مهمان هیچ IP‌ای ذخیره نمی‌شوند.",
+    ],
+  },
+  {
+    icon: Cookie,
     title: "کوکی‌ها و ذخیره‌سازی محلی",
     body: [
       "تنظیمات نمایش (پوستهٔ روشن/تاریک)، علاقه‌مندی‌ها، چک‌لیست تجهیزات و نشست ورود شما فقط در حافظهٔ مرورگر خودتان (localStorage) نگه‌داری می‌شود و با پاک کردن دادهٔ مرورگر حذف می‌شود.",
@@ -68,30 +77,21 @@ const PRIVACY: { title: string; body: string[]; icon: React.ComponentType<{ clas
 ];
 
 function PageShell({
-  title,
+  pageKey,
   lead,
-  icon: Icon,
+  crumb,
   children,
 }: {
-  title: string;
+  /** کلید هیرو — terms یا privacy (از پنل «هیرو صفحات» تنظیم می‌شود) */
+  pageKey: "terms" | "privacy";
   lead: string;
-  icon: React.ComponentType<{ className?: string }>;
+  crumb: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="animate-in-fa">
-      <section className="relative overflow-hidden bg-gradient-to-l from-forest to-forest-deep text-white">
-        <div aria-hidden="true" className="absolute -left-16 -bottom-20 size-64 rounded-full bg-sun/10 blur-3xl" />
-        <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-14 relative">
-          <div className="flex items-center gap-3">
-            <span className="size-12 rounded-2xl bg-white/10 grid place-items-center border border-white/15">
-              <Icon className="size-6 text-sun" />
-            </span>
-            <h1 className="font-display text-3xl md:text-4xl">{title}</h1>
-          </div>
-          <p className="text-white/80 text-[15px] leading-8 mt-4 max-w-2xl">{lead}</p>
-        </div>
-      </section>
+      {/* هیروی یکدست صفحات — همان ساختار تقویم (آیکون/عنوان/زیرعنوان/خط) */}
+      <PageHero pageKey={pageKey} defaultSubtitle={lead} breadcrumbItems={[HOME_CRUMB, { label: crumb }]} />
       <div className="mx-auto max-w-[900px] px-4 md:px-6 py-10 space-y-5">{children}</div>
     </div>
   );
@@ -103,9 +103,9 @@ export function TermsView() {
   const custom = settings.pageTerms.trim();
   return (
     <PageShell
-      title="شرایط استفاده"
+      pageKey="terms"
       lead="مقررات حاکم بر استفاده از وب‌سایت، عضویت و ثبت‌نام در برنامه‌های گروه کوهنوردی آلپ نوردان تهران. لطفاً پیش از ثبت‌نام این شرایط را با دقت بخوانید."
-      icon={ScrollText}
+      crumb="قوانین گروه"
     >
       {custom ? (
         <RichHtml
@@ -143,9 +143,9 @@ export function PrivacyView() {
   const custom = settings.pagePrivacy.trim();
   return (
     <PageShell
-      title="حریم خصوصی"
+      pageKey="privacy"
       lead="شفافیت کامل دربارهٔ اطلاعاتی که جمع‌آوری می‌کنیم، چرا جمع می‌کنیم و چه کارهایی با آن‌ها انجام نمی‌دهیم."
-      icon={ShieldCheck}
+      crumb="حریم خصوصی"
     >
       {custom ? (
         <RichHtml

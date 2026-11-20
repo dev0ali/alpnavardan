@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Download, MapPin } from "lucide-react";
+import { Download, Eye, MapPin } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { faNumber, toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
+import type { ParkingLocation } from "@/lib/types";
 import {
   TrackMapView,
   cumulativeKm,
@@ -16,6 +18,9 @@ import {
  *
  * - REAL map: OpenStreetMap raster tiles under the polyline (TrackMapView)
  *   + elevation profile DIRECTLY below it over cumulative haversine distance.
+ *   کاشی‌ها مستقیم از مبدأ مرجع (OpenStreetMap) می‌آیند — هیچ فایلی روی
+ *   سرور ذخیره یا کش نمی‌شود — و تا پیش از زدن دکمهٔ «نمایش نقشه» درخواستی
+ *   به مبدأ ارسال نمی‌شود.
  * - Bidirectional sync: hovering/dragging the profile highlights the matching
  *   point on the map AND hovering/dragging the track line on the map shows the
  *   elevation on the profile (shared hoveredIndex) — like wikiloc.
@@ -66,6 +71,8 @@ export interface TrackData {
   pointsCount: number;
   points: TrackPoint[];
   waypoints: TrackWaypoint[];
+  /** مختصات محل پارک خودرو — اگر ثبت شده باشد، دکمه‌های ناوبری نمایش داده می‌شوند */
+  parkingLocation?: ParkingLocation | null;
   fileUrl: string;
   fileType: string;
   originalName: string;
@@ -142,6 +149,54 @@ function computeProfile(
   return { cumKm, totalKm, eles, profilePts, line, area, gridAlts, xTicks, yMin, yMax, summit, summitAtEnd, durationLabel, maxEleIdx };
 }
 
+/* ── parking navigation buttons (shown below the elevation profile) ── */
+
+function ParkingNavButtons({ loc }: { loc: ParkingLocation }) {
+  const { lat, lng } = loc;
+  const links = [
+    {
+      key: "neshan",
+      label: "مسیریابی با نشان",
+      icon: "/icons/nav/neshan.png",
+      href: `https://nshn.ir/maps?destination=${lat},${lng}&type=drive`,
+    },
+    {
+      key: "balad",
+      label: "مسیریابی با بلد",
+      icon: "/icons/nav/balad.png",
+      href: `https://balad.ir/location?latitude=${lat}&longitude=${lng}&zoom=16.5`,
+    },
+    {
+      key: "google",
+      label: "مسیریابی با Google Maps",
+      icon: "/icons/nav/google-maps.png",
+      href: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`,
+    },
+  ];
+  return (
+    <div className="px-4 pb-3 md:px-5">
+      <p className="mb-2 text-[11px] font-bold text-forest-ink">مسیریابی تا محل پارک خودرو</p>
+      <div className="flex flex-wrap gap-2">
+        {links.map((l) => (
+          <a
+            key={l.key}
+            href={l.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 py-2.5 text-xs font-bold text-forest-ink transition-colors hover:border-forest hover:bg-forest-tint"
+          >
+            <img src={l.icon} alt="" className="size-6 shrink-0 object-contain" />
+            <span>{l.label}</span>
+          </a>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[10px] text-smoke">
+        با کلیک روی هر دکمه، اپلیکیشن نقشه باز می‌شود و مقصد روی مختصات ثبت‌شده تنظیم می‌شود (مبدأ: موقعیت فعلی شما).
+      </p>
+    </div>
+  );
+}
+
 /* ── component ── */
 
 export function TrackView({
@@ -157,6 +212,7 @@ export function TrackView({
   const compact = size === "compact";
   const uid = useId().replace(/:/g, "");
   const [hovered, setHovered] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
   const profWrapRef = useRef<HTMLDivElement | null>(null);
   const [profW, setProfW] = useState(0);
 
@@ -179,7 +235,6 @@ export function TrackView({
     return () => ro.disconnect();
   }, [hasProfile]);
   const PW = profW || 640;
-
   const prof = useMemo(
     () => (oriented.length >= 2 ? computeProfile(oriented, track.startElevation, track.durationMin, PW, PH) : null),
     [oriented, track.startElevation, track.durationMin, PW, PH]
@@ -194,8 +249,6 @@ export function TrackView({
   }
 
   const hp = hovered !== null ? prof.profilePts[hovered] : null;
-  const firstPt = prof.profilePts[0];
-  const lastPt = prof.profilePts[prof.profilePts.length - 1];
 
   /* profile hover → marker on map (wikiloc sync) — svg is 1:1 px */
   const moveProfile = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -240,119 +293,129 @@ export function TrackView({
         <p className="px-4 pt-2 text-xs leading-6 text-smoke md:px-5">{track.description}</p>
       ) : null}
 
-      {/* ── REAL MAP (OSM tiles under the track) — hover → elevation chip + profile cursor ── */}
-      <div className="p-3 pb-1 md:p-4 md:pb-1">
-        <TrackMapView
-          points={oriented}
-          waypoints={track.waypoints ?? []}
-          color={track.color}
-          lineWidth={track.width * 1.4}
-          opacity={track.opacity}
-          name={`نقشهٔ مسیر — ${track.name}`}
-          height={mapH}
-          hoveredIndex={showProfile ? hovered : null}
-          onHoverIndex={showProfile ? setHovered : undefined}
-          hoverLabel={showProfile ? (i) => <>ارتفاع: {faNumber(prof.eles[i] ?? 0)} متر</> : undefined}
-        />
-      </div>
+      {/* ── REAL MAP + ELEVATION PROFILE (hidden by default, revealed on click) ── */}
+      <div className={cn("relative mb-3", !revealed && "max-h-72 overflow-hidden rounded-xl")}>
+        <div
+          className={cn(
+            "transition-all duration-300",
+            !revealed && "pointer-events-none select-none blur-md"
+          )}
+        >
+          <div className="p-3 pb-1 md:p-4 md:pb-1">
+            <TrackMapView
+              points={oriented}
+              waypoints={track.waypoints ?? []}
+              color={track.color}
+              lineWidth={track.width * 1.4}
+              opacity={track.opacity}
+              name={`نقشهٔ مسیر — ${track.name}`}
+              height={mapH}
+              /* کاشی‌های نقشه فقط بعد از زدن دکمهٔ «نمایش نقشه» درخواست می‌شوند
+                 تا صفحه بدون اجازهٔ کاربر پهنای باند را خرج OSM نکند */
+              loadTiles={revealed}
+              hoveredIndex={showProfile ? hovered : null}
+              onHoverIndex={showProfile ? setHovered : undefined}
+              hoverLabel={showProfile ? (i) => <>ارتفاع: {faNumber(prof.eles[i] ?? 0)} متر</> : undefined}
+            />
+          </div>
 
-      {/* ── ELEVATION PROFILE (directly below the GPS track — bidirectional sync) ── */}
-      {showProfile ? (
-      <div className="px-3 pb-2 md:px-4">
-        <div ref={profWrapRef} className="relative">
-          <svg
-            viewBox={`0 0 ${PW} ${PH}`}
-            width="100%"
-            height={PH}
-            className="cursor-crosshair touch-none"
-            onPointerMove={moveProfile}
-            onPointerLeave={() => setHovered(null)}
-          >
-            <defs>
-              <linearGradient id={`tv-grad-${uid}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--forest-ink)" stopOpacity="0.38" />
-                <stop offset="100%" stopColor="var(--forest-ink)" stopOpacity="0.02" />
-              </linearGradient>
-            </defs>
+          {showProfile ? (
+            <div className="px-3 pb-2 md:px-4">
+              <div ref={profWrapRef} className="relative">
+                <svg
+                  viewBox={`0 0 ${PW} ${PH}`}
+                  width="100%"
+                  height={PH}
+                  className="cursor-crosshair touch-none"
+                  onPointerMove={moveProfile}
+                  onPointerLeave={() => setHovered(null)}
+                >
+                  <defs>
+                    <linearGradient id={`tv-grad-${uid}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--lake)" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="var(--lake)" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
 
-            {/* y grid + labels */}
-            {prof.gridAlts.map((alt) => {
-              const y = PP.top + (PH - PP.top - PP.bottom) - ((alt - prof.yMin) / Math.max(prof.yMax - prof.yMin, 1)) * (PH - PP.top - PP.bottom);
-              return (
-                <g key={alt}>
-                  <line x1={PP.left} x2={PW - PP.right} y1={y} y2={y} stroke="var(--chart-grid)" strokeDasharray="4 6" strokeWidth="1" />
-                  <text x={PP.left - 10} y={y + 4} fontSize="12" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="end">
-                    {faNumber(alt)}
+                  {/* y grid + labels */}
+                  {prof.gridAlts.map((alt) => {
+                    const y = PP.top + (PH - PP.top - PP.bottom) - ((alt - prof.yMin) / Math.max(prof.yMax - prof.yMin, 1)) * (PH - PP.top - PP.bottom);
+                    return (
+                      <g key={alt}>
+                        <line x1={PP.left} x2={PW - PP.right} y1={y} y2={y} stroke="var(--chart-grid)" strokeDasharray="4 6" strokeWidth="1" />
+                        <text x={PP.left - 10} y={y + 4} fontSize="12" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="end">
+                          {faNumber(alt)}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* area + line (clean — no static point markers) */}
+                  <path d={prof.area} fill={`url(#tv-grad-${uid})`} />
+                  <path d={prof.line} fill="none" stroke="var(--lake)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+
+                  {/* x ticks */}
+                  {prof.xTicks.map(({ t, km }) => (
+                    <text key={t} x={PP.left + t * (PW - PP.left - PP.right)} y={PH - 12} fontSize="11.5" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="middle">
+                      {faDecimal(km)}
+                    </text>
+                  ))}
+                  <text x={PP.left + (PW - PP.left - PP.right) / 2} y={PH - 30} fontSize="11" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="middle">
+                    فاصله (کیلومتر)
                   </text>
-                </g>
-              );
-            })}
+                  <text x={PP.left - 10} y={14} fontSize="11" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="end">
+                    ارتفاع (متر)
+                  </text>
 
-            {/* area + line */}
-            <path d={prof.area} fill={`url(#tv-grad-${uid})`} />
-            <path d={prof.line} fill="none" stroke="var(--forest-ink)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                  {/* baseline */}
+                  <line x1={PP.left} x2={PW - PP.right} y1={PH - PP.bottom} y2={PH - PP.bottom} stroke="var(--ink)" strokeWidth="1.5" />
 
-            {/* summit marker on the profile */}
-            <g>
-              <circle cx={prof.summit.px} cy={prof.summit.py} r="4" fill="var(--forest-ink-strong)" stroke="var(--card)" strokeWidth="1.6" />
-              <text
-                x={Math.min(prof.summit.px, PW - PP.right - 6)}
-                y={Math.max(prof.summit.py - 10, 12)}
-                fontSize="11.5"
-                fontWeight="800"
-                fill="var(--forest-ink-strong)"
-                fontFamily="Vazirmatn"
-                textAnchor={prof.summit.px > PW - PP.right - 60 ? "end" : "middle"}
-              >
-                قله {faNumber(prof.summit.ele)} م
-              </text>
-            </g>
+                  {/* hover cursor */}
+                  {hp ? (
+                    <g>
+                      <line x1={hp.x} y1={PP.top} x2={hp.x} y2={PH - PP.bottom} stroke="#E8A838" strokeWidth="1.4" strokeDasharray="4 3" />
+                      <circle cx={hp.x} cy={hp.y} r="5.5" fill="#E8A838" stroke="var(--card)" strokeWidth="2.5" />
+                    </g>
+                  ) : null}
+                </svg>
 
-            {/* start / end dots on the profile endpoints */}
-            <circle cx={firstPt.x} cy={firstPt.y} r="4.2" fill="#16a34a" stroke="var(--card)" strokeWidth="1.8" />
-            <circle cx={lastPt.x} cy={lastPt.y} r="4.2" fill="#7f1d1d" stroke="var(--card)" strokeWidth="1.8" />
-
-            {/* x ticks */}
-            {prof.xTicks.map(({ t, km }) => (
-              <text key={t} x={PP.left + t * (PW - PP.left - PP.right)} y={PH - 12} fontSize="11.5" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="middle">
-                {faDecimal(km)}
-              </text>
-            ))}
-            <text x={PP.left + (PW - PP.left - PP.right) / 2} y={PH - 30} fontSize="11" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="middle">
-              فاصله (کیلومتر)
-            </text>
-            <text x={PP.left - 10} y={14} fontSize="11" fill="var(--smoke)" fontFamily="Vazirmatn" textAnchor="end">
-              ارتفاع (متر)
-            </text>
-
-            {/* baseline */}
-            <line x1={PP.left} x2={PW - PP.right} y1={PH - PP.bottom} y2={PH - PP.bottom} stroke="var(--ink)" strokeWidth="1.5" />
-
-            {/* hover cursor */}
-            {hp ? (
-              <g>
-                <line x1={hp.x} y1={PP.top} x2={hp.x} y2={PH - PP.bottom} stroke="#E8A838" strokeWidth="1.4" strokeDasharray="4 3" />
-                <circle cx={hp.x} cy={hp.y} r="5.5" fill="#E8A838" stroke="var(--card)" strokeWidth="2.5" />
-              </g>
-            ) : null}
-          </svg>
-
-          {/* tooltip chip on the profile */}
-          {hp ? (
-            <div
-              className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 rounded-full border border-line bg-card/95 px-3 py-1 text-[11px] font-bold whitespace-nowrap text-forest-ink shadow-card"
-              style={{ left: `${hp.x}px` }}
-              role="status"
-            >
-              ارتفاع: {faNumber(hp.ele)} متر — فاصله: {faDecimal(hp.km)} کیلومتر
+                {/* tooltip chip on the profile */}
+                {hp ? (
+                  <div
+                    className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 rounded-full border border-line bg-card/95 px-3 py-1 text-[11px] font-bold whitespace-nowrap text-forest-ink shadow-card"
+                    style={{ left: `${hp.x}px` }}
+                    role="status"
+                  >
+                    ارتفاع: {faNumber(hp.ele)} متر — فاصله: {faDecimal(hp.km)} کیلومتر
+                  </div>
+                ) : null}
+              </div>
+              <p className="mt-1 text-left text-[11px] text-smoke" dir="ltr">
+                {"جهت حرکت: از شروع مبدأ (چپ) تا قله (راست) →"}
+              </p>
             </div>
           ) : null}
         </div>
-        <p className="mt-1 text-left text-[11px] text-smoke" dir="ltr">
-          {"جهت حرکت: از شروع مبدأ (چپ) تا قله (راست) →"}
-        </p>
+
+        {!revealed && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-card/30 p-4">
+            <Button
+              type="button"
+              onClick={() => setRevealed(true)}
+              className="gap-2 rounded-xl px-5 py-2.5 text-sm shadow-card"
+            >
+              <Eye className="size-4" />
+              نمایش نقشه و نمودار ارتفاع
+            </Button>
+            <p className="max-w-xs text-center text-[11px] text-smoke">
+              با زدن این دکمه، مسیر GPS و نمودار ارتفاع کامل بارگذاری و نمایش داده می‌شود.
+            </p>
+          </div>
+        )}
       </div>
-      ) : null}
+
+      {/* parking navigation */}
+      {track.parkingLocation ? <ParkingNavButtons loc={track.parkingLocation} /> : null}
 
       {/* stats chips */}
       <div className="flex flex-wrap gap-2 px-4 pb-3 md:px-5">

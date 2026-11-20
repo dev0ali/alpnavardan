@@ -1,19 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-const hydrate = (r: Record<string, string>) => ({ ...r, stats: JSON.parse(r.stats), images: JSON.parse(r.images) });
+const hydrate = (r: Record<string, unknown>) => ({ ...r, stats: JSON.parse(String(r.stats)), images: JSON.parse(String(r.images)) });
+
+/** تعداد دیدگاه‌های هر گزارش — برای «(n دیدگاه)» روی کارت‌ها */
+async function commentCounts(): Promise<Map<string, number>> {
+  const grouped = await db.comment.groupBy({
+    by: ["reportSlug"],
+    where: { reportSlug: { not: "" }, approved: true },
+    _count: { _all: true },
+  });
+  return new Map(grouped.map((c) => [c.reportSlug, c._count._all]));
+}
 
 /** GET /api/reports — trip reports list (?peak= matches related reports). */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const limit = sp.get("limit");
   const peak = sp.get("peak");
-  const rows = await db.report.findMany({
-    orderBy: { dateISO: "desc" },
-    ...(limit ? { take: Number(limit) } : {}),
-  });
+  const [rows, counts, ratings, members] = await Promise.all([
+    db.report.findMany({
+      where: { published: true },
+      orderBy: { dateISO: "desc" },
+      ...(limit ? { take: Number(limit) } : {}),
+    }),
+    commentCounts(),
+    db.rating.groupBy({
+      by: ["slug"],
+      where: { kind: "report" },
+      _avg: { value: true },
+    }),
+    // Member profiles -> author avatar matched by full name (same as articles list)
+    db.member.findMany({ select: { fullName: true, avatar: true } }),
+  ]);
+  const avatarOf = new Map<string, string>();
+  for (const m of members) {
+    if (m.fullName?.trim() && m.avatar) avatarOf.set(m.fullName.trim(), m.avatar);
+  }
+  const avgBySlug = new Map(ratings.map((r) => [r.slug, r._avg.value ? Math.round(r._avg.value * 10) / 10 : 0]));
   const items = peak
     ? rows.filter(
         (r) =>
@@ -22,5 +49,31 @@ export async function GET(req: NextRequest) {
           r.content.includes(peak)
       )
     : rows;
-  return NextResponse.json({ items: items.map(hydrate), total: items.length });
+  const settings = await getSettings();
+  const headerSlug = settings.reportHeader.trim();
+  const ordered =
+    headerSlug && items.some((r) => r.slug === headerSlug)
+      ? [items.find((r) => r.slug === headerSlug)!, ...items.filter((r) => r.slug !== headerSlug)]
+      : items;
+
+  /* آمار نوار بالای صفحهٔ گزارش‌ها — مستقل از فیلترهای سمت کلاینت:
+     کل گزارش‌های منتشرشده، تفکیک دسته‌ها و شمار نویسنده‌های یکتا. */
+  const stats = {
+    total: rows.length,
+    mountaineering: rows.filter((r) => (r.type ?? "کوهنوردی") === "کوهنوردی").length,
+    nature: rows.filter((r) => (r.type ?? "").includes("طبیعت")).length,
+    authors: new Set(rows.map((r) => (r.author ?? "").trim()).filter(Boolean)).size,
+  };
+
+  return NextResponse.json({
+    items: ordered.map((r) => ({
+      ...hydrate(r),
+      reviewsCount: counts.get(r.slug) ?? 0,
+      rating: avgBySlug.get(r.slug) ?? 0,
+      authorAvatar: avatarOf.get(String(r.author ?? "").trim()) ?? null,
+    })),
+    total: items.length,
+    headerSlug,
+    stats,
+  });
 }

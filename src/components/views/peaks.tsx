@@ -2,204 +2,411 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, LayoutGrid, Table2, Sun, CloudSun, CloudFog, Wind, Cloud, CloudRain, CloudSnow, CloudLightning, Thermometer, Gauge, Droplets, Snowflake, Star } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import {
+  LayoutGrid,
+  Table2,
+  MapPinned,
+  Mountain,
+  CalendarDays,
+  Compass,
+  ArrowLeft,
+  ArrowUpDown,
+  ChevronLeft,
+  Route,
+} from "lucide-react";
 import { PeakCard } from "@/components/site/cards";
-import { SectionHeaderlessHero } from "./view-helpers";
-import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
+import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { AppLink } from "@/components/site/app-link";
+import { PageHero } from "./view-helpers";
+import { EmptyState, GridSkeleton, ActiveChips, PaginationRTL } from "@/components/site/ui-bits";
+import {
+  UnderHeroBox,
+  UnderHeroSearch,
+  type UnderHeroStat,
+} from "@/components/site/under-hero";
 import { IranMap, PeakTable } from "@/components/site/iran-map";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import type { Peak } from "@/lib/types";
 
-interface WeatherItem {
-  peak: string;
-  condition: string;
-  icon: string;
-  tempFa: string;
-  windFa: string;
-  humidityFa: string;
-  snowLineFa: string;
-  source?: "open-meteo" | "mock";
-  daily?: { label: string; icon: string; tMaxFa: string; tMinFa: string }[];
-}
+/** تعداد قله‌های هر صفحه — ۳ کارت در هر ردیف × ۲ ردیف */
+const PAGE_SIZE = 6;
 
-const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
-  sun: Sun,
-  "cloud-sun": CloudSun,
-  "cloud-fog": CloudFog,
-  wind: Wind,
-  cloud: Cloud,
-  "cloud-rain": CloudRain,
-  snow: CloudSnow,
-  storm: CloudLightning,
-};
+const SORT_OPTIONS = [
+  { value: "height-desc", label: "بلندترین قله" },
+  { value: "height-asc", label: "کم ارتفاع ترین" },
+  { value: "name", label: "الفبایی" },
+  { value: "programs", label: "بیشترین برنامه" },
+] as const;
 
-/** Weather strip — deterministic per-day forecast chips for the loaded peaks. */
-function WeatherStrip({ peaks }: { peaks: Peak[] }) {
-  const names = useMemo(() => peaks.slice(0, 5).map((p) => p.name).join(","), [peaks]);
-  const { data } = useQuery({
-    queryKey: ["weather", names],
-    queryFn: () => fetch(`/api/weather?peaks=${encodeURIComponent(names)}`).then((r) => r.json() as Promise<{ items: WeatherItem[] }>),
-    enabled: names.length > 0,
-  });
-  if (!data?.items.length) return null;
+type SortKey = (typeof SORT_OPTIONS)[number]["value"];
+
+/* ── باکس یکپارچهٔ زیر هیرو — آمار + جستجو و فیلتر در یک کارت واحد
+      (الگوی مرجع: چهار خانهٔ آمار با خط‌های جداکننده، سپس نوار فیلتر با
+      ورودی‌های قرصی‌شکل). ── */
+function PeaksStatsAndFilters({
+  peaks,
+  provinces,
+  programsCount,
+  tracksCount,
+  query,
+  onQueryChange,
+  province,
+  onProvinceChange,
+  sort,
+  onSortChange,
+  activeChips,
+  onClearAll,
+}: {
+  peaks: Peak[];
+  provinces: string[];
+  programsCount: number;
+  tracksCount: number;
+  query: string;
+  onQueryChange: (v: string) => void;
+  province: string;
+  onProvinceChange: (v: string) => void;
+  sort: SortKey;
+  onSortChange: (v: SortKey) => void;
+  activeChips: { key: string; label: string; onRemove: () => void }[];
+  onClearAll: () => void;
+}) {
+  const stats: UnderHeroStat[] = [
+    { icon: Mountain, value: toFa(peaks.length), label: "قله ثبت‌شده" },
+    { icon: CalendarDays, value: toFa(programsCount), label: "برنامه‌های صعود" },
+    { icon: MapPinned, value: toFa(provinces.length), label: "استان" },
+    { icon: Route, value: toFa(tracksCount), label: "ترک‌های مسیر ثبت‌شده" },
+  ];
 
   return (
-    <section aria-label="وضعیت هوا در قله‌ها" className="mb-8">
-      <div className="bg-gradient-to-l from-lake-tint via-white to-lake-tint/40 rounded-2xl border border-line p-5">
-        <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-          <h2 className="font-bold text-forest-ink flex items-center gap-2">
-            <Thermometer className="size-5 text-lake" />
-            وضعیت هوا در قله‌ها امروز
-          </h2>
-          <span className="text-xs text-smoke flex items-center gap-1.5">
-            <span
-              className={cn("size-1.5 rounded-full", data.items[0]?.source === "open-meteo" ? "bg-ok animate-pulse" : "bg-sun")}
-              aria-hidden="true"
-            />
-            {data.items[0]?.source === "open-meteo" ? "دادهٔ زندهٔ Open-Meteo" : "داده نمایشی — به‌روزرسانی روزانه"}
-          </span>
+    <UnderHeroBox
+      stats={stats}
+      filters={
+        <>
+          <UnderHeroSearch
+            value={query}
+            onChange={onQueryChange}
+            placeholder="نام قله، استان یا رشته‌کوهستان…"
+            label="جستجوی قله"
+          />
+
+          <Select dir="rtl" value={province} onValueChange={onProvinceChange}>
+            <SelectTrigger
+              className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-44"
+              aria-label="فیلتر استان"
+            >
+              <SelectValue placeholder="همهٔ استان‌ها" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همهٔ استان‌ها</SelectItem>
+              {provinces.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {p}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select dir="rtl" value={sort} onValueChange={(v) => onSortChange(v as SortKey)}>
+            <SelectTrigger
+              className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-48"
+              aria-label="مرتب‌سازی قله‌ها"
+            >
+              <ArrowUpDown className="size-4 shrink-0 text-smoke" aria-hidden="true" />
+              <SelectValue placeholder="مرتب‌سازی" />
+            </SelectTrigger>
+            <SelectContent>
+              {SORT_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {activeChips.length > 0 ? (
+            <div className="w-full border-t border-line pt-3">
+              <ActiveChips chips={activeChips} onClearAll={onClearAll} />
+            </div>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+/* ── کشوی نقشه — نوار مرجع wanderlust-report-card: کارت سفید ساده با هالهٔ سایه،
+      بج مربع‌گردِ آبیِ روشن و آیکون نقشهٔ ایران، عنوان درشت + زیرنویس خاکستری و
+      دکمهٔ دایره‌ای فلش در انتهای چپ؛ کلیک = باز/بسته شدن نقشهٔ تعاملی زیر نوار. ── */
+function PeaksMapDrawer({
+  peaks,
+}: {
+  peaks: Peak[];
+}) {
+  const [open, setOpen] = useState(false);
+  /** نقشه بعد از اولین باز کردن mount می‌ماند تا انیمیشن بسته شدن هم دیده شود. */
+  const [mounted, setMounted] = useState(false);
+  const [loadId, setLoadId] = useState(0);
+  const toggle = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setLoadId((n) => n + 1);
+    setMounted(true);
+    setOpen(true);
+  };
+  return (
+    <section className="overflow-hidden rounded-3xl border border-line bg-card shadow-panel transition-colors duration-300 hover:border-sky-brand/40">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls="peaks-map-panel"
+        className="group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-right transition-colors duration-300 hover:bg-forest-tint/60"
+      >
+        {/* راست: بج نقشهٔ ایران + عنوان و توضیح */}
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-forest-tint">
+          <img src="/iran-map-blue.svg" alt="" className="size-7 object-contain" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-bold text-forest-ink">نقشهٔ قله‌ها</span>
+          <span className="block text-xs text-smoke">موقعیت قله‌ها را روی نقشهٔ ایران ببینید</span>
+        </span>
+
+        {/* چپ: دکمهٔ دایره‌ای فلش — باز: رو به پایین، بسته: رو به چپ (عین رفرنس) */}
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest-tint text-sky-brand transition-transform duration-300 group-hover:-translate-x-1">
+          <ChevronLeft
+            className={cn("size-5 transition-transform duration-500", open ? "-rotate-90" : "rotate-0")}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
+
+      <div
+        id="peaks-map-panel"
+        className={cn(
+          "grid transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        )}
+      >
+        <div className="overflow-hidden">
+          {mounted ? (
+            <div className="border-t border-line">
+              <IranMap key={loadId} flush peaks={peaks} />
+            </div>
+          ) : null}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {data.items.map((w) => {
-            const Icon = WICON[w.icon] ?? Sun;
-            return (
-              <div key={w.peak} className="bg-card rounded-xl border border-line p-3.5 text-center hover:shadow-card transition-shadow">
-                <Icon className="size-7 text-sun mx-auto" />
-                <div className="font-bold text-[15px] mt-1.5">{w.peak}</div>
-                <div className="text-xs text-smoke">{w.condition}</div>
-                <div className="font-display text-2xl text-forest-ink mt-1.5 leading-none pt-1">{w.tempFa}°</div>
-                <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-1 text-[10.5px] text-smoke" dir="rtl">
-                  <span className="flex flex-col items-center gap-0.5" title="باد">
-                    <Wind className="size-3.5 text-lake" />
-                    {w.windFa}
-                  </span>
-                  <span className="flex flex-col items-center gap-0.5" title="رطوبت">
-                    <Droplets className="size-3.5 text-lake" />
-                    {w.humidityFa}
-                  </span>
-                  <span className="flex flex-col items-center gap-0.5" title="خط برف">
-                    <Snowflake className="size-3.5 text-lake" />
-                    {w.snowLineFa}
-                  </span>
-                </div>
-                {w.daily && w.daily.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-line grid grid-cols-5 gap-0.5">
-                    {w.daily.map((d) => {
-                      const DIcon = WICON[d.icon] ?? Sun;
-                      return (
-                        <span key={d.label} className="flex flex-col items-center gap-1" title={`${d.label}: بیشینه ${d.tMaxFa} · کمینه ${d.tMinFa}`}>
-                          <DIcon className="size-3.5 text-lake" />
-                          <span className="text-[9px] font-bold text-ink leading-none">{d.tMaxFa}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <p className="text-[11px] text-smoke mt-3 flex items-center gap-1.5">
-          <Gauge className="size-3.5" />
-          باد (کیلومتر/ساعت) · رطوبت (٪) · خط برف (متر)
-        </p>
       </div>
     </section>
   );
 }
 
+const fetchPeaks = (query: string) =>
+  fetch(`/api/peaks${query ? `?${query}` : ""}`).then(
+    (r) =>
+      r.json() as Promise<{
+        items: Peak[];
+        meta?: { programsCount: number; tracksCount: number };
+      }>
+  );
+
 export function PeaksView() {
   const [q, setQ] = useState("");
+  const [province, setProvince] = useState("all");
+  const [sort, setSort] = useState<SortKey>("height-desc");
   const [view, setView] = useState<"grid" | "table">("grid");
+
+  /** با تغییر هر فیلتر/مرتب‌سازی/نما، شمارهٔ صفحه خودکار به ۱ برمی‌گردد (بدون effect). */
+  const filterKey = `${q}|${province}|${sort}|${view}`;
+  const [pager, setPager] = useState<{ key: string; page: number }>({ key: filterKey, page: 1 });
+  const page = pager.key === filterKey ? pager.page : 1;
+  const setPage = (p: number) => setPager({ key: filterKey, page: p });
 
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ["peaks", params.toString()],
-    queryFn: () => fetch(`/api/peaks?${params.toString()}`).then((r) => r.json() as Promise<{ items: Peak[] }>),
+    queryFn: () => fetchPeaks(params.toString()),
   });
 
-  const peaks = data?.items ?? [];
+  /** فهرست کامل استان‌ها + آمار کلی — از همهٔ قله‌ها (بدون جستجو) */
+  const { data: allData } = useQuery({
+    queryKey: ["peaks", ""],
+    queryFn: () => fetchPeaks(""),
+  });
+
+  const allPeaks = allData?.items ?? [];
+  const provinces = useMemo(
+    () => [...new Set(allPeaks.map((p) => p.province).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa")),
+    [allPeaks]
+  );
+
+  const peaks = useMemo(() => {
+    const list = (data?.items ?? []).filter(
+      (p) => province === "all" || p.province === province
+    );
+    switch (sort) {
+      case "height-desc":
+        return [...list].sort((a, b) => b.height - a.height);
+      case "height-asc":
+        return [...list].sort((a, b) => a.height - b.height);
+      case "name":
+        return [...list].sort((a, b) => a.name.localeCompare(b.name, "fa"));
+      case "programs":
+        return [...list].sort((a, b) => (b.programsCount ?? 0) - (a.programsCount ?? 0));
+      default:
+        return list;
+    }
+  }, [data, province, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(peaks.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visiblePeaks = peaks.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const activeChips = [
+    ...(q.trim() ? [{ key: "q", label: `جستجو: ${q.trim()}`, onRemove: () => setQ("") }] : []),
+    ...(province !== "all" ? [{ key: "province", label: `استان ${province}`, onRemove: () => setProvince("all") }] : []),
+  ];
+
+  const clearAll = () => {
+    setQ("");
+    setProvince("all");
+    setSort("height-desc");
+  };
 
   return (
     <div className="animate-in-fa">
-      <SectionHeaderlessHero title="قله‌های ایران" subtitle={`${toFa(peaks.length)} قله در برنامه‌مان موجود است`} imageKey="peaksHero" />
+      <PageHero breadcrumbItems={[HOME_CRUMB, { label: "قله‌ها" }]} pageKey="peaks" overlap="peaks" />
 
-      <div className="mx-auto max-w-[1200px] px-4 md:px-6 pt-8">
-        {/* Head row: search right, view toggle far LEFT */}
-        <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
-          <div className="flex flex-1 min-w-[240px] max-w-md gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4.5 text-smoke" />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="نام قله را جستجو کنید..."
-                className="h-12 pr-11 bg-card shadow-card rounded-xl"
-                aria-label="جستجوی قله"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-xl border border-line bg-card p-1" role="group" aria-label="نوع نمایش">
-              <button
-                onClick={() => setView("grid")}
-                aria-pressed={view === "grid"}
-                className={cn("size-9 grid place-items-center rounded-lg transition-colors", view === "grid" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink")}
-                aria-label="نمایش شبکه‌ای"
+      <PeaksStatsAndFilters
+        peaks={allPeaks}
+        provinces={provinces}
+        programsCount={allData?.meta?.programsCount ?? 0}
+        tracksCount={allData?.meta?.tracksCount ?? 0}
+        query={q}
+        onQueryChange={setQ}
+        province={province}
+        onProvinceChange={setProvince}
+        sort={sort}
+        onSortChange={setSort}
+        activeChips={activeChips}
+        onClearAll={clearAll}
+      />
+
+      <div className="mx-auto max-w-[1200px] px-4 pt-10 md:px-6">
+        {/* کشوی نقشه — بالای عنوان فهرست */}
+        <PeaksMapDrawer peaks={peaks} />
+
+        {/* فهرست قله‌ها — عنوان و سوییچ تغییر نما زیر کشوی نقشه و بالای کارت‌ها */}
+        <section aria-labelledby="peaks-list-title" className="pb-4 pt-10">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2
+                id="peaks-list-title"
+                className="flex items-center gap-3 text-2xl font-black text-forest-ink"
               >
-                <LayoutGrid className="size-4.5" />
-              </button>
-              <button
-                onClick={() => setView("table")}
-                aria-pressed={view === "table"}
-                className={cn("size-9 grid place-items-center rounded-lg transition-colors", view === "table" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink")}
-                aria-label="نمایش جدولی"
-              >
-                <Table2 className="size-4.5" />
-              </button>
+                <span aria-hidden="true" className="h-7 w-1.5 rounded-full bg-sky-brand" />
+                فهرست قله‌ها
+              </h2>
+              <p className="mt-2 text-sm text-smoke">
+                قله‌ای را انتخاب کنید تا شناسنامه، مسیرها و وضعیت هوای آن را ببینید.
+              </p>
             </div>
-          </div>
-        </div>
-
-        {/* Iran map — peak pins link straight to the peak pages */}
-        <div className="mb-8">
-          <IranMap peaks={peaks} />
-        </div>
-
-        {/* Weather strip */}
-        <WeatherStrip peaks={peaks} />
-
-        {/* Content */}
-        {isLoading ? (
-          <GridSkeleton count={6} />
-        ) : peaks.length === 0 ? (
-          <EmptyState
-            title="قله‌ای یافت نشد"
-            text="نام دیگری را جستجو کنید."
-            actionLabel="پاک کردن جستجو"
-            onAction={() => setQ("")}
-          />
-        ) : view === "grid" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {peaks.map((p) => (
-              <div key={p.id} className="relative">
-                <PeakCard peak={p} />
-                {p.simorgh ? (
-                  <span className="absolute bottom-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-sun px-2.5 py-0.5 text-[11px] font-bold text-ink-on-sun shadow-sm" title="قله سیمرغی">
-                    <Star className="size-3" />
-                    سیمرغی
-                  </span>
-                ) : null}
+            <div className="flex shrink-0 items-center gap-3">
+              <span role="status" aria-live="polite" className="text-xs font-medium text-smoke">
+                {isLoading
+                  ? "در حال بارگذاری…"
+                  : `${toFa(peaks.length)} قله یافت شد${isFetching && !isLoading ? " — به‌روزرسانی…" : ""}`}
+              </span>
+              <div
+                className="flex rounded-full border border-line bg-card p-1"
+                role="group"
+                aria-label="نوع نمایش فهرست"
+              >
+                <button
+                  type="button"
+                  onClick={() => setView("grid")}
+                  aria-pressed={view === "grid"}
+                  className={cn(
+                    "grid size-9 cursor-pointer place-items-center rounded-full transition-colors duration-200",
+                    view === "grid" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
+                  )}
+                  aria-label="نمایش شبکه‌ای"
+                  title="نمایش شبکه‌ای"
+                >
+                  <LayoutGrid className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView("table")}
+                  aria-pressed={view === "table"}
+                  className={cn(
+                    "grid size-9 cursor-pointer place-items-center rounded-full transition-colors duration-200",
+                    view === "table" ? "bg-forest text-white" : "text-smoke hover:text-forest-ink"
+                  )}
+                  aria-label="نمایش جدولی"
+                  title="نمایش جدولی"
+                >
+                  <Table2 className="size-4" />
+                </button>
               </div>
-            ))}
+            </div>
           </div>
-        ) : (
-          <PeakTable peaks={peaks} />
-        )}
+
+          <div className="mt-6">
+            {isLoading ? (
+              <GridSkeleton count={PAGE_SIZE} />
+            ) : peaks.length === 0 ? (
+              <EmptyState
+                title="قله‌ای با این مشخصات یافت نشد"
+                text="نام دیگری را جستجو کنید، استان یا فیلتر برنامهٔ صعود را تغییر دهید و یا همهٔ فیلترها را پاک کنید."
+                actionLabel="پاک کردن فیلترها"
+                onAction={clearAll}
+              />
+            ) : view === "grid" ? (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {visiblePeaks.map((p, i) => (
+                  <PeakCard key={p.id} peak={p} index={i} />
+                ))}
+              </div>
+            ) : (
+              <PeakTable peaks={visiblePeaks} />
+            )}
+          </div>
+
+          {/* همیشه شمارهٔ صفحه هست، حتی وقتی کمتر از ۶ قله داریم */}
+          <PaginationRTL page={currentPage} totalPages={pageCount} onChange={setPage} alwaysShow />
+        </section>
+
+        {/* دعوت به اقدام — از فهرست قله‌ها به برنامه‌های صعود */}
+        <div className="mb-12 mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-gradient-to-l from-forest-tint via-card to-card p-6 md:p-8">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-sun/15 text-sun-deep"
+            >
+              <Compass className="size-5.5" />
+            </span>
+            <div>
+              <h3 className="text-[16px] font-bold text-ink md:text-[18px]">
+                آمادهٔ صعود به قلهٔ بعدی هستید؟
+              </h3>
+              <p className="mt-0.5 text-[13px] text-smoke">
+                برنامه‌های صعود گروه را بر اساس قله و تاریخ مرور کنید.
+              </p>
+            </div>
+          </div>
+          <AppLink
+            href="/programs"
+            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-forest px-5 text-[14px] font-bold text-white shadow-card transition-colors duration-200 hover:bg-forest-deep"
+          >
+            مشاهدهٔ برنامه‌ها
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </AppLink>
+        </div>
       </div>
     </div>
   );

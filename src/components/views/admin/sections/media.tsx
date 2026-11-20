@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   CloudUpload,
   Eye,
+  FilePenLine,
   FolderOpen,
   FolderPlus,
   FolderTree,
@@ -59,6 +60,7 @@ import { adminApi } from "@/components/admin/api";
 import { uploadMediaFiles } from "@/components/admin/media-picker";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
+import { previewSrc } from "@/lib/media-preview";
 
 const PAGE_SIZE = 24;
 const DEFAULT_FOLDER = "عمومی";
@@ -152,7 +154,7 @@ function MediaPreviewDialog({ item, onClose }: { item: MediaItem; onClose: () =>
           <DialogDescription>{item.caption || item.alt || "پیش‌نمایش تصویر کتابخانه رسانه"}</DialogDescription>
         </DialogHeader>
         <img
-          src={item.url}
+          src={previewSrc(item.url)}
           alt={item.alt || item.title || "تصویر رسانه"}
           className="max-h-[55vh] w-full rounded-xl border border-line bg-sand object-contain"
         />
@@ -241,6 +243,35 @@ export function MediaEditDialog({
   const [catMode, setCatMode] = useState<"pick" | "new">("pick");
   const [busy, setBusy] = useState(false);
 
+  /* تغییر نام واقعی فایل (URL + فایل روی دیسک + ارجاع‌های دیتابیس) */
+  const currentFile = item.url.split("/").pop() ?? "";
+  const [fileName, setFileName] = useState(currentFile.replace(/\.[^.]+$/, ""));
+  const [renaming, setRenaming] = useState(false);
+
+  const renameFile = async () => {
+    const name = fileName.trim();
+    if (!name) {
+      toast.error("نام جدید فایل را وارد کنید.");
+      return;
+    }
+    setRenaming(true);
+    const res = await adminApi<{ ok: boolean; url?: string; updatedRefs?: number }>("/api/admin/media/rename", {
+      method: "POST",
+      body: { id: item.id, name },
+    });
+    setRenaming(false);
+    if (!res) return;
+    toast.success("نام فایل تغییر کرد.", {
+      description:
+        `نشانی جدید: ${res.url ?? ""} — نشانی قبلی دیگر کار نمی‌کند؛ صفحه‌های باز را تازه‌سازی کنید.` +
+        (res.updatedRefs && res.updatedRefs > 0
+          ? ` (${toFa(res.updatedRefs)} ارجاع محتوا خودکار به‌روز شد.)`
+          : ""),
+    });
+    onSaved();
+    onClose();
+  };
+
   const set = <K extends keyof EditForm>(key: K, value: EditForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
 
@@ -286,13 +317,52 @@ export function MediaEditDialog({
 
         <div className="flex items-start gap-3">
           <img
-            src={item.url}
+            src={previewSrc(item.url)}
             alt={f.alt || f.title || "تصویر رسانه"}
             className="size-20 shrink-0 rounded-xl border border-line bg-sand object-cover"
           />
           <p dir="ltr" className="min-w-0 flex-1 truncate rounded-lg bg-sand px-2.5 py-2 text-left text-[11px] text-smoke">
             {item.url}
           </p>
+        </div>
+
+        {/* تغییر نام واقعی فایل — روی دیسک + URL + همهٔ ارجاع‌ها (خواستهٔ صاحب سایت) */}
+        <div className="rounded-xl border border-dashed border-line bg-sand/40 p-3">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-forest-ink">
+            <FilePenLine className="size-4" />
+            نام فایل (آدرس تصویر)
+          </p>
+          <p className="mt-0.5 text-[10.5px] leading-5 text-smoke">
+            نام فایل روی سرور و آدرس (URL) واقعاً عوض می‌شود و ارجاع‌های قبلی در محتواها هم خودکار به‌روز می‌شوند. پسوند فعلی فایل حفظ می‌شود.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Input
+              dir="ltr"
+              className="text-left"
+              value={fileName}
+              maxLength={80}
+              aria-label="نام جدید فایل"
+              placeholder="مثلاً damavand-sunrise"
+              onChange={(e) => setFileName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void renameFile();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0 gap-1.5"
+              disabled={renaming || busy || !fileName.trim()}
+              onClick={() => void renameFile()}
+            >
+              {renaming ? <Loader2 className="size-4 animate-spin" /> : <FilePenLine className="size-4" />}
+              تغییر نام فایل
+            </Button>
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -586,7 +656,7 @@ function FolderManagerDialog({
         <div
           className={cn(
             "rounded-xl border border-line bg-card p-2.5 shadow-card",
-            depth > 0 && "bg-white/70"
+            depth > 0 && "bg-white/70 dark:bg-white/5"
           )}
           style={depth > 0 ? { marginInlineStart: `${depth * 1.25}rem` } : undefined}
         >
@@ -985,17 +1055,17 @@ function FolderTile({ info, total, onOpen }: { info: FolderInfo; total: number; 
             <FolderOpen className="size-9 text-smoke/50" aria-hidden />
           </div>
         ) : thumbs.length === 1 ? (
-          <img src={thumbs[0]} alt="" className="size-full rounded-xl object-cover" loading="lazy" />
+          <img src={previewSrc(thumbs[0])} alt="" className="size-full rounded-xl object-cover" loading="lazy" />
         ) : thumbs.length === 2 ? (
           <div className="grid size-full grid-cols-2 gap-1.5">
             {thumbs.map((u) => (
-              <img key={u} src={u} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
+              <img key={u} src={previewSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
             ))}
           </div>
         ) : (
           <div className="grid size-full grid-cols-2 grid-rows-2 gap-1.5">
             {thumbs.map((u) => (
-              <img key={u} src={u} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
+              <img key={u} src={previewSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
             ))}
           </div>
         )}
@@ -1140,9 +1210,19 @@ export function MediaSection() {
   };
 
   const remove = async (m: MediaItem) => {
-    const res = await adminApi(`/api/admin/media?id=${encodeURIComponent(m.id)}`, { method: "DELETE" });
+    const res = await adminApi<{ ok: boolean; fileRemoved?: boolean }>(
+      `/api/admin/media?id=${encodeURIComponent(m.id)}`,
+      { method: "DELETE" }
+    );
     if (!res) return;
-    toast.success(`تصویر «${m.title || "بدون عنوان"}» از کتابخانه حذف شد.`);
+    if (res.fileRemoved === false) {
+      // رکورد حذف شد ولی فایل روی دیسک پاک نشد — نباید بی‌صدا رد شود
+      toast.warning(`تصویر «${m.title || "بدون عنوان"}» از کتابخانه حذف شد؛ اما فایل آن روی دیسک پاک نشد.`);
+    } else {
+      toast.success(`تصویر «${m.title || "بدون عنوان"}» از کتابخانه و دیسک حذف شد.`, {
+        description: "اگر تصویر هنوز در صفحات سایت دیده می‌شود، کش مرورگر است — با Ctrl+F5 تازه‌سازی کنید.",
+      });
+    }
     if (items.length === 1 && page > 1) setPage((p) => p - 1);
     else {
       void query.refetch();
@@ -1306,7 +1386,7 @@ export function MediaSection() {
                   {/* جعبهٔ تصویر با ارتفاع قطعی inline — فرونریختن بندانگشتی غیرممکن می‌شود */}
                   <div className="relative w-full overflow-hidden" style={{ height: 190 }}>
                     <img
-                      src={m.url}
+                      src={previewSrc(m.url)}
                       alt={m.alt || m.title || "تصویر رسانه"}
                       className="block"
                       style={{

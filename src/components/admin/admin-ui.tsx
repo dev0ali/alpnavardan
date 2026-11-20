@@ -1,7 +1,8 @@
 "use client";
 
-import { type ComponentType, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Loader2, Lock, Trash2 } from "lucide-react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -32,10 +33,11 @@ import {
 /**
  * نویسندهٔ قفل‌شده — نام و نقش نویسنده از حساب کاربر لوگین‌شده برداشته می‌شود
  * و این دو باکس در «اطلاعات پایه» قابل ویرایش نیستند (درخواست کاربر).
+ * نقش از «نقش کاربر در گروه» پروفایل می‌آید (نه سطح دسترسی پنل).
  */
 export function useAuthorFromSession(): { name: string; role: string } {
   const user = useAuth((s) => s.user);
-  return { name: user?.fullName ?? "", role: authorRoleFor(user?.role) };
+  return { name: user?.fullName ?? "", role: authorRoleFor(user?.role, user?.teamRole) };
 }
 
 export function LockedAuthorFields({
@@ -43,20 +45,25 @@ export function LockedAuthorFields({
   authorRole,
   nameLabel = "نویسنده (از حساب کاربری شما)",
   roleLabel = "نقش نویسنده (خودکار)",
+  showRole = true,
 }: {
   author: string;
   authorRole: string;
   nameLabel?: string;
   roleLabel?: string;
+  /** فیلد «نقش نویسنده» برای بخش‌هایی که نقش از پروفایل خودِ نویسنده خوانده می‌شود */
+  showRole?: boolean;
 }) {
   return (
     <>
       <Field label={nameLabel} hint={<span className="inline-flex items-center gap-1"><Lock className="size-3" /> قفل — از حساب کاربر واردشده پر می‌شود.</span>}>
         <Input value={author} readOnly disabled aria-readonly="true" />
       </Field>
-      <Field label={roleLabel}>
-        <Input value={authorRole} readOnly disabled aria-readonly="true" />
-      </Field>
+      {showRole && (
+        <Field label={roleLabel}>
+          <Input value={authorRole} readOnly disabled aria-readonly="true" />
+        </Field>
+      )}
     </>
   );
 }
@@ -92,6 +99,7 @@ export function TextField({
   className,
   type = "text",
   dir,
+  autoComplete,
 }: {
   label: string;
   value: string;
@@ -102,6 +110,8 @@ export function TextField({
   type?: string;
   /** جهت ورودی — برای دادهٔ لاتین (ایمیل/موبایل/رمز/اسلاگ) حتماً "ltr" تا کرسر قفل نشود */
   dir?: "ltr" | "rtl" | "auto";
+  /** خاموش‌کردن autocomplete مرورگر — برای فیلدهای رمز "new-password" تا رمز ذخیره‌شدهٔ مرورگر بی‌اجازه پر نشود */
+  autoComplete?: string;
 }) {
   return (
     <Field label={label} hint={hint} className={className}>
@@ -111,6 +121,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
       />
     </Field>
   );
@@ -124,6 +135,7 @@ export function NumField({
   hint,
   className,
   placeholder,
+  disabled = false,
 }: {
   label: string;
   value: number;
@@ -131,6 +143,8 @@ export function NumField({
   hint?: string;
   className?: string;
   placeholder?: string;
+  /** قفل فیلد — مثل قیمت وقتی برنامه «رایگان» است */
+  disabled?: boolean;
 }) {
   return (
     <Field label={label} hint={hint} className={className}>
@@ -140,6 +154,8 @@ export function NumField({
         className="text-left"
         value={Number.isFinite(value) ? value : 0}
         placeholder={placeholder}
+        disabled={disabled}
+        aria-disabled={disabled}
         onChange={(e) => {
           const n = Number(e.target.value);
           onChange(Number.isFinite(n) ? n : 0);
@@ -185,7 +201,60 @@ export function SelectField({
   );
 }
 
-/** Titled section card used inside the big editors. */
+/* ── آکاردئون انحصاری — در هر گروه فقط یک کشو باز می‌ماند (خواستهٔ کاربر):
+      باز کردن یک کشو، کشوهای بازِ قبلیِ همان گروه را خودکار می‌بندد
+      (مثلاً «هیرو صفحه اصلی» و «هیرو صفحات» در سفارشی‌سازی سایت).
+      گروه خالی = رفتار عادی useState (بدون هماهنگی). ── */
+const exclusiveFolds = new Map<string, Map<number, (open: boolean) => void>>();
+let exclusiveFoldSeq = 0;
+
+/** وضعیت باز/بستهٔ کشو با هماهنگی گروهی — جایگزین useState برای آکاردئون‌ها. */
+export function useExclusiveOpen(group: string, initial = false) {
+  const [open, setOpenRaw] = useState(initial);
+  /** شناسهٔ یکتای کشو در گروه — یک‌بار با مقداردهی تنبل ساخته می‌شود */
+  const [id] = useState(() => ++exclusiveFoldSeq);
+
+  useEffect(() => {
+    if (!group) return;
+    let set = exclusiveFolds.get(group);
+    if (!set) {
+      set = new Map();
+      exclusiveFolds.set(group, set);
+    }
+    const apply = (v: boolean) => setOpenRaw(v);
+    set.set(id, apply);
+    return () => {
+      exclusiveFolds.get(group)?.delete(id);
+    };
+  }, [group, id]);
+
+  /** کلونجرِ تازهٔ هر رندر — مقدار جاری open بدون ref خوانده می‌شود */
+  const setOpen = (v: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof v === "function" ? (v as (p: boolean) => boolean)(open) : v;
+    setOpenRaw(next);
+    if (next && group) {
+      const set = exclusiveFolds.get(group);
+      if (set) {
+        for (const [oid, apply] of set) {
+          if (oid !== id) apply(false);
+        }
+      }
+    }
+  };
+
+  return [open, setOpen] as const;
+}
+
+/** Titled section card used inside the big editors.
+ *
+ * سه حالت دارد:
+ *  ۱) ساده (پیش‌فرض) — محتوا همیشه باز و مستقیم رندر می‌شود (ادیتورهای بزرگ)
+ *  ۲) کنترل‌شده — onHeaderToggle + headerExpanded از فراخواننده می‌آید (الگوی قدیمی)؛
+ *     محتوا مستقیم رندر می‌شود و فراخواننده خودش جمع/باز می‌کند
+ *  ۳) خودکار — فقط collapsible بدهید؛ وضعیت باز/بسته داخلی مدیریت می‌شود و
+ *     محتوا با انیمیشن grid-rows باز/بسته می‌شود. پیش‌فرض «بسته» است
+ *     (defaultOpen=false) — خواستهٔ کاربر برای باکس‌های SEO و اعلان‌ها.
+ */
 export function SectionCard({
   title,
   desc,
@@ -193,6 +262,11 @@ export function SectionCard({
   action,
   children,
   className = "",
+  onHeaderToggle,
+  headerExpanded,
+  collapsible = false,
+  defaultOpen = false,
+  exclusiveGroup,
 }: {
   title: string;
   desc?: string;
@@ -201,12 +275,58 @@ export function SectionCard({
   action?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** وقتی ست شود، کل هدر باکس کلیک‌خور می‌شود (باز/بسته آکاردئونی) */
+  onHeaderToggle?: () => void;
+  headerExpanded?: boolean;
+  /** حالت آکاردئونی خودکار — وضعیت داخلی؛ محتوا هنگام بسته‌شدن جمع می‌شود */
+  collapsible?: boolean;
+  /** شروع وضعیت حالت خودکار — پیش‌فرض بسته */
+  defaultOpen?: boolean;
+  /** گروه آکاردئون انحصاری — با باز شدن این باکس، بقیهٔ باکس‌های هم‌گروه بسته می‌شوند */
+  exclusiveGroup?: string;
 }) {
+  const [innerOpen, setInnerOpen] = useExclusiveOpen(exclusiveGroup ?? "", defaultOpen);
+  const isCollapsible = collapsible || !!onHeaderToggle;
+  const expanded = onHeaderToggle ? (headerExpanded ?? false) : innerOpen;
+  const toggle = onHeaderToggle ?? (() => setInnerOpen((v) => !v));
   return (
-    <div className={`rounded-2xl border border-line bg-sand/60 p-4 ${className}`}>
-      <div className="mb-3 flex items-center gap-2.5">
+    <div
+      data-ap-card=""
+      data-ap-fold={isCollapsible ? "" : undefined}
+      className={cn(
+        "rounded-2xl border border-line p-4",
+        isCollapsible ? "bg-card/40" : "bg-card",
+        className
+      )}
+    >
+      <div
+        data-ap-card-head=""
+        className={cn(
+          "flex items-center gap-2.5",
+          isCollapsible &&
+            "-mx-2 cursor-pointer select-none rounded-xl px-2 py-1.5 focus-visible:outline-none",
+          !collapsible && "mb-3"
+        )}
+        {...(isCollapsible
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-expanded": expanded,
+              onClick: toggle,
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  toggle();
+                }
+              },
+            }
+          : {})}
+      >
         {Icon ? (
-          <span className="flex size-8 items-center justify-center rounded-lg bg-forest-tint text-forest-ink">
+          <span
+            data-ap-card-icon=""
+            className="flex size-8 items-center justify-center rounded-lg bg-forest-tint text-forest-ink"
+          >
             <Icon className="size-4" />
           </span>
         ) : null}
@@ -214,9 +334,46 @@ export function SectionCard({
           <h4 className="text-sm font-bold text-forest-ink">{title}</h4>
           {desc ? <p className="text-[11px] leading-4 text-smoke">{desc}</p> : null}
         </div>
-        {action ? <div className="ms-auto shrink-0">{action}</div> : null}
+        {isCollapsible ? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "grid size-6 shrink-0 place-items-center rounded-full border border-line bg-card text-smoke transition-transform duration-200",
+              expanded && "rotate-180"
+            )}
+          >
+            <ChevronDown className="size-3.5" />
+          </span>
+        ) : null}
+        {action ? (
+          <div
+            className="ms-auto shrink-0"
+            onClick={isCollapsible ? (e) => e.stopPropagation() : undefined}
+            onKeyDown={isCollapsible ? (e) => e.stopPropagation() : undefined}
+          >
+            {action}
+          </div>
+        ) : null}
       </div>
-      {children}
+      {/* محتوا — سه حالت:
+          ۱) کارت ساده (نه collapsible و نه کنترل‌شده) → محتوا همیشه مستقیم و باز رندر می‌شود
+          ۲) کنترل‌شده (onHeaderToggle) → مستقیم؛ فراخواننده خودش جمع/باز می‌کند (الگوی قدیمی)
+          ۳) آکاردئونی خودکار (collapsible) → با grid-rows انیمیت باز/بسته می‌شود (پیش‌فرض بسته) */}
+      {isCollapsible && !onHeaderToggle ? (
+        <div
+          aria-hidden={!expanded}
+          className={cn(
+            "grid transition-all duration-300 ease-in-out",
+            expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className={expanded ? "pt-3" : ""}>{children}</div>
+          </div>
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 }
@@ -377,7 +534,7 @@ export function AdminPager({
             onClick={() => onPage(i)}
             aria-label={`صفحهٔ ${toFa(i + 1)}`}
             className={`grid size-8 place-items-center rounded-md text-xs font-bold transition-colors ${
-              i === page ? "bg-forest text-white" : "text-smoke hover:bg-forest-tint hover:text-forest-ink"
+              i === page ? "bg-[#0284c7] text-white" : "text-smoke hover:bg-[#0284c7]/10 hover:text-[#0284c7]"
             }`}
           >
             {toFa(i + 1)}
@@ -398,3 +555,5 @@ export function AdminPager({
     </div>
   );
 }
+
+/* Intro text now lives directly in the AdminView top bar. */

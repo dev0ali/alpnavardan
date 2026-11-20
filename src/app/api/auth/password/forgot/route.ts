@@ -5,6 +5,7 @@ import { addHit, banIp, countHits, ipBanStatus } from "@/lib/abuse";
 import { verifyCaptcha } from "@/lib/captcha";
 import { issueResetCode, RESET_TTL_SEC } from "@/lib/password-reset";
 import { sendMail } from "@/lib/messaging";
+import { renderSecurityMessage } from "@/lib/notify-dispatch";
 import { db } from "@/lib/db";
 import { isValidEmail, normalizeDigits } from "@/lib/fa";
 
@@ -95,10 +96,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, message: GENERIC_OK, expiresInSec: RESET_TTL_SEC });
   }
 
+  // قالب ایمیل از باکس «نوع ارسال پیام‌ها» + قالب HTML ایمیل (تنظیمات)
+  const tpl = await renderSecurityMessage("password-reset", issued.code, "۱۵", 8);
   const result = await sendMail({
     to: email,
-    subject: "کد بازیابی رمز عبور آلپ نوردان",
-    text: `کد ۸ رقمی بازیابی رمز عبور شما: ${issued.code}\nاعتبار: ۱۵ دقیقه. اگر شما این درخواست را نداده‌اید، این پیام را نادیده بگیرید.`,
+    subject: tpl.title,
+    text: tpl.body,
+    html: tpl.html,
+    section: "بازیابی رمز عبور",
   });
   if (!result.ok && !result.skipped) {
     return NextResponse.json({ ok: false, error: result.message }, { status: 503 });

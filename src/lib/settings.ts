@@ -7,31 +7,36 @@ import {
 
 /**
  * Server-side settings store — DB overrides (Setting rows) merged over
- * DEFAULTS. Cached for 30 s so page/API reads stay cheap.
+ * DEFAULTS.
+ *
+ * نکتهٔ مهم: بدون کش TTL خوانده می‌شود. کش ماژولی میان مسیرهای مختلف
+ * به‌اشتراک گذاشته نمی‌شود (Turbopack dev / چند worker در prod) و باعث
+ * می‌شد تغییر تنظیمات — مثل اسلاگ صفحات — تا ۳۰ ثانیه روی روتینگ عمومی
+ * اعمال نشود و نشانی جدید در همان بازه ۴۰۴ بدهد. این کوئری یک findMany
+ * سبک روی چند ده ردیف SQLite است؛ در ازای صحت لحظه‌ای، ارزان است.
  */
-let cache: { value: SiteSettings; at: number } | null = null;
-const TTL_MS = 30_000;
-
 export async function getSettings(): Promise<SiteSettings> {
-  if (cache && Date.now() - cache.at < TTL_MS) return cache.value;
   const merged: SiteSettings = { ...SITE_SETTINGS_DEFAULTS };
   try {
     const rows = await db.setting.findMany();
     for (const row of rows) {
       const key = row.key as keyof SiteSettings;
       if (key in merged && typeof row.value === "string") {
-        (merged as Record<string, string>)[key] = row.value;
+        (merged as unknown as Record<string, string>)[key] = row.value;
       }
     }
   } catch {
     /* DB unavailable → defaults still render (site never whitescreens) */
   }
-  cache = { value: merged, at: Date.now() };
   return merged;
 }
 
+/**
+ * سازگاری با فراخوانی‌های موجود (backup/restore) — کشی دیگر وجود ندارد؛
+ * خواندن همیشه تازه است و این تابع فقط برای هم‌خوانی امضا مانده است.
+ */
 export function invalidateSettingsCache() {
-  cache = null;
+  /* no-op — reads are always fresh now */
 }
 
 /** Persist a partial settings patch (only whitelisted keys). */
@@ -46,6 +51,5 @@ export async function saveSettings(patch: Record<string, unknown>): Promise<Site
       })
     );
   if (ops.length > 0) await db.$transaction(ops);
-  invalidateSettingsCache();
   return getSettings();
 }

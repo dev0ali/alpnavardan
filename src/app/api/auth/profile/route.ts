@@ -8,8 +8,9 @@ const MAX_AVATAR_BYTES = 300 * 1024; // dataURL فشردهٔ سمت کلاینت
 
 /**
  * POST /api/auth/profile — ویرایش پروفایل از پنل کاربری.
- * {firstName?, lastName?, fullName?, bio?, avatar?} → اطلاعات به‌روزشده حساب.
+ * {firstName?, lastName?, fullName?, bio?, avatar?, notifyNewProgram?, notifyNewProgramSms?, notifyReminder?}
  * fullName قدیمی هم پذیرفته می‌شود (به نام/نام‌خانوادگی شکسته می‌شود).
+ * موبایل/ایمیل فقط از مسیر تأیید کد (phone/* و email/*) تغییر می‌کنند، نه اینجا.
  */
 export async function POST(req: NextRequest) {
   const session = await getSessionUser(req);
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = (await req.json().catch(() => null)) as
-    | { firstName?: string; lastName?: string; fullName?: string; bio?: string; avatar?: string }
+    | { firstName?: string; lastName?: string; fullName?: string; bio?: string; avatar?: string; notifyNewProgram?: boolean; notifyNewProgramSms?: boolean; notifyReminder?: boolean; notifyChannelTelegram?: boolean; notifyChannelBale?: boolean }
     | null;
   let firstName = typeof body?.firstName === "string" ? body.firstName.trim() : undefined;
   let lastName = typeof body?.lastName === "string" ? body.lastName.trim() : undefined;
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (lastName === undefined) lastName = split.lastName;
   }
 
-  if (firstName === undefined && lastName === undefined && !legacyFull && bio === undefined && avatar === undefined) {
+  if (firstName === undefined && lastName === undefined && !legacyFull && bio === undefined && avatar === undefined && body?.notifyNewProgram === undefined && body?.notifyNewProgramSms === undefined && body?.notifyReminder === undefined && body?.notifyChannelTelegram === undefined && body?.notifyChannelBale === undefined) {
     return NextResponse.json({ ok: false, error: "چیزی برای ذخیره ارسال نشده است." }, { status: 400 });
   }
   if (firstName !== undefined && firstName.length < 2) {
@@ -62,6 +63,11 @@ export async function POST(req: NextRequest) {
         : {}),
       ...(bio !== undefined ? { bio } : {}),
       ...(avatar !== undefined ? { avatar } : {}),
+      ...(typeof body?.notifyNewProgram === "boolean" ? { notifyNewProgram: body.notifyNewProgram } : {}),
+      ...(typeof body?.notifyNewProgramSms === "boolean" ? { notifyNewProgramSms: body.notifyNewProgramSms } : {}),
+      ...(typeof body?.notifyReminder === "boolean" ? { notifyReminder: body.notifyReminder } : {}),
+      ...(typeof body?.notifyChannelTelegram === "boolean" ? { notifyChannelTelegram: body.notifyChannelTelegram } : {}),
+      ...(typeof body?.notifyChannelBale === "boolean" ? { notifyChannelBale: body.notifyChannelBale } : {}),
     },
   });
 
@@ -81,6 +87,13 @@ export async function POST(req: NextRequest) {
       hasPassword: member.passwordHash !== "",
       label: member.label,
       labelColor: member.labelColor,
+      phoneVerified: member.phoneVerified,
+      emailVerified: member.emailVerified,
+      notifyNewProgram: member.notifyNewProgram,
+      notifyNewProgramSms: member.notifyNewProgramSms,
+      notifyReminder: member.notifyReminder,
+      notifyChannelTelegram: member.notifyChannelTelegram,
+      notifyChannelBale: member.notifyChannelBale,
     },
   });
 }

@@ -1,0 +1,36 @@
+{
+  "path": "src/app/api/admin/programs/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "بند ۴: حذف import تابع sweep",
+      "old": "import {\n  notifyProgramDateChanged,\n  notifyProgramRegistrationOpened,\n  notifyProgramCancelledToRequesters,\n  notifyWaitlistCapacityOpened,\n  syncProgramCapacity,\n} from \"@/lib/program-notify\";",
+      "new": "import {\n  notifyProgramDateChanged,\n  notifyProgramRegistrationOpened,\n  notifyProgramCancelledToRequesters,\n  notifyWaitlistCapacityOpened,\n} from \"@/lib/program-notify\";"
+    },
+    {
+      "desc": "بند ۴: منطق ظرفیت در afterUpdate با شرط‌های سه‌گانهٔ اصلاحیه",
+      "old": "  // تغییر اسلاگ برنامه → ریدایرکت دائمی قدیمی → جدید (رکورد سئو با id ثابت است و جابه‌جا نمی‌شود)\n  afterUpdate: async (_id, item, prev) => {\n    const slug = String(item.slug ?? \"\");\n    const old = String(prev.slug ?? \"\");\n    if (slug && old && slug !== old) await recordSlugChange(\"program\", old, slug);\n  },",
+      "new": "  // تغییر اسلاگ برنامه → ریدایرکت دائمی قدیمی → جدید (رکورد سئو با id ثابت است و جابه‌جا نمی‌شود)\n  afterUpdate: async (_id, item, prev) => {\n    const slug = String(item.slug ?? \"\");\n    const old = String(prev.slug ?? \"\");\n    if (slug && old && slug !== old) await recordSlugChange(\"program\", old, slug);\n\n    // ── بازگشایی/بسته‌شدن خودکار ظرفیت (اصلاحیهٔ بند ۴) ──\n    // بازگشایی خودکار «تکمیل ظرفیت → در حال ثبت‌نام» فقط وقتی:\n    //  ۱) ظرفیت در همین ذخیره افزایش یافته باشد،\n    //  ۲) وضعیت قبلی «تکمیل ظرفیت» بوده باشد،\n    //  ۳) ادمین وضعیت را هم‌زمان عوض نکرده باشد.\n    // هیچ sweep سراسری نیست — برنامه‌هایی که عمداً دستی «تکمیل ظرفیت» اند\n    // (مثل ظرفیت بستهٔ اطلاعاتی) با ذخیره‌های عادی باز نمی‌شوند.\n    const capacity = Math.round(Number(item.capacity ?? 0));\n    const prevCapacity = Math.round(Number(prev.capacity ?? 0));\n    const booked = Math.round(Number(item.booked ?? 0));\n    const wasFull = String(prev.status ?? \"\") === \"تکمیل ظرفیت\";\n    const statusUntouched = String(item.status ?? \"\") === String(prev.status ?? \"\");\n    if (wasFull && statusUntouched && capacity > prevCapacity && capacity - booked > 0) {\n      await db.program.update({ where: { slug }, data: { status: \"در حال ثبت‌نام\" } });\n      await notifyWaitlistCapacityOpened(slug);\n      return;\n    }\n    // تغییر دستی وضعیت «تکمیل ظرفیت» → «در حال ثبت‌نام» → فقط اعلان به نوبت لیست انتظار\n    if (wasFull && String(item.status ?? \"\") === \"در حال ثبت‌نام\" && capacity - booked > 0) {\n      await notifyWaitlistCapacityOpened(slug);\n      return;\n    }\n    // بسته‌شدن: «در حال ثبت‌نام» ولی ظرفیت پر → «تکمیل ظرفیت» (بدون اعلان)\n    if (String(item.status ?? \"\") === \"در حال ثبت‌نام\" && capacity - booked <= 0) {\n      await db.program.update({ where: { slug }, data: { status: \"تکمیل ظرفیت\" } });\n    }\n  },"
+    },
+    {
+      "desc": "بند ۴: حذف تابع maybeCapacitySync از مسیر",
+      "old": "/**\n * همگام‌سازی وضعیت ظرفیت پس از ذخیرهٔ ادمین (سند بند ۷):\n * - «تکمیل ظرفیت» ولی جا خالی → «در حال ثبت‌نام» + اعلان به نوبت لیست انتظار.\n * - تغییر دستی وضعیت از «تکمیل ظرفیت» به «در حال ثبت‌نام» (یا افزایش ظرفیت از\n *   حالت پُر) → اعلان «بازشدن ظرفیت» به لیست انتظار.\n * - «در حال ثبت‌نام» ولی ظرفیت پر → «تکمیل ظرفیت».\n * best-effort — هرگز ذخیرهٔ ادمین را خراب نمی‌کند.\n */\nasync function maybeCapacitySync(\n  body: Record<string, unknown> | null,\n  res: Response,\n  prev?: { status: string; capacity: number; booked: number } | null\n): Promise<void> {\n  try {\n    if (!res.ok || !body) return;\n    const slug = String(body.slug ?? \"\").trim();\n    if (!slug) return;\n    const fresh = await db.program.findUnique({\n      where: { slug },\n      select: { status: true, capacity: true, booked: true },\n    });\n    if (!fresh) return;\n    const remaining = fresh.capacity - fresh.booked;\n    if (remaining > 0 && fresh.status === \"تکمیل ظرفیت\") {\n      // افزایش ظرفیت بدون تغییر وضعیت → بازگشایی خودکار + اطلاع لیست انتظار\n      await db.program.update({ where: { slug }, data: { status: \"در حال ثبت‌نام\" } });\n      await notifyWaitlistCapacityOpened(slug);\n    } else if (\n      remaining > 0 &&\n      fresh.status === \"در حال ثبت‌نام\" &&\n      prev &&\n      (String(prev.status ?? \"\") === \"تکمیل ظرفیت\" || prev.capacity - prev.booked <= 0)\n    ) {\n      // تغییر دستی وضعیت از «تکمیل ظرفیت» یا افزایش ظرفیت از حالت پُر\n      await notifyWaitlistCapacityOpened(slug);\n    } else if (remaining <= 0 && fresh.status === \"در حال ثبت‌نام\") {\n      // کاهش ظرفیت تا پر شدن → بسته‌شدن خودکار\n      await db.program.update({ where: { slug }, data: { status: \"تکمیل ظرفیت\" } });\n    }\n  } catch {\n    /* ignore — همگام‌سازی نباید ذخیرهٔ ادمین را متوقف کند */\n  }\n}\n\n",
+      "new": ""
+    },
+    {
+      "desc": "بند ۴: حذف فراخوانی sweep از GET ادمین",
+      "old": "  // auto-expiry so the admin list always mirrors the public status\n  await sweepExpiredPrograms();\n  // همگام‌سازی وضعیت ظرفیت — لیست ادمین هم وضعیت واقعی را ببیند\n  await syncProgramCapacity();\n  return handlers.GET();",
+      "new": "  // auto-expiry so the admin list always mirrors the public status\n  await sweepExpiredPrograms();\n  // توجه: sweep ظرفیت حذف شد (اصلاحیهٔ بند ۴) — بازگشایی فقط با شرط‌های\n  // سه‌گانه در afterUpdate یا لغو/کاهش ثبت‌نام انجام می‌شود.\n  return handlers.GET();"
+    },
+    {
+      "desc": "بند ۴: حذف فراخوانی maybeCapacitySync از POST",
+      "old": "  const res = await handlers.POST(req);\n  await maybeNotifyOpened(body, res);\n  await maybeCapacitySync(body, res);\n  return res;\n}\n\nexport async function PUT(req: NextRequest) {",
+      "new": "  const res = await handlers.POST(req);\n  await maybeNotifyOpened(body, res);\n  return res;\n}\n\nexport async function PUT(req: NextRequest) {"
+    },
+    {
+      "desc": "بند ۴: حذف فراخوانی maybeCapacitySync از PUT",
+      "old": "  const res = await handlers.PUT(req);\n  await maybeNotifyOpened(body, res, prev);\n  await maybeCapacitySync(body, res, prev);\n  try {",
+      "new": "  const res = await handlers.PUT(req);\n  await maybeNotifyOpened(body, res, prev);\n  try {"
+    }
+  ]
+}

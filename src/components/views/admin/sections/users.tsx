@@ -16,10 +16,12 @@ import {
   Info,
   Loader2,
   Mountain,
+  Pencil,
   Plus,
   Search,
   SendHorizonal,
   ShieldCheck,
+  Star,
   Tag,
   Trash2,
   UserCog,
@@ -53,6 +55,7 @@ import {
   DeleteButton,
   EmptyHint,
   Field,
+  MiniIconBtn,
   SectionCard,
   TextField,
 } from "@/components/admin/admin-ui";
@@ -64,6 +67,7 @@ import { ROLE_FA, type PanelRole } from "@/lib/roles";
 import { toFa, faDateParts } from "@/lib/fa";
 import { AvatarCropDialog } from "@/components/admin/avatar-crop-dialog";
 import { cn } from "@/lib/utils";
+import { previewSrc } from "@/lib/media-preview";
 
 /**
  * بخش «کاربران» — فقط مدیر سایت (سمت سرور guardAdmin).
@@ -131,6 +135,8 @@ interface UserRow {
   hasPassword: boolean;
 }
 
+export type { UserRow, UserDoc, DocFile, BookingRow as UserBookingRow };
+
 interface UserForm {
   id: string;
   firstName: string;
@@ -150,9 +156,10 @@ interface UserForm {
 }
 
 const ROLE_OPTIONS: { value: PanelRole; label: string; hint: string }[] = [
-  { value: "admin", label: "مدیر", hint: "دسترسی کامل پنل + کاربران و تنظیمات" },
-  { value: "editor", label: "ویرایشگر", hint: "محتوای پنل — بدون کاربران/تنظیمات" },
-  { value: "member", label: "عضو عادی", hint: "بدون دسترسی به پنل" },
+  { value: "admin", label: "مدیر", hint: "دسترسی کامل پنل + کاربران و تنظیمات (خودش هم عضو ویژه است)" },
+  { value: "editor", label: "ویرایشگر", hint: "محتوای پنل — بدون کاربران/تنظیمات (خودش هم عضو ویژه است)" },
+  { value: "special", label: "عضو ویژه", hint: "عضویت ویژهٔ سایت — بدون دسترسی به پنل" },
+  { value: "member", label: "کاربر", hint: "کاربر عادی سایت — بدون دسترسی به پنل" },
 ];
 
 const LABEL_PRESETS: { name: string; color: string }[] = [
@@ -164,14 +171,15 @@ const LABEL_PRESETS: { name: string; color: string }[] = [
   { name: "مربی کوهنوردی", color: "#009688" },
 ];
 
-const roleFa = (r: string) => ROLE_FA[r as PanelRole] ?? "عضو عادی";
+const roleFa = (r: string) => ROLE_FA[r as PanelRole] ?? "کاربر";
 
 const roleChip = (r: string) =>
   cn(
     "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
     r === "admin" && "bg-forest-tint text-forest-ink",
     r === "editor" && "bg-lake-tint text-lake",
-    r !== "admin" && r !== "editor" && "bg-sand text-smoke"
+    r === "special" && "bg-sun-tint text-sun-deep",
+    r !== "admin" && r !== "editor" && r !== "special" && "bg-sand text-smoke"
   );
 
 /** چیپ لیبل کاربر — رنگ سفارشی مدیر یا رنگ پیش‌فرض. */
@@ -199,12 +207,12 @@ const MIN_PASSWORD_LEN = 8;
 const MAX_BIO_LEN = 300;
 
 /** نام نمایشی از روی فیلدهای جدا — برای ردیف‌های قدیمی بدون نام جدا. */
-const displayNameOf = (u: { fullName?: string; firstName?: string; lastName?: string }) => {
+export const displayNameOf = (u: { fullName?: string; firstName?: string; lastName?: string }) => {
   const joined = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim().replace(/\s+/g, " ");
   return joined || u.fullName || "";
 };
 
-const formOf = (u: UserRow): UserForm => {
+export const formOf = (u: UserRow): UserForm => {
   let firstName = u.firstName?.trim() ?? "";
   let lastName = u.lastName?.trim() ?? "";
   if (!firstName && !lastName && u.fullName) {
@@ -245,9 +253,10 @@ function BasicTab({ f, set, isMe }: { f: UserForm; set: <K extends keyof UserFor
           value={f.password}
           onChange={(v) => set("password", v)}
           placeholder="خالی بماند = بدون تغییر"
-          hint={`دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه — با ثبت، رمز قبلی جایگزین می‌شود.`}
+          hint={`دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه — با ثبت، رمز قبلی جایگزین می‌شود. خالی بماند یعنی رمز عوض نمی‌شود.`}
           dir="ltr"
           type="password"
+          autoComplete="new-password"
           className="[&_input]:text-left"
         />
         <TextField
@@ -258,6 +267,7 @@ function BasicTab({ f, set, isMe }: { f: UserForm; set: <K extends keyof UserFor
           hint="باید دقیقاً با رمز عبور یکسان باشد."
           dir="ltr"
           type="password"
+          autoComplete="new-password"
           className="[&_input]:text-left"
         />
         <Field label="سطح دسترسی" hint={isMe ? "نقش حساب خودتان قابل تغییر نیست." : ROLE_OPTIONS.find((o) => o.value === f.role)?.hint}>
@@ -321,7 +331,7 @@ function ProfileTab({
       <SectionCard title="عکس پروفایل" desc="تصویر را داخل دایره بکشید و بزرگ‌نمایی کنید — خروجی ۵۱۲×۵۱۲" icon={ImagePlus}>
         <div className="flex flex-wrap items-center gap-4">
           {f.avatar ? (
-            <img src={f.avatar} alt="" className="size-20 rounded-full border border-line object-cover" />
+            <img src={previewSrc(f.avatar)} alt="" className="size-20 rounded-full border border-line object-cover" />
           ) : (
             <span className="grid size-20 place-items-center rounded-full bg-forest-tint text-xl font-extrabold text-forest-ink">
               {`${f.firstName} ${f.lastName}`.trim().charAt(0) || "؟"}
@@ -477,8 +487,9 @@ function DocsTab({
           return "";
         }
       })();
+      // برچسب نمایشی = نام خود مدرک — نام اصلی فایل آپلودی ذخیره نمی‌شود (پچ ۲۰۲۶-۱۱-۰۸)
       patch(doc.id, {
-        adminFile: { name: file.name.replace(/\.[^.]+$/, "").slice(0, 60), url: out.url, ext: out.ext ?? "", dateLabel },
+        adminFile: { name: doc.name, url: out.url, ext: out.ext ?? "", dateLabel },
       });
       toast.success("فایل آپلود شد — با «ذخیره» برای کاربر ثبت می‌شود.");
     } finally {
@@ -689,7 +700,7 @@ function BookingsTab({ userId }: { userId: string }) {
             <div key={b.id} className={cn("rounded-xl border border-line bg-card px-3 py-2.5", cancelled && "opacity-70")}>
               <div className="flex flex-wrap items-center gap-3">
                 {b.programImage ? (
-                  <img src={b.programImage} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
+                  <img src={previewSrc(b.programImage)} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
                 ) : (
                   <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest-ink">
                     <Mountain className="size-4.5" />
@@ -749,7 +760,18 @@ function BookingsTab({ userId }: { userId: string }) {
 }
 
 /* ── ادیتور تب‌دار کاربر ── */
-function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () => void; onSaved: () => void }) {
+export function UserEditor({
+  form,
+  initialTab,
+  onClose,
+  onSaved,
+}: {
+  form: UserForm;
+  /** تب آغازین — مثلاً "docs" وقتی از بخش «مدارک ارسالی» باز می‌شود */
+  initialTab?: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [f, setF] = useState<UserForm>(form);
   const [busy, setBusy] = useState(false);
   const me = useAuth((s) => s.user);
@@ -826,21 +848,27 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
     if (!out) return;
     // ویرایش حساب خودِ مدیر — نشست کلاینت بی‌درنگ تازه شود (لیبل کنار نام پروفایل)
     if (isMe && out.item) {
-      useAuth.getState().setUser({
-        id: out.item.id,
-        fullName: out.item.fullName,
-        firstName: out.item.firstName,
-        lastName: out.item.lastName,
-        bio: out.item.bio,
-        isActive: out.item.isActive,
-        email: out.item.email,
-        phone: out.item.phone,
-        role: out.item.role,
-        avatar: out.item.avatar,
-        hasPassword: out.item.hasPassword,
-        label: out.item.label,
-        labelColor: out.item.labelColor,
-      });
+      // فقط فیلدهای ویرایش‌شده عوض می‌شوند؛ بقیهٔ نشست (مثل تنظیمات اعلان) دست‌نخورده می‌ماند
+      const current = useAuth.getState().user;
+      if (current) {
+        useAuth.getState().setUser({
+          ...current,
+          id: out.item.id,
+          fullName: out.item.fullName,
+          firstName: out.item.firstName,
+          lastName: out.item.lastName,
+          bio: out.item.bio,
+          teamRole: out.item.teamRole,
+          isActive: out.item.isActive,
+          email: out.item.email,
+          phone: out.item.phone,
+          role: out.item.role,
+          avatar: out.item.avatar,
+          hasPassword: out.item.hasPassword,
+          label: out.item.label,
+          labelColor: out.item.labelColor,
+        });
+      }
       useUi.getState().setUser({ name: out.item.fullName, phone: out.item.phone, email: out.item.email || undefined });
     }
     toast.success("اطلاعات کاربر ذخیره شد.");
@@ -863,6 +891,7 @@ function UserEditor({ form, onClose, onSaved }: { form: UserForm; onClose: () =>
       title={`ویرایش کاربر: ${displayNameOf(f)}`}
       description="اطلاعات کاربر را در تب‌های زیر کامل کنید — همهٔ تغییرها با «ذخیره» ثبت می‌شوند."
       tabs={EDITOR_TABS}
+      initialTab={initialTab}
       footer={
         <>
           <Button type="button" onClick={() => void save()} disabled={busy} className="min-w-32 gap-2">
@@ -936,8 +965,8 @@ function AddUserDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenC
             <TextField label="موبایل *" value={f.phone} onChange={(v) => setF((p) => ({ ...p, phone: v }))} placeholder="09123456789" dir="ltr" className="[&_input]:text-left" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextField label={`رمز عبور (دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه) *`} value={f.password} onChange={(v) => setF((p) => ({ ...p, password: v }))} placeholder="••••••••" dir="ltr" type="password" className="[&_input]:text-left" />
-            <TextField label="تکرار رمز عبور *" value={f.confirmPassword} onChange={(v) => setF((p) => ({ ...p, confirmPassword: v }))} placeholder="••••••••" dir="ltr" type="password" className="[&_input]:text-left" />
+            <TextField label={`رمز عبور (دست‌کم ${toFa(MIN_PASSWORD_LEN)} نویسه) *`} value={f.password} onChange={(v) => setF((p) => ({ ...p, password: v }))} placeholder="••••••••" dir="ltr" type="password" autoComplete="new-password" className="[&_input]:text-left" />
+            <TextField label="تکرار رمز عبور *" value={f.confirmPassword} onChange={(v) => setF((p) => ({ ...p, confirmPassword: v }))} placeholder="••••••••" dir="ltr" type="password" autoComplete="new-password" className="[&_input]:text-left" />
           </div>
           {f.confirmPassword && f.password !== f.confirmPassword ? (
             <p className="text-[11px] font-bold text-bad">تکرار رمز عبور با رمز عبور یکسان نیست.</p>
@@ -990,8 +1019,8 @@ export function UsersSection() {
     () => (needle ? users.filter((u) => displayNameOf(u).includes(needle) || u.email.includes(needle) || u.phone.includes(needle)) : users),
     [users, needle]
   );
-  // مدیران همیشه بالا، بعد ویرایشگران، بعد اعضا — ترتیب درون هر گروه مثل قبل (تازه‌ترین اول)
-  const ROLE_ORDER: Record<string, number> = { admin: 0, editor: 1, member: 2 };
+  // مدیران همیشه بالا، بعد ویرایشگرها، بعد اعضای ویژه، بعد کاربران — ترتیب درون هر گروه مثل قبل (تازه‌ترین اول)
+  const ROLE_ORDER: Record<string, number> = { admin: 0, editor: 1, special: 2, member: 3 };
   const sorted = useMemo(
     () => [...filtered].sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9)),
     [filtered]
@@ -1047,14 +1076,14 @@ export function UsersSection() {
             return (
               <div key={u.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap">
                 {u.avatar ? (
-                  <img src={u.avatar} alt="" className="size-11 shrink-0 rounded-full border border-line object-cover" />
+                  <img src={previewSrc(u.avatar)} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
                 ) : (
-                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-forest-tint text-sm font-extrabold text-forest-ink">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-[13px] font-bold text-forest-ink">
                     {displayNameOf(u).trim().charAt(0) || "؟"}
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 truncate font-extrabold text-forest-ink">
+                  <p className="flex flex-wrap items-center gap-2 truncate text-[13px] text-forest-ink">
                     {displayNameOf(u)}
                     {u.isActive === false ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2.5 py-0.5 text-[11px] font-bold text-bad">
@@ -1064,6 +1093,7 @@ export function UsersSection() {
                     ) : null}
                     <span className={roleChip(u.role)}>
                       {u.role === "admin" ? <ShieldCheck className="size-3" /> : null}
+                      {u.role === "special" ? <Star className="size-3" /> : null}
                       {roleFa(u.role)}
                     </span>
                     <span className="text-[10px] font-medium text-smoke">
@@ -1073,19 +1103,16 @@ export function UsersSection() {
                     {isMe ? <span className="rounded-full bg-sun/20 px-2 py-0.5 text-[10px] font-bold text-[#8a5f0a]">شما</span> : null}
                   </p>
                   {u.teamRole ? (
-                    <p className="mt-0.5 truncate text-xs font-bold text-forest-ink">{u.teamRole}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-forest-ink">{u.teamRole}</p>
                   ) : null}
-                  <p className="mt-1 truncate text-xs text-smoke">
+                  <p className="mt-1 truncate text-[11px] text-smoke">
                     {u.email || "—"}
                     {u.phone ? ` · ${u.phone}` : ""}
                     {u.hasPassword ? "" : " · بدون رمز"}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(formOf(u))}>
-                    <UserCog className="size-3.5" />
-                    ویرایش
-                  </Button>
+                  <MiniIconBtn icon={Pencil} title="ویرایش" onClick={() => setEditing(formOf(u))} />
                   {isMe ? null : (
                     busyId === u.id ? (
                       <Loader2 className="size-4 animate-spin text-smoke" aria-label="در حال حذف" />

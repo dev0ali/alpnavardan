@@ -4,7 +4,7 @@
  * FilterChipRow — ردیف واحد دکمه‌های فیلتر (pill) برای «برنامه‌ها» و «گزارش سفرها».
  *
  * یک ظاهر واحد برای همهٔ صفحات فهرست:
- *  • h-10 rounded-full، فعال = bg-forest سفید + سایه
+ *  • h-10 rounded-full، فعال = آبی #0284c7 سفید + سایه
  *  • چینش flex-wrap gap-2 + شمارندهٔ نتایج در همان سطر
  *  • نقش tablist/aria-selected و aria-label فارسی درست
  *  • آیکون اختیاری برای هر مقدار (از دسته‌بندی‌های مدیریت‌شدهٔ پنل)
@@ -53,8 +53,8 @@ export function FilterChipRow({
           className={cn(
             "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-bold transition-colors",
             value === v
-              ? "border-forest bg-forest text-white shadow-card"
-              : "border-line bg-card text-smoke hover:border-forest/40 hover:text-forest-ink"
+              ? "border-[#0284c7] bg-[#0284c7] text-white shadow-card hover:bg-[#0270b0]"
+              : "border-line bg-card text-smoke hover:border-[#0284c7]/40 hover:text-[#0284c7]"
           )}
         >
           {Icon ? <Icon className={cn("size-4", value === v ? "text-white" : "text-sun-deep")} /> : null}

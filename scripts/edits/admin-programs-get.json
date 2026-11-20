@@ -1,0 +1,16 @@
+{
+  "path": "src/app/api/admin/programs/route.ts",
+  "crlf": true,
+  "edits": [
+    {
+      "desc": "GET ادمین: همگام‌سازی ظرفیت هم اجرا شود",
+      "old": "export async function GET(req: NextRequest) {\n  const denied = await guard(req);\n  if (denied) return denied;\n  // auto-expiry so the admin list always mirrors the public status\n  await sweepExpiredPrograms();\n  return handlers.GET();\n}",
+      "new": "export async function GET(req: NextRequest) {\n  const denied = await guard(req);\n  if (denied) return denied;\n  // auto-expiry so the admin list always mirrors the public status\n  await sweepExpiredPrograms();\n  // همگام‌سازی وضعیت ظرفیت — لیست ادمین هم وضعیت واقعی را ببیند\n  await syncProgramCapacity();\n  return handlers.GET();\n}"
+    },
+    {
+      "desc": "import syncProgramCapacity",
+      "old": "import {\n  notifyProgramDateChanged,\n  notifyProgramRegistrationOpened,\n  notifyProgramCancelledToRequesters,\n  notifyWaitlistCapacityOpened,\n} from \"@/lib/program-notify\";",
+      "new": "import {\n  notifyProgramDateChanged,\n  notifyProgramRegistrationOpened,\n  notifyProgramCancelledToRequesters,\n  notifyWaitlistCapacityOpened,\n  syncProgramCapacity,\n} from \"@/lib/program-notify\";"
+    }
+  ]
+}
