@@ -26,6 +26,7 @@ import {
   Trash2,
   UserCog,
   UserPlus,
+  UserRound,
   Users as UsersIcon,
   XCircle,
 } from "lucide-react";
@@ -328,13 +329,14 @@ function ProfileTab({
 
   return (
     <div className="space-y-4">
-      <SectionCard title="عکس پروفایل" desc="تصویر را داخل دایره بکشید و بزرگ‌نمایی کنید — خروجی ۵۱۲×۵۱۲" icon={ImagePlus}>
+      <SectionCard title="عکس پروفایل" desc="تصویر را داخل دایره بکشید و بزرگ‌نمایی کنید — مربع ۳۲۰×۳۲۰ فشرده ذخیره می‌شود" icon={ImagePlus}>
         <div className="flex flex-wrap items-center gap-4">
           {f.avatar ? (
             <img src={previewSrc(f.avatar)} alt="" className="size-20 rounded-full border border-line object-cover" />
           ) : (
-            <span className="grid size-20 place-items-center rounded-full bg-forest-tint text-xl font-extrabold text-forest-ink">
-              {`${f.firstName} ${f.lastName}`.trim().charAt(0) || "؟"}
+            /* کاربر بدون عکس پروفایل — آیکون کاربر به‌جای حرف اول نام */
+            <span className="grid size-20 place-items-center rounded-full bg-forest-tint text-forest-ink">
+              <UserRound className="size-9" />
             </span>
           )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
@@ -1078,8 +1080,9 @@ export function UsersSection() {
                 {u.avatar ? (
                   <img src={previewSrc(u.avatar)} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
                 ) : (
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-[13px] font-bold text-forest-ink">
-                    {displayNameOf(u).trim().charAt(0) || "؟"}
+                  /* کاربر بدون عکس پروفایل — آیکون کاربر */
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-forest-ink">
+                    <UserRound className="size-5" />
                   </span>
                 )}
                 <div className="min-w-0 flex-1">

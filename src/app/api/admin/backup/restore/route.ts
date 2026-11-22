@@ -11,6 +11,7 @@ import { setMaintenance } from "@/lib/maintenance";
 import { buildBackup, backupStamp } from "@/lib/backup/build";
 import { openBackup, resolveBackupSecret } from "@/lib/backup/read";
 import { restoreBackup } from "@/lib/backup/restore";
+import { syncMediaLibrary } from "@/lib/media-sync";
 import { currentBackupKeyHash, recoverBackupPassword } from "@/lib/backup/key";
 import { verifyAdminPassword, publicDir } from "@/lib/backup/admin-check";
 import { dataDir } from "@/lib/data-dir";
@@ -127,6 +128,16 @@ export async function POST(req: NextRequest) {
       safety: { file: safety.file, secret: safetySecret },
     });
     invalidateSettingsCache();
+
+    // همگام‌سازی خودکار کتابخانهٔ رسانه بعد از ریستور بخش «رسانه‌ها» — بکاپ عکسِ
+    // فوریِ دیسک و دیتابیس است؛ اگر در لحظهٔ بکاپ ناهمخوانی وجود داشته (فایل بی‌رکورد
+    // یا رکورد بی‌فایل)، همین‌جا اصلاح می‌شود تا کتابخانه آینهٔ دقیق دیسک بماند.
+    let mediaSync: { added: number; removed: number } | null = null;
+    if (result.sections.includes("media")) {
+      const sync = await syncMediaLibrary(db).catch(() => null);
+      if (sync) mediaSync = { added: sync.added.length, removed: sync.removed.length };
+    }
+
     const labels = resolveSections(result.sections).map((s) => s.label).join("، ");
     await logAudit(
       await auditActor(req),
@@ -142,6 +153,7 @@ export async function POST(req: NextRequest) {
       files: result.files,
       skipped: result.skipped,
       safetyFile: safetyName,
+      ...(mediaSync ? { mediaSync } : {}),
     });
   } catch (e) {
     console.error("[backup-restore]", e);

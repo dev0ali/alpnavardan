@@ -138,6 +138,62 @@ export const MF_DAY_FA: Record<string, string> = {
 /** برچسب فارسی بازهٔ روز — «صبح | ظهر | شب». */
 export const MF_PERIOD_FA: Record<string, string> = { AM: "صبح", PM: "ظهر", night: "شب" };
 
+/** برچسب فارسی وضعیتِ یک بازه — شبِ صاف هم فقط «صاف» است (خواستهٔ کاربر:
+ *  آیکون شب مهتاب است اما متن همان «صاف» می‌ماند — چون لزوماً آن شب مهتاب
+ *  در آسمان نیست و قولِ مهتاب نمی‌توان داد). */
+export function mfCondFa(p: { cond: string; isNight: boolean; condFa?: string }): string {
+  if (p.isNight && p.cond === "clear") return "صاف";
+  return MF_CONDITION_FA[p.cond] ?? p.condFa ?? "";
+}
+
+/** ساعت فعلی تهران به‌صورت اعشاری (مثلاً ۲۱:۵۴ → ۲۱٫۹) — مرجع واحد انتخاب بازهٔ «اکنون». */
+export function mfTehranHourNow(): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Tehran",
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date());
+    const [h, m] = parts.split(":").map(Number);
+    return (h % 24) + (m || 0) / 60;
+  } catch {
+    return 12; // Intl در دسترس نبود → ظهرِ بی‌طرف
+  }
+}
+
+/**
+ * بازهٔ «اکنون» (صبح/ظهر/شب) بر پایهٔ ساعت تهران — برای باکس‌های «الان» مثل
+ * کارت‌های صفحهٔ اصلی (خواستهٔ کاربر: نیمه‌شب دیگر آفتاب دیده نشود).
+ * مرزها از خودِ داده می‌آیند (طلوع از بازهٔ صبح، غروب از بازهٔ ظهر)؛ در نبودشان
+ * حدود امن (۶:۳۰ / ۱۸:۰۰). بازهٔ دلخواه اگر در داده نباشد (کش کهنه که صبح/ظهرِ
+ * گذشته را هنوز دارد) نزدیک‌ترین بازه برمی‌گردد.
+ */
+export function mfCurrentPeriod(periods: MfPeriod[]): MfPeriod | undefined {
+  if (periods.length === 0) return undefined;
+  const toHour = (s: string | null | undefined): number | null => {
+    if (!s) return null;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
+    return m ? Number(m[1]) + Number(m[2]) / 60 : null;
+  };
+  const sunrise = toHour(periods.find((p) => p.sunrise)?.sunrise);
+  const sunset = toHour(periods.find((p) => p.sunset)?.sunset);
+  const sr = sunrise ?? 6.5;
+  const ss = sunset ?? 18;
+  const t = mfTehranHourNow();
+  const key: MfPeriod["period"] = t < sr || t >= ss ? "night" : t < 12 ? "AM" : "PM";
+  const exact = periods.find((p) => p.period === key);
+  if (exact) return exact;
+  // بازهٔ «اکنون» در داده نیست (کش کهنه) — نزدیک‌ترین بازه از نظر ترتیب روز
+  const order: MfPeriod["period"][] = ["AM", "PM", "night"];
+  const target = order.indexOf(key);
+  return [...periods].sort(
+    (a, b) =>
+      Math.abs(order.indexOf(a.period) - target) - Math.abs(order.indexOf(b.period) - target) ||
+      order.indexOf(a.period) - order.indexOf(b.period)
+  )[0];
+}
+
 /**
  * نام روز انگلیسی → فارسی (با پشتیبانی از شکل مخففِ منبع: «Sun» / «Sunday»).
  *

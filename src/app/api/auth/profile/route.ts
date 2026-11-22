@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
 import { db } from "@/lib/db";
 import { getSessionUser, joinFullName, MAX_BIO_LEN, splitFullName } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 const MAX_AVATAR_BYTES = 300 * 1024; // dataURL فشردهٔ سمت کلاینت
+
+/** فقط فایل‌های آواتار با فرمت استاندارد «av-<hex>.jpg» قابل حذف از دیسک‌اند. */
+const AVATAR_FILE_RE = /^\/uploads\/avatars\/(av-[a-f0-9]{6,16}\.jpg)$/;
+const AVATAR_DIR = path.join(process.cwd(), "public", "uploads", "avatars");
 
 /**
  * POST /api/auth/profile — ویرایش پروفایل از پنل کاربری.
@@ -43,7 +49,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "نام خانوادگی را کامل وارد کنید." }, { status: 400 });
   }
   if (avatar !== undefined) {
-    if (avatar !== "" && !avatar.startsWith("data:image/")) {
+    // آواتار یا خالی است، یا data-URL قدیمی، یا مسیر فایل آپلودی جدید (/api/avatar)
+    if (avatar !== "" && !avatar.startsWith("data:image/") && !avatar.startsWith("/uploads/avatars/")) {
       return NextResponse.json({ ok: false, error: "فقط تصویر مجاز است." }, { status: 400 });
     }
     if (avatar.length > MAX_AVATAR_BYTES) {
@@ -70,6 +77,17 @@ export async function POST(req: NextRequest) {
       ...(typeof body?.notifyChannelBale === "boolean" ? { notifyChannelBale: body.notifyChannelBale } : {}),
     },
   });
+
+  // فایل آواتار قبلی — وقتی عکس حذف یا تعویض می‌شود و دیگر به کاربری ارجاع
+  // ندارد، از دیسک پاک می‌شود تا فایل بی‌صاحب روی سرور جمع نشود (خواستهٔ
+  // کاربر: حالت پیش‌فرض نباید تصویر آپلودشدهٔ قبلی باشد).
+  if (avatar !== undefined && avatar !== session.avatar && AVATAR_FILE_RE.test(session.avatar)) {
+    const stillUsed = await db.member.count({ where: { avatar: session.avatar } }).catch(() => 1);
+    if (stillUsed === 0) {
+      const fileName = AVATAR_FILE_RE.exec(session.avatar)![1];
+      await unlink(path.join(AVATAR_DIR, fileName)).catch(() => {});
+    }
+  }
 
   return NextResponse.json({
     ok: true,

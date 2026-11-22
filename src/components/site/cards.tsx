@@ -16,18 +16,19 @@ import { useUi } from "@/lib/store";
 import { useSettings } from "@/lib/use-settings";
 import { parseMenuSideButtons } from "@/lib/site-settings";
 import { PEAK_FALLBACK_IMAGE } from "@/lib/images";
+import { cardThumbSrc } from "@/lib/media-preview";
 import { DifficultyBadge } from "./ui-bits";
 import type { Program, Peak } from "@/lib/types";
 
 /* تصویر جایگزین برنامه‌های بدون کاور — از یک استخرِ تصاویر تمیز با هشِ اسلاگ،
    تا دو برنامهٔ بدون عکس کنار هم تکراری دیده نشوند (بدون تغییر دیتابیس). */
 const PROGRAM_FALLBACK_POOL = [
-  "/uploads/media/migrated/32cb136c6d3f.jpg",
-  "/uploads/media/migrated/7f12aa9d1bb9.jpg",
-  "/uploads/media/migrated/0e7ed3660f94.jpg",
-  "/uploads/media/migrated/0455acb9443d.jpg",
-  "/uploads/media/migrated/91fe28a2b724.jpg",
-  "/uploads/media/migrated/e25821d2dfd4.jpg",
+  "/uploads/media/2026-11/damavand-sunrise.jpg",
+  "/uploads/media/2026-11/alamkuh-wall.jpg",
+  "/uploads/media/2026-11/sabalan-crater.jpg",
+  "/uploads/media/2026-11/azadkuh-pyramid.jpg",
+  "/uploads/media/2026-11/zagros-dena.jpg",
+  "/uploads/media/2026-11/shirkuh-massif.jpg",
 ];
 export function programFallbackImage(slug: string): string {
   let h = 0;
@@ -269,7 +270,7 @@ export function ProgramCard({ program }: { program: Program }) {
           className="img-sweep relative block aspect-[16/9] w-full overflow-hidden bg-muted"
         >
           <Image
-            src={program.image || programFallbackImage(program.slug)}
+            src={cardThumbSrc(program.image || programFallbackImage(program.slug))}
             alt={program.title}
             fill
             sizes="(max-width:768px) 100vw, 380px"
@@ -396,7 +397,7 @@ export function PeakCard({ peak, index = 0 }: { peak: Peak; index?: number }) {
     >
       <Link href={href} className="relative block aspect-[16/9] shrink-0 overflow-hidden" aria-label={`صفحه قله ${peak.name}`}>
         <Image
-          src={peak.image || PEAK_FALLBACK_IMAGE}
+          src={cardThumbSrc(peak.image || PEAK_FALLBACK_IMAGE)}
           alt={peak.name}
           fill
           sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 380px"
@@ -470,7 +471,7 @@ export function HomePeakCard({ peak }: { peak: Peak }) {
     <article className="group relative aspect-[7/10] overflow-hidden rounded-2xl bg-card shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover">
       <Link href={href} className="absolute inset-0 block" aria-label={`صفحه قله ${peak.name}`}>
         <Image
-          src={peak.image || PEAK_FALLBACK_IMAGE}
+          src={cardThumbSrc(peak.image || PEAK_FALLBACK_IMAGE)}
           alt={peak.name}
           fill
           sizes="(max-width:640px) 50vw, (max-width:1024px) 50vw, 280px"
@@ -536,7 +537,7 @@ export function ProgramRowCard({ program: p }: { program: Program }) {
 
       <div className="relative w-[76px] shrink-0 self-stretch overflow-hidden sm:w-32">
         <Image
-          src={p.image || programFallbackImage(p.slug)}
+          src={cardThumbSrc(p.image || programFallbackImage(p.slug))}
           alt={p.title}
           fill
           className={cn(
@@ -600,7 +601,7 @@ export function ProgramMiniCard({ program }: { program: Program }) {
       className="group flex items-center gap-3 rounded-2xl border border-line p-2.5 transition-colors hover:bg-sand/60"
     >
       <div className="relative size-16 shrink-0 overflow-hidden rounded-xl">
-        <Image src={program.image || programFallbackImage(program.slug)} alt={program.title} fill sizes="64px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
+        <Image src={cardThumbSrc(program.image || programFallbackImage(program.slug))} alt={program.title} fill sizes="64px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
       </div>
       <div className="min-w-0 flex-1">
         <h4 className="text-sm font-bold leading-6 text-ink line-clamp-2 transition-colors group-hover:text-forest-ink">{program.title}</h4>

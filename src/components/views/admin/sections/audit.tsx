@@ -189,7 +189,9 @@ export function AuditSection() {
             </TabsList>
           </div>
           <TabsContent value="visits" className="mt-0">
-            <VisitsTab />
+            <div className="ap-visits-preserve">
+              <VisitsTab />
+            </div>
           </TabsContent>
           <TabsContent value="activity" className="mt-0">
             <ActivityTab />

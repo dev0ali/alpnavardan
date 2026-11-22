@@ -37,7 +37,8 @@ const SORT_OPTIONS = [
   { value: "height-desc", label: "بلندترین قله" },
   { value: "height-asc", label: "کم ارتفاع ترین" },
   { value: "name", label: "الفبایی" },
-  { value: "programs", label: "بیشترین برنامه" },
+  { value: "tracks-desc", label: "بیشترین پیمایش" },
+  { value: "tracks-asc", label: "کمترین پیمایش" },
 ] as const;
 
 type SortKey = (typeof SORT_OPTIONS)[number]["value"];
@@ -255,8 +256,23 @@ export function PeaksView() {
         return [...list].sort((a, b) => a.height - b.height);
       case "name":
         return [...list].sort((a, b) => a.name.localeCompare(b.name, "fa"));
-      case "programs":
-        return [...list].sort((a, b) => (b.programsCount ?? 0) - (a.programsCount ?? 0));
+      /* «بیشترین/کمترین پیمایش» (خواستهٔ کاربر): سورت در اصل بین ترک‌های مسیر
+         انجام می‌شود — همهٔ ترک‌ها بر اساس مسافت مرتب می‌شوند و هر قله در نخستین
+         دیدارِ خودش رتبه می‌گیرد (ترک‌های بعدی همان قله نادیده گرفته می‌شوند تا
+         قله تکرار نشود). این یعنی: هر قله با «کوتاه‌ترین ترکش» در صعودی و با
+         «بلندترین ترکش» در نزولی رتبه می‌گیرد؛ قله‌های بدون ترک در انتهای لیست می‌مانند. */
+      case "tracks-desc":
+        return [...list].sort(
+          (a, b) =>
+            Math.max(0, ...(b.trackDistances ?? [])) - Math.max(0, ...(a.trackDistances ?? []))
+        );
+      case "tracks-asc": {
+        const dist = (p: Peak) => {
+          const ds = p.trackDistances ?? [];
+          return ds.length > 0 ? Math.min(...ds) : Infinity;
+        };
+        return [...list].sort((a, b) => dist(a) - dist(b));
+      }
       default:
         return list;
     }

@@ -57,14 +57,14 @@ export function TabbedEditorDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <DialogHeader className="border-b border-line bg-card px-5 py-3.5 text-right">
-          <DialogTitle className="text-lg text-forest-ink">{title}</DialogTitle>
-          {description ? <DialogDescription className="text-[12.5px] leading-6">{description}</DialogDescription> : null}
+        <DialogHeader className="border-b border-line bg-gradient-to-l from-forest-tint/55 via-card to-card px-6 py-4 text-right">
+          <DialogTitle className="text-lg font-extrabold text-forest-ink">{title}</DialogTitle>
+          {description ? <DialogDescription className="text-[12.5px] leading-6 text-smoke">{description}</DialogDescription> : null}
         </DialogHeader>
 
         {/* نوار تب‌ها — sticky بالای بدنه */}
-        <div role="tablist" aria-label="بخش‌های فرم" className="border-b border-line bg-card/95 px-3 pt-1.5">
-          <div className="flex gap-1 overflow-x-auto no-scrollbar pb-0">
+        <div role="tablist" aria-label="بخش‌های فرم" className="border-b border-line bg-card/95 px-4 pt-2">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0">
             {tabs.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
@@ -73,16 +73,16 @@ export function TabbedEditorDialog({
                 aria-selected={active === key}
                 onClick={() => setInternal(key)}
                 className={cn(
-                  "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3.5 py-2.5 text-[13px] font-bold transition-colors",
+                  "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-xl px-3.5 py-2.5 text-[13px] font-bold transition-all",
                   active === key
-                    ? "bg-forest-tint text-forest-ink"
+                    ? "bg-forest-tint text-forest"
                     : "text-smoke hover:bg-sand hover:text-forest-ink"
                 )}
               >
                 {Icon ? <Icon className="size-4" /> : null}
                 {label}
                 {active === key ? (
-                  <span className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-forest" aria-hidden="true" />
+                  <span className="absolute inset-x-2.5 bottom-0 h-[3px] rounded-full bg-forest" aria-hidden="true" />
                 ) : null}
               </button>
             ))}

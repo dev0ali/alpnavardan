@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
@@ -38,6 +38,25 @@ cpSync(
   path.join(root, ".next", "standalone", "public"),
   { recursive: true }
 );
+
+// سرور standalone در زمان اجرا process.chdir(standalone) می‌کند؛ پس آپلودهای
+// جدید (رسانه/ترک/آواتار) به cwd یعنی داخل همان اسنپ‌شات build نوشته می‌شدند و
+// با هر build بعدی پاک می‌رفتند. «uploads» داخل standalone را به پوشهٔ واقعیِ
+// پروژه سیم‌لینک می‌کنیم تا خواندن و نوشتنِ استقرار و dev روی یک مجموعه فایل
+// (public/uploads پروژه) باشد و آپلودها از build جان سالم به در ببرند.
+{
+  const realUploads = path.join(root, "public", "uploads");
+  const snapUploads = path.join(root, ".next", "standalone", "public", "uploads");
+  if (existsSync(realUploads)) {
+    const isRealDir = existsSync(snapUploads) && !lstatSync(snapUploads).isSymbolicLink();
+    if (isRealDir) rmSync(snapUploads, { recursive: true, force: true });
+    try {
+      symlinkSync(realUploads, snapUploads, "dir");
+    } catch (e) {
+      if (e.code !== "EEXIST") console.warn("[build] symlink uploads failed:", e.message);
+    }
+  }
+}
 
 if (existsSync(path.join(root, "db"))) {
   const destDb = path.join(root, ".next", "standalone", "db");

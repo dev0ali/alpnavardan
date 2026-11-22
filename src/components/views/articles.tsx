@@ -6,7 +6,7 @@ import { BookOpen, Clock, Flame, Layers, Loader2, MessagesSquare, Send, Sparkles
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
 import {
   ArticleFeaturedCard,
   ArticleGridCard,
@@ -541,7 +541,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
               <div className="space-y-3">
                 {comments.map((c) => (
                   <div key={c.id} className="flex gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
-                    <InitialsAvatar name={c.name} size={40} src={c.avatar} />
+                    <UserAvatar name={c.name} size={40} src={c.avatar} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <b className="text-sm">{c.name}</b>
@@ -576,7 +576,7 @@ export function ArticleDetailView({ slug }: { slug: string }) {
               {user ? (
                 <div className="grid gap-3 sm:grid-cols-[260px_1fr]">
                   <div className="flex items-center gap-2">
-                    <InitialsAvatar name={user.name} size={40} src={session?.avatar} />
+                    <UserAvatar name={user.name} size={40} src={session?.avatar} />
                     <Input
                       value={name || user.name}
                       onChange={(e) => setName(e.target.value)}

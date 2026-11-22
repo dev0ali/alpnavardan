@@ -3,11 +3,15 @@
 import { Fragment, useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/components/admin/api";
+import { todayJalaliLabel } from "@/lib/admin-ui-helpers";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import {
   Bell,
   BookOpen,
+  CalendarDays,
+  ChevronLeft,
+  ExternalLink,
   FileCheck2,
   FolderOpen,
   History,
@@ -179,8 +183,6 @@ function NavButton({
   badge?: number;
 }) {
   const Icon = item.icon;
-  /** آیتم «دیدگاه‌ها» وقتی انتخاب شده — پیل آبی با آیکون داخل دایرهٔ سفید (مثل دکمهٔ سایت) */
-  const activeBlue = active && item.key === "comments";
   if (mobile) {
     return (
       <button
@@ -188,21 +190,13 @@ function NavButton({
         onClick={onClick}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex shrink-0 items-center gap-2 px-3.5 py-2 text-sm font-bold transition-colors",
-          activeBlue
-            ? "rounded-full bg-primary text-white shadow-card"
-            : active
-              ? "rounded-xl bg-forest text-white shadow-card"
-              : "rounded-xl border border-line bg-card text-forest-ink hover:bg-forest-tint"
+          "flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition-all",
+          active
+            ? "bg-forest text-white shadow-card"
+            : "border border-line bg-card text-forest-ink hover:bg-forest-tint"
         )}
       >
-        {activeBlue ? (
-          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-primary" aria-hidden>
-            <Icon className="size-3.5" />
-          </span>
-        ) : (
-          <Icon className="size-4" />
-        )}
+        <Icon className="size-4" />
         <span className="whitespace-nowrap">{item.label}</span>
         {badge ? (
           <span className="ap-count grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-[10px] font-extrabold text-white tabular-fa" aria-label={`${toFa(badge)} مورد خوانده‌نشده`}>
@@ -218,32 +212,28 @@ function NavButton({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-[14px] px-3 py-2 text-[13.5px] leading-tight transition-colors duration-150",
-        activeBlue
-          ? "bg-primary font-extrabold text-white shadow-card"
-          : active
-            ? "bg-forest font-extrabold text-white shadow-card"
-            : "font-medium text-forest-ink/80 hover:bg-forest-tint hover:text-forest-ink"
+        "group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-[13px] leading-tight transition-all duration-150",
+        active
+          ? "bg-forest font-extrabold text-white shadow-card"
+          : "font-medium text-forest-ink/85 hover:bg-forest-tint hover:text-forest-ink"
       )}
     >
       <span
         className={cn(
-          "grid size-7 shrink-0 place-items-center rounded-lg transition-colors",
-          activeBlue
+          "grid size-6 shrink-0 place-items-center rounded-lg transition-colors",
+          active
             ? "bg-white/20 text-white"
-            : active
-              ? "bg-white/15 text-white"
-              : "bg-forest-tint text-forest"
+            : "bg-forest-tint text-forest group-hover:bg-white/80"
         )}
       >
-        <Icon className="size-4" aria-hidden />
+        <Icon className="size-3.5" aria-hidden />
       </span>
       <span className="whitespace-nowrap">{item.label}</span>
       {badge ? (
         <span
           className={cn(
-            "ap-count ms-auto grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10.5px] font-extrabold tabular-fa",
-            active ? "bg-white/95 text-forest" : "bg-forest text-white"
+            "ap-count ms-auto grid h-4.5 min-w-4.5 place-items-center rounded-full px-1.5 text-[10px] font-extrabold tabular-fa",
+            active ? "bg-white text-forest" : "bg-bad text-white"
           )}
           aria-label={`${toFa(badge)} مورد خوانده‌نشده`}
         >
@@ -357,30 +347,30 @@ export default function AdminView() {
         <div className="flex flex-col gap-5 lg:flex-row">
           {/* aside با stretch پیش‌فرض تا ارتفاع ردیف کش می‌آید و sticky داخلش جا برای حرکت دارد */}
           {/* Desktop sidebar (RTL: first flex child sits on the right) — عین رفرنس */}
-          <aside className="hidden w-[262px] shrink-0 lg:block">
-            <div className="sticky top-20 flex max-h-[calc(100vh-5.5rem)] flex-col overflow-hidden rounded-[22px] border border-(--ap-sidebar-border) bg-(--ap-sidebar) shadow-card">
+          {/* عرض ۱۰٪ بیشتر از ۲۵۲px (خواستهٔ کاربر) → ۲۷۷px */}
+          <aside className="hidden w-[277px] shrink-0 lg:block">
+            <div className="sticky top-20 flex flex-col overflow-hidden rounded-[22px] border border-(--ap-sidebar-border) bg-(--ap-sidebar) shadow-card">
               {/* لوگو و عنوان پنل */}
-              <div className="border-b border-line/70 px-3.5 pb-3 pt-3">
+              <div className="border-b border-line/70 px-3 py-2.5">
                 <div className="flex items-center gap-2.5 px-1">
-                  <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-forest-tint">
-                    <Mountain className="size-5 text-forest" />
-                    <span className="absolute -left-1 -top-1 size-2.5 rounded-full bg-sun" aria-hidden />
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-forest to-lake text-white shadow-sm">
+                    <Mountain className="size-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[15px] font-extrabold leading-tight text-forest-ink">پنل مدیریت</p>
-                    <p className="truncate text-[11px] leading-tight text-smoke">آلپ نوردان تهران</p>
+                    <p className="text-[14px] font-extrabold leading-tight text-forest-ink">پنل مدیریت</p>
+                    <p className="mt-0.5 truncate text-[10.5px] font-medium leading-tight text-smoke">باشگاه آلپ نوردان تهران</p>
                   </div>
                 </div>
               </div>
 
-              {/* ناوبری — فاصله‌های راحت؛ در صفحه‌های کوتاه با اسکرولِ نازک */}
-              <nav aria-label="بخش‌های پنل مدیریت" className="scrollbar-slim flex-1 space-y-1 overflow-y-auto px-3 py-2">
+              {/* ناوبری فشرده — کل آیتم‌ها بدون نیاز به اسکرول در صفحه جا می‌شوند */}
+              <nav aria-label="بخش‌های پنل مدیریت" className="space-y-0.5 px-2.5 py-2">
                 {nav.map((item, i) => (
                   <Fragment key={item.key}>
                     {item.group && item.group !== nav[i - 1]?.group && (
-                      <div className="pt-2.5" aria-hidden>
-                        <p className="px-2 pb-2 text-[10.5px] font-bold leading-none text-smoke">{item.group}</p>
-                        <div className="h-px bg-line" />
+                      <div className="pt-2" aria-hidden>
+                        <p className="px-2 pb-1 text-[10px] font-extrabold leading-none text-forest/80">{item.group}</p>
+                        <div className="h-px bg-line/80" />
                       </div>
                     )}
                     <NavButton item={item} active={item.key === activeKey} badge={badgeFor(item.key)} onClick={() => setSection(item.key)} />
@@ -392,15 +382,60 @@ export default function AdminView() {
 
           <div className="min-w-0 flex-1">
             {/* Top bar */}
-            <div data-ap-topbar className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-4 shadow-card sm:px-6">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="hidden size-11 shrink-0 place-items-center rounded-xl border border-line bg-forest-tint text-forest sm:grid">
-                  <CurrentIcon className="size-5" />
+            <div data-ap-topbar className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-card px-5 py-4 shadow-card sm:px-6">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="hidden size-12 shrink-0 place-items-center rounded-2xl border border-line bg-forest-tint text-forest shadow-xs sm:grid">
+                  <CurrentIcon className="size-5.5" />
                 </span>
                 <div className="min-w-0">
+                  <div className="mb-1 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-smoke">
+                    <span>پنل مدیریت</span>
+                    {current.group ? (
+                      <>
+                        <ChevronLeft className="size-3 text-smoke/60" aria-hidden />
+                        <span>{current.group}</span>
+                      </>
+                    ) : null}
+                    <ChevronLeft className="size-3 text-smoke/60" aria-hidden />
+                    <span className="font-bold text-forest">{current.label}</span>
+                  </div>
                   <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{intro?.title ?? current.label}</h1>
-                  <p className="mt-1 max-w-3xl text-[11.5px] leading-5 text-smoke sm:text-[12.5px] sm:leading-6">{intro?.desc ?? current.sub}</p>
+                  <p className="mt-1 max-w-2xl text-[11.5px] leading-5 text-smoke sm:text-[12.5px] sm:leading-6">{intro?.desc ?? current.sub}</p>
                 </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 sm:self-start">
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-sand px-3 py-1.5 text-[11px] font-bold text-forest-ink tabular-fa">
+                  <CalendarDays className="size-3.5 text-forest" aria-hidden />
+                  {todayJalaliLabel()}
+                </span>
+                {unseen && unseen.unseenBookings > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setSection("bookings")}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-sun/35 bg-sun-tint px-3 py-1.5 text-[11px] font-extrabold text-[#8a5f0a] transition-colors hover:bg-sun-tint/80 tabular-fa"
+                  >
+                    <Ticket className="size-3.5" aria-hidden />
+                    {toFa(unseen.unseenBookings)} ثبت‌نام جدید
+                  </button>
+                ) : null}
+                {unseen && unseen.unseenMessages > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setSection("messages")}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-bad/25 bg-bad-tint px-3 py-1.5 text-[11px] font-extrabold text-bad transition-colors hover:bg-bad-tint/80 tabular-fa"
+                  >
+                    <Inbox className="size-3.5" aria-hidden />
+                    {toFa(unseen.unseenMessages)} پیام تازه
+                  </button>
+                ) : null}
+                <a
+                  href="/"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3 py-1.5 text-[11px] font-bold text-forest-ink transition-colors hover:border-forest/35 hover:bg-forest-tint hover:text-forest lg:hidden"
+                >
+                  <ExternalLink className="size-3.5" aria-hidden />
+                  سایت
+                </a>
               </div>
             </div>
 

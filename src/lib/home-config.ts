@@ -403,6 +403,8 @@ export interface HomeGalleryItem {
   url: string;
   title: string;
   alt: string;
+  /** توضیح تصویر — زیر عکس در لایت‌باکس نمایش داده می‌شود */
+  caption: string;
 }
 
 /**

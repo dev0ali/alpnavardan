@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { InitialsAvatar, EmptyState } from "@/components/site/ui-bits";
+import { UserAvatar, EmptyState } from "@/components/site/ui-bits";
 import { PageBreadcrumb, HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { programFallbackImage } from "@/components/site/cards";
 import { AccountSettings } from "@/components/site/account-settings";
@@ -372,7 +372,7 @@ export function ProfileView() {
             className="size-24 rounded-full object-cover ring-3 ring-white/40 ring-offset-4 ring-offset-forest"
           />
         ) : (
-          <InitialsAvatar name={user.name} size={96} className="ring-3 ring-white/40 ring-offset-4 ring-offset-forest" />
+          <UserAvatar name={user.name} size={96} className="ring-3 ring-white/40 ring-offset-4 ring-offset-forest" />
         )}
         <div className="flex-1 min-w-[200px]">
           <div className="flex flex-wrap items-center gap-3">

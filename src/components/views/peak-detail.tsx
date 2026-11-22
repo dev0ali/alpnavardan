@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { navigate } from "@/hooks/use-hash-route";
 import { decodePathSegment, peakUrlName } from "@/lib/slug";
@@ -11,10 +10,11 @@ import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
 import { WeatherSection } from "@/components/site/weather-panel";
 import { SectionHead } from "@/components/site/section-card";
 import { HeroShell } from "@/components/site/hero-shell";
+import { PAGE_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { ProgramCard } from "@/components/site/cards";
 import { ElevationChart } from "@/components/site/elevation-chart";
-import { Lightbox } from "@/components/site/lightbox";
+import { GalleryEmbed } from "@/components/site/gallery-embed";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { cn } from "@/lib/utils";
 import { faNumber, toFa } from "@/lib/fa";
@@ -96,9 +96,6 @@ export function PeakDetailView({ slug }: { slug: string }) {
   usePageTitle(data?.peak?.name || slug);
   const recordRecent = useRecent((s) => s.record);
 
-  // لایت‌باکس گالری قله (6-b)
-  const [lbIndex, setLbIndex] = useState<number | null>(null);
-
   // مسیرهای GPS ثبت‌شدهٔ این قله — چندمسیره (6-b)
   const peakName = data?.peak?.name ?? "";
   const { data: tracksData, isLoading: tracksLoading } = useQuery({
@@ -169,6 +166,7 @@ export function PeakDetailView({ slug }: { slug: string }) {
       <HeroShell
         image={peak.image}
         imageAlt={`قله ${peak.name}`}
+        imageFocus={sanitizeHeroFocus(peak.imageFocus, PAGE_HERO_FOCUS_DEFAULT)}
         breadcrumbItems={[HOME_CRUMB, { label: "قله‌ها", href: "/peaks" }, { label: peak.name }]}
         kicker={`قله‌های ایران · ${peak.range}`}
         title={peak.name}
@@ -282,30 +280,20 @@ export function PeakDetailView({ slug }: { slug: string }) {
               )}
             </section>
 
-            {/* Photos — گالری واقعی با لایت‌باکس (6-b) */}
+            {/* Photos — گالری واقعی (6-b): کامپوننت مشترک — کاشی هم‌ابعاد ۴:۳،
+                بندانگشتی thumb=2 و همان لایت‌باکس صفحهٔ اصلی با توضیح زیر عکس */}
             {photos.length > 0 && (
               <section aria-labelledby="peak-photos">
                 <SectionHead id="peak-photos" icon={Images} title="تصاویر این قله" />
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {photos.map((g, i) => (
-                    <button
-                      key={g.id}
-                      onClick={() => setLbIndex(i)}
-                      className="group relative rounded-xl overflow-hidden aspect-[4/3]"
-                      aria-label={`نمایش تصویر ${g.title}`}
-                    >
-                      <Image src={g.url} alt={g.title} fill sizes="(max-width:768px) 50vw, 220px" className="object-cover transition-transform duration-500 group-hover:scale-[1.07]" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                      <span className="absolute bottom-2 right-2.5 left-2.5 text-right text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className="block text-xs font-bold line-clamp-1">{g.title}</span>
-                        {(g.caption || g.description) && (
-                          <span className="block text-[11px] text-white/85 mt-0.5 line-clamp-2">{g.caption || g.description}</span>
-                        )}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <Lightbox photos={photos} index={lbIndex} onClose={() => setLbIndex(null)} onIndexChange={setLbIndex} />
+                <GalleryEmbed
+                  className="my-0"
+                  gridClassName="grid-cols-2 md:grid-cols-4"
+                  photos={photos.map((g) => ({
+                    url: g.url,
+                    title: g.title,
+                    caption: g.caption || g.description || "",
+                  }))}
+                />
               </section>
             )}
           </div>

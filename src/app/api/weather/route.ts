@@ -44,6 +44,8 @@ interface WeatherItem {
   icon: string;
   tempC: number;
   tempFa: string;
+  /** دمای حسی — Open-Meteo: apparent_temperature / OWM: main.feels_like */
+  feelsLikeFa?: string;
   windKmh: number;
   windFa: string;
   humidity: number;
@@ -90,8 +92,9 @@ function faTime(iso: string | undefined): string | undefined {
 
 /**
  * Mountain-safety advisory derived from the 5-day codes + peak wind.
- * Danger: thunderstorm or heavy snow/blizzard. Caution: any precipitation,
- * fog or strong wind. Good: stable window — framed as a climb suggestion.
+ * Danger: thunderstorm, heavy snow/blizzard or wind ≥ ۴۵. Caution: any
+ * precipitation, fog or wind ۳۵–۴۵. Good: stable window — framed as a climb
+ * suggestion. (مرزهای باد به خواستهٔ کاربر: ۴۵ و بالاتر خطر، ۳۵ تا ۴۵ هشدار)
  */
 function advisoryFrom(codes: number[], windKmh: number): Advisory {
   if (codes.some((c) => c >= 95))
@@ -105,6 +108,12 @@ function advisoryFrom(codes: number[], windKmh: number): Advisory {
       level: "danger",
       title: "هشدار برف و کولاک",
       text: "برف سنگین یا کولاک در پیش‌بینی دیده می‌شود؛ خط برف پایین می‌آید و مسیر پرسنگلاپ خواهد بود.",
+    };
+  if (windKmh >= 45)
+    return {
+      level: "danger",
+      title: "خطر باد شدید",
+      text: `سرعت باد در تراز قله به ${toFa(Math.round(windKmh))} کیلومتر بر ساعت می‌رسد؛ خطر یخ‌زدگی سریع و پرتاب از مسیر — صعود توصیه نمی‌شود.`,
     };
   if (codes.some((c) => (c >= 51 && c <= 67) || c === 71 || (c >= 80 && c <= 82)))
     return {
@@ -121,7 +130,7 @@ function advisoryFrom(codes: number[], windKmh: number): Advisory {
   if (windKmh >= 35)
     return {
       level: "caution",
-      title: "باد شدید",
+      title: "هشدار وزش باد",
       text: `سرعت باد تا ${toFa(Math.round(windKmh))} کیلومتر بر ساعت پیش‌بینی می‌شود؛ در گردنه‌ها و پشته‌های بادخورده احتیاط کنید.`,
     };
   return {
@@ -132,10 +141,16 @@ function advisoryFrom(codes: number[], windKmh: number): Advisory {
 }
 
 function mockAdvisory(icon: string, windKmh: number): Advisory {
+  if (windKmh >= 45)
+    return {
+      level: "danger",
+      title: "خطر باد شدید",
+      text: `سرعت باد تا ${toFa(windKmh)} کیلومتر بر ساعت پیش‌بینی می‌شود؛ خطر یخ‌زدگی و پرتاب از مسیر — صعود توصیه نمی‌شود.`,
+    };
   if (icon === "wind")
     return {
       level: "caution",
-      title: "باد شدید",
+      title: "هشدار وزش باد",
       text: `سرعت باد تا ${toFa(windKmh)} کیلومتر بر ساعت پیش‌بینی می‌شود؛ در گردنه‌ها احتیاط کنید.`,
     };
   if (icon === "cloud-fog")
@@ -229,10 +244,16 @@ function owmAdvisory(code: number, windKmh: number): Advisory {
       title: "مه‌آلودی",
       text: "مه انتظار می‌رود؛ دید افقی کم است و فاصلهٔ گروه باید کوتاه‌تر نگه داشته شود.",
     };
+  if (windKmh >= 45)
+    return {
+      level: "danger",
+      title: "خطر باد شدید",
+      text: `سرعت باد به ${toFa(Math.round(windKmh))} کیلومتر بر ساعت می‌رسد؛ خطر یخ‌زدگی سریع و پرتاب از مسیر — صعود توصیه نمی‌شود.`,
+    };
   if (windKmh >= 35)
     return {
       level: "caution",
-      title: "باد شدید",
+      title: "هشدار وزش باد",
       text: `سرعت باد تا ${toFa(Math.round(windKmh))} کیلومتر بر ساعت پیش‌بینی می‌شود؛ در گردنه‌ها احتیاط کنید.`,
     };
   return { level: "good", title: "شرایط مساعد", text: "آسمان صاف و باد ملایم؛ شرایط مناسبی برای صعود پیش‌بینی می‌شود." };
@@ -246,7 +267,7 @@ async function fetchOWM(name: string, coords: { lat: number; lon: number }, key:
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;
     const j = (await res.json()) as {
-      main?: { temp: number; humidity: number };
+      main?: { temp: number; feels_like?: number; humidity: number };
       weather?: { id: number }[];
       wind?: { speed: number };
     };
@@ -262,6 +283,7 @@ async function fetchOWM(name: string, coords: { lat: number; lon: number }, key:
       icon: cond.icon,
       tempC: temp,
       tempFa: toFa(temp),
+      feelsLikeFa: j.main.feels_like != null ? toFa(Math.round(j.main.feels_like)) : undefined,
       windKmh: wind,
       windFa: toFa(wind),
       humidity,
@@ -329,9 +351,11 @@ async function fetchMeteoSource(
             ? { level: "caution", title: "احتمال بارش", text: "بارش در پیش‌بینی دیده می‌شود؛ کاور و لایهٔ ضدآب فراموش نشود." }
             : sym === 15
               ? { level: "caution", title: "مه‌آلودی", text: "مه انتظار می‌رود؛ دید افقی کم است." }
-              : wind >= 35
-                ? { level: "caution", title: "باد شدید", text: `سرعت باد تا ${toFa(wind)} کیلومتر بر ساعت پیش‌بینی می‌شود.` }
-                : { level: "good", title: "شرایط مساعد", text: "شرایط پایدار؛ پنجرهٔ مناسبی برای برنامه‌ریزی صعود است." };
+              : wind >= 45
+                ? { level: "danger", title: "خطر باد شدید", text: `سرعت باد به ${toFa(wind)} کیلومتر بر ساعت می‌رسد؛ خطر یخ‌زدگی سریع و پرتاب از مسیر — صعود توصیه نمی‌شود.` }
+                : wind >= 35
+                  ? { level: "caution", title: "هشدار وزش باد", text: `سرعت باد تا ${toFa(wind)} کیلومتر بر ساعت پیش‌بینی می‌شود.` }
+                  : { level: "good", title: "شرایط مساعد", text: "شرایط پایدار؛ پنجرهٔ مناسبی برای برنامه‌ریزی صعود است." };
     return {
       peak: name,
       condition: cond.label,
@@ -352,19 +376,92 @@ async function fetchMeteoSource(
   }
 }
 
+/* ── باد در تراز قله — درون‌یابی از ترازهای فشار Open-Meteo ──
+ * Open-Meteo باد را فقط برای «سطح مدل» برمی‌گرداند (wind_speed_10m)؛ مدلِ
+ * هم‌گردشیِ ~۱۱ کیلومتری قله‌های تیز را صاف می‌کند و پارامتر elevation آن فقط
+ * دما را اصلاح می‌کند. برای بادِ واقعیِ قله، بادِ هوای آزاد را از ترازهای فشار
+ * در فشارِ تقریبیِ قله درون‌یابی می‌کنیم (رویکرد استاندارد پیش‌بینی کوهستانی). */
+
+/** ترازهای فشار استانداردِ در دسترسِ Open-Meteo (hPa) — نزولی */
+const OM_WIND_LEVELS = [1000, 925, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400];
+
+/** فشار تقریبی هوا در ارتفاع داده‌شده (اتمسفر استاندارد، hPa) */
+function pressureAtElevation(m: number): number {
+  const h = Math.min(Math.max(m, 0), 11000);
+  return 1013.25 * Math.pow(1 - 2.25577e-5 * h, 5.25588);
+}
+
+/** دو تراز فشارِ همسایه که فشار قله را در بر می‌گیرند؛ بیرونِ دامنه → null */
+function bracketLevels(summitP: number): { lo: number; hi: number } | null {
+  if (summitP >= OM_WIND_LEVELS[0] || summitP <= OM_WIND_LEVELS[OM_WIND_LEVELS.length - 1]) return null;
+  for (let i = 0; i < OM_WIND_LEVELS.length - 1; i++) {
+    const lo = OM_WIND_LEVELS[i];
+    const hi = OM_WIND_LEVELS[i + 1];
+    if (summitP <= lo && summitP >= hi) return { lo, hi };
+  }
+  return null;
+}
+
+/** درون‌یابی باد بین دو تراز فشار — خطی در لگاریتمِ فشار؛ دادهٔ غایب → null */
+function windAtPressure(
+  summitP: number,
+  bracket: { lo: number; hi: number },
+  wLo: number | null | undefined,
+  wHi: number | null | undefined
+): number | null {
+  if (wLo == null || wHi == null || !Number.isFinite(wLo) || !Number.isFinite(wHi)) return null;
+  const t = (Math.log(bracket.lo) - Math.log(summitP)) / (Math.log(bracket.lo) - Math.log(bracket.hi));
+  return wLo + Math.min(Math.max(t, 0), 1) * (wHi - wLo);
+}
+
+/** بیشینهٔ بادِ قله در هر روز (۲۴ ساعتِ هدلی) از درون‌یابی ساعتی؛ خرابی/نبود → null */
+function summitDailyWindMax(
+  summitP: number,
+  bracket: { lo: number; hi: number } | null,
+  hourly: { time: string[] } & Record<string, number[]> | undefined,
+  dayCount: number
+): number[] | null {
+  if (!bracket || !hourly || dayCount <= 0) return null;
+  const wLoArr = hourly[`wind_speed_${bracket.lo}hPa`];
+  const wHiArr = hourly[`wind_speed_${bracket.hi}hPa`];
+  if (!Array.isArray(wLoArr) || !Array.isArray(wHiArr)) return null;
+  const out: number[] = [];
+  let any = false;
+  for (let d = 0; d < dayCount; d++) {
+    let mx = -Infinity;
+    for (let i = d * 24; i < Math.min((d + 1) * 24, wLoArr.length, wHiArr.length); i++) {
+      const w = windAtPressure(summitP, bracket, wLoArr[i], wHiArr[i]);
+      if (w != null && w > mx) mx = w;
+    }
+    if (mx !== -Infinity) any = true;
+    out.push(mx === -Infinity ? 0 : mx);
+  }
+  return any ? out : null;
+}
+
 async function fetchLive(name: string, coords: { lat: number; lon: number; elevation?: number }): Promise<WeatherItem | null> {
   try {
+    /* باد در تراز قله — درون‌یابی از ترازهای فشار:
+     * wind_speed_10m در Open-Meteo بادِ «سطح مدل» است؛ مدلِ هم‌گردشیِ ~۱۱ کیلومتری
+     * قله‌های تیز (مثل علم‌کوه) را صاف می‌کند — DEM همان نقطه حدود ۳٫۴–۳٫۸ کیلومتر
+     * است، نه ۴۸۵۰ متر — پس بادِ باکس‌ها همیشه به‌مراتب کمتر از واقعیتِ قله بود.
+     * پارامتر elevation خود Open-Meteo فقط دما را اصلاح می‌کند، نه باد. راهِ درست:
+     * باد را از ترازهای فشار (هوای آزاد) در فشارِ تقریبیِ قله درون‌یابی می‌کنیم —
+     * همان رویکرد پیش‌بینی‌های کوهستانی مثل mountain-forecast. */
+    const summitP = pressureAtElevation(coords.elevation ?? 0);
+    const bracket = bracketLevels(summitP);
+    const windVars = bracket ? `,wind_speed_${bracket.lo}hPa,wind_speed_${bracket.hi}hPa` : ``;
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}` +
       (coords.elevation ? `&elevation=${coords.elevation}` : ``) +
-      `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m` +
+      `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m${windVars}` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,wind_speed_10m_max` +
-      `&hourly=temperature_2m,freezing_level_height&forecast_days=5&timezone=Asia%2FTehran`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+      `&hourly=temperature_2m,freezing_level_height${windVars}&forecast_days=5&timezone=Asia%2FTehran`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;
     const j = (await res.json()) as {
-      current?: { temperature_2m: number; relative_humidity_2m: number; weather_code: number; wind_speed_10m: number };
-      hourly?: { time: string[]; freezing_level_height: number[] };
+      current?: { temperature_2m: number; apparent_temperature?: number; relative_humidity_2m: number; weather_code: number; wind_speed_10m: number } & Record<string, number>;
+      hourly?: { time: string[]; freezing_level_height: number[] } & Record<string, number[]>;
       daily?: {
         time: string[];
         weather_code: number[];
@@ -400,16 +497,37 @@ async function fetchLive(name: string, coords: { lat: number; lon: number; eleva
 
     const cond = wmo(j.current.weather_code);
     const temp = Math.round(j.current.temperature_2m);
-    const wind = Math.round(j.current.wind_speed_10m);
+    // دمای حسی — apparent_temperature در همان ارتفاعِ اصلاح‌شدهٔ قله
+    const feelsLike =
+      j.current.apparent_temperature != null && Number.isFinite(j.current.apparent_temperature)
+        ? Math.round(j.current.apparent_temperature)
+        : null;
+    // باد قله: درون‌یابیِ تراز فشار؛ نبودِ/خرابیِ دادهٔ ترازها → باد سطح مدل
+    const summitWind = bracket
+      ? windAtPressure(
+          summitP,
+          bracket,
+          j.current[`wind_speed_${bracket.lo}hPa`],
+          j.current[`wind_speed_${bracket.hi}hPa`]
+        )
+      : null;
+    const wind = Math.round(summitWind ?? j.current.wind_speed_10m);
     const humidity = Math.round(j.current.relative_humidity_2m);
     const dCodes = j.daily?.weather_code ?? [];
-    const dWindMax = Math.max(0, ...(j.daily?.wind_speed_10m_max ?? [wind]));
+    // بیشینهٔ بادِ هر روز از درون‌یابی ساعتیِ ترازهای فشار (باد قله)؛
+    // نبودِ داده → بیشینهٔ باد سطح مدل (مثل قبل)
+    const dWindMax = Math.max(
+      0,
+      ...(summitDailyWindMax(summitP, bracket, j.hourly, j.daily?.time?.length ?? 0) ??
+        (j.daily?.wind_speed_10m_max?.length ? j.daily.wind_speed_10m_max : [wind]))
+    );
     return {
       peak: name,
       condition: cond.label,
       icon: cond.icon,
       tempC: temp,
       tempFa: toFa(temp),
+      feelsLikeFa: feelsLike !== null ? toFa(feelsLike) : undefined,
       windKmh: wind,
       windFa: toFa(wind),
       humidity,
@@ -484,12 +602,14 @@ export async function GET(req: NextRequest) {
       if (hit && Date.now() < hit.exp) return hit.item;
 
       const base = PEAK_COORDS[name];
-      // اولویت ارتفاع: ترک مسیر GPX ← ارتفاع قله ← مقدار ثابت؛
-      // مختصات: ثابت، وگرنه مختصات ثبت‌شدهٔ خود قله (برای قله‌های تازه ثبت‌شده)
+      // اولویت ارتفاع: ترک مسیر GPX ← ارتفاع قله ← مقدار ثابت.
+      // مختصات: مختصاتِ ثبت‌شدهٔ خود قله (دقیق‌ترین نقطه — قلهٔ دیتابیسی) مقدم
+      // است و مقدار ثابت فقط fallback است؛ سابقاً ثابت مقدم بود و برای سبلان ~۱۹
+      // کیلومتر دورتر از قلهٔ واقعی بود (اصلاح: باکس هوا باید سرِ قله باشد).
       const el = elevByPeak.get(name) || base?.elevation || 0;
       const own = coordByPeak.get(name);
-      const lat = base?.lat || own?.lat || 0;
-      const lon = base?.lon || own?.lon || 0;
+      const lat = own?.lat || base?.lat || 0;
+      const lon = own?.lon || base?.lon || 0;
       const coords = lat && lon ? { lat, lon, elevation: el || base?.elevation || 0 } : undefined;
       let item: WeatherItem | null = null;
       if (coords) {

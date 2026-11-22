@@ -16,11 +16,13 @@ import {
   Mountain,
   Newspaper,
   Ticket,
+  UserRound,
   X,
 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdminLoading, EmptyHint } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
+import { capacityStats, todayJalaliLabel } from "@/lib/admin-ui-helpers";
 import { useAuth } from "@/lib/admin-auth-client";
 import { faDateParts, toFa } from "@/lib/fa";
 
@@ -86,18 +88,8 @@ const STAT_META: { key: keyof StatsData["counts"]; label: string; icon: Componen
 
 const QUICK_LINKS = ["programs", "articles", "reports", "media", "bookings"] as const;
 
-/** تاریخ امروز به شکل «شنبه، ۲۵ مهر ۱۴۰۵» — همان چیپِ هیروی رفرنس */
 function todayFa(): string {
-  try {
-    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(new Date());
-  } catch {
-    return faDateParts(new Date().toISOString().slice(0, 10))?.yearLabel ?? "";
-  }
+  return todayJalaliLabel();
 }
 
 function faIso(iso: string): string {
@@ -107,16 +99,16 @@ function faIso(iso: string): string {
 function StatusBadge({ status }: { status: string }) {
   const tone =
     status === "لغوشده"
-      ? { cls: "bg-bad-tint text-bad", Icon: X }
+      ? { cls: "bg-bad-tint text-bad border border-bad/15", Icon: X }
       : status === "تاییدشده"
-        ? { cls: "bg-ok-tint text-ok", Icon: Check }
+        ? { cls: "bg-ok-tint text-ok border border-ok/20", Icon: Check }
         : status === "در حال بررسی"
-          ? { cls: "bg-sun-tint text-[#8a5f0a]", Icon: Clock3 }
-          : { cls: "bg-sand text-smoke", Icon: Clock3 };
+          ? { cls: "bg-sun-tint text-[#8a5f0a] border border-[#8a5f0a]/15", Icon: Clock3 }
+          : { cls: "bg-sand text-smoke border border-line", Icon: Clock3 };
   const { cls, Icon } = tone;
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${cls}`}>
-      <Icon className="size-3" />
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${cls}`}>
+      <Icon className="size-3 shrink-0" />
       {status}
     </span>
   );
@@ -203,26 +195,27 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      {/* ── بنر خوش‌آمد — عین رفرنس ── */}
+      {/* ── بنر خوش‌آمد ── */}
       <section aria-label="خوش‌آمد" className="admin-hero-grad relative overflow-hidden rounded-[26px] px-5 py-7 text-white shadow-card sm:px-8 sm:py-9">
-        {/* سیلوئت کوه‌ها */}
+        {/* سیلوئت چندلایه کوهستان */}
         <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 1000 280" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-          <polygon points="0,280 250,70 480,280" fill="rgba(255,255,255,0.07)" />
-          <polygon points="300,280 580,20 860,280" fill="rgba(255,255,255,0.05)" />
-          <polygon points="620,280 850,95 1080,280" fill="rgba(255,255,255,0.08)" />
+          <polygon points="0,280 180,120 380,280" fill="rgba(255,255,255,0.05)" />
+          <polygon points="240,280 540,35 840,280" fill="rgba(255,255,255,0.06)" />
+          <polygon points="560,280 790,95 1040,280" fill="rgba(255,255,255,0.08)" />
+          <polygon points="100,280 350,155 600,280" fill="rgba(255,255,255,0.04)" />
         </svg>
 
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-sm tabular-fa">
+            <span className="inline-flex items-center whitespace-nowrap rounded-full border border-white/20 bg-white/15 px-3.5 py-1 text-[11px] font-bold backdrop-blur-sm tabular-fa">
               {todayFa()}
             </span>
-            <h1 className="mt-3 text-2xl font-extrabold leading-snug sm:text-[28px]">
-              سلام {firstName}، خوش برگشتی 👋
+            <h1 className="mt-3 text-2xl font-extrabold leading-snug text-white sm:text-[28px]">
+              سلام {firstName}، خوش آمدید
             </h1>
-            <p className="mt-2 max-w-xl text-[13px] leading-7 text-white/80">
+            <p className="mt-2 max-w-xl text-[13px] leading-7 text-white/85">
               {summary ? `${summary} دارید؛ ` : "همهٔ ثبت‌نام‌ها و پیام‌ها بررسی شده است؛ "}
-              یک روز خوب کوهنوردی پیشِ رو داشته باشید.
+              مدیریت صعودها، اعضا و محتوا در یک نگاه.
             </p>
 
             {/* چیپ‌های دسترسی سریع */}
@@ -235,7 +228,7 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
                     key={k}
                     type="button"
                     onClick={() => go?.(k)}
-                    className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/28"
+                    className="flex items-center gap-2 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/25"
                   >
                     <Icon className="size-4" />
                     {meta.label}
@@ -245,41 +238,55 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
             </div>
           </div>
 
-          {/* کاشی‌های وضعیت امروز — دادهٔ واقعی نشان‌های پنل (پایین-چپ مثل رفرنس) */}
-          <div className="flex shrink-0 gap-4 sm:self-end">
-            <div className="w-[138px] rounded-2xl bg-(--ap-sky-tile) px-4 py-3.5 text-forest-ink-strong">
-              <p className="whitespace-nowrap text-[11px] font-bold opacity-80">در انتظار بررسی</p>
+          {/* کاشی‌های وضعیت امروز — قابل کلیک برای پرش مستقیم به بخش مربوط */}
+          <div className="flex shrink-0 gap-3.5 sm:self-end">
+            <button
+              type="button"
+              onClick={() => go?.("bookings")}
+              className="group w-[144px] rounded-2xl bg-(--ap-sky-tile) px-4 py-3.5 text-right text-forest-ink-strong shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <p className="whitespace-nowrap text-[11px] font-bold opacity-80">در انتظار بررسی</p>
+                <ArrowUpLeft className="size-3.5 opacity-60 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
+              </div>
               <p className="mt-2 font-display text-2xl font-extrabold leading-none tabular-fa">{toFa(pendingBookings)}</p>
-              <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold opacity-80">ثبت‌نام</p>
-            </div>
-            <div className="w-[138px] rounded-2xl border border-white/25 bg-white/15 px-4 py-3.5 backdrop-blur-sm">
-              <p className="whitespace-nowrap text-[11px] font-bold text-white/75">صندوق پیام</p>
+              <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold opacity-80">ثبت‌نام برنامه</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => go?.("messages")}
+              className="group w-[144px] rounded-2xl border border-white/25 bg-white/15 px-4 py-3.5 text-right text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/25"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <p className="whitespace-nowrap text-[11px] font-bold text-white/80">صندوق پیام</p>
+                <ArrowUpLeft className="size-3.5 text-white/70 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
+              </div>
               <p className="mt-2 font-display text-2xl font-extrabold leading-none tabular-fa">{toFa(unreadMessages)}</p>
-              <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold text-white/75">خوانده‌نشده</p>
-            </div>
+              <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold text-white/80">خوانده‌نشده</p>
+            </button>
           </div>
         </div>
       </section>
 
-      {/* ── کارت‌های آمار — فشرده؛ همه در یک ردیف از lg به بالا ── */}
+      {/* ── کارت‌های آمار ── */}
       <section aria-label="آمار کلی">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:grid-cols-7">
           {STAT_META.map(({ key, label, icon: Icon, go: goKey, tone }) => {
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => go?.(goKey)}
-                className="group relative rounded-xl border border-line bg-card p-3 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-forest/35 hover:shadow-card-hover"
+                className="group relative overflow-hidden rounded-2xl border border-line bg-card p-3.5 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-forest/40 hover:shadow-card-hover"
               >
-                <ArrowUpLeft className="absolute left-2.5 top-2.5 size-3.5 text-smoke/40 transition-colors group-hover:text-forest" aria-hidden />
-                <span className={`grid size-8 place-items-center rounded-lg ${tone}`}>
-                  <Icon className="size-4" />
+                <ArrowUpLeft className="absolute left-3 top-3 size-3.5 text-smoke/40 transition-colors group-hover:text-forest" aria-hidden />
+                <span className={`grid size-9 place-items-center rounded-xl ${tone}`}>
+                  <Icon className="size-4.5" />
                 </span>
-                <p className="mt-2.5 font-display text-xl font-extrabold leading-none text-forest-ink tabular-fa">
+                <p className="mt-3 font-display text-2xl font-extrabold leading-none text-forest-ink tabular-fa">
                   {toFa(data.counts[key])}
                 </p>
-                <p className="mt-1.5 text-[10px] font-semibold leading-tight text-smoke">{label}</p>
+                <p className="mt-1.5 text-[11.5px] font-bold leading-tight text-smoke">{label}</p>
               </button>
             );
           })}
@@ -374,18 +381,24 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
               <EmptyHint icon={Inbox} title="صندوق پیام خالی است." />
             ) : (
               data.latestMessages.map((m) => (
-                <div key={m.id} className="py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="flex min-w-0 items-center gap-1.5 text-[10.5px] font-normal text-smoke">
-                      <Mail className="size-3 shrink-0" aria-hidden />
-                      <span className="truncate">
-                        {m.name} · {m.email}
-                      </span>
-                    </p>
-                    <span className="shrink-0 text-[10px] text-smoke tabular-fa">{faIso(m.createdAt)}</span>
+                <div key={m.id} className="flex items-start gap-3 py-3">
+                  {/* فرستندهٔ پیام بدون عکس — آیکون کاربر به‌جای حرف اول نام */}
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-forest-tint text-forest">
+                    <UserRound className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-smoke">
+                        <Mail className="size-3 shrink-0" aria-hidden />
+                        <span className="truncate">
+                          {m.name} · {m.email}
+                        </span>
+                      </p>
+                      <span className="shrink-0 text-[10.5px] text-smoke tabular-fa">{faIso(m.createdAt)}</span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[12.5px] font-bold text-forest-ink">{m.subject || "بدون موضوع"}</p>
+                    <p className="mt-0.5 truncate text-[11.5px] text-smoke">{m.message}</p>
                   </div>
-                  <p className="mt-0.5 truncate text-[12px] font-normal text-forest-ink">{m.subject || "بدون موضوع"}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-ink/80">{m.message}</p>
                 </div>
               ))
             )}
@@ -402,40 +415,53 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
           {data.registeringPrograms.length === 0 ? (
             <EmptyHint icon={Mountain} title="برنامهٔ در حال ثبت‌نامی وجود ندارد." />
           ) : (
-            <div className="scrollbar-slim overflow-x-auto">
-              <Table>
+            <div className="overflow-x-auto">
+              <Table className="w-full table-fixed">
                 <TableHeader>
                   <TableRow className="border-line bg-lake-tint/70 hover:bg-transparent">
-                    <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">برنامه</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-[11px] font-extrabold text-forest-ink">ظرفیت</TableHead>
-                    <TableHead className="text-center text-[11px] font-extrabold text-forest-ink">وضعیت</TableHead>
+                    <TableHead className="px-3 py-2.5 text-right text-[11px] font-extrabold text-forest-ink">برنامه</TableHead>
+                    <TableHead className="w-[104px] whitespace-nowrap px-2 py-2.5 text-right text-[11px] font-extrabold text-forest-ink">ظرفیت</TableHead>
+                    <TableHead className="w-[116px] px-2 py-2.5 text-center text-[11px] font-extrabold text-forest-ink">وضعیت</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.registeringPrograms.map((p) => (
-                    <TableRow key={p.slug} className="border-line">
-                      <TableCell className="min-w-40 text-right">
-                        <a
-                          href={`/programs/${p.slug}`}
-                          title="مشاهدهٔ برنامه"
-                          className="text-[13px] leading-6 text-forest-ink transition-colors hover:text-forest hover:underline underline-offset-4"
-                        >
-                          {p.title}
-                        </a>
-                        <p className="text-[10.5px] leading-5 text-smoke tabular-fa">
-                          {faDateParts(String(p.startISO).slice(0, 10))?.yearLabel ?? "—"}
-                        </p>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-[13px] font-normal tabular-fa text-forest-ink">
-                        {toFa(p.booked)} / {toFa(p.capacity)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex justify-center">
-                          <ProgramStatusBadge status={p.status} />
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {data.registeringPrograms.map((p) => {
+                    const cap = capacityStats(p.booked, p.capacity);
+                    const barColor =
+                      cap.tone === "full" ? "bg-bad" : cap.tone === "warn" ? "bg-warn" : "bg-forest";
+                    return (
+                      <TableRow key={p.slug} className="border-line">
+                        <TableCell className="px-3 py-2.5 text-right">
+                          <a
+                            href={`/programs/${p.slug}`}
+                            title={p.title}
+                            className="block truncate text-[12.5px] font-bold leading-5 text-forest-ink transition-colors hover:text-forest hover:underline underline-offset-4"
+                          >
+                            {p.title}
+                          </a>
+                          <p className="truncate text-[10px] leading-4 text-smoke tabular-fa">
+                            {faDateParts(String(p.startISO).slice(0, 10))?.yearLabel ?? "—"}
+                          </p>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-2 py-2.5 text-[11.5px] tabular-fa text-forest-ink">
+                          <div className="w-full space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold">{toFa(p.booked)}/{toFa(p.capacity)}</span>
+                              <span className="text-[10px] text-smoke">{toFa(cap.pct)}٪</span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand">
+                              <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${cap.pct}%` }} />
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="px-2 py-2.5 text-center">
+                          <div className="flex justify-center">
+                            <ProgramStatusBadge status={p.status} />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>

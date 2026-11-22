@@ -34,6 +34,7 @@ model Program {
   booked           Int
 
   image            String
+  imageFocus       String   @default("")
   summary          String
   description      String
   itinerary        String
@@ -68,6 +69,7 @@ model Peak {
   status        String
   bestSeason    String
   image         String
+  imageFocus    String @default("")
   description   String
   mapX          Float
   mapY          Float
@@ -105,6 +107,7 @@ model Article {
   excerpt        String
   content        String
   cover          String
+  imageFocus     String  @default("")
   author         String
   authorRole     String
   readTime       Int
@@ -144,6 +147,7 @@ model Report {
   subtitle      String @default("")
   excerpt       String
   cover         String
+  imageFocus    String @default("")
   author        String
   authorRole    String
   dateLabel     String

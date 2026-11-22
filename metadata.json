@@ -2,7 +2,7 @@
   "name": "Alp Navardan",
   "description": "باشگاه کوهنوردی و صعودهای ورزشی آلپ نوردان تهران — راهنمای صعود، برنامه‌ها، ترک‌های GPS و ثبت‌نام",
   "permissions": [],
-  "capabilities": [
+  "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
 }

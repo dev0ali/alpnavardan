@@ -45,6 +45,9 @@ function sectionMeta(slug: string): Metadata | null {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
 
+  // تقویم سفرها زیرمجموعهٔ برنامه‌ها شد — مسیر قدیمی به‌صورت دائمی منتقل می‌شود
+  if (slug === "calendar") permanentRedirect("/programs/calendar");
+
   // بخش اصلی سایت؟
   const section = sectionMeta(slug);
   if (section) return section;
@@ -63,6 +66,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function TopLevelPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+
+  // مسیر قدیمی تقویم → جایگاه جدید زیر برنامه‌ها
+  if (slug === "calendar") permanentRedirect("/programs/calendar");
 
   // بخش اصلی سایت — همان پوستهٔ همیشگی
   if (slug in SECTION_TITLES) {

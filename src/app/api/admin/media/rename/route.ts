@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { guard, apiErr } from "@/lib/admin-helpers";
 import { finglishFileBase } from "@/lib/filename";
 import { logAudit } from "@/lib/audit";
+import { getOrCreateThumb, invalidateThumbByUrl, relFromUploadUrl } from "@/lib/media-thumbs";
 
 export const dynamic = "force-dynamic";
 
@@ -131,8 +132,12 @@ export async function POST(req: NextRequest) {
     }
     const newUrl = `${dirUrl}/${target}`;
 
-    // تغییر نام فایل روی دیسک
-    await fsRename(oldPath, path.join(dirPath, target));
+    // تغییر نام فایل روی دیسک + پاک‌سازی کش بندانگشتی قبلی و ساخت جدید
+    const newDiskPath = path.join(dirPath, target);
+    await fsRename(oldPath, newDiskPath);
+    await invalidateThumbByUrl(oldUrl);
+    const newRel = relFromUploadUrl(newUrl);
+    if (newRel) await getOrCreateThumb(newDiskPath, newRel, true).catch(() => undefined);
 
     // به‌روزرسانی رکورد کتابچه
     const updated = await db.galleryImage.update({ where: { id }, data: { url: newUrl } });

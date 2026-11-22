@@ -5,13 +5,14 @@ import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
-import { SectionHeader, Stars, InitialsAvatar, GridSkeleton, CountUp, Reveal } from "@/components/site/ui-bits";
+import { SectionHeader, Stars, UserAvatar, GridSkeleton, CountUp, Reveal } from "@/components/site/ui-bits";
 import { ProgramCard, HomePeakCard } from "@/components/site/cards";
 import { ReportGridCard } from "@/components/site/report-cards";
 import { ArticleGridCard } from "@/components/site/article-cards";
 import { HomeWeatherBand } from "@/components/site/home-weather";
 import { GalleryLightbox } from "@/components/site/gallery-lightbox";
 import { HERO_IMG } from "@/lib/images";
+import { cardThumbSrc, previewSrc } from "@/lib/media-preview";
 import { HOME_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { DEFAULT_HOME_HERO, parseHeroTitle, sanitizeArticlesConfig, sanitizeNewsletterConfig, sanitizePeaksConfig, sanitizeProgramsConfig, sanitizeReportsConfig, sanitizeTeamConfig, sanitizeTestimonialsConfig, type ArticlesSectionConfig, type HomeConfig, type HomeSectionKey, type ProgramsSectionConfig, type ReportsSectionConfig } from "@/lib/home-config";
 import { usePageTitle } from "@/lib/use-page-title";
@@ -19,7 +20,7 @@ import { statIcon } from "@/lib/stats-icons";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, toFa } from "@/lib/fa";
 import type { Program, Peak, Report, Article, Testimonial, SiteStats } from "@/lib/types";
-import { Mountain, Quote, CircleCheck, ArrowLeft, Flag, Users, Award, Calendar } from "lucide-react";
+import { Mountain, Quote, CircleCheck, ArrowLeft, Flag, Users, Award, Calendar, UserRound } from "lucide-react";
 import { useUi } from "@/lib/store";
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -290,7 +291,7 @@ export function HomeView() {
                   )}
                 >
                   <Image
-                    src={g.url}
+                    src={cardThumbSrc(g.url)}
                     alt={g.alt || g.title}
                     fill
                     sizes="(max-width:768px) 50vw, 280px"
@@ -305,7 +306,7 @@ export function HomeView() {
             </div>
           </Reveal>
           <GalleryLightbox
-            urls={galleryTiles.map((g) => g.url)}
+            photos={galleryTiles.map((g) => ({ url: g.url, title: g.title, caption: g.caption || "" }))}
             open={galleryOpen}
             onClose={() => setGalleryOpen(null)}
           />
@@ -340,18 +341,19 @@ export function HomeView() {
                   >
                     {m.avatar ? (
                       <img
-                        src={m.avatar}
+                        src={previewSrc(m.avatar)}
                         alt={m.name}
                         className="size-20 rounded-full border-[3px] object-cover shadow-lg md:size-24"
                         style={{ borderColor: teamAccent }}
                       />
                     ) : (
+                      /* عضو تیم بدون عکس پروفایل — آیکون کاربر به‌جای حروف اول نام */
                       <span
                         aria-hidden="true"
-                        className="grid size-20 shrink-0 place-items-center rounded-full text-lg font-bold text-[#312003] shadow-lg md:size-24"
+                        className="grid size-20 shrink-0 place-items-center rounded-full text-[#312003] shadow-lg md:size-24"
                         style={{ background: teamAccent }}
                       >
-                        {m.name.split(" ").slice(0, 2).map((w) => w.charAt(0)).join("‌")}
+                        <UserRound className="size-9 md:size-10" />
                       </span>
                     )}
                     <h3 className="mt-4 text-[15px] font-bold text-white md:text-base">{m.name}</h3>
@@ -390,9 +392,9 @@ export function HomeView() {
                       <blockquote className="relative text-[11px] md:text-xs leading-6 text-ink flex-1">{t.content}</blockquote>
                       <figcaption className="relative flex items-center gap-3 mt-4 pt-4 border-t border-line">
                         {t.avatar ? (
-                          <img src={t.avatar} alt={t.name} className="size-10 shrink-0 rounded-full border border-line object-cover" />
+                          <img src={previewSrc(t.avatar)} alt={t.name} className="size-10 shrink-0 rounded-full border border-line object-cover" />
                         ) : (
-                          <InitialsAvatar name={t.name} size={40} />
+                          <UserAvatar name={t.name} size={40} />
                         )}
                         <div className="flex-1">
                           <div className="font-bold text-[13px]">{t.name}</div>

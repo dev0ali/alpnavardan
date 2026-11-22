@@ -13,6 +13,7 @@ import {
   Search,
   SendHorizonal,
   UserCog,
+  UserRound,
   Users as UsersIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -255,8 +256,9 @@ export function UserDocsSection() {
                   {user.avatar ? (
                     <img src={previewSrc(user.avatar)} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
                   ) : (
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-[13px] font-bold text-forest-ink">
-                      {displayNameOf(user).trim().charAt(0) || "؟"}
+                    /* کاربر بدون عکس پروفایل — آیکون کاربر */
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-forest-ink">
+                      <UserRound className="size-5" />
                     </span>
                   )}
                   <div className="min-w-0 flex-1">

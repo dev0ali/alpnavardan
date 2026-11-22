@@ -59,6 +59,82 @@ export function SiteProviders({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
+  // ── همگام‌سازی بین‌تبی خروج (امنیت) ──
+  // خروج در یک تب، localStorage را به‌روز می‌کند (استورهای persist با کلیدهای
+  // cg-session و hk-auth). رویداد storage فقط در «بقیهٔ تب‌ها» شلیک می‌شود؛
+  // ما آن را گوش می‌دهیم و اگر کاربر در تب دیگر خارج شده باشد، بلافاصله
+  // استورهای همین تب را هم پاک می‌کنیم تا نام کاربر و «پروفایل من» دیگر
+  // نمایش داده نشود — حتی قبل از هر درخواست شبکه.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      // e.key === null یعنی localStorage.clear() — هر دو کلید بررسی می‌شوند
+      const keys = e.key === null ? ["cg-session", "hk-auth"] : [e.key];
+      if (keys[0] !== "cg-session" && keys[0] !== "hk-auth") return;
+      if (!useAuth.getState().user && !useUi.getState().user) return;
+      let loggedOut = false;
+      for (const key of keys) {
+        try {
+          const raw = localStorage.getItem(key);
+          // کلید حذف‌شده یا مقدار بدون کاربر = خروج در تب دیگر
+          if (!raw) {
+            loggedOut = true;
+            break;
+          }
+          const parsed = JSON.parse(raw) as { state?: { user?: unknown } };
+          if (parsed?.state && !parsed.state.user) {
+            loggedOut = true;
+            break;
+          }
+        } catch {
+          /* JSON خراب — نادیده گرفته می‌شود */
+        }
+      }
+      if (loggedOut) {
+        useAuth.getState().clear();
+        useUi.getState().setUser(null);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // ── اعتبارسنجی مجدد نشست با فوکوس/بازگشت به تب (امنیت) ──
+  // رویداد storage فقط «همان مرورگر» را همگام می‌کند؛ اگر نشست از دستگاه
+  // دیگر یا سمت سرور ابطال شده باشد (خروج همه‌جا، ابطال مدیر، انقضای کوکی)،
+  // هر بار که کاربر به این تب برمی‌گردد یک /api/auth/me سبک می‌زنیم و در
+  // صورت 401 استورها پاک می‌شوند. حداقل فاصلهٔ ۳۰ ثانیه بین دو بررسی.
+  useEffect(() => {
+    let lastCheck = 0;
+    const revalidate = () => {
+      if (!useAuth.getState().user) return;
+      const now = Date.now();
+      if (now - lastCheck < 30_000) return;
+      lastCheck = now;
+      fetch("/api/auth/me")
+        .then(async (r) => {
+          if (r.status === 401) {
+            useAuth.getState().clear();
+            useUi.getState().setUser(null);
+          } else if (r.ok) {
+            const d = (await r.json()) as { ok?: boolean; user?: import("@/lib/admin-auth-client").SessionUser };
+            if (d?.ok && d.user) useAuth.getState().setUser(d.user);
+          }
+        })
+        .catch(() => {
+          /* آفلاین — وضعیت فعلی حفظ می‌شود */
+        });
+    };
+    const onVisible = () => {
+      if (!document.hidden) revalidate();
+    };
+    window.addEventListener("focus", revalidate);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", revalidate);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   // نشان‌های برنامهٔ کاربر — با هر تغییر حساب از سرور بارگذاری می‌شود
   useBookmarksSync();
 

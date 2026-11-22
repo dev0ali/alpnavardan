@@ -795,7 +795,7 @@ export function IranMap({
                 {selected.range} · بهترین فصل: {selected.bestSeason}
               </p>
               <AppLink
-                href={`/peaks/${encodeURIComponent(selected.name)}`}
+                href={`/peaks/${encodeURIComponent(peakUrlName(selected.name))}`}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-forest-tint px-3 py-2 text-[12px] font-bold text-forest-ink transition-colors hover:bg-forest hover:text-white"
               >
                 مشاهده قله

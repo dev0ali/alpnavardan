@@ -5,6 +5,7 @@ import Compressor from "compressorjs";
 import { Check, CloudUpload, FolderOpen, FolderTree, Images, Link2, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/admin-auth-client";
+import { useUi } from "@/lib/store";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
 
 interface GalleryItem {
   id: string;
@@ -43,6 +44,8 @@ export interface UploadMediaResult {
   errors?: string[];
   /** Whole-request Persian error (invalid type, size, auth…). */
   error?: string;
+  /** همگام‌سازی خودکار کتابخانه با دیسک بعد از همین آپلود (فایل بی‌رکورد/رکورد بی‌فایل) */
+  sync?: { added: number; removed: number };
 }
 
 /**
@@ -118,6 +121,7 @@ export function uploadMediaFiles(
       xhr.onload = () => {
         if (xhr.status === 401) {
           useAuth.getState().clear();
+          useUi.getState().setUser(null);
           toast.error("نشست مدیریت منقضی شده است — دوباره وارد شوید.");
           resolve({ ok: false });
           return;
@@ -476,7 +480,7 @@ export function MediaPicker({
                         overflow-hidden روی آیتم گرید min-height خودکار را صفر و ردیف‌ها را زیر max-h له می‌کند */}
                     <div className="relative w-full overflow-hidden rounded-t-xl" style={{ height: 150 }}>
                       <img
-                        src={previewSrc(it.url)}
+                        src={thumbSrc(it.url)}
                         alt={it.title || "تصویر گالری"}
                         className="transition-transform duration-300 group-hover:scale-105"
                         style={{

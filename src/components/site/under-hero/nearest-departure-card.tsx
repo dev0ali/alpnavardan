@@ -14,6 +14,7 @@ import { CalendarDays, Clock, Mountain, Users, ArrowLeft, Tent } from "lucide-re
 import { AppLink as Link } from "@/components/site/app-link";
 import { Countdown } from "@/components/site/countdown";
 import { programFallbackImage } from "@/components/site/cards";
+import { cardThumbSrc } from "@/lib/media-preview";
 import { cn } from "@/lib/utils";
 import { difficultyColor, faDateParts, faWeekdayDate, toFa } from "@/lib/fa";
 import type { Program } from "@/lib/types";
@@ -95,7 +96,7 @@ export function NearestDepartureCard({
       {/* عکس برنامه در سمت چپ (دسکتاپ) — با گرادیان به پس‌زمینهٔ سرمه‌ای محو می‌شود */}
       <div aria-hidden="true" className="absolute inset-y-0 left-0 hidden w-2/5 lg:block">
         <Image
-          src={program.image || programFallbackImage(program.slug)}
+          src={cardThumbSrc(program.image || programFallbackImage(program.slug))}
           alt=""
           fill
           className="object-cover opacity-40"

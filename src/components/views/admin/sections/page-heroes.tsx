@@ -53,7 +53,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
 import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
 import { PAGE_HERO_FOCUS_DEFAULT, PAGE_HERO_FRAME } from "@/lib/hero-crop";
 
@@ -171,7 +171,7 @@ function PageHeroDialog({
             <div className="flex flex-wrap items-center gap-2">
               {image ? (
                 <div className="relative">
-                  <img src={previewSrc(image)} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                  <img src={thumbSrc(image)} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
                   <button
                     type="button"
                     onClick={() => setImage("")}
@@ -185,7 +185,7 @@ function PageHeroDialog({
               ) : def.image ? (
                 /* تصویر پیش‌فرض صفحه — دیده می‌شود تا وضعیت فعلی هیرو معلوم باشد (خواستهٔ کاربر) */
                 <div className="relative">
-                  <img src={previewSrc(def.image)} alt="تصویر پیش‌فرض این صفحه" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                  <img src={thumbSrc(def.image)} alt="تصویر پیش‌فرض این صفحه" className="h-16 w-28 rounded-lg border border-line object-cover" />
                   <span className="absolute bottom-1 right-1 rounded-full bg-ink/70 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
                     پیش‌فرض
                   </span>

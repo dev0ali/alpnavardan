@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { safeDecodeSegment } from "@/lib/visit-labels";
 import type { PathTitles } from "@/lib/visit-labels";
+import { peakUrlName } from "@/lib/slug";
 
 /**
  * visit-titles — عنوان‌های فارسی مسیرهای محتوایی از دیتابیس (سمت سرور).
@@ -64,6 +65,10 @@ export async function attachVisitPathTitles(paths: string[]): Promise<PathTitles
             // هر دو کلید ثبت می‌شوند تا labelForPath در هر حالت عنوان پیدا کند
             titles.set(`peaks/${encodeURIComponent(r.name)}`, r.name);
             titles.set(`peaks/${r.name}`, r.name);
+            // فرم استاندارد کنونی (peakUrlName: فاصله/نیم‌فاصله → خط تیره) هم
+            // ثبت می‌شود — لینک‌های جدید همه با همین فرم ساخته می‌شوند
+            titles.set(`peaks/${encodeURIComponent(peakUrlName(r.name))}`, r.name);
+            titles.set(`peaks/${peakUrlName(r.name)}`, r.name);
           })
         )
     );

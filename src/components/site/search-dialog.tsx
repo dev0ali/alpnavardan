@@ -6,6 +6,8 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { BookOpen, FileText, Mountain, TrendingUp, Camera, CornerUpLeft } from "lucide-react";
 import { faPrice, toFa } from "@/lib/fa";
 import { PROGRAM_FALLBACK_IMAGE } from "@/lib/images";
+import { cardThumbSrc } from "@/lib/media-preview";
+import { peakUrlName } from "@/lib/slug";
 import { navigate } from "@/hooks/use-hash-route";
 import { useSettings } from "@/lib/use-settings";
 
@@ -29,7 +31,7 @@ const QUICK_LINKS = [
 function Thumb({ src, alt }: { src: string; alt: string }) {
   return (
     <span className="relative size-10 rounded-lg overflow-hidden shrink-0 bg-sand" aria-hidden="true">
-      <Image src={src || PROGRAM_FALLBACK_IMAGE} alt={alt} fill sizes="40px" className="object-cover" />
+      <Image src={cardThumbSrc(src || PROGRAM_FALLBACK_IMAGE)} alt={alt} fill sizes="40px" className="object-cover" />
     </span>
   );
 }
@@ -137,7 +139,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             {data.peaks.length > 0 && (
               <CommandGroup heading="قله‌ها">
                 {data.peaks.map((p) => (
-                  <CommandItem key={p.name} value={p.name} onSelect={() => go(`/peaks/${encodeURIComponent(p.name)}`)} className="gap-3 py-2.5">
+                  <CommandItem key={p.name} value={p.name} onSelect={() => go(`/peaks/${encodeURIComponent(peakUrlName(p.name))}`)} className="gap-3 py-2.5">
                     <Thumb src={p.image} alt="" />
                     <span className="flex-1 min-w-0">
                       <span className="block text-[14px] font-bold text-ink">{p.name}</span>

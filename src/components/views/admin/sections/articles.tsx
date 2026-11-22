@@ -17,6 +17,7 @@ import {
   Pin,
   PinOff,
   Plus,
+  RotateCcw,
   Search,
   SearchCheck,
   Tag,
@@ -76,7 +77,10 @@ import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed
 import { SeoTab, useSeoRecord } from "@/components/admin/seo-tab";
 import { EMPTY_SEO, type SeoData } from "@/lib/seo";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
+import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { MediaPicker } from "@/components/admin/media-picker";
+import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
+import { PAGE_HERO_FOCUS_DEFAULT, PAGE_HERO_FRAME } from "@/lib/hero-crop";
 import { adminApi } from "@/components/admin/api";
 import { faDateParts, toFa } from "@/lib/fa";
 import { looksLikeHtml } from "@/lib/sanitize";
@@ -85,30 +89,141 @@ import { legacyToHtml } from "@/lib/legacy-content";
 import { PAGE_SEEDS } from "@/lib/static-pages";
 import {
   MAX_CUSTOM_PAGES,
+  pageHeroDefs,
   parseCustomPages,
+  parsePageHeroes,
   RESERVED_TOP_SLUGS,
   sanitizeSlug,
+  SITE_SETTINGS_DEFAULTS,
   staticPageSlug,
   type CustomPage,
+  type PageHeroItem,
   type SiteSettings,
 } from "@/lib/site-settings";
+import { IMAGES } from "@/lib/images";
 import { refreshSettings } from "@/lib/use-settings";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
 
-/** صفحات ایستای سایت — ویرایش محتوا و نشانی از تب «صفحات» (در Settings ذخیره می‌شود) */
+/** صفحات ایستای سایت — ویرایش محتوا و نشانی از تب «صفحات» (در Settings ذخیره می‌شود)
+ * «تماس با ما» هم از همین‌جا ویرایش می‌شود: محتوایش بخش «پرسش‌های پرتکرار»
+ * صفحهٔ تماس است و نشانی‌اش ثابت است (/contact از روتینگ اصلی سایت می‌آید). */
 const STATIC_PAGES: {
-  key: "pageAbout" | "pageTerms" | "pagePrivacy";
-  slugKey: "pageAboutSlug" | "pageTermsSlug" | "pagePrivacySlug";
+  key: "pageAbout" | "pageTerms" | "pagePrivacy" | "pageContact";
+  /** کلید اسلاگ در تنظیمات — null یعنی نشانی صفحه ثابت است و تغییر نمی‌کند */
+  slugKey: "pageAboutSlug" | "pageTermsSlug" | "pagePrivacySlug" | null;
   /** کلید چکیدهٔ صفحه در تنظیمات — fallback توضیحات متا */
-  excerptKey: "pageAboutExcerpt" | "pageTermsExcerpt" | "pagePrivacyExcerpt";
-  seed: "about" | "terms" | "privacy";
+  excerptKey: "pageAboutExcerpt" | "pageTermsExcerpt" | "pagePrivacyExcerpt" | "pageContactExcerpt";
+  seed: "about" | "terms" | "privacy" | "contact";
   title: string;
   desc: string;
+  /** نشانی ثابت (فقط صفحهٔ تماس) */
+  fixedSlug?: string;
 }[] = [
   { key: "pageAbout", slugKey: "pageAboutSlug", excerptKey: "pageAboutExcerpt", seed: "about", title: "درباره ما", desc: "صفحهٔ دربارهٔ گروه — داستان، ارزش‌ها و معرفی" },
+  { key: "pageContact", slugKey: null, excerptKey: "pageContactExcerpt", seed: "contact", title: "تماس با ما", desc: "متن پرسش‌های پرتکرار و محتوای اطلاع‌رسانی صفحهٔ تماس", fixedSlug: "contact" },
   { key: "pageTerms", slugKey: "pageTermsSlug", excerptKey: "pageTermsExcerpt", seed: "terms", title: "شرایط استفاده", desc: "مقررات عضویت، ثبت‌نام، پرداخت و ایمنی" },
   { key: "pagePrivacy", slugKey: "pagePrivacySlug", excerptKey: "pagePrivacyExcerpt", seed: "privacy", title: "حریم خصوصی", desc: "توضیح شفاف داده‌ها و حقوق کاربران" },
 ];
+
+/** جزء تصویرِ پیکربندی هیرو — فقط بخش تصویر (کادربندی/آلت) از فرم صفحات ویرایش می‌شود؛
+ * بقیهٔ فیلدها (متن بالای عنوان، عنوان و…) در «سفارشی‌سازی سایت ← هیرو صفحات» می‌مانند */
+interface HeroImageValue {
+  image: string;
+  imageAlt: string;
+  imageFocus: string;
+}
+
+const EMPTY_HERO_IMAGE: HeroImageValue = { image: "", imageAlt: "", imageFocus: "" };
+
+/* ── فیلد تصویر هدر (هیرو) صفحه — خواستهٔ کاربر: در فرم ایجاد/ویرایش هر صفحه،
+ * انتخاب تصویر هدر + کادربندی (انتخاب محدودهٔ نمایش). پیش‌فرض = تصویر فعلی همان صفحه. ── */
+function PageHeroField({
+  value,
+  defaultImage,
+  onChange,
+}: {
+  value: HeroImageValue;
+  /** تصویر پیش‌فرض همین صفحه — تا وقتی چیزی انتخاب نشده همین نمایش داده می‌شود */
+  defaultImage: string;
+  onChange: (v: HeroImageValue) => void;
+}) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const image = value.image.trim();
+  /* تصویر اثرگذار هیرو — انتخاب مدیر یا پیش‌فرض همین صفحه */
+  const effectiveImage = image || defaultImage;
+
+  return (
+    <SectionCard title="تصویر هدر (هیرو) صفحه" desc="تصویر بزرگ بالای صفحه — انتخاب از رسانه‌ها یا آپلود، با کادربندی دلخواه" icon={ImageIcon}>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {image ? (
+            <div className="relative">
+              <img src={thumbSrc(image)} alt="تصویر هدر صفحه" className="h-16 w-28 rounded-lg border border-line object-cover" />
+              <button
+                type="button"
+                onClick={() => onChange({ ...value, image: "", imageFocus: "" })}
+                title="حذف تصویر (بازگشت به پیش‌فرض صفحه)"
+                aria-label="حذف تصویر هدر"
+                className="absolute -left-2 -top-2 grid size-6 place-items-center rounded-full bg-bad text-white shadow-card hover:bg-bad/90"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          ) : defaultImage ? (
+            <div className="relative">
+              <img src={thumbSrc(defaultImage)} alt="تصویر پیش‌فرض این صفحه" className="h-16 w-28 rounded-lg border border-line object-cover" />
+              <span className="absolute bottom-1 right-1 rounded-full bg-ink/70 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
+                پیش‌فرض
+              </span>
+            </div>
+          ) : (
+            <span className="grid h-16 w-28 place-items-center rounded-lg border border-dashed border-line bg-sand text-[11px] text-smoke">
+              <ImageIcon className="size-4 text-smoke/70" />
+            </span>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
+              <ImageIcon className="size-4" />
+              {image ? "تغییر تصویر" : "انتخاب تصویر"}
+            </Button>
+            <p className="text-[10.5px] leading-4 text-smoke">
+              {image ? "تصویر اختصاصی این صفحه" : "خالی = تصویر پیش‌فرض همین صفحه نمایش داده می‌شود"}
+            </p>
+          </div>
+        </div>
+
+        {/* کادربرداشت هم‌مقیاس هیرو — روی تصویر اثرگذار (انتخابی یا پیش‌فرض) */}
+        {effectiveImage ? (
+          <HeroFocusPicker
+            image={effectiveImage}
+            frameW={PAGE_HERO_FRAME.w}
+            frameH={PAGE_HERO_FRAME.h}
+            focus={value.imageFocus}
+            defaultFocus={PAGE_HERO_FOCUS_DEFAULT}
+            onChange={(v) => onChange({ ...value, imageFocus: v })}
+          />
+        ) : null}
+
+        <TextField
+          label="متن جایگزین تصویر (Alt)"
+          value={value.imageAlt}
+          onChange={(v) => onChange({ ...value, imageAlt: v })}
+          placeholder="توضیح کوتاه تصویر برای موتورهای جست‌وجو"
+          hint="خالی = عنوان صفحه به‌عنوان متن جایگزین استفاده می‌شود."
+        />
+      </div>
+
+      <MediaPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onPick={(url) => {
+          if (typeof url === "string") onChange({ ...value, image: url, imageFocus: "" });
+        }}
+        title="تصویر هدر صفحه"
+      />
+    </SectionCard>
+  );
+}
 
 interface ArticleRow {
   id: string;
@@ -117,6 +232,7 @@ interface ArticleRow {
   excerpt: string;
   content: string;
   cover: string;
+  imageFocus?: string;
   author: string;
   authorRole: string;
   readTime: number;
@@ -143,6 +259,7 @@ interface ArticleForm {
   excerpt: string;
   content: string;
   cover: string;
+  imageFocus: string;
   author: string;
   authorRole: string;
   readTime: number;
@@ -175,6 +292,7 @@ function emptyForm(kind: string): ArticleForm {
     excerpt: "",
     content: "",
     cover: "",
+    imageFocus: "",
     author: "",
     authorRole: "",
     readTime: 6,
@@ -208,6 +326,7 @@ function toForm(a: ArticleRow): ArticleForm {
     excerpt: a.excerpt,
     content: toEditorContent(a.content),
     cover: a.cover,
+    imageFocus: a.imageFocus ?? "",
     author: a.author,
     authorRole: a.authorRole,
     readTime: a.readTime,
@@ -284,6 +403,7 @@ function ArticleEditor({
       excerpt: f.excerpt,
       content: f.content,
       cover: f.cover,
+      imageFocus: f.imageFocus,
       // نویسنده — مدیر: انتخابی؛ ویرایشگر: همیشه حساب خودش (قفل)
       author: isAdmin ? f.author : (me?.fullName ?? f.author),
       authorRole: isAdmin ? f.authorRole : myRole,
@@ -315,18 +435,39 @@ function ArticleEditor({
       case "publish":
         return (
           <div className="space-y-4">
+            <SectionCard title="زمان انتشار" desc="تاریخ انتشار مقاله (شمسی) — ترتیب نمایش و نقشهٔ سایت بر اساس همین تاریخ است" icon={CalendarDays}>
+              <JalaliDateField
+                label="تاریخ انتشار"
+                value={f.publishedISO}
+                onChange={(v) => set("publishedISO", v)}
+                hint="تغییر این تاریخ فقط ترتیب و فرادادهٔ انتشار را مشخص می‌کند."
+              />
+            </SectionCard>
+
             <SectionCard title="کاور" desc="تصویر شاخص محتوا" icon={ImageIcon}>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <TextField label="آدرس کاور" value={f.cover} onChange={(v) => set("cover", v)} placeholder="https://…" className="flex-1" />
-                <div className="flex items-end gap-2">
-                  {f.cover ? (
-                    <img src={previewSrc(f.cover)} alt="پیش‌نمایش کاور" className="size-14 rounded-xl border border-line object-cover" />
-                  ) : null}
-                  <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
-                    <ImageIcon className="size-4" />
-                    انتخاب کاور از رسانه‌ها
-                  </Button>
+              <div className="space-y-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <TextField label="آدرس کاور" value={f.cover} onChange={(v) => set("cover", v)} placeholder="https://…" className="flex-1" />
+                  <div className="flex items-end gap-2">
+                    {f.cover ? (
+                      <img src={thumbSrc(f.cover)} alt="پیش‌نمایش کاور" className="size-14 rounded-xl border border-line object-cover" />
+                    ) : null}
+                    <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
+                      <ImageIcon className="size-4" />
+                      انتخاب کاور از رسانه‌ها
+                    </Button>
+                  </div>
                 </div>
+                {f.cover ? (
+                  <HeroFocusPicker
+                    image={f.cover}
+                    frameW={PAGE_HERO_FRAME.w}
+                    frameH={PAGE_HERO_FRAME.h}
+                    focus={f.imageFocus}
+                    defaultFocus={PAGE_HERO_FOCUS_DEFAULT}
+                    onChange={(v) => set("imageFocus", v)}
+                  />
+                ) : null}
               </div>
             </SectionCard>
           </div>
@@ -555,6 +696,8 @@ function StaticPageEditor({
   initialSlug,
   lastUpdated,
   takenSlugs,
+  heroes,
+  heroDefaultImage,
   onClose,
 }: {
   page: (typeof STATIC_PAGES)[number];
@@ -568,9 +711,19 @@ function StaticPageEditor({
   lastUpdated?: Date;
   /** نشانی فعال دو صفحهٔ دیگر — برای جلوگیری از تداخل */
   takenSlugs: string[];
+  /** پیکربندی هیروی ذخیره‌شدهٔ همهٔ صفحات — برای ادغام امن تغییرات تصویر هیرو */
+  heroes: Record<string, PageHeroItem>;
+  /** تصویر پیش‌فرض هیروی همین صفحه */
+  heroDefaultImage: string;
   onClose: () => void;
 }) {
   const [f, setF] = useState({ html: initialHtml, excerpt: initialExcerpt, slug: initialSlug });
+  /* تصویر هدر صفحه — از پیکربندی فعلی همان صفحه شروع می‌شود (خواستهٔ کاربر:
+   * صفحات موجود، همان عکسی که الان دارند به‌عنوان پیش‌فرض) */
+  const [hero, setHero] = useState<HeroImageValue>(() => {
+    const item = heroes[page.seed];
+    return item ? { image: item.image, imageAlt: item.imageAlt, imageFocus: item.imageFocus } : { ...EMPTY_HERO_IMAGE };
+  });
   const [busy, setBusy] = useState(false);
   /* تنظیمات سئو (تب SEO) — contentType=page؛ contentId = کلید about/terms/privacy */
   const [seo, setSeo] = useState<SeoData>(EMPTY_SEO);
@@ -583,24 +736,38 @@ function StaticPageEditor({
   }
 
   const save = async () => {
-    const cleanSlug = sanitizeSlug(f.slug);
-    if (!cleanSlug) {
+    const isFixed = Boolean(page.fixedSlug);
+    const cleanSlug = isFixed ? (page.fixedSlug as string) : sanitizeSlug(f.slug);
+    if (!isFixed && !cleanSlug) {
       toast.error("نشانی صفحه الزامی است — فقط حروف لاتین، عدد و خط تیره.");
       return;
     }
-    if ((RESERVED_TOP_SLUGS as readonly string[]).includes(cleanSlug)) {
+    if (!isFixed && (RESERVED_TOP_SLUGS as readonly string[]).includes(cleanSlug)) {
       toast.error(`نشانی «${cleanSlug}» برای بخش‌های اصلی سایت رزرو شده است؛ عبارت دیگری انتخاب کنید.`);
       return;
     }
-    if (takenSlugs.includes(cleanSlug)) {
+    if (!isFixed && takenSlugs.includes(cleanSlug)) {
       toast.error(`نشانی «${cleanSlug}» برای صفحهٔ دیگری ثبت شده است.`);
       return;
     }
     setBusy(true);
-    // متن + چکیده + نشانی — همه در تنظیمات سایت (Setting) ذخیره می‌شوند
+    /* تصویر هیرو فقط برای همین صفحه به‌صورت وصله ارسال می‌شود و سرور با
+     * مقدار ذخیره‌شده ادغام می‌کند — هیروی صفحات دیگر و فیلدهای متنی
+     * (از «سفارشی‌سازی سایت ← هیرو صفحات») هرگز پاک نمی‌شوند (رفع باگ
+     * پاک‌شدن pageHeroes با state کهنهٔ کلاینت). */
     const res = await adminApi("/api/admin/settings", {
       method: "PUT",
-      body: { [page.key]: f.html, [page.slugKey]: cleanSlug, [page.excerptKey]: f.excerpt.trim() },
+      body: {
+        [page.key]: f.html,
+        [page.excerptKey]: f.excerpt.trim(),
+        ...(page.slugKey ? { [page.slugKey]: cleanSlug } : {}),
+        pageHeroPatch: JSON.stringify({
+          page: page.seed,
+          image: hero.image.trim(),
+          imageAlt: hero.imageAlt.trim(),
+          imageFocus: hero.imageFocus.trim(),
+        }),
+      },
     });
     if (!res) {
       setBusy(false);
@@ -669,42 +836,60 @@ function StaticPageEditor({
       /* basic */
       default:
         return (
-          <SectionCard title="اطلاعات صفحه" desc="عنوان، نشانی و وضعیت صفحه" icon={FileCode2}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="عنوان صفحه" hint="عنوان صفحات اصلی سایت ثابت است — عنوان هیرو از «سفارشی‌سازی سایت ← هیرو صفحات» قابل ویرایش است.">
-                <Input value={page.title} readOnly disabled aria-label="عنوان صفحه (ثابت)" />
-              </Field>
-              <Field label="نشانی صفحه" hint="فارسی یا لاتین، عدد و خط تیره — لینک‌های هدر و فوتر خودکار به‌روز می‌شوند و نشانی قبلی به‌صورت ریدایرکت دائمی به نشانی جدید می‌رود.">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-bold text-smoke" dir="ltr">
-                    /
-                  </span>
-                  <Input
-                    value={f.slug}
-                    onChange={(e) => setF((p) => ({ ...p, slug: e.target.value }))}
-                    placeholder={page.seed}
-                    dir="ltr"
-                    className="flex-1 text-left"
-                    aria-label="نشانی صفحه"
-                  />
+          <div className="space-y-4">
+            <SectionCard title="اطلاعات صفحه" desc="عنوان، نشانی و وضعیت صفحه" icon={FileCode2}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="عنوان صفحه" hint="عنوان صفحات اصلی سایت ثابت است — عنوان هیرو از «سفارشی‌سازی سایت ← هیرو صفحات» قابل ویرایش است.">
+                  <Input value={page.title} readOnly disabled aria-label="عنوان صفحه (ثابت)" />
+                </Field>
+                {page.fixedSlug ? (
+                  /* نشانی ثابت — صفحهٔ تماس از روتینگ اصلی سایت می‌آید و تغییرنشانی ندارد */
+                  <Field label="نشانی صفحه" hint="نشانی صفحهٔ تماس ثابت است و از بخش اصلی سایت می‌آید؛ از منو و فوتر به آن لینک می‌شود.">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-bold text-smoke" dir="ltr">/</span>
+                      <Input value={page.fixedSlug} readOnly disabled dir="ltr" className="flex-1 text-left" aria-label="نشانی صفحه (ثابت)" />
+                    </div>
+                  </Field>
+                ) : (
+                  <Field label="نشانی صفحه" hint="فارسی یا لاتین، عدد و خط تیره — لینک‌های هدر و فوتر خودکار به‌روز می‌شوند و نشانی قبلی به‌صورت ریدایرکت دائمی به نشانی جدید می‌رود.">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-bold text-smoke" dir="ltr">/</span>
+                      <Input
+                        value={f.slug}
+                        onChange={(e) => setF((p) => ({ ...p, slug: e.target.value }))}
+                        placeholder={page.seed}
+                        dir="ltr"
+                        className="flex-1 text-left"
+                        aria-label="نشانی صفحه"
+                      />
+                    </div>
+                  </Field>
+                )}
+                {/* صفحات ایستا همیشه فعال‌اند — از منو و فوتر سایت به آن‌ها لینک می‌شود */}
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
+                  <div>
+                    <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
+                    <p className="text-[11px] leading-4 text-smoke">صفحات اصلی سایت همیشه منتشر هستند و غیرفعال‌شدن ندارند.</p>
+                  </div>
+                  <Switch checked disabled aria-label="وضعیت انتشار (همیشه فعال)" />
                 </div>
-              </Field>
-              {/* صفحات ایستا همیشه فعال‌اند — از منو و فوتر سایت به آن‌ها لینک می‌شود */}
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
-                <div>
-                  <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
-                  <p className="text-[11px] leading-4 text-smoke">صفحات اصلی سایت همیشه منتشر هستند و غیرفعال‌شدن ندارند.</p>
+                <div className="rounded-xl border border-line bg-sand/50 px-3.5 py-2.5 sm:col-span-2">
+                  <p className="text-xs font-bold text-forest-ink">آخرین بروزرسانی</p>
+                  <p className="mt-0.5 text-[11px] leading-5 text-smoke">
+                    {faUpdatedLabel(lastUpdated)} — این تاریخ با هر ذخیرهٔ تغییرات مهم، خودکار به‌روز می‌شود.
+                  </p>
                 </div>
-                <Switch checked disabled aria-label="وضعیت انتشار (همیشه فعال)" />
               </div>
-              <div className="rounded-xl border border-line bg-sand/50 px-3.5 py-2.5 sm:col-span-2">
-                <p className="text-xs font-bold text-forest-ink">آخرین بروزرسانی</p>
-                <p className="mt-0.5 text-[11px] leading-5 text-smoke">
-                  {faUpdatedLabel(lastUpdated)} — این تاریخ با هر ذخیرهٔ تغییرات مهم، خودکار به‌روز می‌شود.
+              {page.seed === "contact" ? (
+                <p className="mt-3 rounded-xl border border-dashed border-line bg-sand/50 px-3.5 py-2.5 text-[11px] leading-5 text-smoke">
+                  متن این صفحه در بخش «پرسش‌های پرتکرار» صفحهٔ تماس نمایش داده می‌شود؛ فرم ارسال پیام و راه‌های ارتباطی بالای همان صفحه ثابت‌اند و از «تنظیمات سایت» تغذیه می‌شوند.
                 </p>
-              </div>
-            </div>
-          </SectionCard>
+              ) : null}
+            </SectionCard>
+
+            {/* تصویر هدر (هیرو) صفحه — خواستهٔ کاربر: در اطلاعات پایهٔ همهٔ فرم‌های صفحه */}
+            <PageHeroField value={hero} defaultImage={heroDefaultImage} onChange={setHero} />
+          </div>
         );
     }
   };
@@ -746,6 +931,8 @@ const newCustomId = (): string =>
 function CustomPageEditor({
   initial,
   takenSlugs,
+  heroes,
+  heroDefaultImage,
   onClose,
   onSave,
 }: {
@@ -753,9 +940,13 @@ function CustomPageEditor({
   initial: CustomPage | null;
   /** نشانی‌های اشغال‌شده (صفحات ایستا + بقیهٔ صفحات دستی) */
   takenSlugs: string[];
+  /** پیکربندی هیروی ذخیره‌شدهٔ همهٔ صفحات — برای پیش‌فرض تصویر هدر همین صفحه */
+  heroes: Record<string, PageHeroItem>;
+  /** تصویر پیش‌فرض هیروی صفحات دستی */
+  heroDefaultImage: string;
   onClose: () => void;
-  /** ذخیرهٔ صفحه + تنظیمات سئوی آن (بعد از ساخت id نهایی) */
-  onSave: (page: CustomPage, seo: SeoData) => void;
+  /** ذخیرهٔ صفحه + تنظیمات سئو + تصویر هیرو (بعد از ساخت id نهایی) */
+  onSave: (page: CustomPage, seo: SeoData, hero: HeroImageValue) => void;
 }) {
   const [f, setF] = useState({
     title: initial?.title ?? "",
@@ -763,6 +954,11 @@ function CustomPageEditor({
     excerpt: initial?.excerpt ?? "",
     html: initial?.html ?? "",
     published: initial?.published !== false,
+  });
+  /* تصویر هدر صفحهٔ دستی — از پیکربندی فعلی همان صفحه (custom:{id}) شروع می‌شود */
+  const [hero, setHero] = useState<HeroImageValue>(() => {
+    const item = initial ? heroes[`custom:${initial.id}`] : undefined;
+    return item ? { image: item.image, imageAlt: item.imageAlt, imageFocus: item.imageFocus } : { ...EMPTY_HERO_IMAGE };
   });
   const [busy, setBusy] = useState(false);
   /* تنظیمات سئو (تب SEO) — contentType=page؛ contentId = شناسهٔ صفحهٔ دستی */
@@ -806,7 +1002,8 @@ function CustomPageEditor({
         // تاریخ بروزرسانی خودکار هنگام ذخیرهٔ تغییرات مهم صفحه
         updatedAt: new Date().toISOString(),
       },
-      seo
+      seo,
+      { image: hero.image.trim(), imageAlt: hero.imageAlt.trim(), imageFocus: hero.imageFocus.trim() }
     );
   };
 
@@ -857,37 +1054,42 @@ function CustomPageEditor({
       /* basic */
       default:
         return (
-          <SectionCard title="اطلاعات صفحه" desc="عنوان، نشانی و وضعیت صفحه" icon={FileCode2}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField label="عنوان صفحه" value={f.title} onChange={(v) => setF((p) => ({ ...p, title: v }))} placeholder="مثلاً تجهیزات لازم برای صعود" className="sm:col-span-2" />
-              <Field label="نشانی صفحه" hint="فارسی یا لاتین، عدد و خط تیره — دستی وارد می‌شود؛ با تغییر آن، نشانی قبلی ریدایرکت دائمی می‌شود.">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-bold text-smoke" dir="ltr">/</span>
-                  <Input
-                    value={f.slug}
-                    onChange={(e) => setF((p) => ({ ...p, slug: e.target.value }))}
-                    placeholder="my-page یا صفحهٔ-من"
-                    dir="ltr"
-                    className="flex-1 text-left"
-                    aria-label="نشانی صفحه"
-                  />
+          <div className="space-y-4">
+            <SectionCard title="اطلاعات صفحه" desc="عنوان، نشانی و وضعیت صفحه" icon={FileCode2}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField label="عنوان صفحه" value={f.title} onChange={(v) => setF((p) => ({ ...p, title: v }))} placeholder="مثلاً تجهیزات لازم برای صعود" className="sm:col-span-2" />
+                <Field label="نشانی صفحه" hint="فارسی یا لاتین، عدد و خط تیره — دستی وارد می‌شود؛ با تغییر آن، نشانی قبلی ریدایرکت دائمی می‌شود.">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-bold text-smoke" dir="ltr">/</span>
+                    <Input
+                      value={f.slug}
+                      onChange={(e) => setF((p) => ({ ...p, slug: e.target.value }))}
+                      placeholder="my-page یا صفحهٔ-من"
+                      dir="ltr"
+                      className="flex-1 text-left"
+                      aria-label="نشانی صفحه"
+                    />
+                  </div>
+                </Field>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
+                    <p className="text-[11px] leading-4 text-smoke">خاموش = پیش‌نویس؛ در سایت عمومی و نقشهٔ سایت نمایش داده نمی‌شود.</p>
+                  </div>
+                  <Switch checked={f.published} onCheckedChange={(v) => setF((p) => ({ ...p, published: v }))} aria-label="وضعیت انتشار" />
                 </div>
-              </Field>
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5">
-                <div>
-                  <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
-                  <p className="text-[11px] leading-4 text-smoke">خاموش = پیش‌نویس؛ در سایت عمومی و نقشهٔ سایت نمایش داده نمی‌شود.</p>
+                <div className="rounded-xl border border-line bg-sand/50 px-3.5 py-2.5 sm:col-span-2">
+                  <p className="text-xs font-bold text-forest-ink">آخرین بروزرسانی</p>
+                  <p className="mt-0.5 text-[11px] leading-5 text-smoke">
+                    {initial?.updatedAt ? faUpdatedLabel(initial.updatedAt) : "صفحهٔ جدید — با اولین ذخیره ثبت می‌شود"} — این تاریخ با هر ذخیرهٔ تغییرات مهم، خودکار به‌روز می‌شود.
+                  </p>
                 </div>
-                <Switch checked={f.published} onCheckedChange={(v) => setF((p) => ({ ...p, published: v }))} aria-label="وضعیت انتشار" />
               </div>
-              <div className="rounded-xl border border-line bg-sand/50 px-3.5 py-2.5 sm:col-span-2">
-                <p className="text-xs font-bold text-forest-ink">آخرین بروزرسانی</p>
-                <p className="mt-0.5 text-[11px] leading-5 text-smoke">
-                  {initial?.updatedAt ? faUpdatedLabel(initial.updatedAt) : "صفحهٔ جدید — با اولین ذخیره ثبت می‌شود"} — این تاریخ با هر ذخیرهٔ تغییرات مهم، خودکار به‌روز می‌شود.
-                </p>
-              </div>
-            </div>
-          </SectionCard>
+            </SectionCard>
+
+            {/* تصویر هدر (هیرو) صفحه — در اطلاعات پایهٔ فرم ایجاد/ویرایش هر صفحه */}
+            <PageHeroField value={hero} defaultImage={heroDefaultImage} onChange={setHero} />
+          </div>
         );
     }
   };
@@ -924,7 +1126,7 @@ function PagesSection() {
   // صفحات دستی — null = بسته؛ { page: null } = افزودن جدید
   const [customEditing, setCustomEditing] = useState<{ page: CustomPage | null } | null>(null);
 
-  const { data: settingsData } = useQuery({
+  const { data: settingsData, isPending: settingsPending, error: settingsError, refetch: refetchSettings } = useQuery({
     queryKey: ["admin-settings"],
     queryFn: () =>
       adminApi<{ settings: SiteSettings; pageUpdatedAt?: Record<string, string | null> }>("/api/admin/settings"),
@@ -934,18 +1136,40 @@ function PagesSection() {
   const pageUpdatedAt = settingsData?.pageUpdatedAt ?? {};
   // صفحات دستی ذخیره‌شده — از تنظیمات سایت (JSON)
   const customs = parseCustomPages(settings?.customPages);
-  const staticSlugs = STATIC_PAGES.map((x) => (settings ? staticPageSlug(settings, x.seed) : x.seed));
+  // پیکربندی هیروی صفحات — تصویر هدر هر صفحه از همین‌جا و از فرم همین تب ویرایش می‌شود
+  const heroes = parsePageHeroes(settings?.pageHeroes);
+  /* تعریف هیرو حتی پیش از بارگذاری تنظیمات با پیش‌فرض‌های سایت ساخته می‌شود
+   * تا فرم ویرایش صفحه همیشه تصویر پیش‌فرض را نشان دهد (رفع باگ «عکس پیش‌فرض
+   * نبود» وقتی تنظیمات هنوز نرسیده بود). */
+  const heroDefs = pageHeroDefs(settings ?? SITE_SETTINGS_DEFAULTS);
+  /** تصویر پیش‌فرض هیروی هر صفحهٔ ایستا — همان عکسی که الان در سایت دارد (خواستهٔ کاربر) */
+  const heroImageOf = (seed: string) => heroDefs.find((d) => d.key === seed)?.image ?? "";
+  const customHeroDefault = IMAGES.reports.damavandGroup;
+  /** اسلاگ فعال هر صفحهٔ ایستا — تماس نشانی ثابت دارد */
+  const slugOf = (p: (typeof STATIC_PAGES)[number]) =>
+    p.fixedSlug ?? (settings ? staticPageSlug(settings, p.seed as "about" | "terms" | "privacy") : p.seed);
+  const staticSlugs = STATIC_PAGES.map((x) => slugOf(x));
   const takenByCustoms = customs.map((c) => c.slug);
 
-  /** ذخیرهٔ صفحهٔ دستی (افزودن یا ویرایش) — کل فهرست در تنظیمات + تنظیمات سئو (تب SEO) */
-  const saveCustomPage = async (page: CustomPage, seo: SeoData) => {
+  /** ذخیرهٔ صفحهٔ دستی (افزودن یا ویرایش) — کل فهرست + وصلهٔ هیرو در تنظیمات + سئو */
+  const saveCustomPage = async (page: CustomPage, seo: SeoData, hero: HeroImageValue) => {
     const exists = customs.some((c) => c.id === page.id);
     const next = exists
       ? customs.map((c) => (c.id === page.id ? page : c))
       : [...customs, page].slice(0, MAX_CUSTOM_PAGES);
+    /* وصلهٔ امن هیرو — فقط فیلدهای تصویر همین صفحه؛ سرور با مقدار ذخیره‌شده
+     * ادغام می‌کند تا فیلدهای متنی و هیروی صفحات دیگر حفظ شوند. */
     const res = await adminApi("/api/admin/settings", {
       method: "PUT",
-      body: { customPages: JSON.stringify(next) },
+      body: {
+        customPages: JSON.stringify(next),
+        pageHeroPatch: JSON.stringify({
+          page: `custom:${page.id}`,
+          image: hero.image.trim(),
+          imageAlt: hero.imageAlt.trim(),
+          imageFocus: hero.imageFocus.trim(),
+        }),
+      },
     });
     if (!res) return;
     // تنظیمات سئو — مدل مشترک همهٔ محتواها (contentType=page)
@@ -960,12 +1184,15 @@ function PagesSection() {
     setCustomEditing(null);
   };
 
-  /** حذف صفحهٔ دستی — رکورد سئوی آن هم پاک می‌شود تا دادهٔ یتیم نماند */
+  /** حذف صفحهٔ دستی — رکورد سئو و هیروی آن هم پاک می‌شود تا دادهٔ یتیم نماند */
   const removeCustomPage = async (page: CustomPage) => {
     const next = customs.filter((c) => c.id !== page.id);
     const res = await adminApi("/api/admin/settings", {
       method: "PUT",
-      body: { customPages: JSON.stringify(next) },
+      body: {
+        customPages: JSON.stringify(next),
+        pageHeroPatch: JSON.stringify({ page: `custom:${page.id}`, image: "", imageAlt: "", imageFocus: "", remove: true }),
+      },
     });
     if (!res) return;
     void adminApi(`/api/admin/seo?contentType=page&contentId=${encodeURIComponent(page.id)}`, { method: "DELETE" });
@@ -977,9 +1204,27 @@ function PagesSection() {
   return (
     <div className="space-y-3">
       <p className="rounded-xl border border-dashed border-line bg-sand/50 px-4 py-3 text-xs leading-6 text-smoke">
-        محتوای هر صفحه را با ویرایشگر کامل (تیتر، تصویر، جدول و…) بنویسید و ذخیره کنید؛ صفحهٔ عمومی همان محتوا را
-        نشان می‌دهد. تا وقتی محتوایی ذخیره نشده، متن پیش‌فرض صفحه نمایش داده می‌شود.
+        محتوای هر صفحه را با ویرایشگر کامل (تیتر، تصویر، جدول و…) بنویسید و ذخیره کنید؛ ادیتور دقیقاً همان متنی را
+        نشان می‌دهد که در صفحهٔ عمومی دیده می‌شود و تصویر هدر (هیرو) هر صفحه هم از تب «اطلاعات پایهٔ» همان
+        صفحه قابل تعویض و کادربندی است — صفحاتی که عکس دارند، همان عکس فعلی‌شان پیش‌فرض است.
       </p>
+      {/* وضعیت بارگذاری تنظیمات — صفحات دستی و تاریخ‌ها از تنظیمات می‌آیند؛
+          خطای موقت (مثلاً هنگام کامپایل سرور dev) نباید بی‌صدا «فقط صفحات ثابت»
+          نشان دهد؛ نوار راهنما با دکمهٔ تلاش مجدد (رفع باگ گزارش‌شده). */}
+      {settingsError && !settings ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-bad/40 bg-bad/5 px-4 py-3 text-xs leading-6 text-smoke">
+          <span>بارگذاری تنظیمات سایت ناموفق بود — صفحات دستی و تاریخ آخرین ذخیره دیده نمی‌شوند.</span>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void refetchSettings()}>
+            <RotateCcw className="size-3.5" />
+            تلاش مجدد
+          </Button>
+        </div>
+      ) : settingsPending && !settings ? (
+        <div className="flex items-center gap-2 rounded-xl border border-dashed border-line bg-sand/50 px-4 py-3 text-xs text-smoke">
+          <Loader2 className="size-4 animate-spin text-forest" />
+          در حال بارگذاری صفحات دستی و تنظیمات…
+        </div>
+      ) : null}
       {/* افزودن صفحهٔ دستی — نشانی دستی + محتوای کامل (خواستهٔ کاربر) */}
       <div className="flex justify-end">
         <Button size="sm" className="gap-1.5" onClick={() => setCustomEditing({ page: null })}>
@@ -987,11 +1232,17 @@ function PagesSection() {
           افزودن صفحهٔ جدید
         </Button>
       </div>
-      {customs.map((c) => (
+      {customs.map((c) => {
+        const heroImg = heroes[`custom:${c.id}`]?.image || "";
+        return (
         <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-forest/40 bg-card p-4 shadow-card">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sun-tint text-sun-deep">
-            <FileCode2 className="size-5" />
-          </span>
+          {heroImg ? (
+            <img src={thumbSrc(heroImg)} alt="" className="size-11 shrink-0 rounded-xl border border-line object-cover" loading="lazy" />
+          ) : (
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sun-tint text-sun-deep">
+              <FileCode2 className="size-5" />
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <p className="font-bold text-forest-ink">
               {c.title}
@@ -1001,7 +1252,7 @@ function PagesSection() {
                 </span>
               ) : null}
             </p>
-            <p className="text-xs text-smoke">صفحهٔ دستی — در «هیرو صفحات» و ویرایش هدر هم دیده می‌شود.</p>
+            <p className="text-xs text-smoke">صفحهٔ دستی — تصویر هدر و متن آن از همین‌جا ویرایش می‌شود.</p>
             <p className="mt-0.5 text-[11px] font-bold text-smoke" dir="ltr">/{c.slug}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -1016,11 +1267,13 @@ function PagesSection() {
             />
           </div>
         </div>
-      ))}
+        );
+      })}
       {STATIC_PAGES.map((p) => {
-        const slug = settings ? staticPageSlug(settings, p.seed) : p.seed;
+        const slug = slugOf(p);
         return (
           <div key={p.key} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+            {/* صفحات ایستا همیشه آیکون آبی دارند — تصویر بندانگشتی جای آیکون نمی‌گیرد (خواستهٔ کاربر) */}
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-forest-tint text-forest-ink">
               <FileCode2 className="size-5" />
             </span>
@@ -1043,22 +1296,24 @@ function PagesSection() {
         <CustomPageEditor
           key={customEditing.page?.id ?? "new"}
           initial={customEditing.page}
+          heroes={heroes}
+          heroDefaultImage={customHeroDefault}
           takenSlugs={[...staticSlugs, ...takenByCustoms.filter((sl) => sl !== customEditing.page?.slug)]}
           onClose={() => setCustomEditing(null)}
-          onSave={(page, seo) => void saveCustomPage(page, seo)}
+          onSave={(page, seo, hero) => void saveCustomPage(page, seo, hero)}
         />
       ) : null}
       {editing ? (
         <StaticPageEditor
           key={editing.key}
           page={editing}
+          heroes={heroes}
+          heroDefaultImage={heroImageOf(editing.seed)}
           initialHtml={(settings?.[editing.key] ?? "").trim() || PAGE_SEEDS[editing.seed]}
           initialExcerpt={settings?.[editing.excerptKey] ?? ""}
-          initialSlug={settings ? staticPageSlug(settings, editing.seed) : editing.seed}
+          initialSlug={slugOf(editing)}
           lastUpdated={pageUpdatedAt[editing.key] ? new Date(pageUpdatedAt[editing.key] as string) : undefined}
-          takenSlugs={STATIC_PAGES.filter((x) => x.key !== editing.key).map((x) =>
-            settings ? staticPageSlug(settings, x.seed) : x.seed
-          )}
+          takenSlugs={STATIC_PAGES.filter((x) => x.key !== editing.key).map((x) => slugOf(x))}
           onClose={() => {
             setEditing(null);
             void qc.invalidateQueries({ queryKey: ["admin-settings"] });
@@ -1263,21 +1518,37 @@ export function ArticlesSection() {
                         />
                       </TableCell>
                       <TableCell>
-                        <p className="text-[13px] leading-6 text-forest-ink">
-                          {a.title}
-                          {headerSlug === a.slug ? (
-                            <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
-                              <Pin className="size-3" />
-                              پین شده
+                        <div className="flex items-center gap-2.5">
+                          {a.cover ? (
+                            <img
+                              src={thumbSrc(a.cover)}
+                              alt=""
+                              loading="lazy"
+                              className="size-10 shrink-0 rounded-lg border border-line object-cover"
+                            />
+                          ) : (
+                            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-forest-tint text-forest">
+                              <Newspaper className="size-4" />
                             </span>
-                          ) : null}
-                          {a.published === false ? (
-                            <span className="mr-2 inline-flex items-center rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
-                              پیش‌نویس
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="text-[11px] text-smoke">/{a.slug}</p>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-semibold leading-6 text-forest-ink">
+                              {a.title}
+                              {headerSlug === a.slug ? (
+                                <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
+                                  <Pin className="size-3" />
+                                  پین شده
+                                </span>
+                              ) : null}
+                              {a.published === false ? (
+                                <span className="mr-2 inline-flex items-center rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
+                                  پیش‌نویس
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="text-[11px] text-smoke">/{a.slug}</p>
+                          </div>
+                        </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-smoke">{a.author || "—"}</TableCell>
                       <TableCell>

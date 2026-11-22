@@ -86,6 +86,11 @@ export default function AppShell({ initialPath }: { initialPath?: string }) {
     if (first === "admin") navigate("/cgpanel", { replace: true });
   }, [first]);
 
+  // مسیر قدیمی /calendar → /programs/calendar (زیرمجموعهٔ برنامه‌ها — بدون ری‌لود)
+  useEffect(() => {
+    if (first === "calendar") navigate("/programs/calendar", { replace: true });
+  }, [first]);
+
   // صفحات پنل مدیریت ایندکس نشوند — هدر سراسری X-Robots-Tag در middleware هم هست
   useEffect(() => {
     if (!isAdminRoute) return;

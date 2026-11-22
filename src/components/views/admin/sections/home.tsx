@@ -102,7 +102,7 @@ import {
 import type { SiteStats } from "@/lib/types";
 import { refreshSettings } from "@/lib/use-settings";
 import { cn } from "@/lib/utils";
-import { previewSrc } from "@/lib/media-preview";
+import { previewSrc, thumbSrc } from "@/lib/media-preview";
 import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
 import { HOME_HERO_FOCUS_DEFAULT, HOME_HERO_FRAME, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { HERO_IMG } from "@/lib/images";
@@ -111,11 +111,6 @@ import { HERO_IMG } from "@/lib/images";
 
 /** سمت پیش‌فرض هر اسلات تیم — با انتخاب کاربر می‌نشیند و قابل ویرایش است */
 const TEAM_ROLE_DEFAULTS = ["سرپرست فنی", "مربی کوهنوردی", "سرپرست طبیعت‌گردی", "مسئول آموزش"];
-
-/** سرواژهٔ نام برای آواتار — دو حرف اول دو واژهٔ اول */
-function initialsFrom(name: string): string {
-  return name.split(" ").slice(0, 2).map((w) => w.charAt(0)).join("‌");
-}
 
 /** مرجع پایدار برای «فهرست خالی» — از ساخت آرایهٔ تازه در هر رندر جلوگیری می‌کند
  *  (آرایهٔ تازه در هر رندر، بلوک پیش‌پرکردن را به حلقهٔ بی‌نهایت می‌برد) */
@@ -262,7 +257,7 @@ function HeroEditor({
               <div className="flex flex-wrap items-center gap-2">
                 {hero.image ? (
                   <div className="relative">
-                    <img src={previewSrc(hero.image)} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                    <img src={thumbSrc(hero.image)} alt="تصویر فعلی هیرو" className="h-16 w-28 rounded-lg border border-line object-cover" />
                     <button
                       type="button"
                       onClick={() => set("image", "")}
@@ -276,7 +271,7 @@ function HeroEditor({
                 ) : (
                   /* تصویر پیش‌فرض گروه — همان چیزی که سایت الان نشان می‌دهد (خواستهٔ کاربر) */
                   <div className="relative">
-                    <img src={previewSrc(HERO_IMG)} alt="تصویر پیش‌فرض هیرو صفحه اصلی" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                    <img src={thumbSrc(HERO_IMG)} alt="تصویر پیش‌فرض هیرو صفحه اصلی" className="h-16 w-28 rounded-lg border border-line object-cover" />
                     <span className="absolute bottom-1 right-1 rounded-full bg-ink/70 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
                       پیش‌فرض گروه
                     </span>
@@ -871,8 +866,9 @@ function SectionEditDialog({
                             sel.avatar ? (
                               <img src={previewSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
                             ) : (
-                              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-[11px] font-bold text-white">
-                                {initialsFrom(sel.name)}
+                              /* عضو بدون عکس پروفایل — آیکون کاربر */
+                              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-white">
+                                <UserRound className="size-4.5" />
                               </span>
                             )
                           ) : (
@@ -968,8 +964,9 @@ function SectionEditDialog({
                           {t.avatar ? (
                             <img src={previewSrc(t.avatar)} alt="" className="size-8 shrink-0 rounded-full border border-line object-cover" />
                           ) : (
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-forest-tint text-[10px] font-bold text-forest-ink">
-                              {initialsFrom(t.name)}
+                            /* صاحب نظر بدون عکس — آیکون کاربر */
+                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-forest-tint text-forest-ink">
+                              <UserRound className="size-4" />
                             </span>
                           )}
                           <span className="min-w-0 flex-1">
@@ -1489,6 +1486,19 @@ function HomeEditor({
 
   return (
     <div className="ap-customize space-y-4">
+      <div className="rounded-2xl border border-line bg-card shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+          <div>
+            <p className="text-sm font-extrabold text-forest-ink">سفارشی‌سازی ظاهر و بخش‌های سایت</p>
+            <p className="mt-0.5 text-[11px] text-smoke">
+              بخش‌های صفحهٔ اصلی، هیرو صفحات، آمار، گالری، منو و فوتر سایت را از این بخش مدیریت کنید.
+            </p>
+          </div>
+          {dirty && (
+            <span className="rounded-full bg-sun-tint px-3 py-1 text-[11px] font-bold text-sun-deep">تغییرات ذخیره‌نشده</span>
+          )}
+        </div>
+        <div className="space-y-3 p-4 sm:p-5">
       <HeroEditor
         hero={hero}
         onChange={(h) => {
@@ -1571,9 +1581,11 @@ function HomeEditor({
           setDirty(true);
         }}
       />
+        </div>
+      </div>
 
       {/* Sticky save bar */}
-      <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 shadow-card-hover">
+      <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-card backdrop-blur">
         <p className="text-xs text-smoke">
           {dirty ? "تغییرهای ذخیره‌نشده دارید." : "همهٔ تغییرها ذخیره شده‌اند."}
         </p>

@@ -43,10 +43,14 @@ export interface SiteSettings {
   pageAbout: string;
   pageTerms: string;
   pagePrivacy: string;
+  /** محتوای ویرایش‌شدنی صفحهٔ تماس (بخش پرسش‌های پرتکرار) — خالی = متن پیش‌فرض */
+  pageContact: string;
   /** نشانی (اسلاگ) صفحات ایستا — قابل ویرایش از پنل؛ خالی = مقدار پیش‌فرض */
   pageAboutSlug: string;
   pageTermsSlug: string;
   pagePrivacySlug: string;
+  /** نشانی صفحهٔ تماس ثابت است (/contact از روتینگ اصلی سایت می‌آید) — کلید برای هم‌خوانی ساختار */
+  pageContactSlug: string;
   /** آیتم‌های منوی اصلی سایت — آرایهٔ JSON (مدیریت از پنل: صفحه اصلی ← منوی سایت)؛ خالی = پیش‌فرض */
   siteMenu: string;
   /** دکمه‌های کنار منو — JSON از MenuSideButtons (سفارشی‌سازی سایت ← منوی سایت)؛ خالی = پیش‌فرض‌ها */
@@ -79,6 +83,8 @@ export interface SiteSettings {
   pageAboutExcerpt: string;
   pageTermsExcerpt: string;
   pagePrivacyExcerpt: string;
+  /** چکیدهٔ صفحهٔ تماس — fallback توضیحات متا */
+  pageContactExcerpt: string;
 }
 
 export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
@@ -112,14 +118,17 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   reportHeader: "",
   // برنامه‌های پین‌شده — حداکثر ۳ اسلاگ (آرایهٔ JSON)؛ ابتدای فهرست برنامه‌ها + نشان پین روی کارت
   pinnedPrograms: "[]",
-  // محتوای صفحات ایستا — ادیتور پنل ادمین؛ خالی = محتوای پیش‌فرض کامپوننت
+  // محتوای صفحات ایستا — ادیتور پنل ادمین؛ خالی = متن پیش‌فرض (PAGE_SEEDS)
   pageAbout: "",
   pageTerms: "",
   pagePrivacy: "",
-  // نشانی صفحات ایستا — پیش‌فرض همان مسیرهای همیشگی سایت
+  // محتوای صفحهٔ تماس (پرسش‌های پرتکرار) — خالی = متن پیش‌فرض
+  pageContact: "",
+  // نشانی صفحات ایستا — پیش‌فرض همان مسیرهای همیشگی سایت (تماس همیشه /contact است)
   pageAboutSlug: "about",
   pageTermsSlug: "terms",
   pagePrivacySlug: "privacy",
+  pageContactSlug: "contact",
   // منوی اصلی سایت — خالی یعنی همان ۹ آیتم پیش‌فرض (DEFAULT_SITE_MENU)
   siteMenu: "",
   // دکمه‌های کنار منو — JSON؛ خالی یعنی پیش‌فرض‌ها (جستجو خاموش، تم روشن، علاقه‌مندی روشن)
@@ -154,6 +163,7 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   pageAboutExcerpt: "",
   pageTermsExcerpt: "",
   pagePrivacyExcerpt: "",
+  pageContactExcerpt: "",
 };
 
 /** کلیدهای مجاز آیکون لاین پایانی فوتر — کامپوننت‌ها در footer.tsx نگه داشته می‌شوند */
@@ -1034,6 +1044,73 @@ export function parsePageHeroes(raw: string | undefined | null): Record<string, 
     /* JSON خراب → همه پیش‌فرض */
   }
   return out;
+}
+
+/** تبدیل نگاشت هیرو به رشتهٔ JSON قابل ذخیره در تنظیمات (آرایهٔ {page, ...}) */
+export function serializePageHeroesMap(map: Record<string, PageHeroItem>): string {
+  return JSON.stringify(Object.entries(map).map(([page, item]) => ({ page, ...item })));
+}
+
+/* ── وصلهٔ امن هیرو از فرم صفحات (رفع باگ پاک‌شدن pageHeroes) ──
+ * باگ: فرم «صفحات» کل نگاشت pageHeroes را از state کلاینت می‌فرستاد؛ اگر
+ * تنظیمات هنوز بارگذاری نشده بود (یا کهنه بود)، ذخیرهٔ یک صفحه، هیروی
+ * بقیهٔ صفحات را بی‌صدا پاک می‌کرد. راه‌حل: فرم فقط فیلدهای تصویر «همین
+ * صفحه» را می‌فرستد و سرور با مقدار ذخیره‌شده ادغام می‌کند — فیلدهای متنی
+ * (عنوان/زیرعنوان/آیکون از «سفارشی‌سازی سایت») و هیروی صفحات دیگر
+ * هرگز از دست نمی‌روند. */
+export interface PageHeroPatch {
+  /** کلید صفحه — مثل «contact» یا «custom:{id}» */
+  page: string;
+  image: string;
+  imageAlt: string;
+  imageFocus: string;
+  /** حذف کامل ورودی همین صفحه (حذف صفحهٔ دستی) */
+  remove?: boolean;
+}
+
+/** اعتبارسنجی و نرمال‌سازی وصلهٔ هیرو — خروجی null یعنی بدنهٔ نامعتبر */
+export function normalizePageHeroPatch(raw: unknown): PageHeroPatch | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const page = typeof r.page === "string" ? r.page.trim() : "";
+  // کلیدهای مجاز: انگلیسی/عدد/خط تیره/کولن — مثل contact یا custom:uuid
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9:-]{0,59}$/.test(page)) return null;
+  const image = typeof r.image === "string" ? r.image.trim().slice(0, 500) : "";
+  if (image && !(/^(https?:\/\/|\/)/.test(image))) return null;
+  return {
+    page,
+    image,
+    imageAlt: typeof r.imageAlt === "string" ? r.imageAlt.trim().slice(0, HERO_FIELD_MAX) : "",
+    imageFocus: typeof r.imageFocus === "string" ? r.imageFocus.trim().slice(0, 24) : "",
+    remove: r.remove === true,
+  };
+}
+
+/**
+ * ادغام وصلهٔ هیروی یک صفحه در مقدار ذخیره‌شدهٔ pageHeroes — سمت سرور.
+ * فیلدهای متنی ورودی موجود حفظ می‌شوند؛ اگر نتیجه برای همان صفحه کاملاً
+ * خالی بود ورودی‌اش حذف می‌شود (بازگشت به پیش‌فرض صفحه).
+ */
+export function applyPageHeroPatch(storedRaw: string | undefined | null, patch: PageHeroPatch): string {
+  const map = parsePageHeroes(storedRaw);
+  if (patch.remove) {
+    delete map[patch.page];
+  } else {
+    const prev = map[patch.page];
+    const merged: PageHeroItem = {
+      eyebrow: prev?.eyebrow ?? "",
+      icon: prev?.icon ?? "",
+      title: prev?.title ?? "",
+      subtitle: prev?.subtitle ?? "",
+      image: patch.image,
+      imageAlt: patch.imageAlt,
+      imageFocus: patch.imageFocus,
+    };
+    const empty =
+      !merged.eyebrow && !merged.icon && !merged.title && !merged.subtitle && !merged.image && !merged.imageAlt && !merged.imageFocus;
+    if (empty) delete map[patch.page];
+    else map[patch.page] = merged;
+  }
+  return serializePageHeroesMap(map);
 }
 
 /* ── صفحات ایستای دستی — «مقالات/صفحات ← افزودن صفحهٔ جدید» با اسلاگ دستی ── */

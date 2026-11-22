@@ -17,7 +17,6 @@ const contentSecurityPolicy = [
   `connect-src 'self' https:${isDev ? " ws: wss:" : ""}`,
   "worker-src 'self' blob:",
   "frame-src 'self' https://maps.google.com https://www.google.com",
-  "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -25,7 +24,6 @@ const contentSecurityPolicy = [
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
@@ -42,6 +40,16 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: false,
   devIndicators: false,
+  // فایل‌واتچر Turbopack (inotify) روی فایل‌سیستم کانتینرِ سندباکس گاهی در
+  // حلقهٔ بیمارگرد می‌افتد: بدون هیچ تغییر فایلی در پروژه، نخ اصلیِ پروسه
+  // ۱۰۰٪ CPU در حالت kernel می‌سوزاند (stime بالا، utime صفر)، صف futex پر
+  // می‌شود و سرور حتی به درخواست HTTP ساده هم پاسخ نمی‌دهد — سایت تا
+  // ری‌استارت «متوقف» به نظر می‌رسد. راه‌حل استاندارد محیط‌های کانتینری:
+  // کنارگذاشتن inotify و رفتن به polling با بازهٔ ۵ ثانیه (تأخیر HMR
+  // ناچیز است و CPU در حالت کاربرِ عادی می‌ماند). فقط روی dev اثر دارد.
+  watchOptions: {
+    pollIntervalMs: 5000,
+  },
   experimental: {
     // فایل ریستور بکاپ (.alpbak) ممکن است از حد پیش‌فرض ۱۰ مگابایت بزرگتر باشد
     proxyClientMaxBodySize: "300mb",
@@ -61,6 +69,9 @@ const nextConfig: NextConfig = {
     const cacheHeaders = [
       { source: "/uploads/media/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
       { source: "/uploads/tracks/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
+      // آواتارها نام تصادفیِ هر بارگذاری دارند → URL تغییر کند یعنی فایل جدید؛
+      // کش بلند (۳۰ روز) امن است و رفرش‌ها تصویر پروفایل را دوباره نمی‌گیرند.
+      { source: "/uploads/avatars/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
       // مدارک کاربران از public حذف شده‌اند و فقط از مسیر احراز هویت‌شدهٔ
       // /api/auth/docs/[name] با Cache-Control خصوصی سرو می‌شوند — کش عمومی ندارند.
       { source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },

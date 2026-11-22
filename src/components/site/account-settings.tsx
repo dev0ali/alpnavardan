@@ -11,13 +11,15 @@ import { useAuth, type SessionUser } from "@/lib/admin-auth-client";
 import { AvatarCropDialog } from "@/components/admin/avatar-crop-dialog";
 import { CaptchaBox, type CaptchaValue } from "@/components/site/captcha-box";
 import { ROLE_FA, type PanelRole } from "@/lib/roles";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
+import { previewSrc } from "@/lib/media-preview";
 import { normalizeDigits, toFa } from "@/lib/fa";
 
 /**
  * تنظیمات حساب در پنل کاربری — تغییر عکس پروفایل، نام نمایشی، موبایل و ایمیل.
  * همه‌چیز با کوکی نشست cg_session به /api/auth/* می‌رود؛ رمزها هش scrypt
- * سمت سرور ذخیره می‌شوند و آواتار به‌صورت dataURL فشرده (≤۳۰۰KB) نگه داشته می‌شود.
+ * سمت سرور ذخیره می‌شوند و آواتار به‌صورت «فایل» مربعی ۳۲۰×۳۲۰ و فشرده
+ * (JPEG کیفیت ۷۰، نام av-<hex>.jpg) در /uploads/avatars نگه داشته می‌شود.
  * تغییر رمز عبور و ابزارهای امنیتی در تب «امنیت» کنار همین تب‌اند.
  */
 
@@ -326,9 +328,9 @@ export function AccountSettings() {
         <h3 className="font-bold text-[15px]">عکس پروفایل</h3>
         <div className="mt-3 flex flex-wrap items-center gap-4">
           {session.avatar ? (
-            <img src={session.avatar} alt="عکس پروفایل" className="size-16 rounded-full border border-line object-cover" />
+            <img src={previewSrc(session.avatar)} alt="عکس پروفایل" className="size-16 rounded-full border border-line object-cover" />
           ) : (
-            <InitialsAvatar name={session.fullName} size={64} />
+            <UserAvatar name={session.fullName} size={64} />
           )}
           <input
             ref={fileRef}
@@ -347,7 +349,7 @@ export function AccountSettings() {
               حذف
             </Button>
           ) : null}
-          <p className="text-[11px] text-smoke">تصویر را داخل دایره بکشید و بزرگ‌نمایی کنید — خروجی ۵۱۲×۵۱۲.</p>
+          <p className="text-[11px] text-smoke">تصویر را داخل دایره بکشید و بزرگ‌نمایی کنید — روی سرور فشرده و به‌صورت فایل ذخیره می‌شود.</p>
           <AvatarCropDialog
             file={cropFile}
             onClose={() => setCropFile(null)}

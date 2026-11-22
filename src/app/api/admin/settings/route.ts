@@ -3,7 +3,7 @@ import { guardAdmin, apiErr, dbError } from "@/lib/admin-helpers";
 import { db } from "@/lib/db";
 import { getSettings, saveSettings } from "@/lib/settings";
 import { logAudit } from "@/lib/audit";
-import { parseCustomPages, RESERVED_TOP_SLUGS, staticPageSlug, type SiteSettings } from "@/lib/site-settings";
+import { parseCustomPages, RESERVED_TOP_SLUGS, staticPageSlug, applyPageHeroPatch, normalizePageHeroPatch, type SiteSettings } from "@/lib/site-settings";
 import { sanitizeSlugUniversal } from "@/lib/slug";
 import { recordSlugChange, clearSlugRedirects } from "@/lib/slug-redirect";
 
@@ -13,10 +13,11 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   const settings = await getSettings();
   // تاریخ آخرین ذخیرهٔ واقعی صفحات ایستا — برای «آخرین بروزرسانی» فرم صفحات
-  const [about, terms, privacy] = await Promise.all([
+  const [about, terms, privacy, contact] = await Promise.all([
     db.setting.findUnique({ where: { key: "pageAbout" }, select: { updatedAt: true } }),
     db.setting.findUnique({ where: { key: "pageTerms" }, select: { updatedAt: true } }),
     db.setting.findUnique({ where: { key: "pagePrivacy" }, select: { updatedAt: true } }),
+    db.setting.findUnique({ where: { key: "pageContact" }, select: { updatedAt: true } }),
   ]);
   return NextResponse.json({
     ok: true,
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
       pageAbout: about?.updatedAt?.toISOString() ?? null,
       pageTerms: terms?.updatedAt?.toISOString() ?? null,
       pagePrivacy: privacy?.updatedAt?.toISOString() ?? null,
+      pageContact: contact?.updatedAt?.toISOString() ?? null,
     },
   });
 }
@@ -147,6 +149,26 @@ export async function PUT(req: NextRequest) {
     // اعتبارسنجی استاندارد اسلاگ صفحات — قبل از هر ذخیره‌ای
     const slugErr = await validatePageSlugs(body, saved);
     if (slugErr) return apiErr(slugErr);
+
+    /* وصلهٔ امن هیروی یک صفحه — فرم‌های «صفحات» به‌جای کل نگاشت pageHeroes
+     * فقط فیلدهای تصویر صفحهٔ خودشان را می‌فرستند؛ سرور با مقدار ذخیره‌شده
+     * ادغام می‌کند تا هیروی صفحات دیگر و فیلدهای متنی (سفارشی‌سازی سایت)
+     * هرگز با state کهنهٔ کلاینت پاک نشود. */
+    if ("pageHeroPatch" in body) {
+      let patchRaw: unknown = body.pageHeroPatch;
+      if (typeof patchRaw === "string") {
+        try {
+          patchRaw = JSON.parse(patchRaw);
+        } catch {
+          return apiErr("ساختار وصلهٔ هیرو صفحه نامعتبر است.");
+        }
+      }
+      const patch = normalizePageHeroPatch(patchRaw);
+      if (!patch) return apiErr("ساختار وصلهٔ هیرو صفحه نامعتبر است.");
+      body.pageHeroes = applyPageHeroPatch(saved.pageHeroes, patch);
+      delete body.pageHeroPatch;
+    }
+
     const result = await saveSettings(body);
     // ریدایرکت دائمی نشانی‌های قدیمیِ تغییرکرده — نشانی قدیمی هرگز ۴۰۴ نمی‌شود
     await recordPageSlugChanges(saved, result);

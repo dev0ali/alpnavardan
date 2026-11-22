@@ -24,6 +24,7 @@ import { CategoryIcon, NearestDepartureCard, UnderHeroFrame } from "@/components
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { PageHero } from "./view-helpers";
 import { programFallbackImage, ProgramRowCard } from "@/components/site/cards";
+import { cardThumbSrc } from "@/lib/media-preview";
 import {
   FA_MONTHS,
   FA_WEEKDAYS,
@@ -838,7 +839,7 @@ export function CalendarView() {
                   >
                     <div className="relative size-14 shrink-0 overflow-hidden rounded-lg">
                       <Image
-                        src={item.p.image || programFallbackImage(item.p.slug)}
+                        src={cardThumbSrc(item.p.image || programFallbackImage(item.p.slug))}
                         alt=""
                         fill
                         className={cn("object-cover", ended && "grayscale")}

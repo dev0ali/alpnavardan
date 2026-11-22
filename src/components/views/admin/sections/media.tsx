@@ -8,6 +8,7 @@ import {
   Camera,
   ChevronLeft,
   CloudUpload,
+  Eraser,
   Eye,
   FilePenLine,
   FolderOpen,
@@ -22,6 +23,7 @@ import {
   Tag,
   Tags,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -60,7 +62,7 @@ import { adminApi } from "@/components/admin/api";
 import { uploadMediaFiles } from "@/components/admin/media-picker";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
-import { previewSrc } from "@/lib/media-preview";
+import { previewSrc, thumbSrc } from "@/lib/media-preview";
 
 const PAGE_SIZE = 24;
 const DEFAULT_FOLDER = "عمومی";
@@ -317,7 +319,7 @@ export function MediaEditDialog({
 
         <div className="flex items-start gap-3">
           <img
-            src={previewSrc(item.url)}
+            src={thumbSrc(item.url)}
             alt={f.alt || f.title || "تصویر رسانه"}
             className="size-20 shrink-0 rounded-xl border border-line bg-sand object-cover"
           />
@@ -1055,17 +1057,17 @@ function FolderTile({ info, total, onOpen }: { info: FolderInfo; total: number; 
             <FolderOpen className="size-9 text-smoke/50" aria-hidden />
           </div>
         ) : thumbs.length === 1 ? (
-          <img src={previewSrc(thumbs[0])} alt="" className="size-full rounded-xl object-cover" loading="lazy" />
+          <img src={thumbSrc(thumbs[0])} alt="" className="size-full rounded-xl object-cover" loading="lazy" />
         ) : thumbs.length === 2 ? (
           <div className="grid size-full grid-cols-2 gap-1.5">
             {thumbs.map((u) => (
-              <img key={u} src={previewSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
+              <img key={u} src={thumbSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
             ))}
           </div>
         ) : (
           <div className="grid size-full grid-cols-2 grid-rows-2 gap-1.5">
             {thumbs.map((u) => (
-              <img key={u} src={previewSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
+              <img key={u} src={thumbSrc(u)} alt="" className="size-full rounded-lg object-cover" loading="lazy" />
             ))}
           </div>
         )}
@@ -1135,6 +1137,8 @@ export function MediaSection() {
   const [folderMgr, setFolderMgr] = useState(false);
   const [catMgr, setCatMgr] = useState(false);
   const [compressing, setCompressing] = useState(false);
+  const [clearingThumbs, setClearingThumbs] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const lastDqRef = useRef("");
 
@@ -1205,6 +1209,11 @@ export function MediaSection() {
     }
     (res.items ?? []).forEach((it) => toast.success(`تصویر «${it.title}» در «${target}» آپلود شد.`));
     (res.errors ?? []).forEach((e) => toast.error(e));
+    if (res.sync && (res.sync.added > 0 || res.sync.removed > 0)) {
+      toast.info("کتابخانه رسانه با فایل‌های دیسک همگام شد", {
+        description: `${toFa(res.sync.added)} تصویر بی‌رکورد ثبت و ${toFa(res.sync.removed)} رکورد بدون فایل حذف شد.`,
+      });
+    }
     setPage(1);
     refreshAll();
   };
@@ -1238,7 +1247,7 @@ export function MediaSection() {
   /** فشرده‌سازی گروهی عکس‌های موجود — sharp سمت سرور، فقط فایل‌های کوچک‌شده بازنویسی می‌شوند */
   const compressAll = async () => {
     setCompressing(true);
-    const res = await adminApi<{ ok: boolean; compressed?: number; checked?: number; skipped?: number; savedBytes?: number }>(
+    const res = await adminApi<{ ok: boolean; compressed?: number; thumbsCached?: number; checked?: number; skipped?: number; savedBytes?: number }>(
       "/api/admin/media/compress",
       { method: "POST" }
     );
@@ -1246,9 +1255,51 @@ export function MediaSection() {
     if (!res) return;
     const savedKB = Math.round((res.savedBytes ?? 0) / 1024);
     toast.success(
-      `فشرده‌سازی انجام شد — ${toFa(res.compressed ?? 0)} تصویر فشرده شد و حدود ${toFa(savedKB)} کیلوبایت صرفه‌جویی شد.`
+      `فشرده‌سازی انجام شد — ${toFa(res.compressed ?? 0)} تصویر اصلی فشرده و ${toFa(res.thumbsCached ?? 0)} بندانگشتی کش شد (${toFa(savedKB)} کیلوبایت صرفه‌جویی).`
     );
     void query.refetch();
+  };
+
+  /** حذف کامل کش تصاویر بندانگشتی سایت (پنل + کارت‌های عمومی) */
+  const clearThumbCache = async () => {
+    setClearingThumbs(true);
+    const res = await adminApi<{ ok: boolean; cleared?: number }>("/api/admin/media/thumbs", { method: "POST" });
+    setClearingThumbs(false);
+    if (!res) return;
+    toast.success(
+      res.cleared && res.cleared > 0
+        ? `کش بندانگشتی پاک شد (${toFa(res.cleared)} فایل حذف گردید) — با بارگذاری بعدی نسخهٔ تازه ساخته می‌شود.`
+        : "کش بندانگشتی از قبل خالی است."
+    );
+    void foldersQuery.refetch();
+    void query.refetch();
+  };
+
+  /** بروزرسانی تصاویر — تطبیق کامل کتابخانه با فایل‌های پوشهٔ uploads/media:
+   *  فایل بدون رکورد ثبت می‌شود، رکورد بدون فایل حذف می‌شود */
+  const syncImages = async () => {
+    setSyncing(true);
+    const res = await adminApi<{
+      ok: boolean;
+      diskCount?: number;
+      dbCount?: number;
+      added?: { url: string; title: string }[];
+      removed?: { url: string; title: string }[];
+    }>("/api/admin/media/sync", { method: "POST" });
+    setSyncing(false);
+    if (!res) return;
+    const added = res.added?.length ?? 0;
+    const removed = res.removed?.length ?? 0;
+    if (added === 0 && removed === 0) {
+      toast.success("کتابخانه رسانه با فایل‌های دیسک همگام است.", {
+        description: `${toFa(res.diskCount ?? 0)} فایل روی دیسک — بدون ناهمخوانی.`,
+      });
+    } else {
+      toast.success("بروزرسانی تصاویر انجام شد.", {
+        description: `${toFa(added)} فایل بی‌رکورد ثبت و ${toFa(removed)} رکورد بدون فایل حذف شد.`,
+      });
+    }
+    refreshAll();
   };
 
   return (
@@ -1279,17 +1330,6 @@ export function MediaSection() {
           <Tags className="size-4" />
           دسته‌ها
         </Button>
-        {/* فشرده‌سازی گروهی عکس‌های موجود */}
-        <Button
-          type="button"
-          variant="outline"
-          className="gap-1.5"
-          disabled={compressing}
-          onClick={() => void compressAll()}
-        >
-          {compressing ? <Loader2 className="size-4 animate-spin" /> : <FileArchive className="size-4" />}
-          {compressing ? "در حال فشرده‌سازی…" : "فشرده‌سازی عکس‌ها"}
-        </Button>
         <input
           ref={fileRef}
           type="file"
@@ -1307,6 +1347,52 @@ export function MediaSection() {
         >
           {uploading ? <Loader2 className="size-4 animate-spin" /> : <CloudUpload className="size-4" />}
           {uploading ? "در حال آپلود…" : folder ? `آپلود در «${lastSegment(folder)}»` : "آپلود تصویر"}
+        </Button>
+      </div>
+
+      {/* ردیف عملیات — بروزرسانی/فشرده‌سازی/کش (جدا از نوار بالا) */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card px-4 py-2.5 shadow-card">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-smoke">
+          <Wrench className="size-3.5" />
+          عملیات:
+        </span>
+        {/* بروزرسانی تصاویر — تطبیق کتابخانه با فایل‌های پوشهٔ uploads/media */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={syncing || compressing || clearingThumbs}
+          onClick={() => void syncImages()}
+          title="تطبیق کامل کتابخانه با فایل‌های پوشهٔ uploads/media — فایل‌های بدون رکورد ثبت و رکوردهای بدون فایل حذف می‌شوند"
+        >
+          {syncing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCcw className="size-4" />}
+          {syncing ? "در حال بروزرسانی…" : "بروزرسانی تصاویر"}
+        </Button>
+        {/* فشرده‌سازی گروهی عکس‌های موجود */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={compressing || clearingThumbs || syncing}
+          onClick={() => void compressAll()}
+        >
+          {compressing ? <Loader2 className="size-4 animate-spin" /> : <FileArchive className="size-4" />}
+          {compressing ? "در حال فشرده‌سازی…" : "فشرده‌سازی عکس‌ها"}
+        </Button>
+        {/* پاک‌سازی کش تصاویر بندانگشتی سایت */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={clearingThumbs || compressing || syncing}
+          onClick={() => void clearThumbCache()}
+          title="اگر تصویری با نام مشابه جایگزین شده، با پاک کردن کش نسخهٔ تازه نمایش داده می‌شود"
+        >
+          {clearingThumbs ? <Loader2 className="size-4 animate-spin" /> : <Eraser className="size-4" />}
+          {clearingThumbs ? "در حال پاک‌سازی…" : "حذف کش بندانگشتی"}
         </Button>
       </div>
 
@@ -1386,7 +1472,7 @@ export function MediaSection() {
                   {/* جعبهٔ تصویر با ارتفاع قطعی inline — فرونریختن بندانگشتی غیرممکن می‌شود */}
                   <div className="relative w-full overflow-hidden" style={{ height: 190 }}>
                     <img
-                      src={previewSrc(m.url)}
+                      src={thumbSrc(m.url)}
                       alt={m.alt || m.title || "تصویر رسانه"}
                       className="block"
                       style={{

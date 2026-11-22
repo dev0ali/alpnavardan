@@ -533,8 +533,8 @@ export function AdminPager({
             type="button"
             onClick={() => onPage(i)}
             aria-label={`صفحهٔ ${toFa(i + 1)}`}
-            className={`grid size-8 place-items-center rounded-md text-xs font-bold transition-colors ${
-              i === page ? "bg-[#0284c7] text-white" : "text-smoke hover:bg-[#0284c7]/10 hover:text-[#0284c7]"
+            className={`grid size-8 place-items-center rounded-lg text-xs font-bold transition-colors ${
+              i === page ? "bg-forest text-white shadow-sm" : "text-smoke hover:bg-forest-tint hover:text-forest-ink"
             }`}
           >
             {toFa(i + 1)}

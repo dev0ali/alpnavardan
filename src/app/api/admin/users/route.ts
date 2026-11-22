@@ -364,7 +364,8 @@ export async function PUT(req: NextRequest) {
 
   if (body?.avatar !== undefined) {
     const avatar = String(body.avatar);
-    if (avatar !== "" && !avatar.startsWith("data:image/")) return apiErr("آواتار فقط تصویر مجاز است.");
+    if (avatar !== "" && !avatar.startsWith("data:image/") && !avatar.startsWith("/uploads/avatars/"))
+      return apiErr("آواتار فقط تصویر مجاز است.");
     if (avatar.length > 300 * 1024) return apiErr("حجم تصویر پروفایل زیاد است.");
     if (avatar !== target.avatar) { data.avatar = avatar; changes.push("عکس پروفایل"); }
   }

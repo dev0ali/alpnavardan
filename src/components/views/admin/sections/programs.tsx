@@ -86,7 +86,10 @@ import { MAX_PINNED_PROGRAMS, parsePinnedPrograms } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import type { FaqItem, GearGroup, GuideInfo, ItineraryDay, MealRow } from "@/lib/types";
 import { PROVINCES as PROVINCE_LIST } from "@/lib/provinces";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
+import { capacityStats } from "@/lib/admin-ui-helpers";
+import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
+import { PAGE_HERO_FOCUS_DEFAULT, PAGE_HERO_FRAME } from "@/lib/hero-crop";
 
 /* ── Options ── */
 
@@ -133,6 +136,7 @@ interface ProgramRow {
   capacity: number;
   booked: number;
   image: string;
+  imageFocus?: string;
   summary: string;
   description: string;
   itinerary: ItineraryDay[];
@@ -183,6 +187,7 @@ interface ProgramForm {
   isFree: boolean;
   maxAlt: number;
   image: string;
+  imageFocus: string;
   summary: string;
   description: string;
   itinerary: ItineraryDay[];
@@ -238,6 +243,7 @@ function emptyForm(): ProgramForm {
     isFree: false,
     maxAlt: 0,
     image: "",
+    imageFocus: "",
     summary: "",
     description: "",
     itinerary: [],
@@ -288,6 +294,7 @@ function toForm(p: ProgramRow): ProgramForm {
     isFree: p.isFree ?? false,
     maxAlt: p.maxAlt,
     image: p.image,
+    imageFocus: p.imageFocus ?? "",
     summary: p.summary,
     // 8-d — متن legacy («##»، «[TIP]»…) → HTML نمایشی برای WYSIWYG؛ HTML دست‌نخورده می‌ماند
     description: legacyToHtml(p.description ?? ""),
@@ -1024,17 +1031,29 @@ function ProgramEditor({
       return (
         <div className="space-y-4">
           <SectionCard title="تصویر شاخص" desc="کاور برنامه در کارت‌ها و صفحه جزئیات" icon={ImageIcon}>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <TextField label="آدرس تصویر" value={f.image} onChange={(v) => set("image", v)} placeholder="https://…" className="flex-1" />
-              <div className="flex items-end gap-2">
-                {f.image ? (
-                  <img src={previewSrc(f.image)} alt="پیش‌نمایش تصویر برنامه" className="size-14 rounded-xl border border-line object-cover" />
-                ) : null}
-                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
-                  <ImageIcon className="size-4" />
-                  انتخاب از رسانه‌ها
-                </Button>
+            <div className="space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <TextField label="آدرس تصویر" value={f.image} onChange={(v) => set("image", v)} placeholder="https://…" className="flex-1" />
+                <div className="flex items-end gap-2">
+                  {f.image ? (
+                    <img src={thumbSrc(f.image)} alt="پیش‌نمایش تصویر برنامه" className="size-14 rounded-xl border border-line object-cover" />
+                  ) : null}
+                  <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
+                    <ImageIcon className="size-4" />
+                    انتخاب از رسانه‌ها
+                  </Button>
+                </div>
               </div>
+              {f.image ? (
+                <HeroFocusPicker
+                  image={f.image}
+                  frameW={PAGE_HERO_FRAME.w}
+                  frameH={PAGE_HERO_FRAME.h}
+                  focus={f.imageFocus}
+                  defaultFocus={PAGE_HERO_FOCUS_DEFAULT}
+                  onChange={(v) => set("imageFocus", v)}
+                />
+              ) : null}
             </div>
           </SectionCard>
 
@@ -1483,10 +1502,11 @@ function ProgramEditor({
                     <div className="flex items-center gap-2">
                       {sel ? (
                         sel.avatar ? (
-                          <img src={previewSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
+                          <img src={thumbSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
                         ) : (
-                          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-[11px] font-bold text-white">
-                            {initialsFrom(sel.name)}
+                          /* عضو بدون عکس پروفایل — آیکون کاربر */
+                          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-white">
+                            <UserRound className="size-4.5" />
                           </span>
                         )
                       ) : (
@@ -1934,23 +1954,39 @@ export function ProgramsSection() {
                     />
                   </TableCell>
                   <TableCell>
-                    <p className="text-[13px] leading-6 text-forest-ink">
-                      {p.title}
-                      {pinnedSlugs.includes(p.slug) ? (
-                        <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
-                          <Pin className="size-3" />
-                          پین شده
+                    <div className="flex items-center gap-2.5">
+                      {p.image ? (
+                        <img
+                          src={thumbSrc(p.image)}
+                          alt=""
+                          loading="lazy"
+                          className="size-10 shrink-0 rounded-lg border border-line object-cover"
+                        />
+                      ) : (
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-forest-tint text-forest">
+                          <Mountain className="size-4" />
                         </span>
-                      ) : null}
-                    </p>
-                    <p className="text-[11px] text-smoke">
-                      {p.peakName}
-                    </p>
-                    {p.published === false && (
-                      <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
-                        پیش‌نویس
-                      </span>
-                    )}
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold leading-6 text-forest-ink">
+                          {p.title}
+                          {pinnedSlugs.includes(p.slug) ? (
+                            <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
+                              <Pin className="size-3" />
+                              پین شده
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-[11px] text-smoke">
+                          {p.peakName}
+                        </p>
+                        {p.published === false && (
+                          <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
+                            پیش‌نویس
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <span
@@ -1961,8 +1997,8 @@ export function ProgramsSection() {
                       {p.category}
                     </span>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">
-                    {faDateParts(p.startISO)?.yearLabel ?? toFa(p.startISO)}
+                  <TableCell className="whitespace-nowrap text-xs text-smoke">
+                    {faDateParts(p.startISO)?.yearLabel || (p.startISO ? toFa(p.startISO) : "—")}
                   </TableCell>
                   <TableCell>
                     <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusColor(p.status)}`}>
@@ -1970,8 +2006,25 @@ export function ProgramsSection() {
                     </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
-                    <span className="tabular-fa font-bold">{toFa(p.booked)}</span>
-                    <span className="text-smoke"> / {toFa(p.capacity)}</span>
+                    {(() => {
+                      const cap = capacityStats(p.booked, p.capacity);
+                      const barColor =
+                        cap.tone === "full" ? "bg-bad" : cap.tone === "warn" ? "bg-sun" : "bg-forest";
+                      return (
+                        <div className="min-w-[84px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              <span className="tabular-fa font-bold text-forest-ink">{toFa(p.booked)}</span>
+                              <span className="text-smoke"> / {toFa(p.capacity)}</span>
+                            </span>
+                            <span className="tabular-fa text-[10px] text-smoke">{toFa(cap.pct)}٪</span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-sand">
+                            <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${cap.pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-center gap-0.5">

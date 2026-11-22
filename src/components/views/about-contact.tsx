@@ -7,17 +7,13 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   Award,
-  BookOpen,
-  CalendarDays,
   ChevronLeft,
   Clock3,
-  Compass,
   Flag,
   Globe,
   Headset,
   HelpCircle,
   Instagram,
-  Leaf,
   Loader2,
   Mail,
   MapPin,
@@ -25,12 +21,10 @@ import {
   MessageSquareText,
   Mountain,
   Phone,
-  Quote,
   Send,
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,40 +41,14 @@ import { toFa, isValidEmail, normalizeDigits } from "@/lib/fa";
 import { IMAGES } from "@/lib/images";
 import { useSettings } from "@/lib/use-settings";
 import { isValidIranPhone, whatsappHrefUsable, type SiteSettings } from "@/lib/site-settings";
+import { useSeoMeta } from "@/lib/use-seo-meta";
+import type { SeoData } from "@/lib/seo";
+import { PAGE_SEEDS } from "@/lib/static-pages";
 import type { SiteStats } from "@/lib/types";
 
-/* ── About ── */
-const STORY = [
-  { year: "۱۳۸۸", title: "آغاز راه", text: "با یک گروه هشت‌نفره و یک آرزوی مشترک؛ نخستین قدم‌ها در دامنه‌های البرز.", Icon: Flag },
-  { year: "۱۳۹۲", title: "ثبت رسمی گروه", text: "رسمیت یافتن گروه و نخستین صعود گروهی به قلهٔ دماوند.", Icon: Compass },
-  { year: "۱۳۹۷", title: "مدرسهٔ کوهنوردی", text: "راه‌اندازی مدرسهٔ کوهنوردی آلپ نوردان؛ آموزش، پیش از هر صعود.", Icon: BookOpen },
-  { year: "۱۴۰۲", title: "هزار همراه", text: "عبور از مرز هزار عضو فعال و تشکیل خانواده‌ای بزرگ از همراهان کوهستان.", Icon: Users },
-  { year: "۱۴۰۴", title: "فراتر از قله‌ها", text: "توسعهٔ برنامه‌های طبیعت‌گردی در سراسر ایران؛ از جنگل‌های شمال تا کویرهای مرکزی.", Icon: Mountain },
-];
-
-const VALUES = [
-  {
-    Icon: ShieldCheck,
-    title: "ایمنی",
-    text: "اولویت بی‌قید و شرط ما در همهٔ برنامه‌هاست؛ از انتخاب مسیر تا بازگشت سالم به خانه.",
-  },
-  {
-    Icon: BookOpen,
-    title: "آموزش",
-    text: "هر صعود یک کلاس درس در دامنهٔ طبیعت است؛ دانش کوهستان را با هم می‌سازیم.",
-  },
-  {
-    Icon: Leaf,
-    title: "احترام به طبیعت",
-    text: "اثر پا از خود به جا نمی‌گذاریم؛ کوهستان را برای نفر بعدی هم دست‌نخورده نگه می‌داریم.",
-  },
-];
-
-const INTRO_FEATURES = [
-  { Icon: CalendarDays, title: "برنامه‌ریزی حرفه‌ای", text: "مسیر، زمان‌بندی و سرپرست مشخص برای هر برنامه" },
-  { Icon: ShieldCheck, title: "ایمنی در اولویت", text: "سرپرستان آموزش‌دیده و تجهیزات بازرسی‌شده" },
-  { Icon: Leaf, title: "کوهستان پاک", text: "اصول طبیعت‌گردی مسئولانه در تمام سفرها" },
-];
+/* ── About ──
+ * محتوای متن صفحه از تنظیمات (pageAbout) می‌آید — خالی = متن پیش‌فرض PAGE_SEEDS.about.
+ * ادیتور پنل هم با همین متن باز می‌شود؛ یعنی ویرایشگر و صفحهٔ عمومی همیشه یکی‌اند. */
 
 /** @handle از نشانی کانال (t.me/xxx، ble.ir/xxx، یا خودِ «@xxx») — برای نمایش کوتاه در باکس تماس. */
 function channelHandle(raw: string): string {
@@ -144,234 +112,6 @@ function AboutStats() {
   );
 }
 
-/* ── معرفی گروه + کلاژ تصویر ── */
-function AboutIntro() {
-  const settings = useSettings();
-  return (
-    <section className="mx-auto max-w-[1200px] px-4 pt-16 md:px-6 md:pt-24">
-      <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-        <Reveal>
-          <div className="relative overflow-hidden rounded-3xl border border-line bg-card p-6 shadow-card md:p-8 lg:p-9">
-            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-sun via-lake to-forest" />
-            <span className="inline-flex select-none items-center gap-2 text-[13px] font-bold text-lake">
-              <span aria-hidden="true" className="h-[2px] w-6 rounded-full bg-lake/80" />
-              دربارهٔ {settings.clubShortName || settings.clubName}
-            </span>
-            <h2 className="mt-3 text-[26px] leading-[1.45] text-forest-ink md:text-[34px]">
-              گروهی برای رفتن، یاد گرفتن
-              <br className="hidden sm:block" /> و سالم برگشتن
-            </h2>
-            <p className="mt-4 max-w-xl text-[14.5px] leading-8 text-ink/80 md:text-[15px]">
-              {settings.clubName} از سال ۱۳۸۸ با یک گروه کوچک آغاز شد؛ امروز خانواده‌ای از همراهان
-              کوهستان هستیم که در کنار هم مسیرها را می‌شناسیم، مهارت می‌آموزیم و قله‌ها را با احترام
-              به طبیعت تجربه می‌کنیم.
-            </p>
-
-            <ul className="mt-7 space-y-3.5">
-              {INTRO_FEATURES.map(({ Icon, title, text }) => (
-                <li key={title} className="flex items-start gap-3.5">
-                  <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-forest-tint text-forest-ink">
-                    <Icon className="size-5" aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block text-[14px] font-bold text-ink">{title}</span>
-                    <span className="mt-0.5 block text-[12.5px] leading-6 text-smoke">{text}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <AppLink
-                href="/programs"
-                className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-forest px-6 text-sm font-bold text-white transition-colors duration-200 hover:bg-forest-deep"
-              >
-                مشاهدهٔ برنامه‌ها
-                <ArrowLeft className="size-4" aria-hidden="true" />
-              </AppLink>
-              <AppLink
-                href="/contact"
-                className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-sand/60 px-6 text-sm font-bold text-forest-ink transition-colors duration-200 hover:border-forest/40 hover:bg-forest-tint"
-              >
-                تماس با ما
-              </AppLink>
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal delay={0.1} className="relative mx-auto w-full max-w-[460px] pb-10 lg:pb-0">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-6 -top-6 size-28 rounded-full bg-sun/20 blur-3xl"
-          />
-          <div className="relative aspect-[4/5] overflow-hidden rounded-[28px] border-4 border-card shadow-card-hover">
-            <Image
-              src={IMAGES.aboutHero}
-              alt={`اعضای ${settings.clubName} در مسیر صعود`}
-              fill
-              sizes="(max-width: 1024px) 90vw, 460px"
-              className="object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#04121f]/60 via-transparent to-transparent" />
-            <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-[11.5px] font-bold text-white backdrop-blur-md">
-              <Mountain className="size-3.5 text-sun" aria-hidden="true" />
-              از ۱۳۸۸ تا امروز
-            </span>
-          </div>
-
-          <div className="absolute -bottom-0 -left-2 aspect-[4/3] w-40 overflow-hidden rounded-2xl border-4 border-card shadow-card md:w-48 lg:-left-8">
-            <Image
-              src={IMAGES.reports.damavandGroup}
-              alt="گروه کوهنوردی در کنار هم"
-              fill
-              sizes="192px"
-              className="object-cover"
-            />
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ── خط زمانی داستان ── */
-function AboutStory() {
-  const settings = useSettings();
-  return (
-    <section className="mt-16 border-y border-line bg-sand/60 py-16 md:mt-24 md:py-20">
-      <div className="mx-auto grid max-w-[1200px] gap-12 px-4 md:px-6 lg:grid-cols-[1fr_380px] lg:gap-12">
-        <div>
-          <SectionHeader
-            kicker="مسیر ما"
-            title={`داستان ${settings.clubShortName || "گروه"}`}
-            subtitle="ایستگاه‌هایی که ما را به امروز رساندند"
-          />
-
-          <ol className="relative space-y-5 border-r-2 border-forest/15 pr-7 md:pr-8">
-            {STORY.map(({ year, title, text, Icon }, i) => (
-              <Reveal key={year} delay={i * 0.04}>
-                <li className="relative">
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-[9px] top-8 size-4 rounded-full border-[3px] border-sand bg-sun"
-                  />
-                  <div className="group rounded-2xl border border-line bg-card p-5 shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card-hover md:p-6">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-forest-tint text-forest-ink transition-colors duration-200 group-hover:bg-forest group-hover:text-white">
-                        <Icon className="size-4.5" aria-hidden="true" />
-                      </span>
-                      <span className="rounded-full bg-sun-tint px-2.5 py-0.5 text-[11.5px] font-bold text-sun-deep tabular-fa">
-                        {year}
-                      </span>
-                      <h3 className="text-[15px] font-bold text-forest-ink md:text-base">{title}</h3>
-                    </div>
-                    <p className="mt-3 pr-12 text-[13px] leading-7 text-smoke md:text-[13.5px]">{text}</p>
-                  </div>
-                </li>
-              </Reveal>
-            ))}
-          </ol>
-        </div>
-
-        <div className="lg:sticky lg:top-28 lg:self-start">
-          <Reveal delay={0.06}>
-            <figure className="relative aspect-[4/5] overflow-hidden rounded-3xl shadow-card">
-              <Image
-                src={IMAGES.programs.alamkuhHakal}
-                alt="صعود گروهی در ارتفاعات"
-                fill
-                sizes="(max-width: 1024px) 90vw, 380px"
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#04121f]/90 via-[#04121f]/25 to-transparent" />
-              <figcaption className="absolute inset-x-5 bottom-6 text-white">
-                <Quote className="size-7 text-sun" aria-hidden="true" />
-                <p className="mt-2.5 text-[14.5px] font-medium leading-7">
-                  کوه فقط یک مقصد نیست؛ مدرسه‌ای است که آدم‌ها را می‌سازد.
-                </p>
-                <span className="mt-3 block text-[11.5px] text-white/70">
-                  — {settings.clubName}
-                </span>
-              </figcaption>
-            </figure>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ── ارزش‌ها ── */
-function AboutValues() {
-  return (
-    <section className="mx-auto max-w-[1200px] px-4 py-16 md:px-6 md:py-20">
-      <SectionHeader
-        center
-        kicker="اصول ما"
-        title="ارزش‌هایی که با ما بالا می‌روند"
-        subtitle="هر برنامه، پیش از آن‌که یک صعود باشد، یک تعهد است."
-      />
-      <div className="mt-9 grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
-        {VALUES.map(({ Icon, title, text }, i) => (
-          <Reveal key={title} delay={i * 0.06}>
-            <article className="group relative h-full overflow-hidden rounded-3xl border border-line bg-card p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-forest/25 hover:shadow-card-hover md:p-7">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-4 -top-7 select-none text-[96px] font-black leading-none text-forest/[0.06]"
-              >
-                {toFa(i + 1)}
-              </span>
-              <span className="relative grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-forest to-forest-deep text-white shadow-card">
-                <Icon className="size-7" aria-hidden="true" />
-              </span>
-              <h3 className="relative mt-5 text-lg font-bold text-forest-ink">{title}</h3>
-              <p className="relative mt-2 text-[13.5px] leading-7 text-smoke">{text}</p>
-              <span aria-hidden="true" className="relative mt-6 block h-1 w-10 rounded-full bg-sun transition-all duration-300 group-hover:w-16" />
-            </article>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/* ── اعتبارنامه‌ها ── */
-function AboutCertifications() {
-  const items = [
-    "دارای مجوز رسمی فدراسیون کوهنوردی و ورزش‌های صعودی",
-    "عضویت انجمن راهنمایان کوهستان",
-  ];
-  return (
-    <section className="mx-auto max-w-[1200px] px-4 pb-16 md:px-6 md:pb-20">
-      <div className="rounded-3xl border border-line bg-gradient-to-l from-sun-tint/70 via-card to-card p-6 shadow-card md:p-8">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <Award className="size-5 text-sun-deep" aria-hidden="true" />
-            <h2 className="text-lg font-bold text-forest-ink">اعتبارنامه‌های ما</h2>
-          </div>
-          <span className="text-[12px] text-smoke">مجوزها و عضویت‌های رسمی گروه</span>
-        </div>
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {items.map((c) => (
-            <div
-              key={c}
-              className="flex items-center gap-4 rounded-2xl border border-line bg-card p-4 shadow-card transition-colors duration-200 hover:border-sun/50 md:p-5"
-            >
-              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-sun-tint text-sun-deep">
-                <ShieldCheck className="size-6" aria-hidden="true" />
-              </span>
-              <p className="flex-1 text-[13.5px] font-bold leading-7 text-ink">{c}</p>
-              <span className="hidden shrink-0 rounded-full bg-ok-tint px-2.5 py-1 text-[10.5px] font-bold text-ok sm:inline">
-                معتبر
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ── دعوت پایانی ── */
 function AboutCta() {
   const settings = useSettings();
@@ -419,7 +159,9 @@ function AboutCta() {
 
 export function AboutView() {
   const settings = useSettings();
-  const hasCustomContent = settings.pageAbout.trim().length > 0;
+  /* محتوای صفحهٔ درباره ما — همیشه همان متنی که در ادیتور پنل «صفحات» است:
+     ویرایش ذخیره‌شده یا متن پیش‌فرض PAGE_SEEDS (ادیتور هم با همین پیش‌فرض باز می‌شود) */
+  const html = settings.pageAbout.trim() || PAGE_SEEDS.about;
 
   return (
     <div className="animate-in-fa">
@@ -427,24 +169,15 @@ export function AboutView() {
 
       <AboutStats />
 
-      {hasCustomContent ? (
-        <section className="mx-auto max-w-[980px] px-4 pt-14 pb-16 md:px-6 md:pt-16 md:pb-20">
-          <article className="relative overflow-hidden rounded-3xl border border-line bg-card shadow-card">
-            <div aria-hidden="true" className="h-1.5 bg-gradient-to-l from-sun via-lake to-forest" />
-            <RichHtml
-              html={settings.pageAbout}
-              className="px-6 py-8 text-ink/85 md:px-10 md:py-12 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-forest-ink [&_li]:mb-1.5 [&_li]:text-[14.5px] [&_li]:leading-8 [&_li]:text-ink/85 [&_p]:text-[14.5px] [&_p]:leading-8 [&_ul]:list-disc [&_ul]:pe-5 [&_a]:text-forest-ink"
-            />
-          </article>
-        </section>
-      ) : (
-        <>
-          <AboutIntro />
-          <AboutStory />
-          <AboutValues />
-          <AboutCertifications />
-        </>
-      )}
+      <section className="mx-auto max-w-[980px] px-4 pt-14 pb-16 md:px-6 md:pt-16 md:pb-20">
+        <article className="relative overflow-hidden rounded-3xl border border-line bg-card shadow-card">
+          <div aria-hidden="true" className="h-1.5 bg-gradient-to-l from-sun via-lake to-forest" />
+          <RichHtml
+            html={html}
+            className="px-6 py-8 text-ink/85 md:px-10 md:py-12 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-forest-ink [&_blockquote]:text-[14.5px] [&_blockquote]:leading-8 [&_img]:mb-4 [&_li]:mb-1.5 [&_li]:text-[14.5px] [&_li]:leading-8 [&_li]:text-ink/85 [&_p]:text-[14.5px] [&_p]:leading-8 [&_ul]:list-disc [&_ul]:pe-5 [&_a]:text-forest-ink"
+          />
+        </article>
+      </section>
 
       <AboutCta />
     </div>
@@ -454,28 +187,22 @@ export function AboutView() {
 /* ── Contact ── */
 const SUBJECTS = ["ثبت‌نام برنامه", "پشتیبانی عضویت", "همکاری", "سایر"];
 
-const FAQ = [
-  {
-    q: "چطور در برنامه‌های گروه ثبت‌نام کنم؟",
-    a: "ابتدا در سایت عضو شوید، سپس از صفحهٔ «برنامه‌ها» برنامهٔ موردنظر را انتخاب کنید و ظرفیت خود را رزرو کنید. اگر در ثبت‌نام آنلاین به مشکلی خوردید، همین فرم را با موضوع «ثبت‌نام برنامه» بفرستید.",
-  },
-  {
-    q: "برای کوهنوردی مبتدی هم برنامه دارید؟",
-    a: "بله. برنامه‌های آموزشی و طبیعت‌گردی با سطح آسان و متوسط برای شروع طراحی شده‌اند. سطح سختی و پیش‌نیازهای هر برنامه در صفحهٔ همان برنامه مشخص شده است.",
-  },
-  {
-    q: "تجهیزات لازم را باید خودم تهیه کنم؟",
-    a: "تجهیزات شخصی (پوشاک، کفش و کوله) بر عهدهٔ خود شماست؛ در صفحهٔ هر برنامه فهرست تجهیزات پیشنهادی آمده است. برای تجهیزات مشترک و فنی، سرپرست برنامه پیش از حرکت هماهنگی لازم را انجام می‌دهد.",
-  },
-  {
-    q: "اگر برنامه‌ای لغو یا جابه‌جا شود چه می‌شود؟",
-    a: "هرگونه تغییر یا لغو از طرف گروه، از طریق پیامک و اطلاع‌رسانی سایت به ثبت‌نام‌شدگان اعلام می‌شود. شرایط لغو از طرف شرکت‌کننده نیز در صفحهٔ همان برنامه توضیح داده شده است.",
-  },
-  {
-    q: "برای همکاری یا پیشنهاد با چه کسی در ارتباط باشم؟",
-    a: "خوشحال می‌شویم بشنویم. فرم همین صفحه را با موضوع «همکاری» بفرستید یا از راه‌های ارتباطی کنار فرم پیام بدهید؛ در اولین فرصت پاسخ می‌دهیم.",
-  },
-];
+/* پرسش‌های پرتکرار از تنظیمات (pageContact) — خالی = متن پیش‌فرض PAGE_SEEDS.contact؛
+ * همان چیزی که در ادیتور پنل «صفحات ← تماس با ما» ویرایش می‌شود */
+function ContactFaq() {
+  const settings = useSettings();
+  const html = settings.pageContact.trim() || PAGE_SEEDS.contact;
+  return (
+    <Reveal>
+      <div className="overflow-hidden rounded-3xl border border-line bg-card shadow-card">
+        <RichHtml
+          html={html}
+          className="px-5 py-6 md:px-8 md:py-7 [&_h3]:mt-5 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2.5 [&_h3]:text-[15px] [&_h3]:font-bold [&_h3]:text-forest-ink [&_p]:text-[13.5px] [&_p]:leading-8 [&_p]:text-smoke [&_ul]:list-disc [&_ul]:pe-5 [&_li]:text-[13.5px] [&_li]:leading-8 [&_li]:text-smoke [&_a]:text-forest-ink"
+        />
+      </div>
+    </Reveal>
+  );
+}
 
 /* ── اطلاعات تماس کنار فرم ── */
 function ContactInfoCard({ Icon, title, body, href, ltr }: { Icon: typeof Phone; title: string; body: string; href?: string; ltr?: boolean }) {
@@ -518,6 +245,28 @@ export function ContactView() {
   // کپچای تصویری — از ابتدا الزامی است
   const [captcha, setCaptcha] = useState<CaptchaValue | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
+
+  /* سئوی صفحهٔ تماس — رکورد عمومی SeoMeta (contentType=page, contentId=contact)؛
+     همان رکوردی که تب SEO فرم «صفحات ← تماس با ما» ویرایش می‌کند */
+  const { data: seoData } = useQuery({
+    queryKey: ["page-seo", "contact"],
+    queryFn: () => fetch("/api/seo?type=page&id=contact").then((r) => r.json() as Promise<{ seo: SeoData | null }>),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  useSeoMeta({
+    type: "page",
+    seo: seoData?.seo,
+    title: "تماس با ما",
+    description: settings.pageContactExcerpt.trim() || `راه‌های ارتباط با ${settings.clubName} — تلفن، ایمیل، شبکه‌های اجتماعی و فرم ارسال پیام`,
+    path: "/contact",
+    published: true,
+    breadcrumbTrail: [
+      { name: "خانه", url: "/" },
+      { name: "تماس با ما", url: "/contact" },
+    ],
+    schema: { kind: "webpage" },
+  });
 
   const submit = async () => {
     if (!name.trim() || !isValidEmail(email) || message.trim().length < 10) {
@@ -808,27 +557,7 @@ export function ContactView() {
             subtitle="شاید پاسخ شما همین‌جا باشد؛ اگر نبود، فرم بالا در دسترس است."
           />
           <Reveal>
-            <Accordion
-              type="single"
-              collapsible
-              className="overflow-hidden rounded-3xl border border-line bg-card px-5 shadow-card md:px-7"
-            >
-              {FAQ.map((item, i) => (
-                <AccordionItem key={item.q} value={`faq-${i}`} className="border-line">
-                  <AccordionTrigger className="cursor-pointer gap-3 py-5 text-right text-[14px] font-bold text-ink hover:text-forest-ink hover:no-underline md:text-[15px]">
-                    <span className="flex items-center gap-3">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-forest-tint text-[11px] font-bold text-forest-ink tabular-fa">
-                        {toFa(i + 1)}
-                      </span>
-                      {item.q}
-                    </span>
-                  </AccordionTrigger>
-                  <AccordionContent className="pb-5 pr-10 text-[13px] leading-8 text-smoke md:text-[13.5px]">
-                    {item.a}
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
+            <ContactFaq />
           </Reveal>
           <p className="mt-6 text-center text-[12.5px] text-smoke">
             پاسخ خود را پیدا نکردید؟ از فرم همین صفحه پیام بفرستید یا با ما تماس بگیرید.

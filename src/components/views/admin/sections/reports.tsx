@@ -96,7 +96,9 @@ import {
   MAX_WEATHER_LEN,
   weatherConditionsWithDefaults,
 } from "@/lib/weather-conditions";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
+import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
+import { PAGE_HERO_FOCUS_DEFAULT, PAGE_HERO_FRAME } from "@/lib/hero-crop";
 
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"] as const;
 const PROVINCE_OPTIONS: string[] = [...PROVINCES];
@@ -136,6 +138,7 @@ interface ReportRow {
   subtitle: string;
   excerpt: string;
   cover: string;
+  imageFocus?: string;
   author: string;
   authorRole: string;
   dateLabel: string;
@@ -174,6 +177,7 @@ interface ReportForm {
   subtitle: string;
   excerpt: string;
   cover: string;
+  imageFocus: string;
   author: string;
   authorRole: string;
   /** تاریخ/ساعت شروع سفر (ISO) — ممکن است «Tساعت» داشته باشد */
@@ -217,6 +221,7 @@ function emptyForm(): ReportForm {
     subtitle: "",
     excerpt: "",
     cover: "",
+    imageFocus: "",
     author: "",
     authorRole: "",
     dateISO: "",
@@ -300,6 +305,7 @@ function toForm(r: ReportRow): ReportForm {
     subtitle: r.subtitle ?? "",
     excerpt: r.excerpt,
     cover: r.cover,
+    imageFocus: r.imageFocus ?? "",
     author: r.author,
     authorRole: r.authorRole,
     // گزارش‌های قدیمی: ساعتِ آمار به تاریخ شروع منتقل می‌شود (عین انتقال دادهٔ برنامه‌ها)
@@ -937,7 +943,35 @@ function ReportEditor({
               </div>
             </SectionCard>
 
-            {/* آمار صعود + گالری تصاویر — از تب حذف‌شدهٔ «تصاویر و آمار» به همین‌جا (جزئیات گزارش) منتقل شد؛ بدون هیچ تغییری در فیلدها و داده‌ها */}
+            {/* تصویر کاور + محدودهٔ نمایش هیرو — بالای آمار صعود */}
+            <SectionCard title="تصویر کاور" desc="کاور گزارش در فهرست و صفحه جزئیات" icon={ImageIcon}>
+              <div className="space-y-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <TextField label="آدرس کاور" value={f.cover} onChange={(v) => set("cover", v)} placeholder="https://…" className="flex-1" />
+                  <div className="flex items-end gap-2">
+                    {f.cover ? (
+                      <img src={thumbSrc(f.cover)} alt="پیش‌نمایش کاور گزارش" className="size-14 rounded-xl border border-line object-cover" />
+                    ) : null}
+                    <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setCoverPicker(true)}>
+                      <ImageIcon className="size-4" />
+                      انتخاب از رسانه‌ها
+                    </Button>
+                  </div>
+                </div>
+                {f.cover ? (
+                  <HeroFocusPicker
+                    image={f.cover}
+                    frameW={PAGE_HERO_FRAME.w}
+                    frameH={PAGE_HERO_FRAME.h}
+                    focus={f.imageFocus}
+                    defaultFocus={PAGE_HERO_FOCUS_DEFAULT}
+                    onChange={(v) => set("imageFocus", v)}
+                  />
+                ) : null}
+              </div>
+            </SectionCard>
+
+            {/* آمار صعود + گالری تصاویر */}
             <SectionCard title="آمار صعود" desc="شاخص‌های کلیدی سفر — دقیقاً همان‌طور که در صفحه گزارش نمایش داده می‌شود" icon={Coins}>
               <div className="grid gap-3 sm:grid-cols-3">
                 <TextField label="مجموع پیمایش رفت و برگشت" value={f.stats.distance} onChange={(v) => setStat("distance", v)} placeholder="۴۲ کیلومتر" />
@@ -950,7 +984,7 @@ function ReportEditor({
               <div className="flex flex-wrap gap-2">
                 {f.images.map((url) => (
                   <span key={url} className="group relative flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-4 pr-1">
-                    <img src={previewSrc(url)} alt="تصویر گزارش" className="size-7 rounded-full object-cover" />
+                    <img src={thumbSrc(url)} alt="تصویر گزارش" className="size-7 rounded-full object-cover" />
                     <span className="max-w-44 truncate text-[11px] text-smoke" dir="ltr">
                       {url.split("/").pop() || url}
                     </span>
@@ -1018,10 +1052,11 @@ function ReportEditor({
                       <div className="flex items-center gap-2">
                         {sel ? (
                           sel.avatar ? (
-                            <img src={previewSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
+                            <img src={thumbSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
                           ) : (
-                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-[11px] font-bold text-white">
-                              {initialsFrom(sel.name)}
+                            /* عضو بدون عکس پروفایل — آیکون کاربر */
+                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-white">
+                              <UserRound className="size-4.5" />
                             </span>
                           )
                         ) : (
@@ -1089,20 +1124,6 @@ function ReportEditor({
               </div>
             </SectionCard>
 
-            <SectionCard title="تصویر کاور" desc="کاور گزارش در فهرست و صفحه جزئیات" icon={ImageIcon}>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <TextField label="آدرس کاور" value={f.cover} onChange={(v) => set("cover", v)} placeholder="https://…" className="flex-1" />
-                <div className="flex items-end gap-2">
-                  {f.cover ? (
-                    <img src={previewSrc(f.cover)} alt="پیش‌نمایش کاور گزارش" className="size-14 rounded-xl border border-line object-cover" />
-                  ) : null}
-                  <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setCoverPicker(true)}>
-                    <ImageIcon className="size-4" />
-                    انتخاب از رسانه‌ها
-                  </Button>
-                </div>
-              </div>
-            </SectionCard>
           </div>
         );
 
@@ -1559,21 +1580,37 @@ export function ReportsSection() {
                     />
                   </TableCell>
                   <TableCell>
-                    <p className="text-[13px] leading-6 text-forest-ink">
-                      {r.title}
-                      {headerSlug === r.slug ? (
-                        <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
-                          <Pin className="size-3" />
-                          پین شده
+                    <div className="flex items-center gap-2.5">
+                      {r.cover ? (
+                        <img
+                          src={thumbSrc(r.cover)}
+                          alt=""
+                          loading="lazy"
+                          className="size-10 shrink-0 rounded-lg border border-line object-cover"
+                        />
+                      ) : (
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-forest-tint text-forest">
+                          <BookOpen className="size-4" />
                         </span>
-                      ) : null}
-                    </p>
-                    <p className="text-[11px] text-smoke">/{r.slug}</p>
-                    {r.published === false && (
-                      <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
-                        پیش‌نویس
-                      </span>
-                    )}
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold leading-6 text-forest-ink">
+                          {r.title}
+                          {headerSlug === r.slug ? (
+                            <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
+                              <Pin className="size-3" />
+                              پین شده
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-[11px] text-smoke">/{r.slug}</p>
+                        {r.published === false && (
+                          <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-smoke">
+                            پیش‌نویس
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <span

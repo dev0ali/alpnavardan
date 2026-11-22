@@ -16,11 +16,12 @@
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { BookmarkButton, CategoryMetaCell, tripCategoryMeta } from "@/components/site/cards";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
 import { ArrowLeft, CalendarDays, Clock3, Gauge, MapPin, Mountain, Pin, type LucideIcon } from "lucide-react";
 import { isHardDifficulty, toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import { useTripCategories } from "@/lib/use-trip-categories";
+import { cardThumbSrc } from "@/lib/media-preview";
 import type { Report } from "@/lib/types";
 
 /* ── متادیتای مشترک کارت‌های گزارش ─────────────────────────
@@ -83,7 +84,7 @@ export function ReportFeaturedCard({ report, pinned = false }: { report: Report;
       <div className="relative min-h-[260px] overflow-hidden">
         {report.cover ? (
           <Image
-            src={report.cover}
+            src={cardThumbSrc(report.cover)}
             alt={report.title}
             fill
             priority
@@ -148,7 +149,7 @@ export function ReportFeaturedCard({ report, pinned = false }: { report: Report;
 
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2 text-sm text-white/75">
-            <InitialsAvatar name={report.author} size={30} src={report.authorAvatar} className="ring-2 ring-white/25" />
+            <UserAvatar name={report.author} size={30} src={report.authorAvatar} className="ring-2 ring-white/25" />
             <span className="font-bold text-white">به قلم {report.author}</span>
           </span>
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-forest-deep">
@@ -186,7 +187,7 @@ export function ReportGridCard({ report, pinned = false }: { report: Report; pin
         >
           {report.cover ? (
             <Image
-              src={report.cover}
+              src={cardThumbSrc(report.cover)}
               alt={report.title}
               fill
               sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 380px"
@@ -268,11 +269,11 @@ export function ReportGridCard({ report, pinned = false }: { report: Report; pin
         {/* ردیف پایانی — «به قلم» نویسنده + دکمهٔ مطالعه گزارش (عین رفرنس) */}
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
           <div className="flex min-w-0 items-center gap-2">
-            <InitialsAvatar
+            <UserAvatar
               name={report.author}
               size={32}
               src={report.authorAvatar ?? undefined}
-              className="bg-forest-ink bg-none text-[11px] text-primary-foreground"
+              className="bg-forest-ink bg-none text-primary-foreground"
             />
             <div className="min-w-0">
               <span className="block text-[10px] text-smoke">به قلم</span>

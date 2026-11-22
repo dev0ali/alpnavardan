@@ -1,20 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Crop, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, Crop, RotateCcw } from "lucide-react";
 import { previewSrc } from "@/lib/media-preview";
 import { heroFocusParts } from "@/lib/hero-crop";
 import { toFa } from "@/lib/fa";
 
 /* ── انتخاب‌گر محدودهٔ نمایش هیرو (خواستهٔ صاحب سایت) ─────────────────────────
- * بعد از انتخاب تصویر هیرو، یک کادر مستطیلی «هم‌مقیاس با هیروی نمایشی» روی
- * تصویر می‌نشیند و مدیر تعیین می‌کند برداشت نمایش از کدام قسمت تصویر
- * انجام شود. خروجی «X% Y%» است (همان object-position استاندارد CSS)؛ به همین
- * دلیل با تغییر اندازهٔ هیرو در آینده هم همان درصدها نتیجهٔ درست می‌دهند.
- *
- * هندسهٔ کادر دقیقاً مثل object-cover است: کادر همیشه یک سمت تصویر را کامل
- * می‌پوشاند و فقط روی محور دیگر جابه‌جا می‌شود — همان بخشی که در نمایش
- * واقعی هیرو بریده می‌شود.
+ * بعد از انتخاب تصویر هیرو، با زدن دکمهٔ کشویی، یک کادر مستطیلی
+ * «هم‌مقیاس با هیروی نمایشی» روی تصویر باز می‌شود و مدیر تعیین می‌کند
+ * برداشت نمایش از کدام قسمت تصویر انجام شود. خروجی «X% Y%» است
+ * (همان object-position استاندارد CSS)؛ به همین دلیل با تغییر اندازهٔ
+ * هیرو در آینده هم همان درصدها نتیجهٔ درست می‌دهند.
  */
 
 /** سقف ارتفاع نمایش انتخاب‌گر — تصاویر عمودی هم در کادر جا شوند */
@@ -30,6 +27,8 @@ export function HeroFocusPicker({
   focus,
   defaultFocus,
   onChange,
+  collapsible = true,
+  defaultOpen = false,
 }: {
   /** نشانی تصویر هیرو (اثرگذار: انتخابی یا پیش‌فرض صفحه) */
   image: string;
@@ -41,7 +40,11 @@ export function HeroFocusPicker({
   /** مقدار پیش‌فرض سایت (نمایش اولیهٔ کادر وقتی چیزی ذخیره نشده) */
   defaultFocus: string;
   onChange: (v: string) => void;
+  /** حالت کشویی / دکمه‌ای — با زدن دکمه، عکس و کادر انتخاب محدوده باز می‌شوند */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }) {
+  const [open, setOpen] = useState(defaultOpen || !collapsible);
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [stageW, setStageW] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -54,8 +57,9 @@ export function HeroFocusPicker({
     setNat(null);
   }
 
-  /* عرض موجود برای نمایش تصویر — با تغییر اندازهٔ فرم هم به‌روز می‌شود */
+  /* عرض موجود برای نمایش تصویر — با باز شدن کشو یا تغییر اندازهٔ فرم به‌روز می‌شود */
   useEffect(() => {
+    if (!open) return;
     const el = stageRef.current;
     if (!el) return;
     const update = () => setStageW(el.clientWidth);
@@ -63,10 +67,11 @@ export function HeroFocusPicker({
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [open, image]);
 
   const frameAspect = frameW / frameH;
   const parts = heroFocusParts(focus) ?? heroFocusParts(defaultFocus) ?? { x: 50, y: 50 };
+  const isCustomFocus = Boolean(focus.trim() && heroFocusParts(focus));
 
   /* هندسهٔ نمایش: اندازهٔ تصویر روی صفحه + اندازه/محدودهٔ کادر برداشت */
   const geom = useMemo(() => {
@@ -79,7 +84,7 @@ export function HeroFocusPicker({
       w = h * imgAspect;
     }
     if (imgAspect > frameAspect) {
-      // تصویر پهن‌تر از کادر → بردهاشت افقی؛ کادر تمام‌ارتفاع
+      // تصویر پهن‌تر از کادر → برداشت افقی؛ کادر تمام‌ارتفاع
       const rectW = h * frameAspect;
       return { w, h, axis: "x" as const, rectW, rectH: h, maxX: Math.max(0, w - rectW) };
     }
@@ -107,7 +112,8 @@ export function HeroFocusPicker({
     e.stopPropagation();
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch (err) {
+    } catch {
+      /* ignore */
     }
     setDrag({ axis, start: axis === "x" ? e.clientX : e.clientY, off });
   };
@@ -129,101 +135,135 @@ export function HeroFocusPicker({
     }
   };
 
-
   if (!image) return null;
 
   return (
-    <div className="space-y-2" dir="ltr">
-      <p className="flex items-center gap-1.5 text-[11.5px] font-bold leading-5 text-forest-ink">
-        <Crop className="size-3.5 shrink-0 text-forest" aria-hidden="true" />
-        انتخاب محدودهٔ نمایش هیرو
-        <span className="font-normal text-smoke">— کادر، هم‌مقیاس هیروی نمایشی است؛ با کشیدن یا کلیک مشخص کنید نمایش سایت از کدام قسمت تصویر برداشت شود.</span>
-      </p>
-
-      <div
-        ref={stageRef}
-        className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-line bg-sand/60"
-        onPointerDown={onStageDown}
-      >
-        {geom ? (
-          <div
-            className="relative mx-auto"
-            style={{ width: geom.w, height: geom.h, cursor: max > 0 ? (drag ? "grabbing" : "grab") : "default" }}
-          >
-            <img
-              src={previewSrc(image)}
-              alt="تصویر هیرو برای انتخاب محدوده"
-              draggable={false}
-              className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-            />
-            {max > 0 ? (
-              <div
-                role="slider"
-                tabIndex={0}
-                aria-label={axis === "x" ? "موقعیت افقی برداشت هیرو" : "موقعیت عمودی برداشت هیرو"}
-                aria-valuenow={Math.round(axis === "x" ? parts.x : parts.y)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                onPointerDown={onRectDown}
-                onPointerMove={onRectMove}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
-                onKeyDown={(e) => {
-                  if (!geom) return;
-                  const step = max / 20;
-                  if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setOffset(off - step);
-                  } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setOffset(off + step);
-                  }
-                }}
-                className="absolute cursor-grab rounded-lg border-2 border-sun shadow-[0_0_0_9999px_rgba(15,36,25,0.55)] active:cursor-grabbing"
-                style={
-                  axis === "x"
-                    ? { left: off, top: 0, width: geom.rectW, height: geom.rectH }
-                    : { left: 0, top: off, width: geom.rectW, height: geom.rectH }
-                }
-              >
-                <span className="absolute left-1/2 top-1.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-sun px-2 py-0.5 text-[10px] font-extrabold text-ink-on-sun shadow-sm" dir="rtl">
-                  نمایش هیرو
-                </span>
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex h-40 items-center justify-center text-[11px] text-smoke">در حال بارگذاری تصویر…</div>
-        )}
-
-        {/* اندازه‌گیری نامرئی تصویر — پیش از نمایش کادر */}
-        <img
-          src={previewSrc(image)}
-          alt=""
-          className="pointer-events-none absolute h-0 w-0 opacity-0"
-          onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2" dir="rtl">
-        <p className="text-[11px] leading-5 text-smoke">
-          {exactFit
-            ? "تصویر دقیقاً هم‌نسبت کادر هیرو است — تمام تصویر نمایش داده می‌شود."
-            : axis === "x"
-              ? `برداشت افقی: ${toFa(Math.round(parts.x))}٪ — با کشیدن کادر تنظیم کنید.`
-              : `برداشت عمودی: ${toFa(Math.round(parts.y))}٪ — با کشیدن کادر تنظیم کنید.`}
-        </p>
-        {focus.trim() ? (
+    <div className="space-y-2 rounded-xl border border-line/80 bg-sand/35 p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {collapsible ? (
           <button
             type="button"
-            onClick={() => onChange("")}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-smoke transition-colors hover:text-bad"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex flex-1 items-center justify-between gap-2 rounded-lg px-1 py-0.5 text-right text-xs font-bold text-forest-ink transition-colors hover:text-forest"
           >
-            <RotateCcw className="size-3" aria-hidden="true" />
-            بازنشانی به پیش‌فرض
+            <span className="inline-flex items-center gap-1.5">
+              <Crop className="size-3.5 shrink-0 text-forest" aria-hidden="true" />
+              <span>انتخاب محدودهٔ نمایش هیرو</span>
+              <span className="rounded-full border border-line bg-card px-2 py-0.5 text-[10.5px] font-bold text-smoke tabular-fa">
+                {isCustomFocus
+                  ? `${toFa(Math.round(parts.x))}٪ × ${toFa(Math.round(parts.y))}٪`
+                  : "پیش‌فرض"}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-forest">
+              <span>{open ? "بستن" : "تنظیم محدوده"}</span>
+              {open ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+            </span>
           </button>
-        ) : null}
+        ) : (
+          <p className="flex items-center gap-1.5 text-[11.5px] font-bold leading-5 text-forest-ink">
+            <Crop className="size-3.5 shrink-0 text-forest" aria-hidden="true" />
+            انتخاب محدودهٔ نمایش هیرو
+            <span className="font-normal text-smoke">— کادر، هم‌مقیاس هیروی نمایشی است؛ با کشیدن یا کلیک مشخص کنید نمایش سایت از کدام قسمت تصویر برداشت شود.</span>
+          </p>
+        )}
       </div>
+
+      {open ? (
+        <div className="space-y-2 pt-1" dir="ltr">
+          {collapsible ? (
+            <p className="text-right text-[11px] leading-5 text-smoke" dir="rtl">
+              کادر طلایی هم‌مقیاس هیروی نمایشی است — با کشیدن یا کلیک مشخص کنید نمایش سایت از کدام قسمت تصویر برداشت شود.
+            </p>
+          ) : null}
+
+          <div
+            ref={stageRef}
+            className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-line bg-sand/60"
+            onPointerDown={onStageDown}
+          >
+            {geom ? (
+              <div
+                className="relative mx-auto"
+                style={{ width: geom.w, height: geom.h, cursor: max > 0 ? (drag ? "grabbing" : "grab") : "default" }}
+              >
+                <img
+                  src={previewSrc(image)}
+                  alt="تصویر هیرو برای انتخاب محدوده"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                />
+                {max > 0 ? (
+                  <div
+                    role="slider"
+                    tabIndex={0}
+                    aria-label={axis === "x" ? "موقعیت افقی برداشت هیرو" : "موقعیت عمودی برداشت هیرو"}
+                    aria-valuenow={Math.round(axis === "x" ? parts.x : parts.y)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    onPointerDown={onRectDown}
+                    onPointerMove={onRectMove}
+                    onPointerUp={endDrag}
+                    onPointerCancel={endDrag}
+                    onKeyDown={(e) => {
+                      if (!geom) return;
+                      const step = max / 20;
+                      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setOffset(off - step);
+                      } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOffset(off + step);
+                      }
+                    }}
+                    className="absolute cursor-grab rounded-lg border-2 border-sun shadow-[0_0_0_9999px_rgba(15,36,25,0.55)] active:cursor-grabbing"
+                    style={
+                      axis === "x"
+                        ? { left: off, top: 0, width: geom.rectW, height: geom.rectH }
+                        : { left: 0, top: off, width: geom.rectW, height: geom.rectH }
+                    }
+                  >
+                    <span className="absolute left-1/2 top-1.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-sun px-2 py-0.5 text-[10px] font-extrabold text-ink-on-sun shadow-sm" dir="rtl">
+                      نمایش هیرو
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex h-40 items-center justify-center text-[11px] text-smoke">در حال بارگذاری تصویر…</div>
+            )}
+
+            {/* اندازه‌گیری نامرئی تصویر — پیش از نمایش کادر */}
+            <img
+              src={previewSrc(image)}
+              alt=""
+              className="pointer-events-none absolute h-0 w-0 opacity-0"
+              onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2" dir="rtl">
+            <p className="text-[11px] leading-5 text-smoke">
+              {exactFit
+                ? "تصویر دقیقاً هم‌نسبت کادر هیرو است — تمام تصویر نمایش داده می‌شود."
+                : axis === "x"
+                  ? `برداشت افقی: ${toFa(Math.round(parts.x))}٪ — با کشیدن کادر تنظیم کنید.`
+                  : `برداشت عمودی: ${toFa(Math.round(parts.y))}٪ — با کشیدن کادر تنظیم کنید.`}
+            </p>
+            {focus.trim() ? (
+              <button
+                type="button"
+                onClick={() => onChange("")}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-smoke transition-colors hover:text-bad"
+              >
+                <RotateCcw className="size-3" aria-hidden="true" />
+                بازنشانی به پیش‌فرض
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

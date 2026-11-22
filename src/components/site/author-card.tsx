@@ -4,11 +4,11 @@
  * باکس نویسنده — مشترک بین صفحهٔ گزارش سفر و صفحهٔ مقاله.
  *
  * عکس و نام از «پروفایل واقعی» نویسنده در پنل کاربران خوانده می‌شود
- * (`authorAvatar` / `authorTeamRole`)؛ اگر نویسنده عضو سایت نباشد، حروف اول
- * نام به‌عنوان جایگزین نشان داده می‌شود.
+ * (`authorAvatar` / `authorTeamRole`)؛ اگر نویسنده عضو سایت نباشد یا عکس
+ * پروفایل نداشته باشد، آیکون کاربر نشان داده می‌شود.
  */
 
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
 import { cn } from "@/lib/utils";
 
 export function AuthorCard({
@@ -32,7 +32,7 @@ export function AuthorCard({
         className
       )}
     >
-      <InitialsAvatar name={name} size={56} src={avatar} />
+      <UserAvatar name={name} size={56} src={avatar} />
       <div className="min-w-0">
         <div className="text-xs text-smoke">نویسنده</div>
         <div className="truncate font-extrabold text-forest-ink">{name}</div>

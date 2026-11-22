@@ -24,7 +24,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Field } from "@/components/admin/admin-ui";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/admin-auth-client";
 import { authorRoleFor } from "@/lib/roles";
@@ -89,7 +89,7 @@ export function AuthorCombobox({
           <span className="flex min-w-0 items-center gap-2">
             {current ? (
               <>
-                <InitialsAvatar name={current.name} size={22} src={current.avatar || undefined} />
+                <UserAvatar name={current.name} size={22} src={current.avatar || undefined} />
                 <span className="truncate text-right font-normal">{current.name}</span>
               </>
             ) : (
@@ -129,7 +129,7 @@ export function AuthorCombobox({
                   <Check
                     className={cn("size-4 shrink-0", value === a.name ? "opacity-100" : "opacity-0")}
                   />
-                  <InitialsAvatar name={a.name} size={22} src={a.avatar || undefined} />
+                  <UserAvatar name={a.name} size={22} src={a.avatar || undefined} />
                   <span className="min-w-0 flex-1 truncate text-right font-normal">{a.name}</span>
                   {a.role ? <span className="shrink-0 text-[11px] text-smoke">— {a.role}</span> : null}
                 </CommandItem>

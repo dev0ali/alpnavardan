@@ -15,12 +15,14 @@ import {
   BadgeCheck,
   Gauge,
   Mountain,
+  Thermometer,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/admin-auth-client";
 import { useSettings } from "@/lib/use-settings";
 import { effectiveWeatherProvider, parseWeatherDisplay, weatherApiProvider } from "@/lib/site-settings";
 import { MfWeatherCards } from "@/components/site/mf-weather-cards";
+import { peakUrlName } from "@/lib/slug";
 import {
   DEFAULT_WEATHER_CONFIG,
   sanitizeWeatherConfig,
@@ -28,11 +30,13 @@ import {
 } from "@/lib/home-config";
 
 /**
- * «پنجرهٔ صعود هفته» — live weather band on the home page.
+ * «پنجرهٔ صعود امروز» — live weather band on the home page.
  * Shares /api/weather with the peaks pages; four flagship peaks whose
  * coordinates the API knows, rendered as glass tiles. Each tile carries the
- * 5-day safety advisory as a tone-coded chip (good/caution/danger) and links
+ * safety advisory as a tone-coded chip (good/caution/danger) and links
  * to the peak page. Band hides itself entirely if the API fails.
+ * (عنوان از «هفته» به «امروز» تغییر کرد — خواستهٔ کاربر: باکس فقط امروز را
+ * نشان می‌دهد و سایر روزها در آن جایی ندارند.)
  */
 
 const WICON: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -51,6 +55,9 @@ interface WeatherItem {
   condition: string;
   icon: string;
   tempFa: string;
+  /** دمای حسی — apparent_temperature در Open-Meteo / feels_like در OWM (خواستهٔ کاربر) */
+  feelsLikeFa?: string;
+  windKmh?: number;
   windFa: string;
   advisory?: { level: "good" | "caution" | "danger"; title: string; text: string };
   source?: "open-meteo" | "openweathermap" | "meteosource" | "mock";
@@ -69,47 +76,69 @@ const SOURCE_FOOTER: Record<string, string> = {
   mock: "دادهٔ نمایشی امروز",
 };
 
+/** رنگ عدد باد در کاشی‌ها — همان مرزهای خطر/هشدار توصیهٔ ایمنی (خواستهٔ کاربر):
+ *  ۴۵ و بالاتر → قرمز (خطر) | ۳۵ تا ۴۵ → کهربایی (هشدار) | زیر ۳۵ → خنثی */
+function windTone(kmh: number): string {
+  if (kmh >= 45) return "text-bad font-extrabold";
+  if (kmh >= 35) return "text-[#8a5f0a] dark:text-sun-deep font-bold";
+  return "text-smoke";
+}
+
 function WeatherTile({ w }: { w: WeatherItem }) {
   const Icon = WICON[w.icon] ?? Sun;
   const adv = ADVISORY_META[w.advisory?.level ?? "good"];
   return (
     <Link
-      href={`/peaks/${encodeURIComponent(w.peak)}`}
+      href={`/peaks/${encodeURIComponent(peakUrlName(w.peak))}`}
       aria-label={`وضعیت هوا و صفحات قله ${w.peak}`}
       className={cn(
-        "group relative block rounded-xl border border-line bg-card/85 backdrop-blur p-4 shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover hover:ring-1",
+        "group relative flex h-full flex-col justify-between rounded-xl border border-line bg-card/85 p-3 backdrop-blur shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover hover:ring-1 sm:p-4",
         adv.ring
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="font-bold text-forest-ink flex items-center gap-1.5">
-            <Mountain className="size-4 text-forest-ink/70" />
-            {w.peak}
+      <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1 text-[13px] font-bold text-forest-ink sm:gap-1.5 sm:text-base">
+            <Mountain className="size-3.5 shrink-0 text-forest-ink/70 sm:size-4" />
+            <span className="truncate">{w.peak}</span>
           </div>
-          <div className="text-xs text-smoke mt-0.5">{w.condition}</div>
+          <div className="mt-0.5 truncate text-[11px] text-smoke sm:text-xs">{w.condition}</div>
         </div>
-        <Icon className="size-9 text-sun shrink-0 transition-transform duration-300 group-hover:scale-110" />
+        <Icon className="size-7 shrink-0 text-sun transition-transform duration-300 group-hover:scale-110 sm:size-9" />
       </div>
-      <div className="flex items-end justify-between gap-2 mt-3">
-        <span className="font-display text-3xl leading-none text-ink" dir="ltr">
-          {w.tempFa}°
-        </span>
-        <span className="text-[11px] text-smoke inline-flex items-center gap-1">
-          <Wind className="size-3.5" />
-          باد {w.windFa}
-        </span>
+
+      <div className="mt-2.5 flex flex-wrap items-end justify-between gap-1.5 sm:mt-3 sm:gap-2">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-display text-2xl leading-none text-ink tabular-nums sm:text-3xl" dir="ltr">
+            {w.tempFa}°
+          </span>
+          {w.feelsLikeFa ? (
+            <span className="inline-flex items-center gap-1 text-[10px] text-smoke sm:text-[11px]" title="دمای حسی">
+              <Thermometer className="size-3 shrink-0 text-lake" aria-hidden="true" />
+              حسی {w.feelsLikeFa}°
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <span
+            className={cn("inline-flex items-center gap-1 text-[10px] sm:text-[11px]", windTone(w.windKmh ?? 0))}
+            title="سرعت باد در تراز قله (km/h)"
+          >
+            <Wind className="size-3 shrink-0 sm:size-3.5" aria-hidden="true" />
+            <span>باد {w.windFa}</span>
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold sm:px-2 sm:text-[10.5px]",
+              adv.chip
+            )}
+            title={w.advisory?.title}
+          >
+            {w.advisory?.level === "good" ? <BadgeCheck className="size-2.5 sm:size-3" /> : <TriangleAlert className="size-2.5 sm:size-3" />}
+            {adv.label}
+          </span>
+        </div>
       </div>
-      <span
-        className={cn(
-          "absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold",
-          adv.chip
-        )}
-        title={w.advisory?.title}
-      >
-        {w.advisory?.level === "good" ? <BadgeCheck className="size-3" /> : <TriangleAlert className="size-3" />}
-        {adv.label}
-      </span>
     </Link>
   );
 }
@@ -146,7 +175,7 @@ export function HomeWeatherBand() {
   if (homeProvider === "mountain-forecast") {
     return (
       <section
-        aria-label="پنجرهٔ صعود هفته — پیش‌بینی دقیق قله‌های شاخص"
+        aria-label="پنجرهٔ صعود امروز — پیش‌بینی دقیق قله‌های شاخص"
         className="border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
       >
         <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-8">
@@ -154,9 +183,8 @@ export function HomeWeatherBand() {
             <div>
               <h2 className="text-[22px] md:text-2xl text-forest-ink flex items-center gap-2">
                 <CloudSun className="size-5.5 text-lake" />
-                پنجرهٔ صعود هفته
+                پنجرهٔ صعود امروز
               </h2>
-              <p className="text-sm text-smoke mt-1">پیش‌بینی دقیق قله‌های شاخص از جدول mountain-forecast</p>
             </div>
             <Link
               href="/peaks"
@@ -178,7 +206,7 @@ export function HomeWeatherBand() {
 
   return (
     <section
-      aria-label="پنجرهٔ صعود هفته — پیش‌بینی هوا در قله‌های شاخص"
+      aria-label="پنجرهٔ صعود امروز — پیش‌بینی هوا در قله‌های شاخص"
       className="border-y border-line bg-gradient-to-l from-lake-tint/80 via-cream to-sun-tint/60 dark:from-lake-tint/40 dark:via-cream dark:to-sun-tint/30"
     >
       <div className="mx-auto max-w-[1200px] px-4 md:px-6 py-8">
@@ -186,9 +214,9 @@ export function HomeWeatherBand() {
           <div>
             <h2 className="text-[22px] md:text-2xl text-forest-ink flex items-center gap-2">
               <CloudSun className="size-5.5 text-lake" />
-              پنجرهٔ صعود هفته
+              پنجرهٔ صعود امروز
             </h2>
-            <p className="text-sm text-smoke mt-1">وضعیت جوی قله‌های شاخص و هشدار ایمنی ۵ روزه</p>
+            <p className="text-sm text-smoke mt-1">وضعیت لحظه‌ای قله‌های شاخص و هشدار ایمنی صعود</p>
           </div>
           <Link
             href="/peaks"
@@ -200,9 +228,9 @@ export function HomeWeatherBand() {
         </div>
 
         {data && items.length === 0 ? null : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {items.length === 0
-              ? Array.from({ length: wcfg.peaks.length || 4 }).map((_, i) => <div key={i} className="h-[132px] rounded-xl border border-line bg-card/60 skeleton-fa" />)
+              ? Array.from({ length: wcfg.peaks.length || 4 }).map((_, i) => <div key={i} className="h-[118px] rounded-xl border border-line bg-card/60 skeleton-fa sm:h-[132px]" />)
               : items.map((w) => <WeatherTile key={w.peak} w={w} />)}
           </div>
         )}

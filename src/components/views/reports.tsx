@@ -12,11 +12,13 @@
  *
  * فیلترها (همه سمت کلاینت): جست‌وجوی متنی، دستهٔ گزارش (چیپ)، درجهٔ سختی و
  * ترتیب نمایش. ردیف برچسب‌ها ردیف مستقل خودش را دارد، پس دسته‌های تازه هم جا
- * دارند. مقدار پیش‌فرض فیلتر درجهٔ سختی «همه» است و نام نمایشی آن «درجه سختی».
+ * دارند. مقدار پیش‌فرض فیلتر درجهٔ سختی «همه سطوح» است (هم‌نام با صفحهٔ برنامه‌ها)
+ * و نام نمایشی آن «درجه سختی».
  */
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowUpDown, SlidersHorizontal } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { PageHero } from "./view-helpers";
@@ -31,8 +33,11 @@ import type { Report } from "@/lib/types";
 /** هر صفحه ۶ کارت (سایت مرجع ۸ کارت نشان می‌دهد) */
 const PAGE_SIZE = 6;
 
-/** مقدار «بدون فیلتر» — گزینهٔ اول فیلتر درجهٔ سختی */
-const ALL = "همه";
+/** مقدار «بدون فیلتر» دستهٔ گزارش — چیپِ اول ردیف فیلتر */
+const CAT_ALL = "همه";
+
+/** مقدار «بدون فیلتر» درجهٔ سختی — هم‌نام با صفحهٔ برنامه‌ها (خواستهٔ کاربر) */
+const DIFF_ALL = "همه سطوح";
 
 /** گزینه‌های درجهٔ سختی (به‌جز «همه») */
 const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"];
@@ -57,8 +62,8 @@ interface Payload {
 
 export function ReportsListView() {
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<string>(ALL);
-  const [difficulty, setDifficulty] = useState<string>(ALL);
+  const [tab, setTab] = useState<string>(CAT_ALL);
+  const [difficulty, setDifficulty] = useState<string>(DIFF_ALL);
   const [sort, setSort] = useState<"newest" | "old">("newest");
   const [page, setPage] = useState(1);
 
@@ -75,8 +80,8 @@ export function ReportsListView() {
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const list = items.filter((r) => {
-      if (tab !== ALL && (r.type ?? "کوهنوردی") !== tab) return false;
-      if (difficulty !== ALL && (r.difficulty ?? "").trim() !== difficulty) return false;
+      if (tab !== CAT_ALL && (r.type ?? "کوهنوردی") !== tab) return false;
+      if (difficulty !== DIFF_ALL && (r.difficulty ?? "").trim() !== difficulty) return false;
       if (!needle) return true;
       return [
         r.title,
@@ -129,13 +134,13 @@ export function ReportsListView() {
     // «همه» ← «کوهنوردی» ← «طبیعتگردی» ← سایر دستهها به ترتیب رجیستری
     // (مرتبسازی پایدار است؛ دستههای تازه بدون جابهجایی در انتها میمانند)
     categories.sort((a, b) => categoryRank(a.value) - categoryRank(b.value));
-    return [{ value: ALL }, ...categories];
+    return [{ value: CAT_ALL }, ...categories];
   }, [catData, items]);
 
   const resetAll = () => {
     setQ("");
-    setTab(ALL);
-    setDifficulty(ALL);
+    setTab(CAT_ALL);
+    setDifficulty(DIFF_ALL);
     setSort("newest");
     setPage(1);
   };
@@ -148,15 +153,22 @@ export function ReportsListView() {
       <UnderHeroBox
         liftClassName="-mt-10 md:-mt-12"
         toolbar={
-          <FilterChipRow
-            value={tab}
-            options={options}
-            onChange={(v) => {
-              setTab(v);
-              setPage(1);
-            }}
-            label="نوع گزارش"
-          />
+          <div className="flex w-full flex-wrap items-center gap-2">
+            {/* برچسب «فیلتر:» — عیناً هم‌الگوی باکس زیر هیروی برنامه‌ها، پیش از دکمهٔ «همه» (خواستهٔ کاربر) */}
+            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-sand/75 px-3 text-xs font-extrabold text-forest-ink">
+              <SlidersHorizontal className="size-3.5 text-[#0284c7]" aria-hidden="true" />
+              فیلتر:
+            </span>
+            <FilterChipRow
+              value={tab}
+              options={options}
+              onChange={(v) => {
+                setTab(v);
+                setPage(1);
+              }}
+              label="نوع گزارش"
+            />
+          </div>
         }
         filters={
           <>
@@ -182,12 +194,12 @@ export function ReportsListView() {
               >
                 <SelectTrigger
                   className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-40"
-                  aria-label={difficulty === ALL ? "درجه سختی" : `درجه سختی: ${difficulty}`}
+                  aria-label={difficulty === DIFF_ALL ? "درجه سختی" : `درجه سختی: ${difficulty}`}
                 >
-                  <span className="truncate">{difficulty === ALL ? "درجه سختی" : difficulty}</span>
+                  <span className="truncate">{difficulty === DIFF_ALL ? "درجه سختی" : difficulty}</span>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL}>{ALL}</SelectItem>
+                  <SelectItem value={DIFF_ALL}>{DIFF_ALL}</SelectItem>
                   {DIFFICULTIES.map((d) => (
                     <SelectItem key={d} value={d}>
                       {d}
@@ -209,6 +221,7 @@ export function ReportsListView() {
                   className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-40"
                   aria-label={`مرتب‌سازی: ${sort === "old" ? "قدیمی‌ترین" : "جدیدترین"}`}
                 >
+                  <ArrowUpDown className="size-4 shrink-0 text-smoke" aria-hidden="true" />
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

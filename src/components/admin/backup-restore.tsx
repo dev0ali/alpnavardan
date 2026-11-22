@@ -48,6 +48,7 @@ export function RestoreCard() {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [mediaSync, setMediaSync] = useState<{ added: number; removed: number } | null>(null);
 
   const selected = picked ?? sections.map((s) => s.key);
   const toggle = (key: string, on: boolean) => {
@@ -78,13 +79,14 @@ export function RestoreCard() {
       form.set("confirm", confirm);
       const res = await fetch("/api/admin/backup/restore", { method: "POST", body: form });
       const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; error?: string; safetyFile?: string; files?: number }
+        | { ok?: boolean; error?: string; safetyFile?: string; files?: number; mediaSync?: { added: number; removed: number } }
         | null;
       if (!res.ok || !json?.ok) {
         toast.error(json?.error ?? "ریستور ناموفق بود.");
         return;
       }
       setDone(json.safetyFile ?? "");
+      setMediaSync(json.mediaSync ?? null);
       toast.success("ریستور با موفقیت انجام شد.", { description: "صفحه تا چند ثانیه دیگر بارگذاری می‌شود." });
       setBackupPassword("");
       setAdminPassword("");
@@ -210,6 +212,13 @@ export function RestoreCard() {
           ریستور انجام شد. بکاپ ایمنی از وضعیت قبل: <span dir="ltr">{done || "—"}</span>
         </p>
       )}
+
+      {done !== null && mediaSync ? (
+        <p className="rounded-xl bg-sun-tint px-3 py-2 text-[12px] text-sun-deep">
+          کتابخانهٔ رسانه‌ها بعد از ریستور با فایل‌های دیسک همگام شد — {toFa(mediaSync.added)} تصویر بی‌رکورد ثبت و{" "}
+          {toFa(mediaSync.removed)} رکورد بدون فایل حذف شد.
+        </p>
+      ) : null}
 
       <div className="flex justify-end border-t border-line pt-4">
         <Button className="bg-red-700 hover:bg-red-800" disabled={!canSubmit} onClick={() => void restore()}>

@@ -25,8 +25,9 @@ import {
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import { HeroShell } from "@/components/site/hero-shell";
+import { PAGE_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
 import { FeedbackBox } from "@/components/site/feedback-box";
 import { AuthorCard } from "@/components/site/author-card";
 import type { Article } from "@/lib/types";
@@ -44,6 +45,7 @@ export function ArticleHero({
     <HeroShell
       image={article.cover}
       imageAlt={article.title}
+      imageFocus={sanitizeHeroFocus(article.imageFocus, PAGE_HERO_FOCUS_DEFAULT)}
       breadcrumbItems={[HOME_CRUMB, { label: "مقالات", href: "/articles" }, { label: article.title }]}
       kicker={`مقالات آموزشی · ${article.kind || "مقاله"}`}
       title={article.title}
@@ -59,7 +61,7 @@ export function ArticleHero({
       meta={
         <>
           <span className="inline-flex items-center gap-2">
-            <InitialsAvatar
+            <UserAvatar
               name={article.author}
               size={24}
               src={article.authorAvatar}

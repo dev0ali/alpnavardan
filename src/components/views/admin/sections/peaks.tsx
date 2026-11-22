@@ -33,6 +33,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   AdminLoading,
   AdminPager,
   DeleteButton,
@@ -59,7 +67,9 @@ import {
   type PeakSortKey,
 } from "@/lib/peaks-list";
 import { cn } from "@/lib/utils";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
+import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
+import { PAGE_HERO_FOCUS_DEFAULT, PAGE_HERO_FRAME } from "@/lib/hero-crop";
 
 interface PeakRow {
   id: string;
@@ -70,6 +80,7 @@ interface PeakRow {
   status: string;
   bestSeason: string;
   image: string;
+  imageFocus?: string;
   description: string;
   mapX: number;
   mapY: number;
@@ -91,6 +102,7 @@ interface PeakForm {
   status: string;
   bestSeason: string;
   image: string;
+  imageFocus: string;
   description: string;
   mapX: number;
   mapY: number;
@@ -139,6 +151,7 @@ const emptyForm = (): PeakForm => ({
   status: "منتشرشده",
   bestSeason: "",
   image: "",
+  imageFocus: "",
   description: "",
   mapX: 50,
   mapY: 32,
@@ -162,6 +175,7 @@ const formOf = (p: PeakRow): PeakForm => ({
   status: isPeakDraft(p.status) ? STATUS_OPTIONS[1] : STATUS_OPTIONS[0],
   bestSeason: p.bestSeason,
   image: p.image,
+  imageFocus: p.imageFocus ?? "",
   description: p.description,
   mapX: p.mapX,
   mapY: p.mapY,
@@ -373,6 +387,7 @@ function PeakEditor({
       status: f.status,
       bestSeason: f.bestSeason.trim(),
       image: f.image,
+      imageFocus: f.imageFocus,
       description: f.description,
       mapX: f.mapX,
       mapY: f.mapY,
@@ -398,29 +413,41 @@ function PeakEditor({
       return (
         <div className="space-y-4">
           <SectionCard title="تصویر قله" desc="کاور قله در کارت‌ها، نقشه و صفحه جزئیات" icon={ImageIcon}>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                {f.image ? (
+                  <div className="relative">
+                    <img src={thumbSrc(f.image)} alt={`تصویر ${f.name || "قله"}`} className="h-24 w-36 rounded-xl border border-line object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => set("image", "")}
+                      title="حذف تصویر"
+                      aria-label="حذف تصویر"
+                      className="absolute -left-2 -top-2 grid size-6 place-items-center rounded-full bg-bad text-white shadow-card hover:bg-bad/90"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="grid h-24 w-36 place-items-center rounded-xl border border-dashed border-line bg-sand text-xs text-smoke">
+                    بدون تصویر
+                  </span>
+                )}
+                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
+                  <ImagePlus className="size-4" />
+                  انتخاب از کتابخانه رسانه
+                </Button>
+              </div>
               {f.image ? (
-                <div className="relative">
-                  <img src={previewSrc(f.image)} alt={`تصویر ${f.name || "قله"}`} className="h-24 w-36 rounded-xl border border-line object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => set("image", "")}
-                    title="حذف تصویر"
-                    aria-label="حذف تصویر"
-                    className="absolute -left-2 -top-2 grid size-6 place-items-center rounded-full bg-bad text-white shadow-card hover:bg-bad/90"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <span className="grid h-24 w-36 place-items-center rounded-xl border border-dashed border-line bg-sand text-xs text-smoke">
-                  بدون تصویر
-                </span>
-              )}
-              <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
-                <ImagePlus className="size-4" />
-                انتخاب از کتابخانه رسانه
-              </Button>
+                <HeroFocusPicker
+                  image={f.image}
+                  frameW={PAGE_HERO_FRAME.w}
+                  frameH={PAGE_HERO_FRAME.h}
+                  focus={f.imageFocus}
+                  defaultFocus={PAGE_HERO_FOCUS_DEFAULT}
+                  onChange={(v) => set("imageFocus", v)}
+                />
+              ) : null}
             </div>
           </SectionCard>
 
@@ -789,88 +816,104 @@ export function PeaksSection() {
           <EmptyHint icon={MountainSnow} title="قله‌ای با این نام پیدا نشد." desc="عبارت جستجو را تغییر دهید." />
         </div>
       ) : (
-        <div className="divide-y overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-          {pageRows.map((p) => (
-            <article
-              key={p.id}
-              className="flex flex-wrap items-center gap-3 px-3 py-2 transition-colors hover:bg-forest-tint/50 sm:flex-nowrap"
-            >
-              {p.image ? (
-                <img
-                  src={previewSrc(p.image)}
-                  alt={`تصویر ${p.name}`}
-                  loading="lazy"
-                  className="size-10 shrink-0 rounded-lg border border-line object-cover"
-                />
-              ) : (
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-forest-tint text-forest">
-                  <MountainSnow className="size-5" />
-                </span>
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-sm font-extrabold leading-5 text-foreground">{p.name}</h3>
-                  <span
-                    className="shrink-0 rounded-md bg-forest-tint px-1.5 py-0.5 text-[10px] font-bold text-forest"
-                    title="ارتفاع"
-                  >
-                    {faDecimal(p.height)} متر
-                  </span>
-                  {p.simorgh ? (
-                    <span
-                      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sun px-1.5 py-0.5 text-[10px] font-bold text-ink-on-sun"
-                      title="قله سیمرغی"
-                    >
-                      <Star className="size-3" />
-                      سیمرغی
-                    </span>
-                  ) : null}
-                </div>
-                <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
-                  <MapPin className="size-3 shrink-0" aria-hidden />
-                  {p.range ? `${p.range} · ` : ""}استان {p.province || "—"}
-                </p>
-              </div>
-              {/* لیبل‌ها — «برنامه فعال دارد» و وضعیتِ انتشار، جدا از هم */}
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-                {p.programsCount > 0 ? (
-                  <span
-                    className="rounded-full bg-warn-tint px-2.5 py-1 text-[11px] font-bold text-warn"
-                    title={`${toFa(p.programsCount)} برنامهٔ متصل به این قله`}
-                  >
-                    برنامه فعال دارد
-                  </span>
-                ) : null}
-                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold", statusTone(p.status))}>
-                  {peakStatusLabel(p.status)}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <MiniIconBtn
-                  icon={Pencil}
-                  title="ویرایش"
-                  onClick={() => {
-                    setForm(formOf(p));
-                    setEditorOpen(true);
-                  }}
-                />
-                {deleting === p.id ? (
-                  <Loader2 className="size-4 animate-spin text-bad" aria-label="در حال حذف" />
-                ) : (
-                  <DeleteButton
-                    onConfirm={() => void remove(p)}
-                    message={`قله «${p.name}» برای همیشه از بانک قله‌ها حذف می‌شود و در سایت نمایش داده نخواهد شد. این عمل قابل بازگشت نیست. مطمئنید؟`}
-                  />
-                )}
-              </div>
-            </article>
-          ))}
+        /* جدول قله‌ها — هدر و صفحه‌بندی چسبیده زیر جدول، عین جدول گزارش سفر (خواستهٔ کاربر) */
+        <div className="rounded-2xl border border-line bg-card shadow-card">
+          <div className="scrollbar-slim overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-line bg-sand/50 hover:bg-transparent">
+                  <TableHead className="text-right">نام قله</TableHead>
+                  <TableHead className="text-center">وضعیت</TableHead>
+                  <TableHead className="text-center">عملیات</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pageRows.map((p) => (
+                  <TableRow key={p.id} className="border-line">
+                    <TableCell>
+                      <div className="flex items-center gap-2.5">
+                        {p.image ? (
+                          <img
+                            src={thumbSrc(p.image)}
+                            alt={`تصویر ${p.name}`}
+                            loading="lazy"
+                            className="size-10 shrink-0 rounded-lg border border-line object-cover"
+                          />
+                        ) : (
+                          <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-forest-tint text-forest">
+                            <MountainSnow className="size-4" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold leading-6 text-forest-ink">
+                            {p.name}
+                            <span
+                              className="shrink-0 rounded-md bg-forest-tint px-1.5 py-0.5 text-[10px] font-bold text-forest"
+                              title="ارتفاع"
+                            >
+                              {faDecimal(p.height)} متر
+                            </span>
+                            {p.simorgh ? (
+                              <span
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sun px-1.5 py-0.5 text-[10px] font-bold text-ink-on-sun"
+                                title="قله سیمرغی"
+                              >
+                                <Star className="size-3" />
+                                سیمرغی
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="flex items-center gap-1 truncate text-[11px] text-smoke">
+                            <MapPin className="size-3 shrink-0" aria-hidden />
+                            {p.range ? `${p.range} · ` : ""}استان {p.province || "—"}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center justify-center gap-1">
+                        {p.programsCount > 0 ? (
+                          <span
+                            className="rounded-full bg-warn-tint px-2.5 py-1 text-[11px] font-bold text-warn"
+                            title={`${toFa(p.programsCount)} برنامهٔ متصل به این قله`}
+                          >
+                            برنامه فعال دارد
+                          </span>
+                        ) : null}
+                        <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold", statusTone(p.status))}>
+                          {peakStatusLabel(p.status)}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-0.5">
+                        <MiniIconBtn
+                          icon={Pencil}
+                          title="ویرایش"
+                          onClick={() => {
+                            setForm(formOf(p));
+                            setEditorOpen(true);
+                          }}
+                        />
+                        {deleting === p.id ? (
+                          <Loader2 className="size-4 animate-spin text-bad" aria-label="در حال حذف" />
+                        ) : (
+                          <DeleteButton
+                            onConfirm={() => void remove(p)}
+                            message={`قله «${p.name}» برای همیشه از بانک قله‌ها حذف می‌شود و در سایت نمایش داده نخواهد شد. این عمل قابل بازگشت نیست. مطمئنید؟`}
+                          />
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          {/* شمارهٔ صفحه — چسبیده زیر جدول، دقیقا مثل گزارش سفر (خواستهٔ کاربر) */}
+          <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="قله" onPage={setPage} />
         </div>
       )}
-
-      <div className="rounded-2xl border border-line bg-card shadow-card">
-        <AdminPager page={safePage} pageCount={pageCount} total={filtered.length} unit="قله" onPage={setPage} />
-      </div>
 
       {editorOpen ? (
         <PeakEditor

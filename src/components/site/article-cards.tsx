@@ -21,7 +21,8 @@ import { BookmarkButton } from "@/components/site/cards";
 import { ArrowLeft, BookOpen, Clock, Clock3, PenLine, Pin, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
+import { cardThumbSrc } from "@/lib/media-preview";
 import type { Article } from "@/lib/types";
 
 /* ── کاور مقاله ─────────────────────────────────────────────
@@ -41,7 +42,7 @@ export function ArticleCover({
   if (article.cover) {
     return (
       <Image
-        src={article.cover}
+        src={cardThumbSrc(article.cover)}
         alt={article.title}
         fill
         priority={priority}
@@ -133,7 +134,7 @@ export function ArticleFeaturedCard({ article, pinned = false }: { article: Arti
 
           <div className="relative mt-1 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-white/85">
             <span className="inline-flex items-center gap-2">
-              <InitialsAvatar name={article.author} size={30} src={article.authorAvatar} className="ring-2 ring-white/25" />
+              <UserAvatar name={article.author} size={30} src={article.authorAvatar} className="ring-2 ring-white/25" />
               <span className="font-bold text-white">{article.author}</span>
             </span>
             <Link
@@ -233,11 +234,11 @@ export function ArticleGridCard({ article, pinned = false }: { article: Article;
         {/* ردیف پایانی — آواتار + «نویسنده» + دکمهٔ مطالعه مقاله (عین رفرنس) */}
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
           <div className="flex min-w-0 items-center gap-2">
-            <InitialsAvatar
+            <UserAvatar
               name={article.author}
               size={32}
               src={article.authorAvatar ?? undefined}
-              className="bg-forest-ink bg-none text-[11px] text-primary-foreground"
+              className="bg-forest-ink bg-none text-primary-foreground"
             />
             <div className="min-w-0">
               <span className="block text-[10px] text-smoke">نویسنده</span>

@@ -5,7 +5,7 @@ import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import { sanitizeRichHtml, looksLikeHtml } from "@/lib/sanitize";
 import { TrackEmbed } from "@/components/site/track-embed";
-import { GalleryEmbed } from "@/components/site/gallery-embed";
+import { GalleryEmbed, type GalleryItem } from "@/components/site/gallery-embed";
 
 /**
  * RichHtml — رندر امن محتوای ویرایشگر متن (B10 / 5-d).
@@ -47,7 +47,7 @@ export function RichHtml({
           p.type === "track" ? (
             <TrackEmbed key={`t-${i}-${p.slug}`} slug={p.slug} />
           ) : p.type === "gallery" ? (
-            <GalleryEmbed key={`g-${i}`} urls={p.urls} />
+            <GalleryEmbed key={`g-${i}`} photos={p.photos} />
           ) : (
             <div key={`h-${i}`} style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: p.html }} />
           )
@@ -68,7 +68,7 @@ export function RichHtml({
 type ContentPart =
   | { type: "html"; html: string }
   | { type: "track"; slug: string }
-  | { type: "gallery"; urls: string[] };
+  | { type: "gallery"; photos: GalleryItem[] };
 
 const SPECIAL_BLOCK_RE = /<div[^>]*data-el="(track|gallery)"[^>]*>/gi;
 
@@ -99,7 +99,17 @@ function splitSpecialBlocks(html: string): ContentPart[] {
         .sort((a, b) => Number(a[1]) - Number(b[1]))
         .map((x) => x[2]);
       const urls = mainUrls.length > 0 ? mainUrls : [...new Set(Array.from(block.matchAll(/<img[^>]*src="([^"]*)"/gi)).map((x) => x[1]))];
-      parts.push({ type: "gallery", urls });
+      // عنوان هر عکس از alt تصویر (اگر مدیر عوضش کرده باشد) — خالی = بدون عنوان
+      const altBySrc = new Map(
+        Array.from(block.matchAll(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"/gi)).map((x) => [x[1], x[2]])
+      );
+      parts.push({
+        type: "gallery",
+        photos: urls.map((u) => ({
+          url: u,
+          title: (altBySrc.get(u) || "").trim() && altBySrc.get(u) !== "تصویر گالری" ? altBySrc.get(u) : undefined,
+        })),
+      });
     }
     last = cursor;
   }

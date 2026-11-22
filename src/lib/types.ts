@@ -77,6 +77,7 @@ export interface Program {
   capacity: number;
   booked: number;
   image: string;
+  imageFocus?: string;
   summary: string;
   description: string;
   itinerary: ItineraryDay[];
@@ -120,6 +121,7 @@ export interface Peak {
   status: string;
   bestSeason: string;
   image: string;
+  imageFocus?: string;
   description: string;
   mapX: number;
   mapY: number;
@@ -134,6 +136,8 @@ export interface Peak {
   simorgh?: boolean;
   /** لینک پیش‌بینی دقیق mountain-forecast — خالی = تب دقیق در صفحهٔ قله نمایش داده نمی‌شود */
   forecastUrl?: string;
+  /** مسافت (km) ترک‌های منتشرشدهٔ این قله — مبنای مرتب‌سازی «بیشترین/کمترین پیمایش» */
+  trackDistances?: number[];
 }
 
 export interface Article {
@@ -142,6 +146,7 @@ export interface Article {
   excerpt: string;
   content: string;
   cover: string;
+  imageFocus?: string;
   author: string;
   authorRole: string;
   /** دستهٔ مقاله — چیپ روی کاور کارت («مقاله»، «مقاله آموزشی»، …) */
@@ -202,6 +207,7 @@ export interface Report {
   subtitle: string;
   excerpt: string;
   cover: string;
+  imageFocus?: string;
   author: string;
   authorRole: string;
   /** عکس پروفایل نویسنده — از پروفایل اعضای گروه خوانده می‌شود */
@@ -251,7 +257,7 @@ export interface CommentItem {
   /** حساب نویسنده — برای ویرایش/حذف ۵ دقیقه‌ای */
   ownerId?: string | null;
   createdAt?: string | null;
-  /** عکس پروفایل نویسنده — از پروفایل اعضای گروه خوانده می‌شود (خالی = جایگاه حروف اول) */
+  /** عکس پروفایل نویسنده — از پروفایل اعضای گروه خوانده می‌شود (خالی = آیکون کاربر) */
   avatar?: string;
 }
 
@@ -265,6 +271,10 @@ export interface GalleryPhoto {
   photographer: string;
   category: string;
   tall: boolean;
+  /** توضیح کوتاه عکس (از کتابخانه رسانه) — زیر عکس در لایت‌باکس */
+  caption?: string;
+  /** توضیح بلند عکس (از کتابخانه رسانه) */
+  description?: string;
 }
 
 export interface Testimonial {

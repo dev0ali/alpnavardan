@@ -67,6 +67,8 @@ export function timeAgoFa(iso: string): string {
 
 export interface NotifItem {
   id: string;
+  /** مخاطب اعلان — «admins» یعنی اعلانِ مدیران (ثبت‌نام جدید، مدرک، هشدار هوا…) */
+  audience: string;
   kind: string;
   title: string;
   body: string;
@@ -87,6 +89,12 @@ const KIND_BADGE: Record<string, string> = {
   program: "برنامه",
   system: "سیستم",
 };
+
+/** اعلان مدیران؟ — ثبت‌نام جدید، لیست انتظار، مدرک، هشدار هوا و… (خواستهٔ کاربر:
+ *  کنارش «اعلان به مدیر» بنشیند و برچسب «سیستم» از کنارش برداشته شود). */
+function isAdminNotification(n: NotifItem): boolean {
+  return n.audience === "admins";
+}
 
 /** شمارهٔ صفحه‌های نمایشی با «…» — برای وقتی صفحات زیادند. */
 function pageWindow(current: number, count: number): (number | "…")[] {
@@ -304,7 +312,13 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-[13.5px] font-bold text-forest-ink">{n.title}</span>
                       {!n.read && <span className="size-2 shrink-0 rounded-full bg-bad" aria-label="نخوانده" />}
-                      {KIND_BADGE[n.kind] && (
+                      {/* اعلان مدیران — «اعلان به مدیر» به‌جای برچسب سیستم (خواستهٔ کاربر) */}
+                      {isAdminNotification(n) && (
+                        <span className="shrink-0 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
+                          اعلان به مدیر
+                        </span>
+                      )}
+                      {KIND_BADGE[n.kind] && !(isAdminNotification(n) && n.kind === "system") && (
                         <span className="shrink-0 rounded-full bg-sand px-2 py-0.5 text-[10px] font-bold text-smoke">
                           {KIND_BADGE[n.kind]}
                         </span>

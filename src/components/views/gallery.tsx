@@ -1,16 +1,19 @@
 "use client";
 
 /**
- * صفحهٔ گالری تصاویر — masonry همهٔ تصاویر کتابخانه رسانه؛ بدون هیچ دکمه / فیلتر
+ * صفحهٔ گالری تصاویر — همهٔ تصاویر کتابخانه رسانه؛ بدون هیچ دکمه / فیلتر
  * بالای گالری و بدون اطلاعاتی دربارهٔ عکاسان. ترتیب از API گالری می‌آید (جدیدترین اول).
+ *
+ * کاشی‌ها و لایت‌باکس: کامپوننت مشترک GalleryEmbed (کاشی هم‌ابعاد ۴:۳،
+ * بندانگشتی thumb=2 و همان لایت‌باکس صفحهٔ اصلی) — توضیح هر عکس زیر
+ * تصویر داخل لایت‌باکس نمایش داده می‌شود.
  */
 
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PageHero } from "./view-helpers";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { EmptyState, GridSkeleton } from "@/components/site/ui-bits";
-import { Lightbox } from "@/components/site/lightbox";
+import { GalleryEmbed } from "@/components/site/gallery-embed";
 import { toFa } from "@/lib/fa";
 import type { GalleryPhoto } from "@/lib/types";
 
@@ -20,8 +23,6 @@ interface GalleryResp {
 }
 
 export function GalleryView() {
-  const [lightbox, setLightbox] = useState<number | null>(null);
-
   const { data, isLoading } = useQuery({
     queryKey: ["gallery"],
     queryFn: () => fetch("/api/gallery").then((r) => r.json() as Promise<GalleryResp>),
@@ -42,36 +43,19 @@ export function GalleryView() {
           <>
             <p className="text-sm text-smoke mb-4 tabular-fa">{toFa(photos.length)} تصویر</p>
 
-            {/* Masonry photo grid — CSS columns fill right→left under RTL */}
-            <div className="masonry-fa">
-              {photos.map((p, i) => (
-                <button
-                  key={p.id}
-                  onClick={() => setLightbox(i)}
-                  className="relative w-full rounded-xl overflow-hidden group shadow-card"
-                  style={{ height: p.tall ? 340 : 230 }}
-                  aria-label={`نمایش تصویر ${toFa(i + 1)}`}
-                >
-                  <img
-                    src={p.url}
-                    alt={p.title || "تصویر گالری"}
-                    loading="lazy"
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  {p.title ? (
-                    <span className="absolute bottom-2.5 right-3 left-3 text-right text-white text-[13px] font-medium opacity-0 group-hover:opacity-100 transition-opacity line-clamp-1">
-                      {p.title}
-                    </span>
-                  ) : null}
-                </button>
-              ))}
-            </div>
+            {/* کامپوننت مشترک گالری — کاشی هم‌ابعاد + لایت‌باکس سایت */}
+            <GalleryEmbed
+              className="my-0"
+              gridClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
+              photos={photos.map((p) => ({
+                url: p.url,
+                title: p.title,
+                caption: p.caption || p.description || "",
+              }))}
+            />
           </>
         )}
       </div>
-
-      <Lightbox photos={photos} index={lightbox} onClose={() => setLightbox(null)} onIndexChange={setLightbox} />
     </div>
   );
 }

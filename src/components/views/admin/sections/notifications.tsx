@@ -60,12 +60,6 @@ function timeAgoFa(iso: string): string {
   return new Date(iso).toLocaleDateString("fa-IR");
 }
 
-/** حروف اول نام برای آواتارِ بدون عکس. */
-function initialsFrom(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
-}
-
 type Audience = "all" | "specials" | "users";
 
 interface BroadcastRow {
@@ -251,7 +245,18 @@ export function NotificationsSection() {
       : "فقط اگر پنل پیامک در «ایمیل و SMS» فعال باشد ارسال می‌شود.";
 
   return (
-    <div className="space-y-4">
+    <div className="ap-customize space-y-4">
+      {/* کارت سفید بیرونی + هدر — همان چیدمان «سفارشی‌سازی سایت» (خواستهٔ کاربر) */}
+      <div className="rounded-2xl border border-line bg-card shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+          <div>
+            <p className="text-sm font-extrabold text-forest-ink">اعلان‌ها و اطلاع‌رسانی سایت</p>
+            <p className="mt-0.5 text-[11px] text-smoke">
+              پیام به کاربران، نوع ارسال اعلان‌ها و پیام‌های ارسال‌شده — هر باکس را باز کنید تا تنظیماتش را ببینید.
+            </p>
+          </div>
+        </div>
+        <div className="space-y-3 p-4 sm:p-5">
       <SectionCard
         title="ارسال پیام به کاربران"
         desc="پیام در صندوق اعلانات (زنگولهٔ هدر) کاربران می‌نشیند؛ مخاطب می‌تواند همه، اعضای ویژهٔ سایت یا کاربران مشخصی باشد که انتخاب می‌کنید."
@@ -327,8 +332,9 @@ export function NotificationsSection() {
                             {m.avatar ? (
                               <img src={previewSrc(m.avatar)} alt="" className="size-6 rounded-full border border-line object-cover" />
                             ) : (
-                              <span className="grid size-6 place-items-center rounded-full bg-forest text-[9px] font-bold text-white">
-                                {initialsFrom(m.name)}
+                              /* کاربر بدون عکس پروفایل — آیکون کاربر */
+                              <span className="grid size-6 place-items-center rounded-full bg-forest text-white">
+                                <UserRound className="size-3.5" />
                               </span>
                             )}
                             {m.name}
@@ -348,8 +354,9 @@ export function NotificationsSection() {
                         {m.avatar ? (
                           <img src={previewSrc(m.avatar)} alt="" className="size-6 rounded-full border border-line object-cover" />
                         ) : (
-                          <span className="grid size-6 place-items-center rounded-full bg-forest text-[9px] font-bold text-white">
-                            {initialsFrom(m.name)}
+                          /* کاربر بدون عکس پروفایل — آیکون کاربر */
+                          <span className="grid size-6 place-items-center rounded-full bg-forest text-white">
+                            <UserRound className="size-3.5" />
                           </span>
                         )}
                         <span className="max-w-40 truncate text-[11.5px] font-bold text-forest-ink">{m.name}</span>
@@ -499,6 +506,8 @@ export function NotificationsSection() {
           )}
         </div>
       </SectionCard>
+        </div>
+      </div>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft } from "lucide-react";
+import { ArrowUpDown, CalendarDays, ChevronLeft, GraduationCap, SlidersHorizontal } from "lucide-react";
 import { ProgramCard } from "@/components/site/cards";
 import { AppLink } from "@/components/site/app-link";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
@@ -16,17 +16,29 @@ import {
 import { FilterChipRow, type FilterChipOption } from "@/components/site/filter-chip-row";
 import { UnderHeroBox, UnderHeroSearch } from "@/components/site/under-hero";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { isEducationalCategory, orderProgramCategories } from "@/lib/admin-ui-helpers";
 import { ICON_MAP } from "@/lib/category-icons";
 import { toFa } from "@/lib/fa";
+import { cn } from "@/lib/utils";
 import type { ProgramListResponse } from "@/lib/types";
 
 const DIFFICULTIES = ["همه سطوح", "آسان", "متوسط", "دشوار", "دشوار-فنی"];
-const PROVINCES = ["همه استان‌ها", "تهران", "مازندران", "اردبیل", "همدان", "کرمان", "لرستان", "چهارمحال و بختیاری"];
 
-/** نمای فهرست — پیش‌فرض «پیش‌رو» (لغوشده/پایان‌یافته حذف)، «همه» = بدون فیلتر وضعیت */
+/** دسته‌بندی/ترتیب برنامه‌ها — جایگزین فیلتر استان (خواستهٔ کاربر):
+ *  دو مرتب‌سازی زمانی + دو حالت وضعیت ثبت‌نام؛ با آیکون فلش بالا-پایین
+ *  هم‌الگوی فیلتر «ترتیب» باکس قله‌ها. */
+const PROGRAM_SORTS = [
+  { value: "newest", label: "جدیدترین" },
+  { value: "oldest", label: "قدیمی‌ترین" },
+  { value: "open", label: "در حال ثبت‌نام" },
+  { value: "soon", label: "به‌زودی" },
+] as const;
+type ProgramSort = (typeof PROGRAM_SORTS)[number]["value"];
+
+/** نمای فهرست — چیدمان: ابتدا «همه برنامه‌ها»، سپس «برنامه‌های پیش‌رو» (پیش‌فرض فعال) */
 const SCOPES = [
-  { label: "برنامه‌های پیش‌رو", value: "upcoming" },
   { label: "همه برنامه‌ها", value: "all" },
+  { label: "برنامه‌های پیش‌رو", value: "upcoming" },
 ] as const;
 type ScopeValue = (typeof SCOPES)[number]["value"];
 
@@ -38,7 +50,7 @@ export function ProgramsListView() {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("همه");
   const [difficulty, setDifficulty] = useState("همه سطوح");
-  const [province, setProvince] = useState("همه استان‌ها");
+  const [sort, setSort] = useState<ProgramSort>("newest");
   const [scope, setScope] = useState<ScopeValue>("upcoming");
   const [page, setPage] = useState(1);
 
@@ -49,7 +61,10 @@ export function ProgramsListView() {
   });
 
   const catOptions: FilterChipOption[] = useMemo(() => {
-    const managed = (catData?.categories ?? []).map((c) => ({ value: c.name, Icon: c.icon ? ICON_MAP[c.icon] : undefined }));
+    const managed = orderProgramCategories(catData?.categories ?? []).map((c) => ({
+      value: c.name,
+      Icon: (c.icon ? ICON_MAP[c.icon] : undefined) ?? (isEducationalCategory(c.name) ? GraduationCap : undefined),
+    }));
     return [{ value: "همه" }, ...managed];
   }, [catData]);
 
@@ -58,13 +73,12 @@ export function ProgramsListView() {
     if (q.trim()) p.set("q", q.trim());
     if (category !== "همه") p.set("category", category);
     if (difficulty !== "همه سطوح") p.set("difficulty", difficulty);
-    if (province !== "همه استان‌ها") p.set("province", province);
     p.set("scope", scope);
-    p.set("sort", "newest");
+    p.set("sort", sort);
     p.set("page", String(page));
     p.set("pageSize", "6");
     return p.toString();
-  }, [q, category, difficulty, province, scope, page]);
+  }, [q, category, difficulty, scope, sort, page]);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["programs", params],
@@ -74,49 +88,73 @@ export function ProgramsListView() {
   const activeChips = [
     category !== "همه" && { key: "cat", label: category, onRemove: () => setCategory("همه") },
     difficulty !== "همه سطوح" && { key: "diff", label: `سختی: ${difficulty}`, onRemove: () => setDifficulty("همه سطوح") },
-    province !== "همه استان‌ها" && { key: "prov", label: province, onRemove: () => setProvince("همه استان‌ها") },
   ].filter(Boolean) as { key: string; label: string; onRemove: () => void }[];
 
   const clearAll = () => {
     setCategory("همه");
     setDifficulty("همه سطوح");
-    setProvince("همه استان‌ها");
+    setSort("newest");
     setScope("upcoming");
     setQ("");
     setPage(1);
   };
 
-  const scopeLabel = SCOPES.find((s) => s.value === scope)?.label ?? SCOPES[0].label;
-
   return (
     <div className="animate-in-fa">
       <PageHero pageKey="programs" overlap="sm" breadcrumbItems={[HOME_CRUMB, { label: "برنامه‌ها" }]} />
 
-      {/* ── باکس یکپارچهٔ زیر هیرو — تب‌های دامنه/دسته + جست‌وجو و فیلتر ── */}
+      {/* ── باکس یکپارچهٔ زیر هیرو — سوییچر بازه زمانی (جدا) + ردیف فیلتر دسته‌ها + جست‌وجو ── */}
       <UnderHeroBox
         liftClassName="-mt-10 md:-mt-12"
         toolbar={
-          <>
-            <FilterChipRow
-              value={scopeLabel}
-              options={SCOPES.map((s) => ({ value: s.label }))}
-              onChange={(v) => {
-                setScope((SCOPES.find((s) => s.label === v)?.value ?? "upcoming") as ScopeValue);
-                setPage(1);
-              }}
-              label="نوع نمایش"
-            />
-            <span className="hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
-            <FilterChipRow
-              value={category}
-              options={catOptions}
-              onChange={(v) => {
-                setCategory(v);
-                setPage(1);
-              }}
-              label="دسته‌بندی برنامه‌ها"
-            />
-          </>
+          <div className="flex w-full flex-wrap items-center gap-3">
+            <div
+              role="tablist"
+              aria-label="نمای زمانی برنامه‌ها"
+              className="inline-flex shrink-0 items-center rounded-full border border-line bg-sand/75 p-1"
+            >
+              {SCOPES.map((s) => {
+                const active = scope === s.value;
+                return (
+                  <button
+                    key={s.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setScope(s.value);
+                      setPage(1);
+                    }}
+                    className={cn(
+                      "inline-flex h-8 items-center rounded-full px-3.5 text-xs font-bold transition-all sm:text-[13px]",
+                      /* آبیِ روشنِ هم‌رنگ چیپ‌های فیلتر (خواستهٔ کاربر — قبلاً سرمه‌ای بود) */
+                      active
+                        ? "bg-[#0284c7] text-white shadow-sm hover:bg-[#0270b0]"
+                        : "text-smoke hover:text-forest-ink"
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="hidden h-7 w-px shrink-0 bg-line md:block" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-sand/75 px-3 text-xs font-extrabold text-forest-ink">
+                <SlidersHorizontal className="size-3.5 text-[#0284c7]" aria-hidden="true" />
+                فیلتر:
+              </span>
+              <FilterChipRow
+                value={category}
+                options={catOptions}
+                onChange={(v) => {
+                  setCategory(v);
+                  setPage(1);
+                }}
+                label="فیلتر دسته‌بندی برنامه‌ها"
+              />
+            </div>
+          </div>
         }
         filters={
           <>
@@ -154,24 +192,27 @@ export function ProgramsListView() {
                 </SelectContent>
               </Select>
 
+              {/* دسته‌بندی/ترتیب — جایگزین فیلتر استان؛ آیکون فلش بالا-پایین
+                  هم‌الگوی فیلتر «ترتیب» باکس قله‌ها (خواستهٔ کاربر) */}
               <Select
                 dir="rtl"
-                value={province}
+                value={sort}
                 onValueChange={(v) => {
-                  setProvince(v);
+                  setSort(v as ProgramSort);
                   setPage(1);
                 }}
               >
                 <SelectTrigger
                   className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-44"
-                  aria-label="استان"
+                  aria-label={`دسته‌بندی برنامه‌ها: ${PROGRAM_SORTS.find((o) => o.value === sort)?.label ?? ""}`}
                 >
-                  <SelectValue placeholder="استان" />
+                  <ArrowUpDown className="size-4 shrink-0 text-smoke" aria-hidden="true" />
+                  <SelectValue placeholder="دسته‌بندی" />
                 </SelectTrigger>
                 <SelectContent>
-                  {PROVINCES.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      {p}
+                  {PROGRAM_SORTS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
                     </SelectItem>
                   ))}
                 </SelectContent>

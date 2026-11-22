@@ -3,9 +3,10 @@
 import { AppLink as Link } from "@/components/site/app-link";
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView } from "framer-motion";
-import { ChevronLeft, ChevronRight, Gauge, Star, SearchX } from "lucide-react";
+import { ChevronLeft, ChevronRight, Gauge, Star, SearchX, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { difficultyColor, statusColor, toFa, faNumber } from "@/lib/fa";
+import { previewSrc } from "@/lib/media-preview";
 import type { CSSProperties, ReactNode } from "react";
 
 /* ── Section header: vertical forest→sun accent bar + optional «مشاهده همه ‹» link (chevron points left) ──
@@ -415,13 +416,15 @@ export function PaginationRTL({
   );
 }
 
-/* ── Initials avatar (no photos needed for people) ── */
-export function InitialsAvatar({
+/* ── User avatar — عکس پروفایل اعضا؛ بدون عکس، «آیکون کاربر» نشان داده می‌شود
+      (خواستهٔ کاربر: به‌جای حروف اول نام، آیکون کاربر داخل دایره). نمایش دایره‌ای
+      با CSS انجام می‌شود — فایل ذخیره‌شده مربع است. ── */
+export function UserAvatar({
   name,
   size = 48,
   ring = false,
   className,
-  /** عکس پروفایل — داده شد، به‌جای حروف اول عکس نمایش داده می‌شود */
+  /** عکس پروفایل — داده شد، به‌جای آیکون، عکس نمایش داده می‌شود */
   src,
 }: {
   name: string;
@@ -430,12 +433,10 @@ export function InitialsAvatar({
   className?: string;
   src?: string;
 }) {
-  const initials = name
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w.charAt(0))
-    .join("‌");
   if (src) {
+    // آواتارهای /uploads/... از سرو پویای رسانه خوانده می‌شوند — فایل‌های
+    // آپلودشده در زمان اجرا بدون ری‌استارت سرور هم بلافاصله سرو می‌شوند.
+    const avatarSrc = previewSrc(src);
     return (
       <span
         className={cn(
@@ -445,21 +446,23 @@ export function InitialsAvatar({
         )}
         style={{ width: size, height: size }}
       >
-        <img src={src} alt={`عکس پروفایل ${name}`} className="size-full object-cover" loading="lazy" />
+        <img src={avatarSrc} alt={`عکس پروفایل ${name}`} className="size-full object-cover" loading="lazy" />
       </span>
     );
   }
+  // کاربر بدون عکس پروفایل — آیکون کاربر روی دایرهٔ گرادیانی جنگل
+  const iconSize = Math.max(11, Math.round(size * 0.55));
   return (
     <span
       className={cn(
-        "inline-grid place-items-center rounded-full bg-gradient-to-br from-forest to-forest-deep text-white font-bold select-none shrink-0",
+        "inline-grid place-items-center rounded-full bg-gradient-to-br from-forest to-forest-deep text-white select-none shrink-0",
         ring && "ring-3 ring-forest/30 ring-offset-2 ring-offset-cream",
         className
       )}
-      style={{ width: size, height: size, fontSize: Math.max(12, size * 0.34) }}
+      style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      {initials}
+      <UserRound style={{ width: iconSize, height: iconSize }} strokeWidth={2} />
     </span>
   );
 }

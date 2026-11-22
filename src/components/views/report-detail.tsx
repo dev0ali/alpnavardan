@@ -19,6 +19,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
 import { HeroShell } from "@/components/site/hero-shell";
+import { PAGE_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import {
   CalendarDays,
@@ -33,7 +34,6 @@ import {
   Loader2,
   Map,
   MapPin,
-  Maximize2,
   MessageCircle,
   MessagesSquare,
   MountainSnow,
@@ -42,9 +42,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { InitialsAvatar } from "@/components/site/ui-bits";
+import { UserAvatar } from "@/components/site/ui-bits";
 import { AppLink as Link } from "@/components/site/app-link";
-import { Lightbox } from "@/components/site/lightbox";
+import { GalleryEmbed } from "@/components/site/gallery-embed";
 import { RichHtml } from "@/components/site/rich-html";
 import { TrackView, type TrackData } from "@/components/site/track-view";
 import { ShareBox } from "@/components/site/share-box";
@@ -59,7 +59,7 @@ import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
 import { OwnCommentActions, useEditWindowTicker } from "@/components/site/comment-actions";
 import { useReading } from "@/lib/reading";
-import type { Report, CommentItem, GalleryPhoto, ReportDetails } from "@/lib/types";
+import type { Report, CommentItem, ReportDetails } from "@/lib/types";
 import { useSeoMeta } from "@/lib/use-seo-meta";
 import { navigate } from "@/hooks/use-hash-route";
 import { decodePathSegment, encodePathSegment } from "@/lib/slug";
@@ -120,6 +120,7 @@ function ReportHero({
     <HeroShell
       image={report.cover}
       imageAlt={report.title}
+      imageFocus={sanitizeHeroFocus(report.imageFocus, PAGE_HERO_FOCUS_DEFAULT)}
       breadcrumbItems={[HOME_CRUMB, { label: "گزارش‌ها", href: "/reports" }, { label: report.title }]}
       kicker={`گزارش سفرها · ${report.type ?? "کوهنوردی"}`}
       title={report.title}
@@ -244,61 +245,23 @@ function ProgramDetails({ report: r, details }: { report: Report; details: Repor
   );
 }
 
-/* ── گالری تصاویر — کاشی‌های ناهمسان ──────────────────────────
-   الگوی چیدمان «۴ تایی» است: هر دور چهار تصویر، شبکهٔ چهارستونی را بدون
-   جای خالی پر می‌کند — با هر تعداد عکس (کم یا زیاد) پایدار می‌ماند. */
-const GALLERY_SPANS = [
-  "col-span-2 row-span-2", // تصویر اول — قهرمانِ گالری
-  "md:col-span-2", // تصویر دوم — نوار پهن
-  "", // تصویر سوم
-  "", // تصویر چهارم
-];
-
-function ReportGallery({
-  images,
-  title,
-  onOpen,
-}: {
-  images: string[];
-  title: string;
-  onOpen: (index: number) => void;
-}) {
+/* ── گالری تصاویر — کامپوننت مشترک GalleryEmbed (کاشی هم‌بعاد ۴:۳،
+   بندانگشتی thumb=2، لایت‌باکس مشترک سایت با توضیح زیر عکس) ────────── */
+function ReportGallery({ images, title }: { images: string[]; title: string }) {
+  if (!images.length) return null;
   return (
     <section id="gallery" className="scroll-mt-24">
       <ArticleSectionTitle id="report-gallery" icon={Images} meta={`${toFa(images.length)} تصویر از این سفر`}>
         گالری تصاویر
       </ArticleSectionTitle>
-      <div className="grid auto-rows-[110px] grid-cols-2 gap-3 sm:auto-rows-[140px] md:auto-rows-[180px] md:grid-cols-4">
-        {images.map((url, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => onOpen(i)}
-            className={cn(
-              "group relative overflow-hidden rounded-2xl border border-line bg-sand shadow-card transition-shadow duration-300 hover:shadow-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
-              GALLERY_SPANS[i % GALLERY_SPANS.length]
-            )}
-            aria-label={`بزرگ‌نمایی تصویر ${toFa(i + 1)}`}
-          >
-            <Image
-              src={url}
-              alt={`${title} — تصویر ${toFa(i + 1)}`}
-              fill
-              sizes="(max-width:640px) 50vw, (max-width:1024px) 33vw, 320px"
-              className="object-cover transition-transform duration-700 group-hover:scale-110"
-            />
-            {/* لایهٔ آبی — فقط در نگاه‌کردن ظاهر می‌شود */}
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 bg-lake/0 transition-colors duration-300 group-hover:bg-lake/20"
-            />
-            {/* نشان بزرگ‌نمایی — در نگاه‌کردن ظاهر می‌شود */}
-            <span className="absolute bottom-2.5 left-2.5 grid size-8 place-items-center rounded-full bg-white/85 text-forest-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-              <Maximize2 className="size-4" aria-hidden="true" />
-            </span>
-          </button>
-        ))}
-      </div>
+      <GalleryEmbed
+        className="my-0"
+        gridClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
+        photos={images.map((url, i) => ({
+          url,
+          title: `${title} — تصویر ${toFa(i + 1)}`,
+        }))}
+      />
     </section>
   );
 }
@@ -386,7 +349,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
     if (data?.report) recordReportRead(data.report.slug);
   }, [data, recordReportRead]);
 
-  const [lightbox, setLightbox] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
@@ -458,18 +420,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
     }
   };
 
-  const lightboxPhotos: GalleryPhoto[] = r.images.map((url, i) => ({
-    id: `lb-${i}`,
-    url,
-    title: `${r.title} — تصویر ${toFa(i + 1)}`,
-    dateLabel: r.dateLabel,
-    location: r.programTitle,
-    peak: r.programTitle,
-    photographer: r.author,
-    category: "",
-    tall: false,
-  }));
-
   return (
     <div className="animate-in-fa">
       {/* ── هیرو ── */}
@@ -488,7 +438,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sand/50 px-5 py-4">
             {/* نویسنده — عکس و نام واقعیِ عضو سایت */}
             <div className="flex min-w-0 items-center gap-3">
-              <InitialsAvatar name={r.author} size={40} src={authorAvatar} />
+              <UserAvatar name={r.author} size={40} src={authorAvatar} />
               <div className="min-w-0 text-sm">
                 <div className="text-xs text-smoke">نویسنده</div>
                 <div className="truncate font-bold text-forest-ink">{r.author}</div>
@@ -550,7 +500,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
 
             {/* گالری تصاویر */}
             {r.images.length > 0 ? (
-              <ReportGallery images={r.images} title={r.title} onOpen={setLightbox} />
+              <ReportGallery images={r.images} title={r.title} />
             ) : null}
 
             {/* مسیر ثبت‌شدهٔ گزارش — Track واقعی GPX/KML مرتبط با این گزارش */}
@@ -575,7 +525,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
                 )}
                 {data.comments.map((c) => (
                   <div key={c.id} className="flex gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
-                    <InitialsAvatar name={c.name} size={40} src={c.avatar} />
+                    <UserAvatar name={c.name} size={40} src={c.avatar} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <b className="text-sm">{c.name}</b>
@@ -611,7 +561,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
                   <div className="grid gap-3 sm:grid-cols-[260px_1fr]">
                     <div className="flex items-center gap-2">
                       {/* عکس پروفایل کنار نام کاربر — عین کارت دیدگاه‌ها */}
-                      <InitialsAvatar name={user.name} size={40} src={session?.avatar} />
+                      <UserAvatar name={user.name} size={40} src={session?.avatar} />
                       <Input
                         value={name || user.name}
                         onChange={(e) => setName(e.target.value)}
@@ -666,8 +616,6 @@ export function ReportDetailView({ slug }: { slug: string }) {
 
       {/* ── گزارش‌های مرتبط ── */}
       <RelatedReports items={data.related} />
-
-      <Lightbox photos={lightboxPhotos} index={lightbox} onClose={() => setLightbox(null)} onIndexChange={setLightbox} />
     </div>
   );
 }

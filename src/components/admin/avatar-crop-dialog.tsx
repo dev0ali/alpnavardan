@@ -20,7 +20,9 @@ const OUTPUT = 512; // خروجی نهایی مربعی
 /**
  * AvatarCropDialog — برش دایره‌ای عکس پروفایل قبل از ذخیره:
  * تصویر داخل یک دایره نشان داده می‌شود؛ با کشیدن جابه‌جا و با اسلایدر
- * بزرگ‌نمایی می‌شود. خروجی، dataURL مربعی ۵۱۲×۵۱۲ (jpeg ۰٫۸۵) است.
+ * بزرگ‌نمایی می‌شود. خروجی مربع ۵۱۲×۵۱۲ روی سرور فشرده می‌شود (مربع دقیق
+ * ۳۲۰×۳۲۰، JPEG کیفیت ۷۰) و به‌صورت «فایل» در /uploads/avatars ذخیره
+ * می‌شود — نمایش دایره‌ای فقط با CSS انجام می‌شود، نه در فایل.
  */
 export function AvatarCropDialog({
   file,
@@ -35,6 +37,7 @@ export function AvatarCropDialog({
   const [loadedImg, setLoadedImg] = useState<HTMLImageElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [uploading, setUploading] = useState(false);
   const dragRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
 
   // تصویرِ فعال فقط وقتی فایلی باز است دیده می‌شود — مشتق در رندر (نه setState در افکت)
@@ -84,8 +87,11 @@ export function AvatarCropDialog({
     dragRef.current = null;
   };
 
-  const crop = () => {
-    if (!img) return;
+  // برش → آپلود به سرور → برگرداندن URL فایل. اگر آپلود شکست بخورد دیالوگ
+  // باز می‌ماند و خطا اعلان می‌شود (هرگز به base64 برنمی‌گردیم — دیتابیس
+  // نباید دوباره آواتار حجیم data-URL بخورد).
+  const crop = async () => {
+    if (!img || uploading) return;
     const canvas = document.createElement("canvas");
     canvas.width = OUTPUT;
     canvas.height = OUTPUT;
@@ -100,8 +106,29 @@ export function AvatarCropDialog({
     const sx = img.width / 2 - offset.x / scale - sw / 2;
     const sy = img.height / 2 - offset.y / scale - sh / 2;
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, OUTPUT, OUTPUT);
-    onCropped(canvas.toDataURL("image/jpeg", 0.85));
-    onClose();
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) {
+      toast.error("ساخت تصویر ممکن نشد.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+      const res = await fetch("/api/avatar", { method: "POST", body: fd });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; url?: string; error?: string } | null;
+      if (!res.ok || !data?.ok || !data.url) {
+        toast.error(data?.error ?? "آپلود تصویر ناموفق بود.");
+        return;
+      }
+      onCropped(data.url);
+      onClose();
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -168,9 +195,9 @@ export function AvatarCropDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" onClick={crop} disabled={!img} className="gap-1.5">
+          <Button type="button" onClick={() => void crop()} disabled={!img || uploading} className="gap-1.5">
             <Crop className="size-4" />
-            برش و ثبت
+            {uploading ? "در حال ذخیره…" : "برش و ثبت"}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
             انصراف

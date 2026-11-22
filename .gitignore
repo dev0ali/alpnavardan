@@ -83,3 +83,15 @@ server.log
 # دیتابیس و مدارک کاربران — از ۲۰۲۶-۱۱-۰۸ عمداً ردیابی می‌شوند: بازیابی سندباکس
 # فقط محتوای گیت را برمی‌گرداند و دادهٔ ردیابی‌نشده در هر recycle پاک می‌شود.
 # (WAL/SHM و اسرار runtime همچنان در بخش‌های بالا مستثنا هستند)
+
+# بقايای ابزار عامل‌ساز بستهٔ admin-enhancer — سورس سایت نیست
+/.aistudio/
+*.bak-wal
+*.bak-shm
+
+# ابزارهای بازیابی بکاپ alpbak — خروجی موقت و اسنپ‌شات‌ها در گیت نمی‌آیند
+scripts/restore-work/extracted/
+scripts/restore-work/db-before-merge.db
+
+# کش بندانگشتی runtime (هر نسخه: .thumbs-v2، .thumbs-cards-v2 و…) — در زمان اجرا بازتولید می‌شوند
+/public/uploads/.thumbs*

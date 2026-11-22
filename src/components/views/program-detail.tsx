@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Image from "next/image";
+import { cardThumbSrc, previewSrc } from "@/lib/media-preview";
 import {
   CalendarDays, Clock3, Mountain, MapPin, Check, X,
   Send, MessageCircle, FileCheck2, Copy, Landmark, Car, Plus, Trash2, Lock,
   Loader2, CircleCheck, BadgeCheck,
   TriangleAlert, BellRing, Hourglass,
   Route, TrendingUp, Users, Gauge, Map, Backpack,
-  UtensilsCrossed, CircleHelp, ShieldAlert, Pencil,
+  UtensilsCrossed, CircleHelp, ShieldAlert, Pencil, UserRound,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Progress } from "@/components/ui/progress";
@@ -43,6 +44,7 @@ import { Countdown } from "@/components/site/countdown";
 import { UnderHeroBox, type UnderHeroStat } from "@/components/site/under-hero";
 import { SectionCard, SectionHead, SideCard } from "@/components/site/section-card";
 import { HeroShell } from "@/components/site/hero-shell";
+import { PAGE_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { usePageTitle } from "@/lib/use-page-title";
 import { faNumber, faPrice, toFa, isValidPhone, isValidEmail, normalizeDigits, faDateParts, faWeekdayDate, faRangeLabel, isHardDifficulty, difficultyColor } from "@/lib/fa";
 import { hasDeparturePassed, isProgramEnded, DEPARTURE_TIME_TBD, tripEndDayISO } from "@/lib/status";
@@ -151,7 +153,7 @@ function SuggestedProgramCard({ program: p }: { program: Program }) {
 
       <div className="relative w-[68px] shrink-0 self-stretch overflow-hidden sm:w-28">
         <Image
-          src={p.image || programFallbackImage(p.slug)}
+          src={cardThumbSrc(p.image || programFallbackImage(p.slug))}
           alt={p.title}
           fill
           sizes="112px"
@@ -311,6 +313,7 @@ function ProgramDetailBody({ program: p, similar }: { program: Program; similar:
       <HeroShell
         image={p.image || programFallbackImage(p.slug)}
         imageAlt={p.title}
+        imageFocus={sanitizeHeroFocus(p.imageFocus, PAGE_HERO_FOCUS_DEFAULT)}
         breadcrumbItems={[HOME_CRUMB, { label: "برنامه‌ها", href: "/programs" }, { label: p.title }]}
         kicker={`برنامه‌های صعود · ${p.category}`}
         kickerExtra={<ProgramStatusChip status={p.status} />}
@@ -855,13 +858,14 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
         </section>
       ) : null}
 
-      {/* توصیه‌ها و خط قرمزها */}
+      {/* توصیه‌ها و خط قرمزها — تیترِ باکس سبز «توصیه‌ها» و تیترِ باکس قرمز
+          «خط قرمزها» (خواستهٔ کاربر) */}
       <SectionCard titleId="costs" icon={ShieldAlert} title="توصیه‌ها و خط قرمزها">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-2xl bg-ok-tint p-6">
             <h3 className="mb-4 flex items-center gap-2 font-bold text-ok">
               <Check className="size-5" aria-hidden="true" />
-              شامل برنامه
+              توصیه‌ها
             </h3>
             <ul className="space-y-3">
               {p.includes.map((it) => (
@@ -875,7 +879,7 @@ function Main({ program: p, track }: { program: Program; track?: TrackData }) {
           <div className="rounded-2xl bg-bad-tint p-6">
             <h3 className="mb-4 flex items-center gap-2 font-bold text-bad">
               <X className="size-5" aria-hidden="true" />
-              خط قرمزها / شامل نیست
+              خط قرمزها
             </h3>
             <ul className="space-y-3">
               {p.excludes.map((it) => (
@@ -907,16 +911,17 @@ function PersonCard({
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-line p-4">
       {avatar ? (
-        <img src={avatar} alt={name} className="size-12 shrink-0 rounded-full object-cover" loading="lazy" />
+        <img src={previewSrc(avatar)} alt={name} className="size-12 shrink-0 rounded-full object-cover" loading="lazy" />
       ) : (
+        /* سرپرست/مسئول بدون عکس پروفایل — آیکون کاربر به‌جای حروف اول نام */
         <span
           aria-hidden="true"
           className={cn(
-            "grid size-12 shrink-0 place-items-center rounded-full text-sm font-bold",
+            "grid size-12 shrink-0 place-items-center rounded-full",
             lead ? "bg-sky-brand text-white ring-4 ring-forest-tint" : "bg-sand text-forest-ink"
           )}
         >
-          {initialsOf(name)}
+          <UserRound className="size-6" />
         </span>
       )}
       <div className="min-w-0">
@@ -925,16 +930,6 @@ function PersonCard({
       </div>
     </div>
   );
-}
-
-/** حروف اول نام برای آواتار متنی */
-function initialsOf(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w.charAt(0))
-    .join(" ");
 }
 
 function Sidebar({ program: p, similar }: { program: Program; similar: Program[] }) {

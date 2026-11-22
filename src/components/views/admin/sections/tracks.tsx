@@ -67,6 +67,7 @@ import {
 import { TabbedEditorDialog, type EditorTabDef } from "@/components/admin/tabbed-editor";
 import { adminApi } from "@/components/admin/api";
 import { useAuth } from "@/lib/admin-auth-client";
+import { useUi } from "@/lib/store";
 import { TrackMapView, cumulativeKm, haversineM, type TrackMapClickInfo } from "@/components/site/track-map";
 import { buildGpx } from "@/lib/gpx";
 import { faNumber, toEnDigits, toFa } from "@/lib/fa";
@@ -507,6 +508,7 @@ function UploadDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       });
       if (res.status === 401) {
         useAuth.getState().clear();
+        useUi.getState().setUser(null);
         toast.error("نشست مدیریت منقضی شده است — دوباره وارد شوید.");
         return;
       }

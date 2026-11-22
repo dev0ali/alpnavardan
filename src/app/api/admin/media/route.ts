@@ -7,6 +7,8 @@ import { guard, apiErr, parseJson } from "@/lib/admin-helpers";
 import { logAudit, auditDetail } from "@/lib/audit";
 import { mimeToRegenFormat, regenerateImage } from "@/lib/image-regen";
 import { finglishFileBase } from "@/lib/filename";
+import { getOrCreateThumb, invalidateThumbByUrl, relFromUploadUrl } from "@/lib/media-thumbs";
+import { syncMediaLibrary } from "@/lib/media-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -283,8 +285,11 @@ export async function POST(req: NextRequest) {
         continue;
       }
       const name = await uniqueName(dir, stem, ext, used);
-      await writeFile(path.join(dir, name), buf);
+      const diskFile = path.join(dir, name);
+      await writeFile(diskFile, buf);
       const url = `/uploads/media/${monthDir}/${name}`;
+      const rel = relFromUploadUrl(url);
+      if (rel) await getOrCreateThumb(diskFile, rel, true).catch(() => undefined);
       const row = await db.galleryImage.create({
         data: {
           url,
@@ -318,7 +323,17 @@ export async function POST(req: NextRequest) {
     if (created.length === 0) {
       return apiErr(errors[0] ?? "آپلود ناموفق بود.", 400);
     }
-    return NextResponse.json({ ok: true, items: created, ...(errors.length ? { errors } : {}) });
+
+    // همگام‌سازی خودکار کتابخانه با دیسک بعد از آپلود (خواستهٔ صاحب سایت) —
+    // فایل‌های بی‌رکوردِ باقی‌مانده (کپی دستی/ریستور قدیمی) ثبت و رکوردهای
+    // بی‌فایل پاک می‌شوند. best-effort: خطایش هرگز آپلود موفق را خراب نمی‌کند.
+    const sync = await syncMediaLibrary(db).catch(() => null);
+    return NextResponse.json({
+      ok: true,
+      items: created,
+      ...(errors.length ? { errors } : {}),
+      ...(sync ? { sync: { added: sync.added.length, removed: sync.removed.length } } : {}),
+    });
   } catch (e) {
     console.error("[admin-media:POST]", e);
     return apiErr("خطای سرور در ذخیره‌سازی فایل.", 500);
@@ -403,8 +418,18 @@ export async function DELETE(req: NextRequest) {
 
     await db.galleryImage.delete({ where: { id } });
     const fileRemoved = await unlinkUpload(row.url);
+    await invalidateThumbByUrl(row.url);
     await logAudit("مدیر", "delete", "تصویر رسانه", id, auditDetail(row));
-    return NextResponse.json({ ok: true, fileRemoved });
+
+    // همگام‌سازی خودکار بعد از حذف — فقط وقتی فایل هم واقعاً از دیسک رفت؛
+    // اگر حذف فایل شکست خورد، sync فایلِ جامانده را دوباره ثبت می‌کرد و
+    // حذف مدیر عملاً بی‌اثر می‌شد.
+    let sync: { added: number; removed: number } | undefined;
+    if (fileRemoved) {
+      const s = await syncMediaLibrary(db).catch(() => null);
+      if (s) sync = { added: s.added.length, removed: s.removed.length };
+    }
+    return NextResponse.json({ ok: true, fileRemoved, ...(sync ? { sync } : {}) });
   } catch (e) {
     console.error("[admin-media:DELETE]", e);
     return apiErr("خطا در حذف تصویر.", 500);

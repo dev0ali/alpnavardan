@@ -5,27 +5,50 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
+import { cardThumbSrc } from "@/lib/media-preview";
 
 /**
- * GalleryLightbox — لایت‌باکس مشترک تصاویر (همان لایت‌باکس بلوک «گالری عکس»
- * ویرایشگر متن): تصویر بزرگ + فلش‌های قبلی/بعدی + شمارنده + نوار بندانگشتی زیر
- * تصویر + پیمایش با کلیدهای جهت و Escape + بستن با کلیک روی پس‌زمینهٔ تیره.
+ * GalleryLightbox — لایت‌باکس مشترک همهٔ گالری‌های سایت (همان لایت‌باکس
+ * گالری صفحهٔ اصلی): تصویر بزرگ + توضیح زیر عکس + فلش‌های قبلی/بعدی +
+ * شمارنده + نوار بندانگشتی زیر تصویر + پیمایش با کلیدهای جهت و Escape +
+ * بستن با کلیک روی پس‌زمینهٔ تیره.
  *
  * با portal در body رندر می‌شود تا transform/overflow اجداد، position:fixed
- * را خراب نکنند. هم «گالری عکس» مقالات و هم «گالری تصاویر» صفحه اصلی از همین
- * کامپوننت استفاده می‌کنند تا رفتار لایت‌باکس در کل سایت یکی باشد.
+ * را خراب نکنند. همهٔ گالری‌های سایت (صفحه اصلی، گالری عمومی، قله، گزارش
+ * سفر و بلوک «گالری عکس» ویرایشگر) از همین کامپوننت استفاده می‌کنند تا
+ * رفتار لایت‌باکس در کل سایت یکی باشد.
+ *
+ * تصویر بزرگ: فایل اصلی (برای بزرگ‌نمایی تمام‌صفحه)؛ نوار بندانگشتی:
+ * نسخهٔ thumb=2 (WebP فشردهٔ ۵۸۰px) تا اسکرول بین عکس‌ها سبک بماند.
  */
+
+/** یک تصویر لایت‌باکس — عنوان/توضیح اختیاری زیر عکس نمایش داده می‌شوند. */
+export interface LightboxPhoto {
+  /** آدرس اصلی تصویر (مثل /uploads/media/…) */
+  url: string;
+  /** عنوان — خط اول توضیح، درشت */
+  title?: string;
+  /** توضیح — زیر عنوان، متن معمولی */
+  caption?: string;
+}
+
 export function GalleryLightbox({
+  photos,
   urls,
   open,
   onClose,
 }: {
-  urls: string[];
+  /** تصاویر با عنوان/توضیح (ترجیحی) */
+  photos?: LightboxPhoto[];
+  /** سازگاری با قبل: فقط آدرس‌ها (بدون توضیح) */
+  urls?: string[];
   /** ایندکس تصویر باز؛ null = بسته */
   open: number | null;
   onClose: () => void;
 }) {
-  const n = urls.length;
+  const items: LightboxPhoto[] =
+    photos ?? (urls ?? []).map((u) => ({ url: u }));
+  const n = items.length;
   const [index, setIndex] = useState(open ?? 0);
 
   // با هر باز شدن روی تصویرِ درخواست‌شده پرش کن (تنظیم state حین رندر — بدون فریم واسط)
@@ -55,6 +78,8 @@ export function GalleryLightbox({
 
   if (open === null || n === 0) return null;
   const current = ((index % n) + n) % n;
+  const photo = items[current];
+  const description = photo?.caption?.trim();
 
   return createPortal(
     <div
@@ -82,8 +107,8 @@ export function GalleryLightbox({
         onClick={(e) => e.stopPropagation()}
       >
         <img
-          src={urls[current]}
-          alt={`تصویر ${toFa(current + 1)} گالری`}
+          src={photo?.url ?? ""}
+          alt={photo?.title || `تصویر ${toFa(current + 1)} گالری`}
           className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
         />
         {n > 1 ? (
@@ -108,11 +133,26 @@ export function GalleryLightbox({
         ) : null}
       </div>
 
+      {/* توضیح تصویر — زیر عکس؛ کلیک روی آن لایت‌باکس را نمی‌بندد */}
+      {photo?.title?.trim() || description ? (
+        <div
+          className="mx-auto w-full max-w-3xl shrink-0 px-6 pb-1 text-center"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {photo?.title?.trim() ? (
+            <p className="text-sm font-bold leading-6 text-white">{photo.title.trim()}</p>
+          ) : null}
+          {description ? (
+            <p className="mt-1 text-[13px] leading-6 text-white/75">{description}</p>
+          ) : null}
+        </div>
+      ) : null}
+
       {n > 1 ? (
         <div className="flex justify-center gap-2 overflow-x-auto p-3 pt-1" onClick={(e) => e.stopPropagation()}>
-          {urls.map((u, i) => (
+          {items.map((p, i) => (
             <button
-              key={`${u}-t-${i}`}
+              key={`${p.url}-t-${i}`}
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`نمایش تصویر ${toFa(i + 1)}`}
@@ -121,7 +161,8 @@ export function GalleryLightbox({
                 i === current ? "border-sun" : "border-transparent opacity-60 hover:opacity-100"
               )}
             >
-              <img src={u} alt="" className="h-14 w-auto max-w-40 object-contain" loading="lazy" />
+              {/* بندانگشتی نواری: thumb=2 (WebP فشرده) — نه فایل اصلی */}
+              <img src={cardThumbSrc(p.url)} alt="" className="h-14 w-auto max-w-40 object-contain" loading="lazy" />
             </button>
           ))}
         </div>

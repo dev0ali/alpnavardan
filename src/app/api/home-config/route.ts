@@ -76,6 +76,8 @@ export async function GET() {
       url: e.url,
       title: e.row?.title ?? "",
       alt: e.row?.alt ?? "",
+      // توضیح تصویر از کتابخانه رسانه — زیر عکس در لایت‌باکس صفحهٔ اصلی
+      caption: e.row?.caption || e.row?.description || "",
     }));
     gallery = { curated: resolved.curated, items };
   } catch (e) {

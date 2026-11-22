@@ -1606,22 +1606,11 @@ body:has(.cg-admin) [data-slot="alert-dialog-content"] {
 }
 
 /* ── هدرِ کارت‌های بخش: جداکنندهٔ نازک زیر تیتر ── */
-.cg-admin [data-ap-card]:not([data-ap-fold]) [data-ap-card-head] {
+.cg-admin [data-ap-card]:not([data-ap-fold]) > [data-ap-card-head] {
   padding-bottom: 0.6rem;
   border-bottom: 1px solid color-mix(in srgb, var(--ap-panel-border) 70%, transparent);
 }
-/* در باکس کشویی، جداکننده فقط وقتی باز است دیده شود */
-.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) [data-ap-card-head] {
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--ap-panel-border) 60%, transparent);
-}
-
-/* ── آیکنِ کارت: روی سطحِ رنگیِ کشویی، کاشیِ سفید خوانا ── */
-.cg-admin [data-ap-fold] [data-ap-card-icon] {
-  background-color: var(--ap-panel);
-  color: var(--primary);
-  border: 1px solid var(--ap-panel-border);
-}
+/* در باکس کشویی، جداکنندهٔ هدر در atlas-fold تنظیم می‌شود */
 
 /* ═══════════════════════════════════════════════════════════════════════════
    ARTICLE STORY PAGE — تایپوگرافی ادیتوریال صفحهٔ مقاله
@@ -1934,22 +1923,28 @@ body:has(.cg-admin) [data-slot="command"] {
    دارای نسخهٔ dark، موبایل و prefers-reduced-motion.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ۱) پالت تازهٔ باکس کشویی — سطح تمیز بجای بنفش تخت (روشن) */
+/* ۱) پالت یکپارچهٔ باکس کشویی — بدنهٔ آبی/خاکستریِ نرم در برابر کارتِ سفیدِ بیرونی و فیلدهای سفیدِ درونی */
 .cg-admin {
-  --ap-fold: oklch(0.99 0.005 250);
-  --ap-fold-border: oklch(0.9 0.014 250);
-  --ap-fold-nested: oklch(0.972 0.011 250);
-  --ap-fold-nested-border: oklch(0.86 0.03 250);
-  --ap-inset: oklch(0.975 0.01 250);
-  --ap-fold-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.045), 0 8px 22px -12px oklch(0.3 0.05 255 / 0.12);
+  --ap-fold: #f3f6fb;
+  --ap-fold-border: #d8e2f0;
+  --ap-fold-header: #eaf1fa;
+  --ap-fold-header-hover: #e1ebf8;
+  --ap-fold-header-open: #e4eefb;
+  --ap-fold-nested: #ffffff;
+  --ap-fold-nested-border: #cfdcf0;
+  --ap-inset: #eef3f9;
+  --ap-fold-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.04), 0 6px 18px -12px oklch(0.3 0.05 255 / 0.1);
 }
-/* همان پالت در حالت شب — سطح کمی روشنتر از پسزمینه، خطوط واضح */
+/* همان پالت در حالت شب */
 .dark .cg-admin {
-  --ap-fold: #131e30;
-  --ap-fold-border: #2a3d5a;
+  --ap-fold: #152236;
+  --ap-fold-border: #2c4160;
+  --ap-fold-header: #1b2d47;
+  --ap-fold-header-hover: #213654;
+  --ap-fold-header-open: #1e324f;
   --ap-fold-nested: #0f1a2b;
-  --ap-fold-nested-border: #35507a;
-  --ap-inset: #0e1a2b;
+  --ap-fold-nested-border: #365078;
+  --ap-inset: #101d30;
   --ap-fold-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -12px rgb(0 0 0 / 0.5);
 }
 
@@ -1960,12 +1955,15 @@ body:has(.cg-admin) [data-slot="select-content"],
 body:has(.cg-admin) [data-slot="popover-content"],
 body:has(.cg-admin) [data-slot="dropdown-menu-content"],
 body:has(.cg-admin) [data-slot="command"] {
-  --ap-fold: oklch(0.99 0.005 250);
-  --ap-fold-border: oklch(0.9 0.014 250);
-  --ap-fold-nested: oklch(0.972 0.011 250);
-  --ap-fold-nested-border: oklch(0.86 0.03 250);
-  --ap-inset: oklch(0.975 0.01 250);
-  --ap-fold-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.045), 0 8px 22px -12px oklch(0.3 0.05 255 / 0.12);
+  --ap-fold: #f3f6fb;
+  --ap-fold-border: #d8e2f0;
+  --ap-fold-header: #eaf1fa;
+  --ap-fold-header-hover: #e1ebf8;
+  --ap-fold-header-open: #e4eefb;
+  --ap-fold-nested: #ffffff;
+  --ap-fold-nested-border: #cfdcf0;
+  --ap-inset: #eef3f9;
+  --ap-fold-shadow: 0 1px 2px oklch(0.3 0.05 255 / 0.04), 0 6px 18px -12px oklch(0.3 0.05 255 / 0.1);
 }
 .dark body:has(.cg-admin) [data-slot="dialog-content"],
 .dark body:has(.cg-admin) [data-slot="alert-dialog-content"],
@@ -1973,35 +1971,42 @@ body:has(.cg-admin) [data-slot="command"] {
 .dark body:has(.cg-admin) [data-slot="popover-content"],
 .dark body:has(.cg-admin) [data-slot="dropdown-menu-content"],
 .dark body:has(.cg-admin) [data-slot="command"] {
-  --ap-fold: #131e30;
-  --ap-fold-border: #2a3d5a;
+  --ap-fold: #152236;
+  --ap-fold-border: #2c4160;
+  --ap-fold-header: #1b2d47;
+  --ap-fold-header-hover: #213654;
+  --ap-fold-header-open: #1e324f;
   --ap-fold-nested: #0f1a2b;
-  --ap-fold-nested-border: #35507a;
-  --ap-inset: #0e1a2b;
+  --ap-fold-nested-border: #365078;
+  --ap-inset: #101d30;
   --ap-fold-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -12px rgb(0 0 0 / 0.5);
 }
 
-/* ۲) هدر کشویی — نوار برند بجای رنگانداختن روی کل باکس */
+/* ۲) هدر کشویی — هم‌رنگ و هم‌فرم در سفارشی‌سازی سایت و تنظیمات سایت */
 .cg-admin [data-ap-fold] > [role="button"],
 body:has(.cg-admin) [data-ap-fold] > [role="button"] {
   margin: -1rem -1rem 0 -1rem;
   padding: 1rem;
-  background-color: color-mix(in srgb, var(--primary) 7%, var(--card));
+  background-color: var(--ap-fold-header);
   background-image: none;
   border-radius: 21px 21px 0 0;
   transition: background-color 180ms ease, box-shadow 180ms ease;
 }
 .cg-admin [data-ap-fold] > [role="button"]:hover,
 body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
-  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+  background-color: var(--ap-fold-header-hover);
 }
-/* باز: هدر به بدنه میچسبد (گوشههای پایین تخت) و کمی پررنگتر میشود */
-.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) > [role="button"] {
-  background-color: color-mix(in srgb, var(--primary) 8%, var(--card));
+/* باز: هدر به بدنه میچسبد و جداکننده تمیز میگیرد */
+.cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) > [role="button"],
+body:has(.cg-admin) [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) > [role="button"] {
+  background-color: var(--ap-fold-header-open);
+  border-bottom: 1px solid var(--ap-fold-border);
   border-radius: 21px 21px 0 0;
 }
-/* حاشیهٔ پایین اضافی هدر (mb-3 الگوی قدیمی) حذف شود؛ جداسازیِ حالت باز
-   همان padding-bottom + border-bottomـی است که atlas-surface میگذارد */
+.cg-admin [data-ap-fold] [data-ap-fold] > [role="button"],
+body:has(.cg-admin) [data-ap-fold] [data-ap-fold] > [role="button"] {
+  background-color: color-mix(in srgb, var(--primary) 6%, var(--ap-fold-nested));
+}
 .cg-admin [data-ap-fold] > [data-ap-card-head] {
   margin-bottom: 0;
 }
@@ -2012,26 +2017,16 @@ body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
 .cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="false"]) > [role="button"] {
   border-radius: 21px;
 }
-/* حالت شب — تینت کمی پررنگ‌تر تا دیده شود */
-.dark .cg-admin [data-ap-fold] > [role="button"] {
-  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
-}
-.dark .cg-admin [data-ap-fold] > [role="button"]:hover {
-  background-color: color-mix(in srgb, var(--primary) 14%, var(--card));
-}
-.dark .cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) > [role="button"] {
-  background-color: color-mix(in srgb, var(--primary) 12%, var(--card));
-}
 
 /* ۳) کاشی آیکن و دکمهٔ باز/بسته — برند، خوانا، با عمق */
 .cg-admin [data-ap-fold] [data-ap-card-icon] {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 18%, var(--card)), var(--card));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 16%, var(--card)), var(--card));
   color: var(--primary);
-  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
-  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 .cg-admin [data-ap-fold] [data-ap-card-head] > span[aria-hidden="true"] {
-  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 26%, transparent);
   color: var(--primary);
   background-color: var(--card);
 }
@@ -2044,15 +2039,17 @@ body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
 /* ۴) حالت باز — حاشیه و سایهٔ برجستهتر */
 .cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) {
   border-color: color-mix(in srgb, var(--primary) 30%, var(--ap-fold-border));
-  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 12%, transparent), 0 16px 34px -18px color-mix(in srgb, var(--primary) 34%, transparent);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 12%, transparent), 0 16px 34px -18px color-mix(in srgb, var(--primary) 28%, transparent);
 }
 .dark .cg-admin [data-ap-fold]:has(> [role="button"][aria-expanded="true"]) {
   box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.3), 0 16px 34px -18px rgb(0 0 0 / 0.55);
 }
 
-/* ۵) ردیفهای داخل — کمی برجسته تا روی سطح تمیز گم نشوند */
+/* ۵) ردیفهای داخل — سفید روی پس‌زمینهٔ رنگیِ بدنهٔ کشویی تا با هم تفکیک شوند */
 .cg-admin [data-ap-fold] .rounded-xl.border.border-line {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  background-color: var(--card);
+  border-color: var(--ap-panel-border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
 }
 
 /* ۶) تیتر و توضیح هدر — خواناتر */
@@ -2067,13 +2064,10 @@ body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
 }
 
 /* ۷) پولیش اختصاصی «سفارشیسازی سایت» */
-/* گرادیانت جهت‌دار حذف شد — هدر حالا سراسری و یکدست است (قانون ۲) */
-
-/* نوار ذخیرهٔ چسبان — سطح برندی و سایهٔ نرم */
 .cg-admin .ap-customize > div.sticky {
-  background-color: color-mix(in srgb, var(--primary) 6%, var(--card));
+  background-color: color-mix(in srgb, var(--card) 95%, var(--primary) 5%);
   border-color: color-mix(in srgb, var(--primary) 24%, var(--line));
-  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--primary) 30%, transparent), 0 2px 6px -2px rgb(0 0 0 / 0.06);
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--primary) 26%, transparent), 0 2px 6px -2px rgb(0 0 0 / 0.06);
 }
 .dark .cg-admin .ap-customize > div.sticky {
   box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5), 0 2px 6px -2px rgb(0 0 0 / 0.3);
@@ -2084,7 +2078,6 @@ body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
   .cg-admin .ap-customize > div.sticky {
     flex-wrap: wrap;
   }
-
 }
 
 /* ۹) کاهشحرکت — گذارهای تازه را هم خاموش کن */
@@ -2097,40 +2090,57 @@ body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   MANUAL ACCORDIONS — «تنظیمات سایت / هواشناسی» (هم‌ظاهر با باکس‌های کشویی)
-   ───────────────────────────────────────────────────────────────────────────
-   باکس‌های تب هواشناسی accordion دستی‌اند (نه SectionCard/data-ap-fold) و با
-   bg-sand/40 عملاً سفید دیده می‌شدند. کلاس ap-acc همان ظاهر باکس‌های کشویی را
-   می‌دهد: هدرِ تمام‌عرضِ تینت‌دارِ یکدست + کاشی آیکن با عمق. دکمه خودش
-   لبه‌به‌لبه است (کارت پدینگ ندارد) پس نیازی به margin منفی نیست.
-   فقط ظاهری؛ ساختار/عملکرد/بازوبسته‌شدن دست‌نخورده. دارای dark + reduced-motion.
+   MANUAL ACCORDIONS — «تنظیمات سایت / هواشناسی» (هم‌ظاهر دقیق با SectionCard)
    ═══════════════════════════════════════════════════════════════════════════ */
 .cg-admin .ap-acc > button {
-  background-color: color-mix(in srgb, var(--primary) 7%, var(--card));
+  background-color: var(--ap-fold-header);
   border-radius: 21px 21px 0 0;
   transition: background-color 180ms ease;
 }
 .cg-admin .ap-acc > button:hover {
-  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+  background-color: var(--ap-fold-header-hover);
 }
 .cg-admin .ap-acc > button[aria-expanded="true"] {
-  background-color: color-mix(in srgb, var(--primary) 8%, var(--card));
+  background-color: var(--ap-fold-header-open);
 }
 /* بسته: هدر تنها محتوای کارت است → همهٔ گوشه‌ها گرد */
 .cg-admin .ap-acc > button[aria-expanded="false"] {
   border-radius: 21px;
 }
+.cg-admin .ap-acc > div.border-t {
+  border-top-color: var(--ap-fold-border);
+}
+.cg-admin .ap-acc > div .rounded-xl.border.border-line {
+  background-color: var(--card);
+  border-color: var(--ap-panel-border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
 /* کاشی آیکن — حاشیه و سایهٔ ملایم برای هم‌شکلی با کاشی باکس‌های کشویی */
 .cg-admin .ap-acc > button > span:first-child,
 .cg-admin .ap-acc .ap-icon {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 18%, var(--card)), var(--card));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 16%, var(--card)), var(--card));
   color: var(--primary);
-  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
-  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 .cg-admin .ap-acc > button > span:first-child svg,
 .cg-admin .ap-acc .ap-icon svg {
   color: var(--primary);
+}
+.cg-admin .ap-acc > button > span:last-child {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+  background-color: var(--card);
+  color: var(--primary);
+}
+.cg-admin .ap-acc > button[aria-expanded="true"] > span:last-child {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
 }
 /* سطح باکس کشویی دستی — همسان با باکس‌های کشویی SectionCard */
 .cg-admin .ap-acc.rounded-2xl.border.border-line {
@@ -2138,15 +2148,12 @@ body:has(.cg-admin) [data-ap-fold] > [role="button"]:hover {
   border-color: var(--ap-fold-border);
   box-shadow: var(--ap-fold-shadow);
 }
-/* حالت شب — تینت کمی پررنگ‌تر تا دیده شود */
-.dark .cg-admin .ap-acc > button {
-  background-color: color-mix(in srgb, var(--primary) 10%, var(--card));
+.cg-admin .ap-acc.rounded-2xl.border.border-line:has(> button[aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--ap-fold-border));
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 12%, transparent), 0 16px 34px -18px color-mix(in srgb, var(--primary) 28%, transparent);
 }
-.dark .cg-admin .ap-acc > button:hover {
-  background-color: color-mix(in srgb, var(--primary) 14%, var(--card));
-}
-.dark .cg-admin .ap-acc > button[aria-expanded="true"] {
-  background-color: color-mix(in srgb, var(--primary) 12%, var(--card));
+.dark .cg-admin .ap-acc.rounded-2xl.border.border-line:has(> button[aria-expanded="true"]) {
+  box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.3), 0 16px 34px -18px rgb(0 0 0 / 0.55);
 }
 @media (prefers-reduced-motion: reduce) {
   .cg-admin .ap-acc > button {

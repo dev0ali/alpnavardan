@@ -161,6 +161,10 @@ describe("بکاپ دستی — ساخت و خواندن", () => {
 
   test("همهٔ فایل‌های آپلودی بایت‌به‌بایت برابرند", async () => {
     const isDataFile = (rel) => ALL_DATA_DIRS.some((d) => rel.startsWith(d + "/"));
+    // کش‌های بندانگشتی (.thumbs*) دادهٔ مشتق‌اند و عمداً بکاپ نمی‌شوند — از
+    // فهرست «همهٔ فایل‌های آپلودی» بیرون گذاشته می‌شوند تا ادعای تست همان
+    // رفتار واقعی باشد (با بارگذاری بعدی دوباره ساخته می‌شوند).
+    const isRealUpload = (f) => !f.split("/").some((s) => s.startsWith("."));
     const onDisk = [
       ...(await collectFiles(SANDBOX_PUBLIC, ALL_DIRS)),
       ...(await collectFiles(SANDBOX_DATA, ALL_DATA_DIRS)),
@@ -168,7 +172,9 @@ describe("بکاپ دستی — ساخت و خواندن", () => {
     const all = [
       ...(await listRel(path.join(SANDBOX_PUBLIC, "uploads"))).map((f) => `uploads/${f}`),
       ...(await listRel(path.join(SANDBOX_DATA, "uploads"))).map((f) => `uploads/${f}`),
-    ].sort();
+    ]
+      .filter(isRealUpload)
+      .sort();
     assert.deepEqual(onDisk, all);
     assert.equal(opened.manifest.files.length, onDisk.length);
     const readFrom = (rel) => readFile(path.join(isDataFile(rel) ? SANDBOX_DATA : SANDBOX_PUBLIC, rel));

@@ -10,6 +10,37 @@ import { hydrateProgram } from "@/lib/program-hydrate";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * آواتار سرپرست/مسئولین به‌صورت base64 داخل ستون guide ذخیره می‌شود (~۳۸KB
+ * متن به‌ازای هر برنامه) و پاسخ «لیست» را تا ۱۰ برابر سنگین می‌کند. هیچ
+ * ویوی فهرستی (خانه/برنامه‌ها/تقویم/نشان‌شده‌ها/پروفایل) آواتار سرپرست را
+ * نمایش نمی‌دهد — فقط صفحهٔ جزئیات از مسیر جداگانهٔ [slug] آن را می‌خواند.
+ * پس در پاسخ فهرست، data-URLها حذف می‌شوند (نام/نقش/حروف اول می‌ماند).
+ */
+function stripInlineGuideAvatars<
+  T extends {
+    guide?: {
+      avatar?: unknown;
+      crew?: { avatar?: unknown }[] | null;
+    } | null;
+  },
+>(programs: T[]): T[] {
+  return programs.map((p) => {
+    const g = p.guide;
+    if (!g || typeof g !== "object") return p;
+    const nextGuide = { ...g };
+    if (typeof nextGuide.avatar === "string" && nextGuide.avatar.startsWith("data:")) {
+      nextGuide.avatar = "";
+    }
+    if (Array.isArray(nextGuide.crew)) {
+      nextGuide.crew = nextGuide.crew.map((c) =>
+        typeof c?.avatar === "string" && c.avatar.startsWith("data:") ? { ...c, avatar: "" } : c,
+      );
+    }
+    return { ...p, guide: nextGuide };
+  });
+}
+
 
 /** GET /api/programs — filtered, sorted, paginated program list. */
 export async function GET(req: NextRequest) {
@@ -58,7 +89,9 @@ export async function GET(req: NextRequest) {
         ? { price: "asc" as const }
         : sort === "priceDesc"
           ? { price: "desc" as const }
-          : { createdAt: "desc" as const };
+          : sort === "oldest"
+            ? { createdAt: "asc" as const }
+            : { createdAt: "desc" as const };
 
   const [settings, rows] = await Promise.all([
     getSettings(),
@@ -78,6 +111,13 @@ export async function GET(req: NextRequest) {
   if (scope === "upcoming") {
     items = items.filter((p) => UPCOMING_STATUSES.includes(p.status));
   }
+  // دسته‌بندی وضعیتی (خواستهٔ کاربر — جایگزین فیلتر استان): فقط برنامه‌های
+  // «در حال ثبت‌نام» یا فقط «به‌زودی»؛ همان جایی که فیلتر پیش‌رو اعمال می‌شود
+  if (sort === "open") {
+    items = items.filter((p) => p.status === "در حال ثبت‌نام");
+  } else if (sort === "soon") {
+    items = items.filter((p) => p.status === "به‌زودی");
+  }
   // پین‌شده‌ها اول (به‌ترتیب انتخاب ادمین) — مرتب‌سازی پایدار، ترتیب قبلی بقیه حفظ می‌شود
   if (pinnedSlugs.length > 0) {
     items = [...items].sort(
@@ -90,7 +130,9 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     // ارتفاع اسمی قله از پروفایل قلهٔ هم‌نام (نه ترک GPS) — سند بند ۲
-    items: await applyPeakAltitudes(await applyGuideLabels(paged)),
+    // آواتارهای base64 پیش از ارسال حذف می‌شوند (توضیح بالا) — پس از
+    // applyGuideLabels تا آواتارِ جایگزینشده از پروفایل عضو هم پاک شود.
+    items: stripInlineGuideAvatars(await applyPeakAltitudes(await applyGuideLabels(paged))),
     total,
     page,
     pageSize,

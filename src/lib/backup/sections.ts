@@ -21,10 +21,10 @@ export const BACKUP_SECTIONS = [
   {
     key: "users",
     label: "کاربران",
-    description: "حساب‌ها، نقش‌ها، پروفایل، نشان‌های برنامه، مدارک هویتی و نشست‌های فعال دستگاه‌ها (تب امنیت)",
+    description: "حساب‌ها، نقش‌ها، پروفایل (شامل فایل‌های عکس آواتار اعضا)، نشان‌های برنامه، مدارک هویتی و نشست‌های فعال دستگاه‌ها (تب امنیت)",
     models: ["member", "memberSession", "memberBookmark"],
-    // فایل‌های مدارک در فضای خصوصی (کنار دیتابیس) نگهداری می‌شوند، نه در public
-    dirs: [],
+    // فایل‌های مدارک در فضای خصوصی (کنار دیتابیس) و آواتارها در public نگه داشته می‌شوند
+    dirs: ["uploads/avatars"],
     dataDirs: ["uploads/docs"],
   },
   {
@@ -78,7 +78,7 @@ export const BACKUP_SECTIONS = [
   {
     key: "media",
     label: "رسانه‌ها",
-    description: "تصاویر گالری و فایل‌های آپلودشده",
+    description: "تصاویر گالری و فایل‌های آپلودشده — رکوردهای کتابخانه و خود فایل‌های پوشهٔ uploads/media با هم بکاپ/ریستور می‌شوند",
     models: ["galleryImage"],
     dirs: ["uploads/media"],
     dataDirs: [],

@@ -2,6 +2,7 @@
 
 import { toast } from "sonner";
 import { useAuth } from "@/lib/admin-auth-client";
+import { useUi } from "@/lib/store";
 
 interface ApiOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
@@ -34,6 +35,7 @@ export async function adminApi<T = Record<string, unknown>>(
     }
     if (res.status === 401) {
       useAuth.getState().clear();
+      useUi.getState().setUser(null);
       if (!opts.silent) toast.error("نشست شما منقضی شده است — دوباره وارد شوید.");
       return null;
     }

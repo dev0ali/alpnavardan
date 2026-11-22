@@ -295,8 +295,9 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       {session?.avatar ? (
                         <img src={session.avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
                       ) : (
-                        <span className="h-8 w-8 rounded-full bg-forest text-white grid place-items-center text-sm font-bold">
-                          {user.name.trim().charAt(0)}
+                        /* کاربر بدون عکس پروفایل — آیکون کاربر به‌جای حرف اول نام */
+                        <span className="h-8 w-8 rounded-full bg-forest text-white grid place-items-center">
+                          <UserRound className="size-4.5" />
                         </span>
                       )}
                       <span className="text-sm font-medium max-w-[110px] truncate">{user.name}</span>
