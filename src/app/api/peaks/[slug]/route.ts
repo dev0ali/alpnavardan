@@ -64,9 +64,13 @@ export async function GET(
     /* keep null */
   }
 
-  const [programs, photos] = await Promise.all([
+  const [programs, photos, otherPeaks] = await Promise.all([
     db.program.findMany({
-      where: { peakName: peak.name },
+      where: {
+        peakName: peak.name,
+        published: true,
+        status: { in: ["در حال ثبت‌نام", "به‌زودی", "در حال ثبت نام", "به زودی"] },
+      },
       orderBy: { startISO: "asc" },
     }),
     // 6-b: علاوه بر تگ قله، پوشهٔ اختصاصی «قله‌ها/<نام قله» کتابخانهٔ رسانه هم می‌آید
@@ -74,12 +78,48 @@ export async function GET(
       where: { OR: [{ peak: peak.name }, { folder: `قله‌ها/${peak.name}` }] },
       take: 12,
     }),
+    db.peak.findMany({
+      where: { status: { not: "پیش‌نویس" }, id: { not: peak.id } },
+      select: {
+        id: true,
+        name: true,
+        height: true,
+        province: true,
+        range: true,
+        status: true,
+        bestSeason: true,
+        image: true,
+        imageFocus: true,
+        description: true,
+        mapX: true,
+        mapY: true,
+        lat: true,
+        lng: true,
+        programsCount: true,
+        simorgh: true,
+      },
+    }),
   ]);
+
+  const baseRange = peak.range.split("·")[0]?.trim() || peak.range;
+  const nearbyPeaks = [...otherPeaks]
+    .sort((a, b) => {
+      const score = (p: typeof a) => {
+        let s = -Math.abs(p.height - peak.height) / 150;
+        if (p.range === peak.range) s += 100;
+        else if (baseRange && p.range.includes(baseRange)) s += 50;
+        if (p.province === peak.province) s += 60;
+        return s;
+      };
+      return score(b) - score(a);
+    })
+    .slice(0, 3);
 
   return NextResponse.json({
     peak: { ...peak, route },
     // ارتفاع صفر → از حداکثر ارتفاع ترک مسیر لینک‌شده
     programs: await applyPeakAltitudes(programs.map(hydrateProgram)),
     photos,
+    nearbyPeaks,
   });
 }

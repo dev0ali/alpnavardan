@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import sharp from "sharp";
 import { getSessionUser } from "@/lib/auth";
+import { UPLOADS_ROOT } from "@/lib/media-thumbs";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export const dynamic = "force-dynamic";
  */
 const MAX_BYTES = 4 * 1024 * 1024; // ۴ مگابایت ورودی
 const MAX_DIM = 320;
-const AVATAR_DIR = path.join(process.cwd(), "public", "uploads", "avatars");
+const AVATAR_DIR = path.join(UPLOADS_ROOT, "avatars");
 
 /** Basic magic-byte sniff (jpeg/png/webp) — client mime قابل اعتماد نیست. */
 function sniffImage(buf: Uint8Array): "jpeg" | "png" | "webp" | null {

@@ -1,8 +1,35 @@
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
-export const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads");
+function resolveUploadsRoot(): string {
+  const candidates = [
+    path.join(process.cwd(), "public", "uploads"),
+    path.resolve(process.cwd(), ".next", "standalone", "public", "uploads"),
+    path.resolve(process.cwd(), "..", "public", "uploads"),
+    path.resolve(process.cwd(), "..", "..", "public", "uploads"),
+    "/app/applet/public/uploads",
+    "/app/public/uploads",
+  ];
+  for (const dir of candidates) {
+    try {
+      if (existsSync(path.join(dir, "media"))) return dir;
+    } catch {
+      /* ignore */
+    }
+  }
+  for (const dir of candidates) {
+    try {
+      if (existsSync(dir)) return dir;
+    } catch {
+      /* ignore */
+    }
+  }
+  return path.join(process.cwd(), "public", "uploads");
+}
+
+export const UPLOADS_ROOT = resolveUploadsRoot();
 /** نسخهٔ تنظیمات کُش: با هر تغییر پارامترهای فشرده‌سازی بالا می‌رود تا
  *  کُش‌های قدیمیِ سرورهای دیپلوی‌شده به‌طور خودکار بی‌اعتبار شوند (پوشهٔ جدید، بازتولید تازه). */
 const THUMBS_CACHE_VERSION = "v2";
@@ -158,15 +185,22 @@ export async function getOrCreateThumb(
   }
 
   const origBuf = await readFile(originalPath);
+  let out: Buffer;
   try {
-    const out = await buildThumbBuffer(origBuf, ext);
-    await mkdir(path.dirname(tPath), { recursive: true });
-    await writeFile(tPath, out);
-    const writtenStat = await stat(tPath);
-    return { buf: out, size: out.length, contentType, mtimeMs: writtenStat.mtimeMs };
+    out = await buildThumbBuffer(origBuf, ext);
   } catch {
     return { buf: origBuf, size: origBuf.length, contentType, mtimeMs: origStat.mtimeMs };
   }
+  let mtimeMs = origStat.mtimeMs;
+  try {
+    await mkdir(path.dirname(tPath), { recursive: true });
+    await writeFile(tPath, out);
+    const writtenStat = await stat(tPath);
+    mtimeMs = writtenStat.mtimeMs;
+  } catch {
+    /* read-only or ephemeral filesystem — still return compressed buffer */
+  }
+  return { buf: out, size: out.length, contentType, mtimeMs };
 }
 
 /**
@@ -205,15 +239,22 @@ export async function getOrCreateCardThumb(
   }
 
   const origBuf = await readFile(originalPath);
+  let out: Buffer;
   try {
-    const out = await buildCardThumbBuffer(origBuf);
-    await mkdir(path.dirname(cPath), { recursive: true });
-    await writeFile(cPath, out);
-    const writtenStat = await stat(cPath);
-    return { buf: out, size: out.length, contentType: "image/webp", mtimeMs: writtenStat.mtimeMs };
+    out = await buildCardThumbBuffer(origBuf);
   } catch {
     return { buf: origBuf, size: origBuf.length, contentType: origContentType, mtimeMs: origStat.mtimeMs };
   }
+  let mtimeMs = origStat.mtimeMs;
+  try {
+    await mkdir(path.dirname(cPath), { recursive: true });
+    await writeFile(cPath, out);
+    const writtenStat = await stat(cPath);
+    mtimeMs = writtenStat.mtimeMs;
+  } catch {
+    /* read-only or ephemeral filesystem — still return compressed buffer */
+  }
+  return { buf: out, size: out.length, contentType: "image/webp", mtimeMs };
 }
 
 async function countFilesRecursive(dir: string): Promise<number> {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
@@ -33,32 +33,38 @@ cpSync(
   path.join(root, ".next", "standalone", ".next", "static"),
   { recursive: true }
 );
+
+// اگر از بیلد قبلی سیم‌لینک uploads مانده باشد، پیش از کپی حذفش می‌کنیم تا
+// پوشهٔ public/uploads به‌صورت فایل‌های واقعی داخل standalone کپی شود و
+// در محیط استقرار ابری (Publish / Cloud Run) لینک شکسته یا 404 رخ ندهد.
+{
+  const snapPublic = path.join(root, ".next", "standalone", "public");
+  const snapUploads = path.join(snapPublic, "uploads");
+  try {
+    if (lstatSync(snapUploads).isSymbolicLink()) {
+      rmSync(snapUploads, { force: true });
+    }
+  } catch {
+    /* not present yet */
+  }
+}
+
 cpSync(
   path.join(root, "public"),
   path.join(root, ".next", "standalone", "public"),
   { recursive: true }
 );
 
-// سرور standalone در زمان اجرا process.chdir(standalone) می‌کند؛ پس آپلودهای
-// جدید (رسانه/ترک/آواتار) به cwd یعنی داخل همان اسنپ‌شات build نوشته می‌شدند و
-// با هر build بعدی پاک می‌رفتند. «uploads» داخل standalone را به پوشهٔ واقعیِ
-// پروژه سیم‌لینک می‌کنیم تا خواندن و نوشتنِ استقرار و dev روی یک مجموعه فایل
-// (public/uploads پروژه) باشد و آپلودها از build جان سالم به در ببرند.
-{
-  const realUploads = path.join(root, "public", "uploads");
-  const snapUploads = path.join(root, ".next", "standalone", "public", "uploads");
-  if (existsSync(realUploads)) {
-    const isRealDir = existsSync(snapUploads) && !lstatSync(snapUploads).isSymbolicLink();
-    if (isRealDir) rmSync(snapUploads, { recursive: true, force: true });
-    try {
-      symlinkSync(realUploads, snapUploads, "dir");
-    } catch (e) {
-      if (e.code !== "EEXIST") console.warn("[build] symlink uploads failed:", e.message);
-    }
-  }
-}
-
 if (existsSync(path.join(root, "db"))) {
+  // پیش از کپی دیتابیس به بستهٔ standalone، تمام نوشته‌های WAL را در custom.db ادغام می‌کنیم
+  try {
+    const { PrismaClient } = await import("@prisma/client");
+    const prisma = new PrismaClient();
+    await prisma.$queryRawUnsafe("PRAGMA wal_checkpoint(TRUNCATE)");
+    await prisma.$disconnect();
+  } catch (e) {
+    console.warn("[build] wal_checkpoint skipped:", e?.message ?? e);
+  }
   const destDb = path.join(root, ".next", "standalone", "db");
   rmSync(destDb, { recursive: true, force: true });
   cpSync(path.join(root, "db"), destDb, {

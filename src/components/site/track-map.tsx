@@ -216,6 +216,7 @@ export function TrackMapView({
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [userView, setUserView] = useState<{ z: number; lat: number; lng: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [activeWpIdx, setActiveWpIdx] = useState<number | null>(null);
   const zoomAccum = useRef(0);
   const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const lastAddRef = useRef(0);
@@ -720,6 +721,15 @@ export function TrackMapView({
             <path
               d={proj.d}
               fill="none"
+              stroke="#ffffff"
+              strokeWidth={lineWidth + 3.6}
+              strokeOpacity={0.92}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d={proj.d}
+              fill="none"
               stroke={color}
               strokeWidth={lineWidth}
               strokeOpacity={opacity}
@@ -735,6 +745,7 @@ export function TrackMapView({
               // لیبل دلخواه همیشه دیده می‌شود؛ در غیر این صورت نام فقط وقتی
               // showWaypointLabels فعال است
               const chipText = w.label?.trim() ? w.label.trim() : showWaypointLabels ? w.name : "";
+              const isSelected = selectedWaypoint === i || activeWpIdx === i;
               return (
                 <button
                   key={`wp-${i}`}
@@ -742,18 +753,19 @@ export function TrackMapView({
                   data-wp
                   title={`${w.name}${w.type ? ` — ${w.type}` : ""}`}
                   aria-label={w.name}
-                  aria-pressed={selectedWaypoint === i}
+                  aria-pressed={isSelected}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onWaypointClick?.(i);
+                    if (onWaypointClick) onWaypointClick(i);
+                    else setActiveWpIdx((prev) => (prev === i ? null : i));
                   }}
-                  className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
+                  className="absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer"
                   style={{ left: sx(w.lng), top: sy(w.lat) }}
                 >
                   <span
                     className={cn(
-                      "block size-[13px] rounded-full border-2 bg-white shadow",
-                      selectedWaypoint === i && "ring-2 ring-[#E8A838] ring-offset-1"
+                      "block size-[13px] rounded-full border-2 bg-white shadow transition-transform hover:scale-125",
+                      isSelected && "scale-125 ring-2 ring-[#E8A838] ring-offset-1"
                     )}
                     style={{ borderColor: color }}
                   />
@@ -761,10 +773,10 @@ export function TrackMapView({
                     <span
                       dir="rtl"
                       className={cn(
-                        "absolute left-1/2 top-0 max-w-44 -translate-x-1/2 -translate-y-full truncate rounded-md border px-1 py-px text-[9.5px] font-bold leading-4 shadow-sm",
+                        "absolute left-1/2 top-0 max-w-44 -translate-x-1/2 -translate-y-full truncate rounded-md border px-1.5 py-0.5 text-[10px] font-bold leading-4 shadow-sm",
                         w.label?.trim()
                           ? "border-forest/40 bg-forest text-white"
-                          : "border-line bg-white/90 text-ink"
+                          : "border-line bg-white/95 text-ink"
                       )}
                     >
                       {chipText}
@@ -858,6 +870,49 @@ export function TrackMapView({
         </div>
       ) : null}
 
+      {/* selected waypoint quick card (public view) */}
+      {!onWaypointClick && activeWpIdx !== null && wps[activeWpIdx] ? (
+        <div
+          dir="rtl"
+          data-map-control
+          className="absolute bottom-2 right-2 z-20 flex items-center gap-2 rounded-xl border border-line bg-card/95 px-3 py-1.5 text-xs shadow-card backdrop-blur-xs"
+        >
+          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          <span className="font-bold text-forest-ink">{wps[activeWpIdx].name}</span>
+          {typeof wps[activeWpIdx].ele === "number" ? (
+            <span className="text-[11px] font-semibold text-smoke tabular-nums">
+              · {Math.round(wps[activeWpIdx].ele as number)} م
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setActiveWpIdx(null)}
+            className="ms-1 text-[11px] text-smoke hover:text-ink"
+            aria-label="بستن"
+          >
+            ✕
+          </button>
+        </div>
+      ) : !addMode ? (
+        <div
+          dir="rtl"
+          className="pointer-events-none absolute bottom-2 right-2 z-20 hidden items-center gap-2.5 rounded-lg border border-line/80 bg-card/90 px-2.5 py-1 text-[10px] font-bold text-ink shadow-xs backdrop-blur-xs sm:inline-flex"
+        >
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-full bg-[#16a34a]" />
+            {startLabel}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-full bg-[#991b1b]" />
+            {endTxt}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-0.5 w-3 rounded-full" style={{ backgroundColor: color }} />
+            مسیر
+          </span>
+        </div>
+      ) : null}
+
       {/* attribution (OSM tile policy) */}
       <a
         data-map-control
@@ -865,7 +920,7 @@ export function TrackMapView({
         target="_blank"
         rel="noreferrer"
         dir="ltr"
-        className="absolute bottom-1 left-1 z-20 rounded bg-white/80 px-1.5 py-0.5 text-[10px] leading-3 text-ink/80 hover:text-ink hover:underline"
+        className="absolute bottom-1 left-1 z-20 rounded bg-white/85 px-1.5 py-0.5 text-[10px] leading-3 text-ink/80 hover:text-ink hover:underline"
       >
         © OpenStreetMap
       </a>

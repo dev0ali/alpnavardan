@@ -3,18 +3,15 @@
 /**
  * اجزای صفحهٔ جزئیات مقاله («داستان» / story page).
  *
- * چرا فایل جدا از article-cards.tsx؟ کارت‌های فهرست، ریتم «کارت روی کارت»
- * دارند؛ صفحهٔ خواندن باید ریتم «کاغذ» داشته باشد: یک برگهٔ سفیدِ خوانا،
- * بای‌لاینِ نویسنده، ستون کناریِ چسبان و نوار پرشِ چسبان. این اجزا فقط
- * در صفحهٔ جزئیات به‌کار می‌روند.
- *
- * راهنمای بصری: الگوی «Editorial Grid / Magazine» — تایپوگرافی ادیتوریال،
- * بای‌لاین، تصویر بزرگ و بازهٔ سفید متعادل.
+ * هم‌تراز با هیرو و باکس زیر هیرو (عرض max-w-[1200px] px-4 md:px-6)،
+ * با سایدبار شامل فهرست عناوین، برچسب‌های موضوعی، پیشنهاد مطالعهٔ بعدی (هم‌سبک
+ * با برنامه‌های پیشنهادی) و باکس اشتراک‌گذاری.
  */
 
+import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import {
-  ArrowRight,
+  BookOpen,
   CalendarDays,
   Clock3,
   ListTree,
@@ -30,9 +27,10 @@ import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { UserAvatar } from "@/components/site/ui-bits";
 import { FeedbackBox } from "@/components/site/feedback-box";
 import { AuthorCard } from "@/components/site/author-card";
+import { cardThumbSrc } from "@/lib/media-preview";
 import type { Article } from "@/lib/types";
 
-/* ── هیرو ادیتوریال مقاله — هم‌زبان با هیروی گزارش سفر و صفحات سایت ── */
+/* ── هیرو ادیتوریال مقاله — هم‌زبان با هیروی قله و برنامه با هم‌پوشانی استاندارد ── */
 
 export function ArticleHero({
   article,
@@ -50,7 +48,7 @@ export function ArticleHero({
       kicker={`مقالات آموزشی · ${article.kind || "مقاله"}`}
       title={article.title}
       subtitle={article.excerpt || undefined}
-      overlap="none"
+      overlap="sm"
       fallbackBackground={
         <div
           className="absolute inset-0"
@@ -89,46 +87,6 @@ export function ArticleHero({
   );
 }
 
-/* ── نوار راهنمای مطالعه (چسبان) ─────────────────────────────
-   به‌جای فهرست تکراری: مسیر بازگشت به فهرست مقالات + نشانگر زندهٔ
-   «کجای مقاله هستید» (از همان scroll-spy موجود، بدون دادهٔ تکراری:
-   نه آمار، نه چیپ، نه شمارنده). زیر هدر چسبان سایت می‌چسبد. */
-
-export function ArticleUtilityBar({
-  sections,
-  activeId,
-}: {
-  sections: { id: string; text: string }[];
-  activeId: string;
-}) {
-  const current = sections.find((s) => s.id === activeId);
-  return (
-    <div className="sticky top-16 z-30 border-b border-line bg-card/92 backdrop-blur-md lg:top-20">
-      <div className="mx-auto flex max-w-[1152px] items-center justify-between gap-3 px-4 py-2 md:px-6">
-        <Link
-          href="/articles"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-forest-ink transition-colors hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-        >
-          <ArrowRight className="size-4" aria-hidden="true" />
-          بازگشت به مقالات
-        </Link>
-
-        {current ? (
-          <p className="flex min-w-0 items-center gap-2 text-[12px] text-smoke" aria-live="polite">
-            <span aria-hidden="true" className="relative flex size-2 shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lake opacity-60" />
-              <span className="relative inline-flex size-2 rounded-full bg-lake" />
-            </span>
-            <span className="truncate">
-              در حال مطالعه: <b className="font-bold text-forest-ink">{current.text}</b>
-            </span>
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 /* ── بای‌لاین نویسنده ──────────────────────────────────────── */
 
 export function ArticleByline({ article }: { article: Article }) {
@@ -141,40 +99,30 @@ export function ArticleByline({ article }: { article: Article }) {
   );
 }
 
-/* ── موضوعات مقاله ─────────────────────────────────────────── */
+/* ── موضوعات مقاله (زیر متن مقاله) ─────────────────────────── */
 
 export function ArticleTopicChips({ tags }: { tags: string[] }) {
   if (!tags.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-smoke">
-        <Tag className="size-3.5" aria-hidden="true" />
-        موضوعات
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4 text-xs text-smoke">
+      <span className="inline-flex items-center gap-1.5 font-bold text-forest-ink">
+        <Tag className="size-3.5 text-sky-brand" aria-hidden="true" />
+        موضوعات مقاله:
       </span>
-      {tags.map((t) => (
-        <span
-          key={t}
-          className="rounded-full border border-forest/12 bg-forest-tint/60 px-3 py-1 text-[12px] font-medium text-forest-ink"
-        >
-          {t}
-        </span>
-      ))}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {tags.map((t, idx) => (
+          <span key={t} className="inline-flex items-center gap-2">
+            {idx > 0 ? <span aria-hidden="true" className="text-line">·</span> : null}
+            <span className="font-semibold text-ink/85">{t}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
 
 /* ── بند بازخورد ───────────────────────────────────────────── */
 
-/**
- * کادر «آیا این مقاله برای شما مفید بود؟»
- *
- * رأی کاربر (بدون نیاز به ورود به حساب) سمت سرور ثبت می‌شود و شمارش آن در
- * ستون «بازخورد» جدول مقالات پنل مدیریت دیده می‌شود. انتخاب کاربر در
- * sessionStorage و کوکی نگه‌داری می‌شود تا با رفرش صفحه پاک نشود.
- *
- * پیاده‌سازی مشترک با صفحهٔ گزارش سفر (components/site/feedback-box) — تا ظاهر
- * هر دو باکس دقیقاً یکسان بماند.
- */
 export function ArticleFeedback({ slug }: { slug: string }) {
   return (
     <FeedbackBox
@@ -186,9 +134,7 @@ export function ArticleFeedback({ slug }: { slug: string }) {
   );
 }
 
-/* ── تیتر بخش (هم‌سبک با صفحه‌های جزئیات) ────────────────────
-   نوار طلایی در لبهٔ آغاز (راست در RTL) + آیکون آبی برند + تیتر؛
-   فرادادهٔ بخش در سمت مقابل. هم‌ریشه با «سطح» مشترک سایت. */
+/* ── تیتر بخش — هم‌تراز دقیق با لبهٔ شروع کانتینر ۱۲۰۰px ───── */
 
 export function ArticleSectionTitle({
   children,
@@ -205,9 +151,10 @@ export function ArticleSectionTitle({
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h2
         id={id}
-        className="flex items-center gap-2.5 border-s-4 border-sun ps-3 text-2xl font-extrabold text-forest-ink"
+        className="flex items-center gap-2.5 text-xl font-black text-forest-ink md:text-2xl"
       >
-        {Icon ? <Icon className="size-5.5 shrink-0 text-sky-brand" aria-hidden="true" /> : null}
+        <span aria-hidden="true" className="h-6 w-1.5 shrink-0 rounded-full bg-sun" />
+        {Icon ? <Icon className="size-5 shrink-0 text-sky-brand" aria-hidden="true" /> : null}
         {children}
       </h2>
       {meta ? <div className="text-sm text-smoke">{meta}</div> : null}
@@ -215,7 +162,7 @@ export function ArticleSectionTitle({
   );
 }
 
-/* ── ستون کناری: فهرست عناوین ──────────────────────────────── */
+/* ── سایدبار ۱: فهرست عناوین و دسترسی سریع به بخش‌ها ────────── */
 
 export function ArticleTocRail({
   sections,
@@ -225,12 +172,12 @@ export function ArticleTocRail({
   activeId: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-4 shadow-card">
-      <h3 className="mb-3 flex items-center gap-1.5 font-black text-forest">
-        <ListTree className="size-4" aria-hidden="true" />
+    <div className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-6">
+      <h3 className="mb-3 flex items-center gap-2 text-base font-extrabold text-forest-ink">
+        <ListTree className="size-4 text-sky-brand" aria-hidden="true" />
         فهرست عناوین
       </h3>
-      <nav className="space-y-0.5 text-xs" aria-label="فهرست عناوین مقاله">
+      <nav className="space-y-1 text-xs" aria-label="فهرست عناوین مقاله">
         {sections.map((t, i) => {
           const active = activeId === t.id;
           return (
@@ -239,34 +186,111 @@ export function ArticleTocRail({
               href={`#${t.id}`}
               aria-current={active ? "true" : undefined}
               className={cn(
-                "relative flex items-start gap-2.5 rounded-lg py-2 ps-3 pe-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
+                "flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
                 active
-                  ? "bg-forest-tint font-bold text-forest"
-                  : "text-smoke hover:bg-sand hover:text-forest"
+                  ? "bg-forest-tint font-bold text-forest-ink"
+                  : "text-smoke hover:bg-sand/70 hover:text-forest-ink"
               )}
             >
-              {/* نشانگر سمت شروع خط — در RTL سمت راست */}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute inset-y-1 start-0 w-1 rounded-full transition-colors",
-                  active ? "bg-forest" : "bg-transparent"
-                )}
-              />
               <span
                 className={cn(
-                  "grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold tabular-fa",
+                  "grid size-5 shrink-0 place-items-center rounded-md text-[10px] font-bold tabular-fa",
                   active ? "bg-forest text-white" : "bg-sand text-ink/60"
                 )}
                 aria-hidden="true"
               >
                 {toFa(i + 1)}
               </span>
-              <span className="min-w-0">{t.text}</span>
+              <span className="min-w-0 leading-5">{t.text}</span>
             </a>
           );
         })}
       </nav>
+    </div>
+  );
+}
+
+/* ── سایدبار ۲: موضوعات و برچسب‌های این مقاله ──────────────── */
+
+export function ArticleTagsSidebarCard({ tags }: { tags: string[] }) {
+  const clean = (tags ?? []).filter(Boolean);
+  if (clean.length === 0) return null;
+
+  return (
+    <div className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-6">
+      <h3 className="mb-3.5 flex items-center gap-2 text-base font-extrabold text-forest-ink">
+        <Tag className="size-4 text-sky-brand" aria-hidden="true" />
+        موضوعات این مقاله
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        {clean.map((t) => (
+          <Link
+            key={t}
+            href={`/articles?tag=${encodeURIComponent(t)}`}
+            className="inline-flex items-center rounded-xl border border-line bg-sand/60 px-3 py-1.5 text-xs font-bold text-forest-ink transition-colors hover:border-forest/35 hover:bg-forest-tint"
+          >
+            {t}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── سایدبار ۳: پیشنهاد مطالعهٔ بعدی — استایل هم‌شکل با برنامه‌های پیشنهادی ── */
+
+function SuggestedArticleRow({ article }: { article: Article }) {
+  return (
+    <Link
+      href={`/articles/${article.slug}`}
+      className="group relative flex overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:border-forest/35 hover:shadow-card"
+    >
+      {/* نوار رنگی در ابتدای کارت */}
+      <span aria-hidden="true" className="absolute inset-y-0 start-0 z-10 w-[3px] bg-sky-brand" />
+
+      <div className="relative w-[68px] shrink-0 self-stretch overflow-hidden bg-sand sm:w-28">
+        {article.cover ? (
+          <Image
+            src={cardThumbSrc(article.cover)}
+            alt={article.title}
+            fill
+            sizes="112px"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <span className="grid size-full place-items-center bg-forest-tint text-forest-ink">
+            <BookOpen className="size-5" aria-hidden="true" />
+          </span>
+        )}
+        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-l from-transparent to-black/15" />
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 p-2.5 sm:p-3">
+        <span className="inline-flex w-fit items-center gap-1 rounded-full border border-line bg-card px-1.5 py-0.5 text-[9px] font-bold text-ink/70">
+          <span className="size-1.5 rounded-full bg-sky-brand" aria-hidden="true" />
+          {toFa(article.readTime)} دقیقه مطالعه
+        </span>
+
+        <h4 className="line-clamp-2 text-[12px] font-bold leading-snug transition-colors group-hover:text-forest-ink sm:text-[12.5px]">
+          {article.title}
+        </h4>
+      </div>
+    </Link>
+  );
+}
+
+export function ArticleNextReadCard({ articles }: { articles: Article[] }) {
+  const list = articles.slice(0, 2);
+  if (list.length === 0) return null;
+
+  return (
+    <div className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-6">
+      <h3 className="mb-4 text-base font-extrabold text-forest-ink">پیشنهاد مطالعهٔ بعدی</h3>
+      <div className="space-y-3">
+        {list.map((art) => (
+          <SuggestedArticleRow key={art.slug} article={art} />
+        ))}
+      </div>
     </div>
   );
 }

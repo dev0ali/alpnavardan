@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
-import { cardThumbSrc } from "@/lib/media-preview";
+import { cardThumbSrc, previewSrc } from "@/lib/media-preview";
 
 /**
  * GalleryLightbox — لایت‌باکس مشترک همهٔ گالری‌های سایت (همان لایت‌باکس
@@ -107,7 +107,7 @@ export function GalleryLightbox({
         onClick={(e) => e.stopPropagation()}
       >
         <img
-          src={photo?.url ?? ""}
+          src={previewSrc(photo?.url)}
           alt={photo?.title || `تصویر ${toFa(current + 1)} گالری`}
           className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
         />

@@ -4,8 +4,15 @@ import { useMemo } from "react";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import { sanitizeRichHtml, looksLikeHtml } from "@/lib/sanitize";
+import { previewSrc } from "@/lib/media-preview";
 import { TrackEmbed } from "@/components/site/track-embed";
 import { GalleryEmbed, type GalleryItem } from "@/components/site/gallery-embed";
+
+function rewriteUploadImgSrcs(html: string): string {
+  return html.replace(/(<img\b[^>]*\bsrc=")(\/uploads\/[^"?]+)(")/gi, (_, prefix, url, suffix) => {
+    return `${prefix}${previewSrc(url)}${suffix}`;
+  });
+}
 
 /**
  * RichHtml — رندر امن محتوای ویرایشگر متن (B10 / 5-d).
@@ -30,7 +37,7 @@ export function RichHtml({
     () =>
       // در نمایش عمومی هیچ بخشی از محتوا قابل ویرایش نیست (باکس‌های مزایا/معایب
       // در ادیتور contenteditable=true دارند) — دکمه‌های ✕ هم با CSS پنهان‌اند
-      sanitizeRichHtml(html ?? "").replace(/contenteditable="true"/gi, 'contenteditable="false"'),
+      rewriteUploadImgSrcs(sanitizeRichHtml(html ?? "").replace(/contenteditable="true"/gi, 'contenteditable="false"')),
     [html]
   );
   const isHtml = looksLikeHtml(html ?? "");

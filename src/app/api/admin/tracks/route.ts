@@ -6,6 +6,7 @@ import { guard, apiErr, dbError, parseJson } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
 import { computeStats, elevationProfile, parseTrackFile, simplify, type TrackPoint, type TrackWaypoint } from "@/lib/gpx";
 import { finglishFileBase } from "@/lib/filename";
+import { relFromUploadUrl, uploadDiskPath, UPLOADS_ROOT } from "@/lib/media-thumbs";
 import type { ParkingLocation } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +44,8 @@ function safeBaseName(original: string): string {
 /** Absolute filesystem path for a stored fileUrl (best-effort unlink support). */
 function fsPathForUrl(fileUrl: string): string | null {
   if (!fileUrl.startsWith(`/${TRACK_DIR}/`)) return null;
-  return path.join(process.cwd(), "public", fileUrl);
+  const rel = relFromUploadUrl(fileUrl);
+  return rel ? uploadDiskPath(rel) : null;
 }
 
 /** آیا فایل اصلی این مسیر روی دیسک هست؟ — برای نشان دادن هشدار ۴۰۴ در پنل (پچ ۲۰۲۶-۱۱-۰۸). */
@@ -132,7 +134,7 @@ export async function POST(req: NextRequest) {
     // Store the original file — public/uploads/tracks/<YYYY-MM>/<sanitized>.<ext>
     const now = new Date();
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const dir = path.join(process.cwd(), "public", TRACK_DIR, ym);
+    const dir = path.join(UPLOADS_ROOT, "tracks", ym);
     await mkdir(dir, { recursive: true });
     const base = safeBaseName(file.name);
     const ext = parsed.fileType;

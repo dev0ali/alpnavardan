@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { guard, apiErr } from "@/lib/admin-helpers";
 import { finglishFileBase } from "@/lib/filename";
 import { logAudit } from "@/lib/audit";
-import { getOrCreateThumb, invalidateThumbByUrl, relFromUploadUrl } from "@/lib/media-thumbs";
+import { getOrCreateThumb, invalidateThumbByUrl, relFromUploadUrl, uploadDiskPath } from "@/lib/media-thumbs";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,6 @@ export const dynamic = "force-dynamic";
  * - فقط فایل‌های محلی /uploads/media/… قابل تغییر نام‌اند (آدرس خارجی رد).
  */
 
-const MEDIA_ROOT = path.join(process.cwd(), "public");
 
 /** ستون‌های متنی که ممکن است آدرس تصویر در آن‌ها باشد — هماهنگ با migrate-cdn */
 const DB_TARGETS: [table: string, column: string][] = [
@@ -92,8 +91,9 @@ export async function POST(req: NextRequest) {
     }
 
     // مسیر امن روی دیسک
-    const oldPath = path.resolve(MEDIA_ROOT, "." + oldUrl);
-    if (!oldPath.startsWith(path.resolve(MEDIA_ROOT, "uploads"))) {
+    const rel = relFromUploadUrl(oldUrl);
+    const oldPath = rel ? uploadDiskPath(rel) : null;
+    if (!oldPath) {
       return apiErr("مسیر فایل معتبر نیست.", 400);
     }
 

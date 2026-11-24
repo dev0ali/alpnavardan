@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const limit = sp.get("limit");
   const peak = sp.get("peak");
-  const [rows, counts, ratings, members] = await Promise.all([
+  const [rows, counts, ratings, members, peakTracks] = await Promise.all([
     db.report.findMany({
       where: { published: true },
       orderBy: { dateISO: "desc" },
@@ -35,18 +35,25 @@ export async function GET(req: NextRequest) {
     }),
     // Member profiles -> author avatar matched by full name (same as articles list)
     db.member.findMany({ select: { fullName: true, avatar: true } }),
+    peak
+      ? db.track.findMany({
+          where: { peakName: peak, published: true },
+          select: { id: true, reportSlug: true },
+        })
+      : Promise.resolve([]),
   ]);
   const avatarOf = new Map<string, string>();
   for (const m of members) {
     if (m.fullName?.trim() && m.avatar) avatarOf.set(m.fullName.trim(), m.avatar);
   }
   const avgBySlug = new Map(ratings.map((r) => [r.slug, r._avg.value ? Math.round(r._avg.value * 10) / 10 : 0]));
+  const peakTrackIds = new Set(peakTracks.map((t) => t.id).filter(Boolean));
+  const peakReportSlugs = new Set(peakTracks.map((t) => t.reportSlug).filter(Boolean));
   const items = peak
     ? rows.filter(
         (r) =>
-          r.programTitle.includes(peak) ||
-          r.title.includes(peak) ||
-          r.content.includes(peak)
+          (r.trackSlug && peakTrackIds.has(r.trackSlug)) ||
+          peakReportSlugs.has(r.slug)
       )
     : rows;
   const settings = await getSettings();

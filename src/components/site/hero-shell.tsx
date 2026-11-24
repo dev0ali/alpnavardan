@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ChevronLeft } from "lucide-react";
 import { AppLink as Link } from "@/components/site/app-link";
 import type { CrumbItem } from "@/components/site/page-breadcrumb";
+import { previewSrc } from "@/lib/media-preview";
 import { cn } from "@/lib/utils";
 
 /**
@@ -76,6 +77,7 @@ export function HeroShell({
   fallbackBackground?: ReactNode;
 }) {
   const layout = OVERLAP_STYLES[overlap];
+  const heroSrc = previewSrc(image);
 
   return (
     <section
@@ -84,19 +86,21 @@ export function HeroShell({
         layout.section
       )}
     >
-      {image ? (
-        <Image
-          src={image}
-          alt={imageAlt}
-          fill
-          priority
-          className="object-cover object-center"
-          style={imageFocus ? { objectPosition: imageFocus } : undefined}
-          sizes="100vw"
-        />
-      ) : (
-        fallbackBackground ?? <span className="absolute inset-0 bg-forest-dark" aria-hidden="true" />
-      )}
+      <div className="absolute inset-0">
+        {heroSrc ? (
+          <Image
+            src={heroSrc}
+            alt={imageAlt}
+            fill
+            priority
+            className="object-cover object-center"
+            style={imageFocus ? { objectPosition: imageFocus } : undefined}
+            sizes="100vw"
+          />
+        ) : (
+          fallbackBackground ?? <span className="absolute inset-0 bg-forest-dark" aria-hidden="true" />
+        )}
+      </div>
 
       {/* لایهٔ ۱: سایهٔ افقی از سمت راست (سمت متن در RTL) — خوانایی کامل حتی روی تصاویر برفی/روشن */}
       <div

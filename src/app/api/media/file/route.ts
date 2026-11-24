@@ -77,13 +77,28 @@ export async function GET(req: NextRequest) {
 
     const buf = await readFile(target);
     // آواتارها نام تصادفیِ هر بارگذاری دارند → URL جدید یعنی فایل جدید؛ کش
-    // بلند (۳۰ روز) امن است و رفرش‌ها عکس پروفایل را دوباره نمی‌گیرند.
+    // بلند (۳۰ روز) امن است. سایر فایل‌ها با ETag و stale-while-revalidate سرو می‌شوند تا هیروها سریع باز شوند.
     const isAvatar = clean.startsWith("avatars/");
+    const fileEtag = `"f-${Math.floor(st.mtimeMs)}-${st.size}"`;
+    const cacheControl = isAvatar
+      ? "public, max-age=2592000"
+      : "public, max-age=300, stale-while-revalidate=86400";
+    if (!isAvatar && req.headers.get("if-none-match") === fileEtag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: fileEtag,
+          "Cache-Control": cacheControl,
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": MEDIA_MIME[path.extname(target).toLowerCase()] ?? "application/octet-stream",
         "Content-Length": String(st.size),
-        "Cache-Control": isAvatar ? "public, max-age=2592000" : "no-store",
+        ETag: fileEtag,
+        "Cache-Control": cacheControl,
         "X-Content-Type-Options": "nosniff",
       },
     });

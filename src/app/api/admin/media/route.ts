@@ -7,7 +7,13 @@ import { guard, apiErr, parseJson } from "@/lib/admin-helpers";
 import { logAudit, auditDetail } from "@/lib/audit";
 import { mimeToRegenFormat, regenerateImage } from "@/lib/image-regen";
 import { finglishFileBase } from "@/lib/filename";
-import { getOrCreateThumb, invalidateThumbByUrl, relFromUploadUrl } from "@/lib/media-thumbs";
+import {
+  getOrCreateThumb,
+  invalidateThumbByUrl,
+  relFromUploadUrl,
+  uploadDiskPath,
+  UPLOADS_ROOT,
+} from "@/lib/media-thumbs";
 import { syncMediaLibrary } from "@/lib/media-sync";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +35,7 @@ const ALLOWED_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
 // بقیهٔ فرمت‌ها هم از ۲۰۲۶-۱۱-۰۸ «بازتولید اجباری» می‌شوند (image-regen.ts):
 // بایت اصلی آپلود هرگز روی دیسک نمی‌نشیند — متادیتا حذف و استگانوگرافی LSB
 // با بازکدگذاری تخریب می‌شود؛ همان نام، همان پوشهٔ ماهانه.
-const MEDIA_ROOT = path.join(process.cwd(), "public", "uploads", "media");
+const MEDIA_ROOT = path.join(UPLOADS_ROOT, "media");
 
 const ERR_TYPE = "فقط تصاویر JPG، PNG، WEBP، SVG یا GIF مجاز است (SVG به‌صورت خودکار به PNG تبدیل می‌شود).";
 const ERR_SIZE = "حجم فایل بیش از حد مجاز است (۸ مگابایت).";
@@ -116,10 +122,10 @@ function transformOut(row: Record<string, unknown>) {
  * چون حذف بی‌صدا باعث می‌شود رکورد پاک شود ولی فایل روی دیسک بماند.
  */
 async function unlinkUpload(url: string): Promise<boolean> {
-  if (!url.startsWith("/uploads/")) return false;
-  const root = path.join(process.cwd(), "public");
-  const target = path.resolve(root, "." + url);
-  if (!target.startsWith(path.resolve(root, "uploads"))) return false; // path-escape guard
+  const rel = relFromUploadUrl(url);
+  if (!rel) return false;
+  const target = uploadDiskPath(rel);
+  if (!target) return false; // path-escape guard
   try {
     await unlink(target);
     return true;

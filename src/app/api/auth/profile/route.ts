@@ -3,6 +3,7 @@ import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { db } from "@/lib/db";
 import { getSessionUser, joinFullName, MAX_BIO_LEN, splitFullName } from "@/lib/auth";
+import { UPLOADS_ROOT } from "@/lib/media-thumbs";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ const MAX_AVATAR_BYTES = 300 * 1024; // dataURL فشردهٔ سمت کلاینت
 
 /** فقط فایل‌های آواتار با فرمت استاندارد «av-<hex>.jpg» قابل حذف از دیسک‌اند. */
 const AVATAR_FILE_RE = /^\/uploads\/avatars\/(av-[a-f0-9]{6,16}\.jpg)$/;
-const AVATAR_DIR = path.join(process.cwd(), "public", "uploads", "avatars");
+const AVATAR_DIR = path.join(UPLOADS_ROOT, "avatars");
 
 /**
  * POST /api/auth/profile — ویرایش پروفایل از پنل کاربری.

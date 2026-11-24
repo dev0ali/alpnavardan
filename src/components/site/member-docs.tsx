@@ -54,9 +54,12 @@ export function MemberDocs() {
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  const { data: docs, isPending } = useQuery({
+  const { data: docs, isPending, isError, refetch } = useQuery({
     queryKey: ["my-docs"],
-    queryFn: () => fetch("/api/auth/docs").then((r) => (r.ok ? (r.json() as Promise<{ docs: UserDoc[] }>) : Promise.reject(new Error("401")))).then((d) => d.docs ?? []),
+    queryFn: () =>
+      fetch("/api/auth/docs")
+        .then((r) => (r.ok ? (r.json() as Promise<{ docs?: UserDoc[] }>) : Promise.reject(new Error("401"))))
+        .then((d) => (Array.isArray(d.docs) ? d.docs : [])),
   });
 
   const pick = (id: string, file: File | undefined) => {
@@ -115,7 +118,22 @@ export function MemberDocs() {
     );
   }
 
-  if (!docs || docs.length === 0) {
+  if (isError) {
+    return (
+      <div className="rounded-2xl border border-bad/25 bg-bad-tint/40 p-6 text-center">
+        <FileText className="mx-auto size-6 text-bad" aria-hidden="true" />
+        <p className="mt-2 text-sm font-bold text-forest-ink">دریافت فهرست مدارک انجام نشد.</p>
+        <p className="mt-1 text-xs text-smoke">ارتباط با سرور یا وضعیت نشست کاربری را بررسی کنید و دوباره تلاش کنید.</p>
+        <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>
+          تلاش مجدد
+        </Button>
+      </div>
+    );
+  }
+
+  const docList = Array.isArray(docs) ? docs : [];
+
+  if (docList.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-line bg-sand/40 p-6 text-center">
         <FileText className="size-6 text-smoke mx-auto" />
@@ -127,33 +145,48 @@ export function MemberDocs() {
 
   return (
     <div className="space-y-3">
-      {docs.map((d) => {
+      {docList.map((d) => {
         const cur = pending[d.id];
         return (
-          <div key={d.id} className="rounded-xl border border-line bg-card p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-extrabold text-forest-ink">{d.name}</p>
-              {d.kind === "send" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-lake-tint px-2 py-0.5 text-[10.5px] font-bold text-lake">
-                  <SendHorizonal className="size-3" />
-                  از گروه
+          <div key={d.id} className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <p className="text-[15px] font-extrabold text-forest-ink">{d.name}</p>
+                <span aria-hidden="true" className="text-line">·</span>
+                {d.kind === "send" ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-lake">
+                    <SendHorizonal className="size-3.5" aria-hidden="true" />
+                    ارسالی از گروه
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-smoke">
+                    <ArrowDownToLine className="size-3.5" aria-hidden="true" />
+                    دریافتی از شما
+                  </span>
+                )}
+              </div>
+
+              {d.kind === "receive" ? (
+                d.userStatus === "approved" ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-ok">
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                    تاییدشده
+                  </span>
+                ) : d.userStatus === "pending" ? (
+                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                    در انتظار تایید گروه
+                  </span>
+                ) : (
+                  <span className="text-xs font-medium text-smoke">ارسال نشده</span>
+                )
+              ) : d.adminFile ? (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-ok">
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                  آماده دانلود
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10.5px] font-bold text-[#8a5f0a]">
-                  <ArrowDownToLine className="size-3" />
-                  از شما
-                </span>
+                <span className="text-xs font-medium text-smoke">در انتظار ارسال گروه</span>
               )}
-              {d.userStatus === "approved" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-ok-tint px-2 py-0.5 text-[10.5px] font-bold text-ok">
-                  <CheckCircle2 className="size-3" />
-                  تایید شده
-                </span>
-              ) : d.userStatus === "pending" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint px-2 py-0.5 text-[10.5px] font-bold text-[#8a5f0a]">
-                  در انتظار تایید
-                </span>
-              ) : null}
             </div>
 
             <div className="mt-3">
@@ -252,7 +285,7 @@ export function MemberDocs() {
         );
       })}
       <p className="text-[11px] text-smoke leading-6">
-        {toFa(docs.filter((d) => d.kind === "receive").length)} مدرک در انتظار/دریافتی از شما · فایل‌های آپلودی شما پس از ارسال فقط با نام نمایش داده می‌شوند و قابل دانلود مجدد نیستند.
+        {toFa(docList.filter((d) => d.kind === "receive").length)} مدرک در انتظار/دریافتی از شما · فایل‌های آپلودی شما پس از ارسال فقط با نام نمایش داده می‌شوند و قابل دانلود مجدد نیستند.
       </p>
     </div>
   );

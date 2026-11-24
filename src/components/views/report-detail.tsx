@@ -21,6 +21,7 @@ import Image from "next/image";
 import { HeroShell } from "@/components/site/hero-shell";
 import { PAGE_HERO_FOCUS_DEFAULT, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
+import { cardThumbSrc } from "@/lib/media-preview";
 import {
   CalendarDays,
   ChevronLeft,
@@ -281,7 +282,7 @@ function RelatedReports({ items }: { items: Report[] }) {
           >
             {rel.cover ? (
               <Image
-                src={rel.cover}
+                src={cardThumbSrc(rel.cover)}
                 alt={rel.title}
                 fill
                 sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 380px"

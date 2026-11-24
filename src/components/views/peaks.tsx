@@ -149,6 +149,8 @@ function PeaksMapDrawer({
   /** نقشه بعد از اولین باز کردن mount می‌ماند تا انیمیشن بسته شدن هم دیده شود. */
   const [mounted, setMounted] = useState(false);
   const [loadId, setLoadId] = useState(0);
+  const simorghCount = useMemo(() => peaks.filter((p) => p.simorgh).length, [peaks]);
+  const provincesCount = useMemo(() => new Set(peaks.map((p) => p.province).filter(Boolean)).size, [peaks]);
   const toggle = () => {
     if (open) {
       setOpen(false);
@@ -159,29 +161,57 @@ function PeaksMapDrawer({
     setOpen(true);
   };
   return (
-    <section className="overflow-hidden rounded-3xl border border-line bg-card shadow-panel transition-colors duration-300 hover:border-sky-brand/40">
+    <section
+      className={cn(
+        "overflow-hidden rounded-3xl border bg-card shadow-panel transition-colors duration-300",
+        open ? "border-sky-brand/50 ring-1 ring-sky-brand/15" : "border-line hover:border-sky-brand/40"
+      )}
+    >
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         aria-controls="peaks-map-panel"
-        className="group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-right transition-colors duration-300 hover:bg-forest-tint/60"
+        className={cn(
+          "group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-right transition-colors duration-300",
+          open ? "bg-forest-tint/55" : "hover:bg-forest-tint/60"
+        )}
       >
         {/* راست: بج نقشهٔ ایران + عنوان و توضیح */}
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-forest-tint">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-sky-brand/20 bg-gradient-to-br from-forest-tint to-card shadow-xs">
           <img src="/iran-map-blue.svg" alt="" className="size-7 object-contain" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-base font-bold text-forest-ink">نقشهٔ قله‌ها</span>
-          <span className="block text-xs text-smoke">موقعیت قله‌ها را روی نقشهٔ ایران ببینید</span>
+          <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <span className="text-base font-extrabold text-forest-ink">نقشهٔ تعاملی قله‌ها</span>
+            <span className="text-[11.5px] font-bold text-sky-brand tabular-fa">
+              {toFa(peaks.length)} قله در {toFa(provincesCount)} استان
+              {simorghCount > 0 ? ` · ${toFa(simorghCount)} قلهٔ سیمرغی` : ""}
+            </span>
+          </span>
+          <span className="mt-0.5 block text-xs text-smoke">
+            پراکنش جغرافیایی قله‌های ایران را با تفکیک طرح سیمرغ و فیلتر ارتفاعی روی نقشه ببینید
+          </span>
         </span>
 
-        {/* چپ: دکمهٔ دایره‌ای فلش — باز: رو به پایین، بسته: رو به چپ (عین رفرنس) */}
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest-tint text-sky-brand transition-transform duration-300 group-hover:-translate-x-1">
-          <ChevronLeft
-            className={cn("size-5 transition-transform duration-500", open ? "-rotate-90" : "rotate-0")}
-            aria-hidden="true"
-          />
+        {/* چپ: برچسب وضعیت باز/بسته + دکمهٔ دایره‌ای فلش */}
+        <span className="flex shrink-0 items-center gap-2.5">
+          <span className="hidden rounded-xl border border-line/80 bg-card/80 px-3 py-1.5 text-xs font-bold text-forest-ink transition-colors group-hover:border-sky-brand/30 sm:inline-block">
+            {open ? "بستن نقشه" : "نمایش روی نقشه"}
+          </span>
+          <span
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-full transition-all duration-300",
+              open
+                ? "bg-forest text-white"
+                : "bg-forest-tint text-sky-brand group-hover:-translate-x-0.5"
+            )}
+          >
+            <ChevronLeft
+              className={cn("size-5 transition-transform duration-500", open ? "-rotate-90" : "rotate-0")}
+              aria-hidden="true"
+            />
+          </span>
         </span>
       </button>
 

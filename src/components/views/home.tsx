@@ -20,7 +20,7 @@ import { statIcon } from "@/lib/stats-icons";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, toFa } from "@/lib/fa";
 import type { Program, Peak, Report, Article, Testimonial, SiteStats } from "@/lib/types";
-import { Mountain, Quote, CircleCheck, ArrowLeft, Flag, Users, Award, Calendar, UserRound } from "lucide-react";
+import { Mountain, Quote, CircleCheck, ArrowLeft, Flag, Users, Award, Calendar, UserRound, Maximize2 } from "lucide-react";
 import { useUi } from "@/lib/store";
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -269,50 +269,137 @@ export function HomeView() {
       </section>
     ),
 
-    /* ── گالری تصاویر — 6-tile grid, NO dead cell (audit #2)؛
-          کلیک روی هر کاشی → GalleryLightbox (لایت‌باکس مشترک با «گالری عکس» مقالات) ── */
-    gallery: () => (
-      <section className="py-16 md:py-20">
-        <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-          <SectionHeader kicker="خاطرات مشترک" title="گالری تصاویر" />
-          <Reveal>
-            <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[150px] md:auto-rows-[190px] gap-4">
-              {galleryTiles.map((g, i) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setGalleryOpen(i)}
-                  aria-label={`نمایش تصویر ${g.title || toFa(i + 1)}`}
+    /* ── گالری تصاویر — چیدمان بنتو تطبیقی برای ۱ تا ۶+ عکس (بدون هیچ خانهٔ خالی)؛
+          تصویر شاخص عنوان + توضیح کوتاه دارد و کلیک روی هر قاب ← GalleryLightbox ── */
+    gallery: () => {
+      const visibleTiles = galleryTiles.slice(0, 6);
+      const extraCount = Math.max(0, galleryTiles.length - visibleTiles.length);
+      const count = visibleTiles.length;
+
+      const tileSpanClass = (idx: number): string => {
+        if (count === 1) return "col-span-2 md:col-span-4 aspect-[16/9] md:aspect-[21/9]";
+        if (count === 2) return "col-span-2 md:col-span-2 aspect-[16/10]";
+        if (count === 3) {
+          if (idx === 0) return "col-span-2 md:col-span-2 md:row-span-2 min-h-[240px] md:min-h-0";
+          return "col-span-1 md:col-span-2 md:row-span-1 min-h-[150px] md:min-h-0";
+        }
+        if (count === 4) {
+          if (idx === 0) return "col-span-2 md:col-span-2 md:row-span-2 min-h-[240px] md:min-h-0";
+          if (idx === 1) return "col-span-2 md:col-span-2 md:row-span-1 min-h-[160px] md:min-h-0";
+          return "col-span-1 md:col-span-1 md:row-span-1 min-h-[150px] md:min-h-0";
+        }
+        if (count === 5) {
+          if (idx === 0) return "col-span-2 md:col-span-2 md:row-span-2 min-h-[240px] md:min-h-0";
+          return "col-span-1 md:col-span-1 md:row-span-1 min-h-[150px] md:min-h-0";
+        }
+        // count >= 6
+        if (idx === 0 || idx === 3) return "col-span-1 md:col-span-1 md:row-span-2 min-h-[220px] md:min-h-0";
+        return "col-span-1 md:col-span-1 md:row-span-1 min-h-[150px] md:min-h-0";
+      };
+
+      return (
+        <section className="py-16 md:py-20">
+          <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+            <SectionHeader
+              kicker="خاطرات مشترک"
+              title="گالری تصاویر"
+              linkHref="/gallery"
+              linkLabel="آرشیو گالری"
+              accent={heroAccent}
+            />
+            {visibleTiles.length === 0 ? (
+              <div className="rounded-2xl border border-line bg-card px-6 py-12 text-center text-sm text-smoke">
+                تصاویر منتخب به‌زودی در این بخش نمایش داده می‌شوند.
+              </div>
+            ) : (
+              <Reveal>
+                <div
                   className={cn(
-                    "group relative block w-full cursor-pointer rounded-2xl overflow-hidden text-right shadow-card",
-                    i === 0 && "row-span-2",
-                    i === 3 && "row-span-2",
-                    i > 3 && "hidden md:block"
+                    "grid grid-cols-2 md:grid-cols-4 gap-3.5 md:gap-4",
+                    count >= 3 && "md:grid-rows-2 md:h-[430px]"
                   )}
                 >
-                  <Image
-                    src={cardThumbSrc(g.url)}
-                    alt={g.alt || g.title}
-                    fill
-                    sizes="(max-width:768px) 50vw, 280px"
-                    className="object-cover transition-transform duration-500 group-hover:scale-[1.07]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <span className="absolute bottom-2.5 right-3 left-3 text-white text-[13px] font-medium opacity-0 group-hover:opacity-100 transition-opacity line-clamp-1">
-                    {g.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </Reveal>
-          <GalleryLightbox
-            photos={galleryTiles.map((g) => ({ url: g.url, title: g.title, caption: g.caption || "" }))}
-            open={galleryOpen}
-            onClose={() => setGalleryOpen(null)}
-          />
-        </div>
-      </section>
-    ),
+                  {visibleTiles.map((g, i) => {
+                    const isHeroTile = i === 0 && count >= 3;
+                    const isLastWithMore = i === visibleTiles.length - 1 && extraCount > 0;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setGalleryOpen(i)}
+                        aria-label={`نمایش تصویر ${g.title || toFa(i + 1)}`}
+                        className={cn(
+                          "group relative block w-full h-full cursor-pointer overflow-hidden rounded-2xl border border-line/60 bg-sand text-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-brand",
+                          tileSpanClass(i)
+                        )}
+                      >
+                        <Image
+                          src={cardThumbSrc(g.url)}
+                          alt={g.alt || g.title || "تصویر گالری کوهستان"}
+                          fill
+                          sizes={isHeroTile ? "(max-width:768px) 100vw, 600px" : "(max-width:768px) 50vw, 300px"}
+                          className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                        />
+
+                        {/* لایهٔ کنتراست خوانا — در قاب شاخص همیشه نرم و خوانا، در قاب‌های دیگر روی هاور تقویت می‌شود */}
+                        <div
+                          className={cn(
+                            "pointer-events-none absolute inset-0 transition-opacity duration-300",
+                            isHeroTile
+                              ? "bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-90 group-hover:opacity-100"
+                              : "bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-60 group-hover:opacity-100"
+                          )}
+                        />
+
+                        {/* نشانهٔ بزرگ‌نمایی */}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-3 left-3 grid size-8 place-items-center rounded-xl bg-black/45 text-white opacity-0 backdrop-blur-xs transition-all duration-300 group-hover:opacity-100"
+                        >
+                          <Maximize2 className="size-3.5" />
+                        </span>
+
+                        {isLastWithMore ? (
+                          <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/45 backdrop-blur-[1px]">
+                            <span className="text-lg font-black text-white tabular-nums">
+                              +{toFa(extraCount)} تصویر دیگر
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {/* عنوان و توضیح کوتاه */}
+                        {g.title ? (
+                          <div className="pointer-events-none absolute inset-x-3.5 bottom-3 text-right">
+                            <p
+                              className={cn(
+                                "font-bold text-white leading-snug drop-shadow-xs",
+                                isHeroTile ? "text-sm md:text-base line-clamp-1" : "text-xs md:text-[13px] line-clamp-1"
+                              )}
+                            >
+                              {g.title}
+                            </p>
+                            {isHeroTile && g.caption ? (
+                              <p className="mt-1 hidden sm:line-clamp-1 text-xs text-white/80">
+                                {g.caption}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Reveal>
+            )}
+            <GalleryLightbox
+              photos={galleryTiles.map((g) => ({ url: g.url, title: g.title, caption: g.caption || "" }))}
+              open={galleryOpen}
+              onClose={() => setGalleryOpen(null)}
+            />
+          </div>
+        </section>
+      );
+    },
 
     /* ── تیم حرفه‌ای ما — الگو از design-dewdrop-dashboard: بگراند سرمه‌ای گرادیانی،
           کارت‌های تیره، دایرهٔ «رنگ تاکیدی هیرو» با عکس پروفایل/سرواژه، نشان متن آزاد تجربه ── */
@@ -421,7 +508,7 @@ export function HomeView() {
         <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-forest-deep via-forest to-slate-900 text-white p-8 md:p-12 shadow-card">
           {/* بافت تصویری کم‌رنگ پس زمینه (لایهٔ کدرکننده حفظ شده) — عکس کوهستان از تنظیمات پنل */}
           <div className="absolute inset-0 opacity-15 pointer-events-none select-none" aria-hidden="true">
-            {newsCfg.image ? <Image src={newsCfg.image} alt="" fill sizes="100vw" className="object-cover" /> : null}
+            {newsCfg.image ? <Image src={previewSrc(newsCfg.image)} alt="" fill sizes="100vw" className="object-cover" /> : null}
           </div>
           <div className="relative z-10 max-w-2xl">
             <span className="inline-flex items-center gap-2 text-xs font-bold text-sun tracking-wider mb-3">
@@ -466,7 +553,7 @@ export function HomeView() {
         <div className="absolute inset-0">
           {heroImage && (
             <Image
-              src={heroImage}
+              src={previewSrc(heroImage)}
               alt={hero.imageAlt || "قله دماوند در سپیده‌دم"}
               fill
               priority

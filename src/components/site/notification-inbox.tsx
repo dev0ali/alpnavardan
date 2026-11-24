@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
-  BellRing,
   Check,
   CheckCheck,
   ChevronLeft,
@@ -17,25 +16,22 @@ import {
   Wind,
   type LucideIcon,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import { navigate } from "@/hooks/use-hash-route";
 
 /**
- * صندوق اعلان‌های من — تجربهٔ کامل خواندن اعلان‌ها.
- *
- * در دو جا استفاده می‌شود: صفحهٔ مستقل /notifications و تب «صندوق اعلانات»
- * در پروفایل. نقش‌های پنلی (admin/editor) اعلان‌های مدیران (هشدار هواشناسی…)
- * را هم همین‌جا می‌بینند — صندوق مدیر از پنل حذف شده و به پروفایل منتقل شده است.
- *
- * خوانده‌شدن: اندکی پس از نمایان شدن فهرست، همهٔ اعلان‌های نمایش‌داده‌شده
- * «خوانده» علامت می‌خورند تا نشان قرمز زنگوله پاک شود (خواستهٔ کاربر: دیدن = خواندن).
- *
- * حذف دستی: هر اعلان دکمهٔ سطل زباله دارد؛ حذف فقط برای کاربر فعلی است
- * (اعلان پخش‌شده برای دیگران می‌ماند). «حذف همه» هم همهٔ اعلان‌های
- * قابل‌مشاهدهٔ همین کاربر را پاک می‌کند (با تأیید).
- *
- * صفحه‌بندی: هر صفحه ۶ اعلان — جدیدترین‌ها صفحهٔ ۱، قدیمی‌ترها صفحات بعد.
+ * صندوق اعلان‌های من — تجربهٔ کامل خواندن، فیلتر و مدیریت اعلان‌ها.
  */
 
 const NOTIF_ICON: Record<string, LucideIcon> = {
@@ -67,7 +63,6 @@ export function timeAgoFa(iso: string): string {
 
 export interface NotifItem {
   id: string;
-  /** مخاطب اعلان — «admins» یعنی اعلانِ مدیران (ثبت‌نام جدید، مدرک، هشدار هوا…) */
   audience: string;
   kind: string;
   title: string;
@@ -80,23 +75,21 @@ export interface NotifItem {
   read: boolean;
 }
 
-/** هر صفحه ۶ اعلان — اعلان هفتم به صفحهٔ بعد می‌رود (خواستهٔ کاربر). */
+type InboxFilter = "all" | "unread" | "alerts";
+
 const PAGE_SIZE = 6;
 
-const KIND_BADGE: Record<string, string> = {
+const KIND_LABEL: Record<string, string> = {
   "weather-alert": "هشدار هواشناسی",
   "admin-message": "پیام مدیر",
   program: "برنامه",
   system: "سیستم",
 };
 
-/** اعلان مدیران؟ — ثبت‌نام جدید، لیست انتظار، مدرک، هشدار هوا و… (خواستهٔ کاربر:
- *  کنارش «اعلان به مدیر» بنشیند و برچسب «سیستم» از کنارش برداشته شود). */
 function isAdminNotification(n: NotifItem): boolean {
   return n.audience === "admins";
 }
 
-/** شمارهٔ صفحه‌های نمایشی با «…» — برای وقتی صفحات زیادند. */
 function pageWindow(current: number, count: number): (number | "…")[] {
   if (count <= 7) return Array.from({ length: count }, (_, i) => i);
   const pages = Array.from(
@@ -115,11 +108,13 @@ function pageWindow(current: number, count: number): (number | "…")[] {
 export function NotificationInbox({ compact = false }: { compact?: boolean }) {
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [filter, setFilter] = useState<InboxFilter>("all");
   const [page, setPage] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearingAll, setClearingAll] = useState(false);
   const markedForRef = useRef<string>("");
 
-  // صفحه‌بندی سمت سرور — ۶ اعلان در هر صفحه، جدیدترین‌ها اول
   const { data, isPending, refetch } = useQuery({
     queryKey: ["notifications", "inbox", page, PAGE_SIZE],
     queryFn: () =>
@@ -141,21 +136,25 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const rows = items.slice(0, PAGE_SIZE);
+  const rows = useMemo(() => items.slice(0, PAGE_SIZE), [items]);
 
-  // حذف‌های دستی ممکن است صفحهٔ آخر را خالی کنند — صفحهٔ مؤثر از تعداد
-  // صفحه‌ها مشتق و همان‌جا تنظیم می‌شود (الگوی رسمی «تنظیم state هنگام رندر»؛
-  // setState همگام داخل افکت ممنوع است). safePage همیشه مقدار صحیح نمایش می‌دهد.
+  const visibleRows = useMemo(() => {
+    if (filter === "unread") return rows.filter((n) => !n.read);
+    if (filter === "alerts") {
+      return rows.filter(
+        (n) => n.kind === "weather-alert" || n.level === "warning" || n.level === "danger"
+      );
+    }
+    return rows;
+  }, [rows, filter]);
+
   if (page > pageCount - 1) {
     setPage(pageCount - 1);
   }
 
-  /** دیدن = خواندن: بعد از رندر فهرست، اعلان‌های این صفحه خوانده می‌شوند (یک‌بار). */
+  // دیدن = خواندن
   useEffect(() => {
     if (rows.length === 0 || unread === 0) return;
-    // فقط ردیف‌های همین صفحه که واقعاً ناخوانده‌اند — اگر صفحهٔ فعلی همه‌اش
-    // خوانده شده، هیچی ارسال نکن (آرایهٔ خالی سمت سرور رد می‌شود؛ قبلاً باگ
-    // بود و همهٔ اعلان‌های خوانده‌نشدهٔ صفحات قدیمی را هم می‌بست).
     const toMark = rows.filter((n) => !n.read).map((n) => n.id);
     if (toMark.length === 0) return;
     const key = `${safePage}:${toMark.join("|")}`;
@@ -190,21 +189,28 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
     refresh();
   };
 
-  /** حذف دستی اعلان‌ها — فقط از صندوق خودِ کاربر. */
-  const removeItems = async (ids: string[] | "all") => {
-    if (ids === "all") {
-      const ok = window.confirm("همهٔ اعلان‌های صندوق شما پاک شود؟ این کار برگشت‌پذیر نیست.");
-      if (!ok) return;
-    } else {
-      setDeleting(ids[0] ?? null);
-    }
+  const removeSingle = async (id: string) => {
+    setDeleting(id);
     await fetch("/api/notifications", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(ids === "all" ? { all: true } : { ids }),
+      body: JSON.stringify({ ids: [id] }),
     }).catch(() => null);
     setDeleting(null);
-    setExpanded((v) => (ids === "all" ? null : v && ids.includes(v) ? null : v));
+    setExpanded((v) => (v === id ? null : v));
+    refresh();
+  };
+
+  const removeAll = async () => {
+    setClearingAll(true);
+    await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ all: true }),
+    }).catch(() => null);
+    setClearingAll(false);
+    setConfirmClearAll(false);
+    setExpanded(null);
     refresh();
   };
 
@@ -233,61 +239,106 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <div className="space-y-3">
-      {/* نوار وضعیت */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-card px-4 py-3">
-        <p className="flex items-center gap-2 text-[13px] font-bold text-forest-ink">
-          <Inbox className="size-4.5 text-forest" />
-          {total > 0 ? `${toFa(total)} اعلان` : "صندوق خالی است"}
-          {unread > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-bad-tint px-2 py-0.5 text-[11px] font-bold text-bad">
-              <BellRing className="size-3" />
-              {toFa(unread)} نخوانده
-            </span>
-          )}
-        </p>
-        <div className="flex items-center gap-1">
-          {unread > 0 && (
+    <div className="space-y-4">
+      {/* نوار کنترل و فیلتر صندوق */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="flex items-center gap-2 text-[13px] font-bold text-forest-ink tabular-nums">
+            <Inbox className="size-4 text-sky-brand" aria-hidden="true" />
+            {total > 0 ? `${toFa(total)} اعلان` : "صندوق خالی است"}
+            {unread > 0 ? (
+              <span className="text-xs font-bold text-bad">
+                · {toFa(unread)} نخوانده
+              </span>
+            ) : null}
+          </p>
+
+          {rows.length > 0 ? (
+            <div className="flex items-center gap-1 rounded-xl border border-line bg-sand/50 p-1">
+              {(
+                [
+                  ["all", "همه"],
+                  ["unread", "خوانده‌نشده"],
+                  ["alerts", "هشدارها"],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilter(k)}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 text-xs font-bold transition-colors whitespace-nowrap shrink-0",
+                    filter === k
+                      ? "bg-card text-forest-ink shadow-2xs"
+                      : "text-smoke hover:text-forest-ink"
+                  )}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {unread > 0 ? (
             <button
               type="button"
               onClick={() => void markAll()}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold text-forest transition-colors hover:bg-forest-tint"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-bold text-forest-ink transition-colors hover:bg-sand whitespace-nowrap shrink-0"
             >
-              <CheckCheck className="size-4" />
+              <CheckCheck className="size-3.5 text-ok" aria-hidden="true" />
               خواندن همه
             </button>
-          )}
-          {total > 0 && (
+          ) : null}
+          {total > 0 ? (
             <button
               type="button"
-              onClick={() => void removeItems("all")}
+              onClick={() => setConfirmClearAll(true)}
               title="پاک کردن همهٔ اعلان‌های صندوق شما"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold text-bad transition-colors hover:bg-bad-tint"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-bad transition-colors hover:bg-bad-tint whitespace-nowrap shrink-0"
             >
-              <Trash2 className="size-4" />
+              <Trash2 className="size-3.5" aria-hidden="true" />
               حذف همه
             </button>
-          )}
+          ) : null}
         </div>
       </div>
 
-      {/* فهرست */}
+      {/* فهرست اعلان‌ها */}
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-line bg-card px-4 py-14 text-center">
-          <span className="mx-auto grid size-12 place-items-center rounded-full bg-forest-tint text-forest-ink">
-            <Bell className="size-5.5" />
+          <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-sand text-sky-brand">
+            <Bell className="size-5.5" aria-hidden="true" />
           </span>
           <p className="mt-3 text-[14px] font-bold text-forest-ink">اعلانی ندارید</p>
-          <p className="mx-auto mt-1.5 max-w-sm text-[12px] leading-6 text-smoke">
+          <p className="mx-auto mt-1.5 max-w-sm text-[12.5px] leading-6 text-smoke">
             هشدارهای هواشناسی، اطلاع‌رسانی برنامه‌ها و پیام‌های مدیران همین‌جا نمایش داده می‌شوند.
           </p>
         </div>
+      ) : visibleRows.length === 0 ? (
+        <div className="rounded-2xl border border-line bg-card px-4 py-10 text-center text-sm text-smoke">
+          در این صفحه اعلانی مطابق فیلتر انتخابی نیست.
+          <button
+            type="button"
+            onClick={() => setFilter("all")}
+            className="ms-2 font-bold text-sky-brand hover:underline"
+          >
+            نمایش همه
+          </button>
+        </div>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
-          {rows.map((n) => {
+          {visibleRows.map((n) => {
             const Icon = notifIcon(n.kind, n.icon);
             const isExpanded = expanded === n.id;
             const isDeleting = deleting === n.id;
+            const kindText = isAdminNotification(n)
+              ? n.kind === "system"
+                ? "اعلان به مدیر"
+                : `اعلان به مدیر · ${KIND_LABEL[n.kind] ?? ""}`
+              : KIND_LABEL[n.kind] ?? "";
+
             return (
               <li key={n.id}>
                 <div
@@ -296,70 +347,96 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
                   onClick={() => void openItem(n)}
                   onKeyDown={(e) => e.key === "Enter" && void openItem(n)}
                   className={cn(
-                    "flex w-full cursor-pointer items-start gap-3.5 px-4 py-3.5 text-right transition-colors hover:bg-sand/50",
-                    !n.read && "bg-lake-tint/30"
+                    "group flex w-full cursor-pointer items-start gap-3.5 px-4 py-4 text-right transition-colors hover:bg-sand/45",
+                    !n.read && "bg-sky-brand/[0.04]"
                   )}
                 >
                   <span
                     className={cn(
-                      "mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl",
-                      n.level === "warning" || n.level === "danger" ? "bg-sun-tint text-sun-deep" : "bg-forest-tint text-forest-ink"
+                      "mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl border",
+                      n.level === "danger"
+                        ? "border-bad/25 bg-bad/10 text-bad"
+                        : n.level === "warning"
+                          ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : !n.read
+                            ? "border-sky-brand/25 bg-sky-brand/10 text-sky-brand"
+                            : "border-line bg-sand/60 text-forest-ink"
                     )}
                   >
-                    <Icon className="size-4.5" />
+                    <Icon className="size-4.5" aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13.5px] font-bold text-forest-ink">{n.title}</span>
-                      {!n.read && <span className="size-2 shrink-0 rounded-full bg-bad" aria-label="نخوانده" />}
-                      {/* اعلان مدیران — «اعلان به مدیر» به‌جای برچسب سیستم (خواستهٔ کاربر) */}
-                      {isAdminNotification(n) && (
-                        <span className="shrink-0 rounded-full bg-sun-tint px-2 py-0.5 text-[10px] font-bold text-sun-deep">
-                          اعلان به مدیر
-                        </span>
-                      )}
-                      {KIND_BADGE[n.kind] && !(isAdminNotification(n) && n.kind === "system") && (
-                        <span className="shrink-0 rounded-full bg-sand px-2 py-0.5 text-[10px] font-bold text-smoke">
-                          {KIND_BADGE[n.kind]}
-                        </span>
-                      )}
-                    </span>
-                    {n.body && (
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
                         className={cn(
-                          "mt-1.5 block text-[12.5px] leading-6 text-smoke",
+                          "text-[14px] leading-snug",
+                          !n.read ? "font-extrabold text-forest-ink" : "font-bold text-ink"
+                        )}
+                      >
+                        {n.title}
+                      </span>
+                      <span className="text-[11px] text-smoke tabular-nums shrink-0">
+                        {timeAgoFa(n.createdAt)}
+                      </span>
+                    </div>
+
+                    {n.body ? (
+                      <p
+                        className={cn(
+                          "mt-1 text-[12.5px] leading-6 text-smoke",
                           compact ? "line-clamp-2" : isExpanded ? "" : "line-clamp-3"
                         )}
                       >
                         {n.body}
-                      </span>
-                    )}
-                    <span className="mt-1.5 flex items-center gap-2 text-[10.5px] text-smoke/70">
-                      <span>{timeAgoFa(n.createdAt)}</span>
-                      <span>— {n.actor}</span>
-                      {n.link && (
-                        <span className="inline-flex items-center gap-0.5 font-bold text-forest">
-                          مشاهده
-                          <ChevronLeft className="size-3" />
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  {n.read && <Check className="mt-1 size-4 shrink-0 text-ok/70" aria-label="خوانده شده" />}
-                  {/* حذف دستی این اعلان — فقط از صندوق خودتان */}
-                  <button
-                    type="button"
-                    title="حذف این اعلان از صندوق شما"
-                    aria-label="حذف این اعلان"
-                    disabled={isDeleting}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void removeItems([n.id]);
-                    }}
-                    className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-smoke/60 transition-colors hover:bg-bad-tint hover:text-bad disabled:opacity-40"
-                  >
-                    {isDeleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                  </button>
+                      </p>
+                    ) : null}
+
+                    {/* متادیتای یک‌دست بدون کپسول اضافی */}
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-smoke/85">
+                      {!n.read ? (
+                        <>
+                          <span className="font-bold text-sky-brand">جدید</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      ) : null}
+                      {kindText ? (
+                        <>
+                          <span>{kindText}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      ) : null}
+                      <span>{n.actor}</span>
+                      {n.link ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-0.5 font-bold text-sky-brand group-hover:underline">
+                            مشاهده صفحه
+                            <ChevronLeft className="size-3" aria-hidden="true" />
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    {n.read ? (
+                      <Check className="size-4 text-ok/70" aria-label="خوانده شده" />
+                    ) : null}
+                    <button
+                      type="button"
+                      title="حذف این اعلان از صندوق شما"
+                      aria-label="حذف این اعلان"
+                      disabled={isDeleting}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void removeSingle(n.id);
+                      }}
+                      className="grid size-8 place-items-center rounded-lg text-smoke/60 transition-colors hover:bg-bad-tint hover:text-bad disabled:opacity-40"
+                    >
+                      {isDeleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                    </button>
+                  </div>
                 </div>
               </li>
             );
@@ -367,9 +444,9 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
         </ul>
       )}
 
-      {/* صفحه‌بندی — ۶ اعلان در هر صفحه؛ جدیدترین‌ها صفحهٔ ۱ */}
-      {pageCount > 1 && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+      {/* صفحه‌بندی */}
+      {pageCount > 1 ? (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
           <button
             type="button"
             disabled={safePage === 0}
@@ -391,8 +468,10 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
                 aria-label={`صفحهٔ ${toFa(p + 1)}`}
                 aria-current={p === safePage ? "page" : undefined}
                 className={cn(
-                  "grid size-9 place-items-center rounded-lg text-sm font-bold transition-colors",
-                  p === safePage ? "bg-forest text-white" : "border border-line bg-card text-smoke hover:border-forest hover:text-forest-ink"
+                  "grid size-9 place-items-center rounded-lg text-sm font-bold transition-colors tabular-nums",
+                  p === safePage
+                    ? "bg-forest text-white"
+                    : "border border-line bg-card text-smoke hover:border-forest hover:text-forest-ink"
                 )}
               >
                 {toFa(p + 1)}
@@ -408,7 +487,34 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
             بعدی
           </button>
         </div>
-      )}
+      ) : null}
+
+      {/* دیالوگ تایید حذف همه (جایگزین window.confirm) */}
+      <AlertDialog open={confirmClearAll} onOpenChange={setConfirmClearAll}>
+        <AlertDialogContent className="sm:max-w-[400px]">
+          <AlertDialogHeader className="text-right">
+            <AlertDialogTitle className="text-forest-ink">پاک کردن همهٔ اعلان‌ها؟</AlertDialogTitle>
+            <AlertDialogDescription className="leading-7">
+              همهٔ اعلان‌های صندوق شما پاک می‌شوند. این عملیات فقط برای حساب خودتان است و قابل بازگشت نیست.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:flex-row-reverse sm:justify-start">
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void removeAll();
+              }}
+              disabled={clearingAll}
+              className="bg-bad text-white hover:bg-bad/90 focus-visible:ring-bad/40"
+            >
+              {clearingAll ? "در حال حذف…" : "بله، همه پاک شوند"}
+            </AlertDialogAction>
+            <AlertDialogCancel disabled={clearingAll} className="mt-0 sm:mt-0">
+              انصراف
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { NotificationBell } from "./notification-bell";
 import { toFa } from "@/lib/fa";
 import { useSettings } from "@/lib/use-settings";
 import { parseSiteMenu, parseMenuSideButtons, staticPageSlug } from "@/lib/site-settings";
+import { previewSrc } from "@/lib/media-preview";
 
 /** آیتم‌های منوی اصلی — از پنل (صفحه اصلی ← منوی سایت)؛ پیش‌فرض همان ۹ آیتم همیشگی. */
 
@@ -38,7 +39,7 @@ export function LogoMark({ className }: { className?: string }) {
  *  mountain mark stays the default for /logo.svg (the packaged placeholder). */
 export function BrandLogo({ logo, className }: { logo: string; className?: string }) {
   if (logo && logo !== "/logo.svg") {
-    return <img src={logo} alt="" className={cn("object-contain", className)} />;
+    return <img src={previewSrc(logo)} alt="" className={cn("object-contain", className)} />;
   }
   return <LogoMark className={className} />;
 }
@@ -293,7 +294,7 @@ export function SiteHeader({ currentPath }: { currentPath: string }) {
                       )}
                     >
                       {session?.avatar ? (
-                        <img src={session.avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
+                        <img src={previewSrc(session.avatar)} alt="" className="h-8 w-8 rounded-full object-cover" />
                       ) : (
                         /* کاربر بدون عکس پروفایل — آیکون کاربر به‌جای حرف اول نام */
                         <span className="h-8 w-8 rounded-full bg-forest text-white grid place-items-center">

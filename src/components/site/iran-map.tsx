@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, LocateFixed, Minus, Mountain, Plus, Star, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Compass, LocateFixed, MapPin, Minus, Mountain, Plus, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toFa, faNumber } from "@/lib/fa";
 import { peakUrlName } from "@/lib/slug";
 import { PEAK_FALLBACK_IMAGE } from "@/lib/images";
+import { cardThumbSrc } from "@/lib/media-preview";
 import { IRAN_VIEWBOX, IRAN_PROVINCES, projectLatLng } from "@/components/site/iran-admin1";
 import { AppLink } from "@/components/site/app-link";
 import type { Peak } from "@/lib/types";
@@ -15,20 +16,11 @@ import type { Peak } from "@/lib/types";
  * نقشهٔ پراکنش قله‌ها روی نقشهٔ واقعی ایران (simplemaps.com — رایگان برای
  * استفادهٔ تجاری).
  *
- * الگوی بصری از سایت مرجع «iran-peaks-explorer» گرفته شده است:
- *  • پس‌زمینهٔ شطرنکی (شبکهٔ ۳۲px) پشت خشکیِ ایران
- *  • نشان کوه (دو قله + کلاهک برفی) به‌جای مثلث
- *  • ادغام قله‌های نزدیک در یک «خوشه» — کلیک روی خوشه زوم می‌کند تا
- *    قله‌ها از هم تفکیک شوند (تا تعداد زیادی قله، آیکون‌ها روی هم نیفتند)
- *  • نام استان‌ها در میانهٔ هر استان، بسیار ملایم
- *  • کارت مشخصات قله در گوشهٔ بالا-راست نقشه با دکمهٔ «مشاهده قله»
- *  • دکمه‌های + / − / نمای کامل در پایین-چپ نقشه (عمودی) + قطب‌نما و راهنما
- *
- * رنگ کلی نقشه همان تم آبی فعلی می‌ماند؛ فقط نشان قله از سبز پررنگِ مرجع به
- * آبی پررنگِ برند تغییر می‌کند (--map-peak).
- *
- * زوم: دکمه‌ها، چرخ موس، پینچ، کشیدن و دابل‌کلیک. چرخ موس عمداً ظریف‌تر از
- * مرجع است (پلهٔ ۱٫۳ در برابر ۰٫۰۸ درجه) و اسکرول صفحه را نمی‌بلعد.
+ *  • شبکهٔ مختصات جغرافیایی بسیار ملایم + سایهٔ تفکیک خشکی ایران از آب
+ *  • تفکیک بصری قله‌های سیمرغی (طلایی/کهربایی با نشان ستاره) از سایر قله‌ها
+ *  • فیلتر سریع «همه / سیمرغی» روی نقشه + نمایش نام استان هنگام هاور
+ *  • ادغام قله‌های نزدیک در یک خوشه و تفکیک خودکار با زوم
+ *  • کارت مشخصات قله با تصویر بندانگشتی استاندارد، ارتفاع، فصل صعود و دکمهٔ زوم روی قله
  */
 
 /** Bounding box of the drawn Iran landmass in SVG units. */
@@ -39,27 +31,16 @@ const ZOOM_STEP = 1.45;
 const WHEEL_STEP = 1.3;
 const DBL_STEP = 1.6;
 const MAX_ZOOM = 13; // deepest zoom-in, relative to the fit view (1300٪)
-/** شعاع خوشه‌بندی بر حسب پیکسل صفحه — هم‌تراز با سایت مرجع (۵۲px). */
-const CLUSTER_PX = 52;
-/** اندازهٔ برچسب نام استان روی صفحه (پیکسل) — همیشه ثابت و همیشه ملایم. */
-/**
- * نام دریاها و خلیجها — روی آب، مورب.
- * مختصات‌ها مطلق‌اند (فضای viewBox نقشه) و باید بیرون از گروه نشان‌های قله
- * رندر شوند؛ در غیر این صورت با هر نشان یک کپی جابه‌جا می‌شوند.
- *  • دریای خزر: شمالِ خط ساحلی گیلان→مازندران→گلستان (حدود y=۱۲۰)
- *  • خلیج فارس: جنوبِ ساحل بوشهر و فارس، روی آب (حدود y=۷۹۵)
- *  • دریای عمان: جنوبِ ساحل مکران (هرمزگان)، غربِ گرگان (حدود y=۸۷۰)
- */
+/** شعاع خوشه‌بندی بر حسب پیکسل صفحه. */
+const CLUSTER_PX = 50;
+
 const SEA_LABELS = [
   { name: "دریای خزر", x: 420, y: 120 },
   { name: "خلیج فارس", x: 392, y: 795 },
   { name: "دریای عمان", x: 620, y: 870 },
 ];
-/** اندازهٔ برچسب نام دریا روی صفحه (پیکسل) — همیشه ثابت. */
 const SEA_LABEL_PX = 12;
-
 const PROV_LABEL_PX = 10;
-/** ضریب تخمین پهنای متن فارسی نسبت به اندازهٔ فونت. */
 const PROV_LABEL_W_RATIO = 0.5;
 
 interface Rect {
@@ -149,11 +130,6 @@ interface MapCluster {
   count: number;
 }
 
-/**
- * قله‌هایی که روی صفحه از هم نزدیک‌تر از `radius` (واحد SVG) باشند در یک
- * خوشه ادغام می‌شوند. پیاده‌سازی سبک «greedy + شبکهٔ فضایی» — بدون وابستگی
- * بیرونی و در عمل سریع برای صدها قله.
- */
 function clusterPins(points: PinPoint[], radius: number): MapCluster[] {
   if (!(radius > 0) || points.length < 2) {
     return points.map((p) => ({
@@ -214,7 +190,6 @@ function clusterPins(points: PinPoint[], radius: number): MapCluster[] {
   return out;
 }
 
-/** کمترین فاصلهٔ بین اعضای یک خوشه (واحد SVG) — برای محاسبهٔ زومِ «تفکیک». */
 function minPairDistance(members: Peak[]): number {
   let min = Infinity;
   for (let i = 0; i < members.length; i++) {
@@ -229,7 +204,6 @@ function minPairDistance(members: Peak[]): number {
 
 /* ────────────────────── برچسب نام استان‌ها ────────────────────── */
 
-/** کوچک‌ترین کادر مسیر (برای مرتب‌سازی و تشخیص هم‌پوشانی برچسب‌ها). */
 function pathBox(d: string): { w: number; h: number } {
   const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+(?:[eE][-+]?\d+)?/g) ?? [];
   let i = 0;
@@ -274,11 +248,6 @@ function pathBox(d: string): { w: number; h: number } {
   return { w: maxX - minX, h: maxY - minY };
 }
 
-/**
- * جای برچسب هر استان در میانهٔ خودش (labelX/labelY = مرکز مسیر استان).
- * سطح (area) برای مرتب‌سازی استفاده می‌شود: استان‌های بزرگ‌تر اول برچسب
- * می‌گیرند و برچسب استان‌های کوچک‌تری که روی هم می‌افتند حذف می‌شود.
- */
 const PROVINCE_LABELS: { name: string; x: number; y: number; area: number }[] = IRAN_PROVINCES.map(
   (p) => {
     const box = pathBox(p.d);
@@ -294,12 +263,10 @@ export function IranMap({
 }: {
   peaks: Peak[];
   /** داخل کشو: بدون کادر/گردی اضافی، لب‌به‌لب با باکس کشو */
-  /** داخل کشو: بدون کادر/گردی اضافی، لببهلب با باکس کشو */
   flush?: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  /** همیشه آخرین viewport — برای لیسنر wheel بومی که یک‌بار ثبت می‌شود. */
   const viewRef = useRef<Rect>(INITIAL_BASE);
   const baseRef = useRef<Rect>(INITIAL_BASE);
 
@@ -307,25 +274,37 @@ export function IranMap({
   const [containerW, setContainerW] = useState(1152);
   const [view, setView] = useState<Rect>(INITIAL_BASE);
   const [grabbing, setGrabbing] = useState(false);
-  /** قلهٔ انتخاب‌شده — کارت مشخصات در گوشهٔ بالا-راست را نشان می‌دهد. */
   const [selected, setSelected] = useState<Peak | null>(null);
-  /** اعضای خوشه‌ای که در بیشترین زوم باز شده است. */
   const [clusterOpen, setClusterOpen] = useState<Peak[] | null>(null);
-  /** نشان قله‌ای که زیرش برچسب نام باز است (هاور/فوکوس). */
   const [hoverId, setHoverId] = useState<string | null>(null);
-
+  const [hoverProvince, setHoverProvince] = useState<string | null>(null);
+  const [mapFilter, setMapFilter] = useState<"all" | "simorgh" | "high4000">("all");
 
   const dragging = useRef<{ px: number; py: number; vx: number; vy: number } | null>(null);
-  /** true پس از یک درگ واقعی — کلیکِ بعدِ درگ نباید نشان را انتخاب کند */
   const moved = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; w: number } | null>(null);
+
+  const simorghPeaksCount = useMemo(() => peaks.filter((p) => p.simorgh).length, [peaks]);
+  const highPeaksCount = useMemo(() => peaks.filter((p) => p.height >= 4000).length, [peaks]);
+  const provincePeakCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of peaks) {
+      if (!p.province) continue;
+      counts.set(p.province, (counts.get(p.province) ?? 0) + 1);
+    }
+    return counts;
+  }, [peaks]);
+  const visiblePeaks = useMemo(() => {
+    if (mapFilter === "simorgh") return peaks.filter((p) => p.simorgh);
+    if (mapFilter === "high4000") return peaks.filter((p) => p.height >= 4000);
+    return peaks;
+  }, [peaks, mapFilter]);
 
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
 
-  /** Measure the frame and re-fit the base view, preserving zoom fraction + relative center. */
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
@@ -360,10 +339,8 @@ export function IranMap({
       const w = clamp(targetW, b.w / MAX_ZOOM, b.w);
       const scale = w / v.w;
       const h = w * aspect;
-      // keep the point under cursor/pinch-center fixed
       const anchorX = cx ?? v.x + v.w / 2;
       const anchorY = cy ?? v.y + v.h / 2;
-      // clamp pan so the land never leaves the frame entirely (≥20٪ stays visible)
       const x = clamp(anchorX - (anchorX - v.x) * scale, IRAN_LAND.x - w * 0.8, IRAN_LAND.x + IRAN_LAND.w - w * 0.2);
       const y = clamp(anchorY - (anchorY - v.y) * scale, IRAN_LAND.y - h * 0.8, IRAN_LAND.y + IRAN_LAND.h - h * 0.2);
       return { x, y, w, h };
@@ -377,9 +354,8 @@ export function IranMap({
     [zoomToWidth]
   );
 
-  /** زوم تا سطح مشخص و قرار دادن نقطهٔ دلخواه در مرکز کادر. */
   const zoomToPoint = useCallback((ux: number, uy: number, targetZoom: number) => {
-    setView((v) => {
+    setView(() => {
       const b = baseRef.current;
       const w = clamp(b.w / targetZoom, b.w / MAX_ZOOM, b.w);
       const h = w * (b.h / b.w);
@@ -397,12 +373,6 @@ export function IranMap({
     setClusterOpen(null);
   };
 
-  /**
-   * wheel zoom toward the pointer (SVG user units) — با لیسنر بومیِ غیر·passive
-   * ثبت می‌شود؛ React onWheel روی برخی مرورگرها passive است و preventDefault
-   * در آن نادیده گرفته می‌شود (صفحه هنگام زوم اسکرول می‌کرد).
-   * پلهٔ زوم عمداً ظریف نگه داشته شده (۱٫۳ در برابر ۰٫۰۸ سایت مرجع).
-   */
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -422,7 +392,6 @@ export function IranMap({
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     (e.target as Element).setPointerCapture?.(e.pointerId);
     if (pointers.current.size === 2) {
-      // پینچ شروع می‌شود — درگ تک‌انگشتی لغو شود
       const pts = [...pointers.current.values()];
       dragging.current = null;
       pinch.current = {
@@ -468,7 +437,6 @@ export function IranMap({
     const dy = e.clientY - d.py;
     if (Math.abs(dx) + Math.abs(dy) > 4) moved.current = true;
     setView((v) => {
-      // هم‌کلمپِ زوم — خشکی هیچ‌وقت کامل از قاب خارج نشود
       const b = baseRef.current;
       const w = v.w;
       const h = w * (b.h / b.w);
@@ -484,7 +452,6 @@ export function IranMap({
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
     if (pointers.current.size === 1) {
-      // پینچ تمام شد و یک انگشت مانده → از همین‌جا پین ادامه یابد
       const [p] = [...pointers.current.values()];
       dragging.current = { px: p.x, py: p.y, vx: viewRef.current.x, vy: viewRef.current.y };
       setGrabbing(true);
@@ -495,27 +462,17 @@ export function IranMap({
   };
 
   const zoomPct = Math.round((base.w / view.w) * 100);
-  /** ضریب زوم نسبت به نمای کامل. */
   const zoomFactor = base.w / view.w;
-  /** چند پیکسل صفحه معادل یک واحد SVG — مبنای اندازهٔ ثابت نشان‌ها. */
   const pxPerUnit = containerW / view.w;
-  /** مقیاس گروه داخلی هر نشان: اندازهٔ نشان روی صفحه همیشه ثابت می‌ماند. */
   const pinScale = 1 / pxPerUnit;
-  /** شعاع خوشه‌بندی بر حسب واحد SVG (معادل CLUSTER_PX پیکسل روی صفحه). */
   const clusterRadius = CLUSTER_PX / pxPerUnit;
 
   const points = useMemo<PinPoint[]>(
-    () => peaks.map((p) => ({ peak: p, ...pinPos(p) })),
-    [peaks]
+    () => visiblePeaks.map((p) => ({ peak: p, ...pinPos(p) })),
+    [visiblePeaks]
   );
   const clusters = useMemo(() => clusterPins(points, clusterRadius), [points, clusterRadius]);
 
-  /**
-   * برچسب نام استان‌ها — اندازهٔ ثابت روی صفحه (همیشه ملایم) و بدون
-   * هم‌پوشانی: استان‌های کوچکی که برچسبشان به برچسب همسایه می‌خورد حذف
-   * می‌شوند. با زوم بیشتر، استان‌ها از هم فاصله می‌گیرند و برچسب‌های
-   * بیشتری دیده می‌شوند.
-   */
   const visibleProvLabels = useMemo(() => {
     const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
     const out: { name: string; x: number; y: number }[] = [];
@@ -543,12 +500,15 @@ export function IranMap({
     setClusterOpen(null);
   };
 
-  /** کلیک روی خوشه: زوم تا جایی که قله‌ها از هم تفکیک شوند. */
+  const focusSelectedPeak = (p: Peak) => {
+    const pos = pinPos(p);
+    zoomToPoint(pos.x, pos.y, Math.max(zoomFactor, 3.2));
+  };
+
   const openCluster = (c: MapCluster) => {
     if (moved.current) return;
     setSelected(null);
     if (zoomFactor >= MAX_ZOOM - 0.05) {
-      // در بیشترین زوم دیگر نمی‌شود بیشتر زوم کرد → فهرست اعضا را باز کن
       setClusterOpen(c.members);
       return;
     }
@@ -565,282 +525,447 @@ export function IranMap({
 
   return (
     <div className={cn("overflow-hidden bg-card", !flush && "rounded-2xl border border-line")}>
-    <div className="relative">
-      <div
-        ref={boxRef}
-        className={cn(
-          "iran-map-surface relative w-full overflow-hidden touch-none select-none transition-all duration-300",
-          grabbing ? "cursor-grabbing" : "cursor-grab",
-          "aspect-[4/5] sm:aspect-[6/5] md:aspect-[4/3] lg:aspect-[16/10]",
-        )}
-      >
-        <svg
-          ref={svgRef}
-          viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-          className="absolute inset-0 h-full w-full"
-          preserveAspectRatio="xMidYMid slice"
-          role="group"
-          aria-label="نقشه پراکنش قله‌ها در ایران — با دکمه‌ها، چرخ موس، پینچ یا کشیدن بزرگ‌نمایی کنید"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endPointer}
-          onPointerLeave={endPointer}
-          onPointerCancel={endPointer}
-          onClick={(e) => {
-            // کلیک روی پس‌زمینهٔ نقشه → بستن کارت مشخصات
-            const target = e.target as Element | null;
-            if (target?.closest?.(".iran-map-pin")) return;
-            setSelected(null);
-            setClusterOpen(null);
-          }}
-          onDoubleClick={(e) => {
-            const svg = svgRef.current;
-            if (!svg) return;
-            const rect = svg.getBoundingClientRect();
-            zoomAt(
-              DBL_STEP,
-              view.x + ((e.clientX - rect.left) / rect.width) * view.w,
-              view.y + ((e.clientY - rect.top) / rect.height) * view.h
-            );
-          }}
+      <div className="relative">
+        <div
+          ref={boxRef}
+          className={cn(
+            "iran-map-surface relative w-full overflow-hidden touch-none select-none transition-all duration-300",
+            grabbing ? "cursor-grabbing" : "cursor-grab",
+            "aspect-[4/5] sm:aspect-[6/5] md:aspect-[4/3] lg:aspect-[16/10]"
+          )}
         >
-          <defs>
-            <linearGradient id="iran-btn" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#fdeebf" />
-              <stop offset="100%" stopColor="#fbd98f" />
-            </linearGradient>
-            <linearGradient id="iran-land" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="var(--map-land-1)" />
-              <stop offset="100%" stopColor="var(--map-land-2)" />
-            </linearGradient>
-          </defs>
+          <svg
+            ref={svgRef}
+            viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+            className="absolute inset-0 h-full w-full"
+            preserveAspectRatio="xMidYMid slice"
+            role="group"
+            aria-label="نقشه پراکنش قله‌ها در ایران — با دکمه‌ها، چرخ موس، پینچ یا کشیدن بزرگ‌نمایی کنید"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endPointer}
+            onPointerLeave={endPointer}
+            onPointerCancel={endPointer}
+            onClick={(e) => {
+              const target = e.target as Element | null;
+              if (target?.closest?.(".iran-map-pin")) return;
+              setSelected(null);
+              setClusterOpen(null);
+            }}
+            onDoubleClick={(e) => {
+              const svg = svgRef.current;
+              if (!svg) return;
+              const rect = svg.getBoundingClientRect();
+              zoomAt(
+                DBL_STEP,
+                view.x + ((e.clientX - rect.left) / rect.width) * view.w,
+                view.y + ((e.clientY - rect.top) / rect.height) * view.h
+              );
+            }}
+          >
+            <defs>
+              <linearGradient id="iran-land" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--map-land-1)" />
+                <stop offset="100%" stopColor="var(--map-land-2)" />
+              </linearGradient>
+              <pattern id="iran-graticule" width="75" height="75" patternUnits="userSpaceOnUse">
+                <path
+                  d="M 75 0 L 0 0 0 75"
+                  fill="none"
+                  stroke="var(--map-sea-label)"
+                  strokeOpacity="0.11"
+                  strokeWidth={0.7 / Math.sqrt(zoomFactor)}
+                  strokeDasharray="3 3"
+                />
+              </pattern>
+              <filter id="iran-land-shadow" x="-5%" y="-5%" width="110%" height="110%">
+                <feDropShadow dx="0" dy="6" stdDeviation="10" floodColor="#0b1f33" floodOpacity="0.12" />
+              </filter>
+            </defs>
 
-          {/* Real province geometry — simplemaps.com (free for commercial use) */}
-          <g aria-hidden="true">
-            {IRAN_PROVINCES.map((prov) => (
-              <path
-                key={prov.code}
-                d={prov.d}
-                fill="url(#iran-land)"
-                stroke="var(--map-label)"
-                strokeOpacity="0.45"
-                strokeWidth={0.6 / Math.sqrt(zoomFactor)}
-                strokeLinejoin="round"
-                className="iran-prov"
-              >
-                <title>{provinceFa(prov.name)}</title>
-              </path>
-            ))}
-          </g>
+            {/* شبکهٔ لطیف مختصات روی اقیانوس/نقشه */}
+            <rect
+              x={IRAN_VIEWBOX.x - 400}
+              y={IRAN_VIEWBOX.y - 400}
+              width={IRAN_VIEWBOX.w + 800}
+              height={IRAN_VIEWBOX.h + 800}
+              fill="url(#iran-graticule)"
+              aria-hidden="true"
+            />
 
-          {/* نام استان‌ها — بسیار ملایم، در میانهٔ هر استان */}
-          <g aria-hidden="true">
-            {visibleProvLabels.map((l) => (
-              <text
-                key={l.name}
-                x={l.x}
-                y={l.y}
-                textAnchor="middle"
-                className="iran-prov-label"
-                fontSize={PROV_LABEL_PX / pxPerUnit}
-              >
-                {l.name}
-              </text>
-            ))}
-          </g>
+            {/* مرز جغرافیایی استان‌های ایران */}
+            <g aria-hidden="true" filter="url(#iran-land-shadow)">
+              {IRAN_PROVINCES.map((prov) => {
+                const fa = provinceFa(prov.name);
+                return (
+                  <path
+                    key={prov.code}
+                    d={prov.d}
+                    fill="url(#iran-land)"
+                    stroke="var(--map-label)"
+                    strokeOpacity="0.4"
+                    strokeWidth={0.65 / Math.sqrt(zoomFactor)}
+                    strokeLinejoin="round"
+                    className="iran-prov"
+                    onMouseEnter={() => setHoverProvince(fa)}
+                    onMouseLeave={() => setHoverProvince((cur) => (cur === fa ? null : cur))}
+                  >
+                    <title>{fa}</title>
+                  </path>
+                );
+              })}
+            </g>
 
-          {/* نام دریاها و خلیجها — مورب، روی آب (پشت نشان قله‌ها) */}
-          <g aria-hidden="true">
-            {SEA_LABELS.map((s) => (
-              <text
-                key={s.name}
-                x={s.x}
-                y={s.y}
-                textAnchor="middle"
-                className="iran-map-sea-label"
-                fontSize={SEA_LABEL_PX / pxPerUnit}
-              >
-                {s.name}
-              </text>
-            ))}
-          </g>
-
-          {/* نشان قله‌ها — تک‌قله یا خوشه */}
-          {clusters.map((c) => {
-            const isCluster = c.count > 1;
-            const label = isCluster ? `${toFa(c.count)} قله نزدیک هم` : c.members[0].name;
-            const isSelected = !isCluster && selected?.id === c.members[0].id;
-            return (
-              <g
-                key={c.id}
-                transform={`translate(${c.x},${c.y})`}
-                className={cn("iran-map-pin", isCluster && "iran-map-pin-cluster")}
-                role="button"
-                tabIndex={0}
-                aria-label={isCluster ? `گروه ${toFa(c.count)} قله` : `قله ${c.members[0].name}`}
-                data-selected={isSelected ? "true" : undefined}
-                onMouseEnter={() => setHoverId(c.id)}
-                onMouseLeave={() => setHoverId((h) => (h === c.id ? null : h))}
-                onFocus={() => setHoverId(c.id)}
-                onBlur={() => setHoverId((h) => (h === c.id ? null : h))}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (isCluster) openCluster(c);
-                  else openPeak(c.members[0]);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" && e.key !== " ") return;
-                  e.preventDefault();
-                  if (isCluster) openCluster(c);
-                  else openPeak(c.members[0]);
-                }}
-              >
-                <g transform={`scale(${pinScale.toFixed(4)})`}>
-                  <title>
-                    {isCluster
-                      ? `${toFa(c.count)} قله در این ناحیه — برای تفکیک کلیک کنید`
-                      : `${c.members[0].name} — ارتفاع ${faNumber(c.members[0].height)} متر`}
-                  </title>
-                  <rect className="iran-map-pin-hit" x="-20" y="-24" width="40" height="44" />
-
-                  {/* نشان کوه — دو قله با کلاهک برفی (مثل سایت مرجع) */}
-                  <path className="iran-map-pin-mountain" d="M-13 10 -3 -12 2 -3 6 -8 16 10Z" />
-                  <path className="iran-map-pin-snow" d="m-3-12-4 9 4-2 3 3 2-1Z" />
-                  {isCluster && (
-                    <g style={{ opacity: hoverId === c.id ? 0 : 1, transition: "opacity 0.15s ease" }}>
-                      <rect className="iran-map-cluster-badge" x="7" y="-18" width="24" height="18" rx="5" />
-                      <text className="iran-map-cluster-count" x="19" y="-5" textAnchor="middle">
-                        {toFa(c.count)}
-                      </text>
-                    </g>
-                  )}
-                </g>
-              </g>
-            );
-          })}
-
-          {/* برچسب نام — لایهٔ جدا و روی همهٔ نشان‌ها تا هیچ قله‌ای رویش نیفتد */}
-          {clusters.map((c) => {
-            const isSelected = c.count === 1 && selected?.id === c.members[0].id;
-            if (hoverId !== c.id && !isSelected) return null;
-            const label = c.count > 1 ? `${toFa(c.count)} قله نزدیک هم` : c.members[0].name;
-            const w = label.length * 8 + 18;
-            return (
-              <g
-                key={`callout-${c.id}`}
-                transform={`translate(${c.x},${c.y}) scale(${pinScale.toFixed(4)})`}
-                className="pointer-events-none"
-              >
-                <rect x={-w / 2} y="-30" width={w} height="20" rx="7" fill="url(#iran-btn)" stroke="#f0c26b" strokeWidth="1" />
-                <text x="0" y="-20" textAnchor="middle" dominantBaseline="central" className="iran-map-pin-name">
-                  {label}
+            {/* نام استان‌ها */}
+            <g aria-hidden="true">
+              {visibleProvLabels.map((l) => (
+                <text
+                  key={l.name}
+                  x={l.x}
+                  y={l.y}
+                  textAnchor="middle"
+                  className="iran-prov-label"
+                  fontSize={PROV_LABEL_PX / pxPerUnit}
+                >
+                  {l.name}
                 </text>
-              </g>
-            );
-          })}
-        </svg>
+              ))}
+            </g>
 
-        {/* دکمه‌های زوم — پایین-چپ نقشه، عمودی (مثل سایت مرجع) */}
-        <div className="iran-map-tools">
-          <span className="iran-map-scale" dir="ltr">
-            ×{toFa(zoomPct)}٪
-          </span>
-          <button type="button" onClick={zoomIn} aria-label="بزرگ‌نمایی" title="بزرگ‌نمایی" className="iran-map-tool-btn">
-            <Plus className="size-6" />
-          </button>
-          <button type="button" onClick={zoomOut} aria-label="کوچک‌نمایی" title="کوچک‌نمایی" className="iran-map-tool-btn">
-            <Minus className="size-6" />
-          </button>
-          <button type="button" onClick={reset} aria-label="نمای کامل نقشه" title="نمای کامل نقشه" className="iran-map-tool-btn">
-            <LocateFixed className="size-6" />
-          </button>
-        </div>
+            {/* نام دریاها و خلیجها */}
+            <g aria-hidden="true">
+              {SEA_LABELS.map((s) => (
+                <text
+                  key={s.name}
+                  x={s.x}
+                  y={s.y}
+                  textAnchor="middle"
+                  className="iran-map-sea-label"
+                  fontSize={SEA_LABEL_PX / pxPerUnit}
+                >
+                  {s.name}
+                </text>
+              ))}
+            </g>
 
+            {/* نشان قله‌ها — تک‌قله یا خوشه */}
+            {clusters.map((c) => {
+              const isCluster = c.count > 1;
+              const single = !isCluster ? c.members[0] : null;
+              const isSimorgh = single ? single.simorgh : c.members.some((m) => m.simorgh);
+              const isSelected = Boolean(single && selected?.id === single.id);
+              return (
+                <g
+                  key={c.id}
+                  transform={`translate(${c.x},${c.y})`}
+                  className={cn(
+                    "iran-map-pin",
+                    isCluster && "iran-map-pin-cluster",
+                    !isCluster && isSimorgh && "iran-map-pin-simorgh"
+                  )}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={isCluster ? `گروه ${toFa(c.count)} قله` : `قله ${c.members[0].name}`}
+                  data-selected={isSelected ? "true" : undefined}
+                  onMouseEnter={() => setHoverId(c.id)}
+                  onMouseLeave={() => setHoverId((h) => (h === c.id ? null : h))}
+                  onFocus={() => setHoverId(c.id)}
+                  onBlur={() => setHoverId((h) => (h === c.id ? null : h))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (isCluster) openCluster(c);
+                    else openPeak(c.members[0]);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    e.preventDefault();
+                    if (isCluster) openCluster(c);
+                    else openPeak(c.members[0]);
+                  }}
+                >
+                  <g transform={`scale(${pinScale.toFixed(4)})`}>
+                    <title>
+                      {isCluster
+                        ? `${toFa(c.count)} قله در این ناحیه — برای تفکیک کلیک کنید`
+                        : `${c.members[0].name} — ارتفاع ${faNumber(c.members[0].height)} متر`}
+                    </title>
+                    <rect className="iran-map-pin-hit" x="-20" y="-24" width="40" height="44" />
 
-        {/* راهنما — پایین-راست */}
-        <div className="iran-map-legend">
-          <Mountain className="size-4" aria-hidden="true" />
-          <span>{toFa(peaks.length)} قله روی نقشه</span>
-        </div>
+                    {/* هالهٔ ملایم زیر قلهٔ انتخاب‌شده */}
+                    {isSelected && (
+                      <circle
+                        cx="0"
+                        cy="2"
+                        r="19"
+                        fill={isSimorgh ? "#f59e0b" : "var(--sky-brand)"}
+                        fillOpacity="0.22"
+                      />
+                    )}
 
+                    {/* نشان کوه — دو قله با کلاهک برفی */}
+                    <path className="iran-map-pin-mountain" d="M-13 10 -3 -12 2 -3 6 -8 16 10Z" />
+                    <path className="iran-map-pin-snow" d="m-3-12-4 9 4-2 3 3 2-1Z" />
 
+                    {/* ستاره کوچک بالای نشان برای قله‌های سیمرغ */}
+                    {!isCluster && isSimorgh && (
+                      <circle cx="8.5" cy="-12" r="3.4" fill="#f59e0b" stroke="var(--card)" strokeWidth="1.2" />
+                    )}
 
-        {/* کارت مشخصات قله — گوشهٔ بالا-راست */}
-        {selected && (
-          <div className="iran-map-selection" dir="rtl" role="dialog" aria-label={`مشخصات ${selected.name}`}>
+                    {/* برچسب مختصر نام قله زیر پین در بزرگ‌نمایی */}
+                    {!isCluster && single && zoomFactor >= 1.45 && hoverId !== c.id && !isSelected && (
+                      <text x="0" y="21" textAnchor="middle" className="iran-map-pin-mini-label">
+                        {single.name}
+                      </text>
+                    )}
+
+                    {isCluster && (
+                      <g style={{ opacity: hoverId === c.id ? 0 : 1, transition: "opacity 0.15s ease" }}>
+                        <rect
+                          className={isSimorgh ? "iran-map-cluster-badge-simorgh" : "iran-map-cluster-badge"}
+                          x="7"
+                          y="-19"
+                          width="23"
+                          height="18"
+                          rx="6"
+                        />
+                        <text className="iran-map-cluster-count" x="18.5" y="-6.5" textAnchor="middle">
+                          {toFa(c.count)}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                </g>
+              );
+            })}
+
+            {/* برچسب نام هنگام هاور یا انتخاب */}
+            {clusters.map((c) => {
+              const isSelected = c.count === 1 && selected?.id === c.members[0].id;
+              if (hoverId !== c.id && !isSelected) return null;
+              const label =
+                c.count > 1
+                  ? `${toFa(c.count)} قله نزدیک هم`
+                  : `${c.members[0].name} · ${faNumber(c.members[0].height)} م`;
+              const w = Math.max(88, label.length * 6.8 + 20);
+              return (
+                <g
+                  key={`callout-${c.id}`}
+                  transform={`translate(${c.x},${c.y}) scale(${pinScale.toFixed(4)})`}
+                  className="pointer-events-none"
+                >
+                  <rect
+                    x={-w / 2}
+                    y="-36"
+                    width={w}
+                    height="22"
+                    rx="8"
+                    fill="var(--card)"
+                    stroke={c.count === 1 && c.members[0].simorgh ? "#d97706" : "var(--line)"}
+                    strokeWidth="1.2"
+                  />
+                  <text x="0" y="-25" textAnchor="middle" dominantBaseline="central" className="iran-map-pin-name">
+                    {label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* نوار فیلتر سریع بالا-راست نقشه */}
+          <div className="iran-map-filter-dock" role="group" aria-label="فیلتر قله‌ها روی نقشه">
             <button
               type="button"
-              className="iran-map-selection-close"
-              onClick={() => setSelected(null)}
-              aria-label="بستن اطلاعات قله"
+              data-active={mapFilter === "all" ? "true" : undefined}
+              onClick={() => {
+                setMapFilter("all");
+                setClusterOpen(null);
+              }}
+              className="iran-map-filter-btn"
             >
-              <X className="size-3.5" />
+              همه قله‌ها ({toFa(peaks.length)})
             </button>
-            <div className="relative h-20 w-full overflow-hidden bg-sand">
-              <Image
-                src={selected.image || PEAK_FALLBACK_IMAGE}
-                alt={selected.name}
-                fill
-                sizes="220px"
-                className="object-cover"
-              />
-            </div>
-            <div className="p-3">
-              <h3 className="text-[15px] font-bold text-ink">{selected.name}</h3>
-              <p className="mt-1 flex items-center gap-1 text-[12px] text-smoke">
-                <Mountain className="size-3.5 shrink-0 text-lake" aria-hidden="true" />
-                {faNumber(selected.height)} متر · {selected.province}
-              </p>
-              <p className="mt-0.5 text-[11px] text-smoke">
-                {selected.range} · بهترین فصل: {selected.bestSeason}
-              </p>
-              <AppLink
-                href={`/peaks/${encodeURIComponent(peakUrlName(selected.name))}`}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-forest-tint px-3 py-2 text-[12px] font-bold text-forest-ink transition-colors hover:bg-forest hover:text-white"
+            <button
+              type="button"
+              data-active={mapFilter === "simorgh" ? "true" : undefined}
+              data-simorgh="true"
+              onClick={() => {
+                setMapFilter("simorgh");
+                setClusterOpen(null);
+                if (selected && !selected.simorgh) setSelected(null);
+              }}
+              className="iran-map-filter-btn"
+            >
+              <Star className="size-3 fill-current" aria-hidden="true" />
+              سیمرغی‌ها ({toFa(simorghPeaksCount)})
+            </button>
+            <button
+              type="button"
+              data-active={mapFilter === "high4000" ? "true" : undefined}
+              onClick={() => {
+                setMapFilter("high4000");
+                setClusterOpen(null);
+                if (selected && selected.height < 4000) setSelected(null);
+              }}
+              className="iran-map-filter-btn"
+            >
+              +۴۰۰۰ متر ({toFa(highPeaksCount)})
+            </button>
+          </div>
+
+          {/* قطب‌نمای کارتوگرافی — بالا-چپ */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 top-4 z-10 hidden items-center gap-1.5 rounded-full border border-line/80 bg-card/85 px-2.5 py-1 text-[11px] font-bold text-smoke backdrop-blur-md sm:inline-flex"
+          >
+            <Compass className="size-3.5 text-forest-ink" />
+            <span>شمال جغرافیایی</span>
+          </div>
+
+          {/* دکمه‌های زوم — پایین-چپ نقشه */}
+          <div className="iran-map-tools">
+            <span className="iran-map-scale" dir="ltr">
+              ×{toFa(zoomPct)}٪
+            </span>
+            <button type="button" onClick={zoomIn} aria-label="بزرگ‌نمایی" title="بزرگ‌نمایی" className="iran-map-tool-btn">
+              <Plus className="size-4.5" />
+            </button>
+            <button type="button" onClick={zoomOut} aria-label="کوچک‌نمایی" title="کوچک‌نمایی" className="iran-map-tool-btn">
+              <Minus className="size-4.5" />
+            </button>
+            <button type="button" onClick={reset} aria-label="نمای کامل نقشه" title="نمای کامل نقشه" className="iran-map-tool-btn">
+              <LocateFixed className="size-4.5" />
+            </button>
+          </div>
+
+          {/* راهنما — پایین-راست */}
+          <div className="iran-map-legend">
+            <span className="inline-flex items-center gap-1.5 text-ink">
+              <span className="size-2.5 rounded-full bg-forest dark:bg-[#38bdf8]" aria-hidden="true" />
+              <span>قله‌های اطلس</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-ink">
+              <span className="size-2.5 rounded-full bg-amber-600 dark:bg-amber-400" aria-hidden="true" />
+              <span>طرح سیمرغ</span>
+            </span>
+            <span className="hidden text-smoke sm:inline">
+              · {toFa(visiblePeaks.length)} قله
+              {hoverProvince
+                ? ` · استان ${hoverProvince} (${toFa(provincePeakCounts.get(hoverProvince) ?? 0)} قله)`
+                : ""}
+            </span>
+          </div>
+
+          {/* کارت مشخصات قله — گوشهٔ بالا-راست */}
+          {selected && (
+            <div className="iran-map-selection" dir="rtl" role="dialog" aria-label={`مشخصات ${selected.name}`}>
+              <button
+                type="button"
+                className="iran-map-selection-close"
+                onClick={() => setSelected(null)}
+                aria-label="بستن اطلاعات قله"
               >
-                مشاهده قله
-                <ArrowLeft className="size-3.5" />
-              </AppLink>
+                <X className="size-3.5" />
+              </button>
+              <div className="relative aspect-[16/9] w-full overflow-hidden bg-sand">
+                <Image
+                  src={cardThumbSrc(selected.image || PEAK_FALLBACK_IMAGE)}
+                  alt={selected.name}
+                  fill
+                  sizes="262px"
+                  referrerPolicy="no-referrer"
+                  className="object-cover"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent"
+                />
+                {selected.simorgh ? (
+                  <span className="status-chip status-simorgh absolute right-2.5 top-2.5 text-[10px]">
+                    <span className="status-icon">
+                      <Star className="size-2.5" fill="currentColor" aria-hidden="true" />
+                    </span>
+                    سیمرغی
+                  </span>
+                ) : null}
+                <div className="absolute inset-x-3 bottom-2 flex items-end justify-between gap-2">
+                  <h3 className="truncate text-[16px] font-black text-white">{selected.name}</h3>
+                  <span className="shrink-0 text-[12px] font-extrabold text-sun tabular-fa">
+                    {faNumber(selected.height)} متر
+                  </span>
+                </div>
+              </div>
+              <div className="p-3.5">
+                <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
+                  <MapPin className="size-3.5 shrink-0 text-sky-brand" aria-hidden="true" />
+                  <span className="truncate">{selected.range} · استان {selected.province}</span>
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-smoke">
+                  <CalendarDays className="size-3.5 shrink-0 text-sky-brand" aria-hidden="true" />
+                  <span>بهترین فصل صعود: {selected.bestSeason}</span>
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <AppLink
+                    href={`/peaks/${encodeURIComponent(peakUrlName(selected.name))}`}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-forest px-3 py-2 text-[12px] font-bold text-white transition-colors hover:bg-forest-deep"
+                  >
+                    مشاهده شناسنامه
+                    <ArrowLeft className="size-3.5" />
+                  </AppLink>
+                  <button
+                    type="button"
+                    onClick={() => focusSelectedPeak(selected)}
+                    title="بزرگ‌نمایی روی قله"
+                    aria-label="بزرگ‌نمایی روی قله"
+                    className="grid size-8.5 shrink-0 place-items-center rounded-xl border border-line bg-sand text-ink transition-colors hover:border-sky-brand/40 hover:bg-forest-tint hover:text-forest-ink"
+                  >
+                    <LocateFixed className="size-4" />
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* فهرست قله‌های یک خوشه — وقتی دیگر نمی‌شود بیشتر زوم کرد */}
-        {clusterOpen && clusterOpen.length > 0 && (
-          <div className="iran-map-selection" dir="rtl" role="dialog" aria-label="قله‌های این ناحیه">
-            <button
-              type="button"
-              className="iran-map-selection-close"
-              onClick={() => setClusterOpen(null)}
-              aria-label="بستن فهرست قله‌ها"
-            >
-              <X className="size-3.5" />
-            </button>
-            <div className="p-3">
-              <strong className="text-[13px] text-ink">قله‌های این ناحیه</strong>
-              <ul className="mt-2 space-y-0.5">
-                {clusterOpen.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelected(p);
-                        setClusterOpen(null);
-                      }}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[12px] transition-colors hover:bg-forest-tint"
-                    >
-                      <span className="font-bold text-ink">{p.name}</span>
-                      <span className="tabular-fa text-[11px] text-smoke">{faNumber(p.height)} متر</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+          {/* فهرست قله‌های یک خوشه — وقتی دیگر نمی‌شود بیشتر زوم کرد */}
+          {clusterOpen && clusterOpen.length > 0 && (
+            <div className="iran-map-selection" dir="rtl" role="dialog" aria-label="قله‌های این ناحیه">
+              <button
+                type="button"
+                className="iran-map-selection-close"
+                onClick={() => setClusterOpen(null)}
+                aria-label="بستن فهرست قله‌ها"
+              >
+                <X className="size-3.5" />
+              </button>
+              <div className="p-3.5">
+                <strong className="flex items-center gap-1.5 text-[13px] text-ink">
+                  <Mountain className="size-4 text-sky-brand" aria-hidden="true" />
+                  قله‌های این ناحیه ({toFa(clusterOpen.length)})
+                </strong>
+                <ul className="mt-2.5 max-h-52 space-y-1 overflow-y-auto">
+                  {clusterOpen.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelected(p);
+                          setClusterOpen(null);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[12px] transition-colors hover:bg-forest-tint"
+                      >
+                        <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+                          {p.simorgh && <Star className="size-3 fill-amber-500 text-amber-500" aria-hidden="true" />}
+                          {p.name}
+                        </span>
+                        <span className="tabular-fa text-[11px] font-semibold text-smoke">{faNumber(p.height)} متر</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-
-    </div>
     </div>
   );
 }

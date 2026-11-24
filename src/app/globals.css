@@ -608,37 +608,48 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 12 L14 2 L26 12 L40 0 L54 12 L62 5 L72 12 Z' fill='%237cc4f0' opacity='.5'/%3E%3C/svg%3E");
 }
 
-/* ── نقشهٔ قله‌ها (الگوی سایت مرجع) ──
-   پس‌زمینهٔ شطرنکی، نشان کوه، خوشه‌بندی، برچسب استان‌ها و کارت مشخصات. */
+/* ── نقشهٔ قله‌ها — کارتوگرافی مدرن و خوانا ──
+   پس‌زمینهٔ اقیانوسی با شبکهٔ مختصات ظریف، سایهٔ خشکی ایران، تمایز قله‌های سیمرغ،
+   پنل کنترل شیشه‌ای و کارت پیش‌نمایش پروفایل قله. */
 .iran-map-surface {
   background-color: var(--map-sea-2);
   background-image:
-    radial-gradient(110% 80% at 28% 8%, rgb(255 255 255 / 0.65) 0%, transparent 58%),
-    radial-gradient(90% 70% at 85% 92%, rgb(255 255 255 / 0.35) 0%, transparent 60%),
-    linear-gradient(158deg, var(--map-sea-1) 0%, var(--map-sea-2) 52%, var(--map-sea-3) 100%);
+    radial-gradient(90% 70% at 22% 10%, rgb(255 255 255 / 0.65) 0%, transparent 56%),
+    radial-gradient(80% 65% at 86% 88%, rgb(14 116 144 / 0.14) 0%, transparent 58%),
+    linear-gradient(158deg, #edf5fb 0%, #d9e8f4 52%, #c6dcec 100%);
+}
+.dark .iran-map-surface {
+  background-image:
+    radial-gradient(90% 70% at 22% 10%, rgb(56 189 248 / 0.1) 0%, transparent 56%),
+    radial-gradient(80% 65% at 86% 88%, rgb(16 49 78 / 0.42) 0%, transparent 58%),
+    linear-gradient(158deg, #162638 0%, #0f1b28 52%, #09121b 100%);
 }
 
-/* استانها — مرز ظریف سفید/ماسهای و تُن زرد روشن هنگام hover */
+/* استانها — مرز ظریف و تغییر رنگ نرم هنگام hover */
 .iran-prov {
-  transition: fill 0.15s ease;
+  transition: fill 0.18s ease, stroke-opacity 0.18s ease, filter 0.18s ease;
 }
 .iran-prov:hover {
   fill: var(--map-prov-hover);
+  filter: brightness(0.99) saturate(1.14);
+}
+.dark .iran-prov:hover {
+  filter: brightness(1.18) saturate(1.12);
 }
 
-/* نام استان‌ها — بسیار ملایم، در میانهٔ هر استان */
 /* نام دریاها و خلیجها — مورب، روی آب */
 .iran-map-sea-label {
   fill: var(--map-sea-label);
   font-style: italic;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
   pointer-events: none;
 }
 
 .iran-prov-label {
   fill: var(--map-label);
-  opacity: 0.72;
+  opacity: 0.68;
   pointer-events: none;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -653,142 +664,234 @@
   fill: transparent;
 }
 .iran-map-pin-mountain {
-  fill: var(--map-peak);
+  fill: var(--forest);
   stroke: var(--card);
-  stroke-width: 1.6px;
+  stroke-width: 1.9px;
   stroke-linejoin: round;
   paint-order: stroke;
-  transition: fill 0.15s ease;
+  transition: fill 0.16s ease, transform 0.16s ease, stroke 0.16s ease;
+}
+.dark .iran-map-pin-mountain {
+  fill: #38bdf8;
+  stroke: #0b141e;
+}
+.iran-map-pin-simorgh .iran-map-pin-mountain {
+  fill: #d97706;
+}
+.dark .iran-map-pin-simorgh .iran-map-pin-mountain {
+  fill: #f9ad26;
 }
 .iran-map-pin-snow {
-  fill: var(--card);
+  fill: #ffffff;
+  opacity: 0.95;
 }
 .iran-map-pin:hover .iran-map-pin-mountain,
 .iran-map-pin:focus-visible .iran-map-pin-mountain,
 .iran-map-pin[data-selected="true"] .iran-map-pin-mountain {
-  fill: var(--map-peak-active);
-  stroke: var(--map-label);
+  fill: var(--sun-deep);
+  stroke: var(--card);
+}
+.iran-map-pin-simorgh:hover .iran-map-pin-mountain,
+.iran-map-pin-simorgh:focus-visible .iran-map-pin-mountain,
+.iran-map-pin-simorgh[data-selected="true"] .iran-map-pin-mountain {
+  fill: var(--forest);
+}
+.dark .iran-map-pin-simorgh:hover .iran-map-pin-mountain,
+.dark .iran-map-pin-simorgh:focus-visible .iran-map-pin-mountain,
+.dark .iran-map-pin-simorgh[data-selected="true"] .iran-map-pin-mountain {
+  fill: #7cc4f0;
+}
+.iran-map-pin-mini-label {
+  fill: var(--ink);
+  font-size: 9.5px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 .iran-map-pin-name {
-  fill: var(--ink-on-sun);
-  font-size: 12px;
+  fill: var(--ink);
+  font-size: 11.5px;
   font-weight: 700;
 }
 .iran-map-cluster-badge {
-  fill: url(#iran-btn);
-  stroke: #f0c26b;
-  stroke-width: 1px;
+  fill: var(--forest-deep);
+  stroke: var(--card);
+  stroke-width: 1.5px;
+}
+.dark .iran-map-cluster-badge {
+  fill: #0ea5e9;
+  stroke: #0b141e;
+}
+.iran-map-cluster-badge-simorgh {
+  fill: #d97706;
+  stroke: var(--card);
+  stroke-width: 1.5px;
 }
 .iran-map-cluster-count {
-  fill: var(--ink-on-sun);
+  fill: #ffffff;
   pointer-events: none;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
-/* دکمه‌های زوم — پایین-چپ نقشه (عمودی، مثل سایت مرجع) */
+/* نوار فیلتر شناور نقشه — بالا-راست */
+.iran-map-filter-dock {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 15;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgb(15 23 42 / 0.1);
+}
+.iran-map-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--smoke);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.iran-map-filter-btn:hover {
+  color: var(--ink);
+}
+.iran-map-filter-btn[data-active="true"] {
+  background: var(--forest);
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgb(12 74 110 / 0.25);
+}
+.iran-map-filter-btn[data-active="true"][data-simorgh="true"] {
+  background: #d97706;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgb(217 119 6 / 0.28);
+}
+
+/* دکمه‌های زوم — پایین-چپ نقشه، پنل شیشه‌ای جمع‌وجور */
 .iran-map-tools {
   position: absolute;
-  bottom: 20px;
-  left: 20px;
+  bottom: 16px;
+  left: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 0.1);
   z-index: 10;
 }
 .iran-map-scale {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--smoke);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--forest-ink);
   font-variant-numeric: tabular-nums;
-  margin-bottom: 4px;
+  padding: 2px 4px 3px;
   user-select: none;
 }
 .iran-map-tool-btn {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
-  border: 1px solid #f0c26b;
-  background: linear-gradient(160deg, #fdeebf 0%, #fbd98f 100%);
-  color: var(--ink-on-sun);
-  box-shadow: 0 1px 3px rgb(15 23 42 / 0.12);
-  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .iran-map-tool-btn:hover {
-  background: linear-gradient(160deg, #fbe2a3 0%, #f7c871 100%);
-  color: var(--ink-on-sun);
-  transform: translateY(-1px);
+  background: var(--forest-tint);
+  border-color: color-mix(in oklab, var(--sky-brand) 28%, transparent);
+  color: var(--forest-ink);
 }
-
 
 /* راهنما — پایین-راست نقشه */
 .iran-map-legend {
   position: absolute;
-  bottom: 20px;
-  right: 20px;
+  bottom: 16px;
+  right: 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  font-size: 10px;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgb(15 23 42 / 0.08);
+  font-size: 11px;
+  font-weight: 600;
   color: var(--smoke);
   z-index: 10;
   user-select: none;
 }
 
-
-/* کارت مشخصات قله — گوشهٔ بالا-راست نقشه */
+/* کارت مشخصات قله — گوشهٔ بالا-راست نقشه زیر نوار فیلتر */
 .iran-map-selection {
   position: absolute;
-  top: 60px;
-  right: 16px;
-  width: 210px;
-  background: var(--card);
+  top: 62px;
+  right: 14px;
+  width: 262px;
+  max-width: calc(100% - 28px);
+  background: color-mix(in oklab, var(--card) 96%, transparent);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgb(15 23 42 / 0.16);
+  border-radius: 16px;
+  box-shadow: 0 16px 42px rgb(15 23 42 / 0.18);
   overflow: hidden;
   z-index: 20;
-  animation: iran-map-card-in 0.18s ease-out;
+  animation: iran-map-card-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes iran-map-card-in {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-6px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 .iran-map-selection-close {
   position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: 2;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  color: var(--smoke);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: rgb(15 23 42 / 0.55);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
 .iran-map-selection-close:hover {
-  background: var(--forest-tint);
-  color: var(--forest-ink);
-}
-
-/* Iran map provinces (simplemaps geometry) — subtle darken on hover */
-.iran-prov {
-  transition: filter 0.18s ease;
-}
-.iran-prov:hover {
-  filter: brightness(0.92) saturate(1.15);
+  background: rgb(15 23 42 / 0.8);
+  transform: scale(1.05);
 }
 
 /* ── شب کوهستان: cinematic depth on heroes ──

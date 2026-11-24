@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { previewSrc } from "@/lib/media-preview";
 import {
   ArrowLeft,
   Award,
@@ -119,7 +120,7 @@ function AboutCta() {
     <section className="mx-auto max-w-[1200px] px-4 pb-16 md:px-6 md:pb-20">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-l from-[#071a2f] via-[#0a2340] to-[#0e2e4f] px-6 py-10 text-white shadow-card-hover md:px-12 md:py-14">
         <div className="absolute inset-0 opacity-20" aria-hidden="true">
-          <Image src={IMAGES.reports.damavandGroup} alt="" fill sizes="100vw" className="object-cover" />
+          <Image src={previewSrc(IMAGES.reports.damavandGroup)} alt="" fill sizes="100vw" className="object-cover" />
         </div>
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-l from-[#071a2f]/90 via-[#0a2340]/80 to-[#0e2e4f]/70" />
         <div className="relative grid items-center gap-7 md:grid-cols-[1fr_auto]">

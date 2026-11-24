@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { db } from "@/lib/db";
 import { guard, apiErr } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
+import { UPLOADS_ROOT } from "@/lib/media-thumbs";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -19,8 +20,8 @@ export const maxDuration = 300;
 
 const OLD_PREFIX = "/cdn/image-search-mcp/images-ppt/";
 const NEW_PREFIX = "/uploads/media/migrated/";
-const SRC_DIR = path.join(process.cwd(), "public", "cdn", "image-search-mcp", "images-ppt");
-const DEST_DIR = path.join(process.cwd(), "public", "uploads", "media", "migrated");
+const SRC_DIR = path.join(path.dirname(UPLOADS_ROOT), "cdn", "image-search-mcp", "images-ppt");
+const DEST_DIR = path.join(UPLOADS_ROOT, "media", "migrated");
 
 const COMPRESS_EXT = new Set(["jpg", "jpeg", "png", "webp"]);
 
