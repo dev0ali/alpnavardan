@@ -126,6 +126,24 @@ export const DIFFICULTY_COLORS: Record<
   "دشوار-فنی": { bg: "bg-bad-tint", text: "text-bad", dot: "bg-bad" },
 };
 
+export const TRIP_DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"] as const;
+
+const LEGACY_DIFFICULTY_MAP: Record<string, string> = {
+  "سخت": "دشوار",
+  "متوسط رو به سخت": "دشوار",
+};
+
+/**
+ * هم‌ترازسازی سطح دشواری گزارش/برنامه با گزینه‌های استاندارد پنل ادمین.
+ * مقادیر قدیمی («سخت»، «متوسط رو به سخت») به «دشوار» نگاشت می‌شوند و مقدار نامعتبر/خالی «» برمی‌گرداند.
+ */
+export function normalizeTripDifficulty(raw: unknown): string {
+  const val = String(raw ?? "").trim();
+  if (!val) return "";
+  if ((TRIP_DIFFICULTIES as readonly string[]).includes(val)) return val;
+  return LEGACY_DIFFICULTY_MAP[val] ?? "";
+}
+
 export function difficultyColor(d: string) {
   return DIFFICULTY_COLORS[d] ?? DIFFICULTY_COLORS["متوسط"];
 }
@@ -134,7 +152,8 @@ export function difficultyColor(d: string) {
     آیکون درجه روی کارت برنامه برای این دو سطح قرمز می‌شود و
     دیالوگ ثبت‌نام صفحهٔ جزئیات هم جعبهٔ هشدار نمایش می‌دهد. */
 export function isHardDifficulty(d: string): boolean {
-  return d === "دشوار" || d === "دشوار-فنی";
+  const norm = normalizeTripDifficulty(d) || d;
+  return norm === "دشوار" || norm === "دشوار-فنی";
 }
 
 /** Program status → badge classes. بج روی تصویر کارت هم می‌نشیند — پلیت سفید مات تا متن همیشه خوانا بماند. */

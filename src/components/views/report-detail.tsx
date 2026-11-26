@@ -54,7 +54,7 @@ import { AuthorCard } from "@/components/site/author-card";
 import { ArticleSectionTitle } from "@/components/site/article-story";
 import { ReportStatTile } from "@/components/site/report-cards";
 import { cn } from "@/lib/utils";
-import { faDateParts, faRangeLabel, toFa } from "@/lib/fa";
+import { faDateParts, faRangeLabel, normalizeTripDifficulty, toFa } from "@/lib/fa";
 import { tripEndDayISO } from "@/lib/status";
 import { useUi } from "@/lib/store";
 import { useAuth } from "@/lib/admin-auth-client";
@@ -143,7 +143,7 @@ function ReportHero({
           </span>
           <span className="inline-flex items-center gap-2">
             <Gauge className="size-4 shrink-0 text-sun" aria-hidden="true" />
-            سختی: {report.difficulty || "—"}
+            سختی: {normalizeTripDifficulty(report.difficulty) || "—"}
           </span>
           {location ? (
             <span className="inline-flex items-center gap-2">
@@ -433,7 +433,7 @@ export function ReportDetailView({ slug }: { slug: string }) {
             <ReportStatTile icon={MountainSnow} value={r.stats.altitude || "—"} label="ارتفاع قله" />
             <ReportStatTile icon={Footprints} value={r.stats.distance || "—"} label="مسافت پیمایش" />
             <ReportStatTile icon={Clock} value={durationShort} label="مدت برنامه" />
-            <ReportStatTile icon={Gauge} value={r.difficulty || "—"} label="درجه سختی" />
+            <ReportStatTile icon={Gauge} value={normalizeTripDifficulty(r.difficulty) || "—"} label="درجه سختی" />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sand/50 px-5 py-4">

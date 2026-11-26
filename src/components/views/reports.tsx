@@ -27,7 +27,7 @@ import { FilterChipRow, type FilterChipOption } from "@/components/site/filter-c
 import { UnderHeroBox, UnderHeroSearch } from "@/components/site/under-hero";
 import { ReportFeaturedCard, ReportGridCard } from "@/components/site/report-cards";
 import { iconFor } from "@/lib/category-icons";
-import { toFa } from "@/lib/fa";
+import { normalizeTripDifficulty, toFa, TRIP_DIFFICULTIES } from "@/lib/fa";
 import type { Report } from "@/lib/types";
 
 /** هر صفحه ۶ کارت (سایت مرجع ۸ کارت نشان می‌دهد) */
@@ -38,9 +38,6 @@ const CAT_ALL = "همه";
 
 /** مقدار «بدون فیلتر» درجهٔ سختی — هم‌نام با صفحهٔ برنامه‌ها (خواستهٔ کاربر) */
 const DIFF_ALL = "همه سطوح";
-
-/** گزینه‌های درجهٔ سختی (به‌جز «همه») */
-const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"];
 
 /** ترتیب نمایش برچسب‌ها بعد از «همه»؛ دسته‌های تازه در ادامهٔ همین ردیف می‌آیند */
 const CATEGORY_ORDER = ["کوهنوردی", "طبیعتگردی"];
@@ -81,7 +78,7 @@ export function ReportsListView() {
     const needle = q.trim().toLowerCase();
     const list = items.filter((r) => {
       if (tab !== CAT_ALL && (r.type ?? "کوهنوردی") !== tab) return false;
-      if (difficulty !== DIFF_ALL && (r.difficulty ?? "").trim() !== difficulty) return false;
+      if (difficulty !== DIFF_ALL && normalizeTripDifficulty(r.difficulty) !== difficulty) return false;
       if (!needle) return true;
       return [
         r.title,
@@ -195,7 +192,7 @@ export function ReportsListView() {
                 className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none sm:w-40"
                 options={[
                   { value: DIFF_ALL, label: DIFF_ALL },
-                  ...DIFFICULTIES.map((d) => ({ value: d, label: d })),
+                  ...TRIP_DIFFICULTIES.map((d) => ({ value: d, label: d })),
                 ]}
               />
 

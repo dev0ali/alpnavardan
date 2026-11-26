@@ -18,7 +18,7 @@ import { AppLink as Link } from "@/components/site/app-link";
 import { BookmarkButton, CategoryMetaCell, tripCategoryMeta } from "@/components/site/cards";
 import { UserAvatar } from "@/components/site/ui-bits";
 import { ArrowLeft, CalendarDays, Clock3, Gauge, MapPin, Mountain, Pin, type LucideIcon } from "lucide-react";
-import { isHardDifficulty, toFa } from "@/lib/fa";
+import { isHardDifficulty, normalizeTripDifficulty, toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 import { useTripCategories } from "@/lib/use-trip-categories";
 import { cardThumbSrc } from "@/lib/media-preview";
@@ -37,7 +37,7 @@ export function reportMeta(report: Report) {
     type,
     location,
     altitude,
-    difficulty: (report.difficulty ?? "").trim(),
+    difficulty: normalizeTripDifficulty(report.difficulty),
     /** لیبل‌های پنل ممکن است با ارقام لاتین ذخیره شده باشند (دادهٔ قدیمی) —
         برای یکدستی بصری کارت‌ها، ارقام همیشه فارسی نمایش داده می‌شوند */
     dateLabel: toFa((report.dateLabel ?? "").trim()),
@@ -262,7 +262,7 @@ export function ReportGridCard({ report, pinned = false }: { report: Report; pin
               className={cn("size-3.5 shrink-0", hardDiff ? "text-bad" : "text-primary")}
               aria-hidden="true"
             />
-            <span className="truncate">{meta.difficulty || "متوسط"}</span>
+            <span className="truncate">{meta.difficulty || "—"}</span>
           </span>
         </div>
 

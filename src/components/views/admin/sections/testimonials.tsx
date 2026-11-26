@@ -25,7 +25,7 @@ import { AdminLoading, AdminPager, DeleteButton, EmptyHint, Field, MiniIconBtn, 
 import { adminApi } from "@/components/admin/api";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { toFa } from "@/lib/fa";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
 
 const RATINGS = ["۵", "۴", "۳", "۲", "۱"] as const;
 
@@ -144,7 +144,7 @@ function TestimonialEditor({
               <div className="flex flex-wrap items-center gap-2">
                 {f.avatar ? (
                   <div className="relative">
-                    <img src={previewSrc(f.avatar)} alt="عکس پروفایل نظر" className="size-12 rounded-full border border-line object-cover" />
+                    <img src={thumbSrc(f.avatar)} alt="عکس پروفایل نظر" className="size-12 rounded-full border border-line object-cover" />
                     <button
                       type="button"
                       onClick={() => set("avatar", "")}
@@ -244,7 +244,7 @@ export function TestimonialsSection() {
                 <TableRow key={t.id} className="border-line">
                   <TableCell className="whitespace-nowrap font-bold text-forest-ink">
                     <span className="flex items-center gap-2">
-                      {t.avatar ? <img src={previewSrc(t.avatar)} alt="" className="size-6 shrink-0 rounded-full border border-line object-cover" /> : null}
+                      {t.avatar ? <img src={thumbSrc(t.avatar)} alt="" className="size-6 shrink-0 rounded-full border border-line object-cover" /> : null}
                       {t.name}
                     </span>
                   </TableCell>

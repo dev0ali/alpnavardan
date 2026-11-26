@@ -35,6 +35,8 @@ export interface GalleryPageConfig {
   sliderUrls: string[];
   /** آدرس تصاویر منتخب برای نمایش در صفحهٔ /gallery (انتخاب‌شده از کتابخانه رسانه) */
   selectedUrls: string[];
+  /** آیا مدیر فهرست تصاویر را دستی انتخاب/ویرایش کرده است؟ false = همگام با پیش‌فرض زندهٔ صفحه */
+  curatedSelection?: boolean;
   /** نحوهٔ نمایش عنوان تصویر روی کارت‌های گالری */
   cardTitleMode: GalleryCardTitleMode;
   /** اعمال وضعیت «تصویر کشیده (Tall)» روی کارت‌های شبکه */
@@ -53,6 +55,7 @@ export const DEFAULT_GALLERY_PAGE_CONFIG: GalleryPageConfig = {
   sliderSubtitle: "مروری بر زیباترین لحظات و چشم‌اندازهای کوهستان",
   sliderUrls: [],
   selectedUrls: [],
+  curatedSelection: false,
   cardTitleMode: "hover",
   respectTall: true,
 };
@@ -114,6 +117,8 @@ export function sanitizeGalleryPageConfig(raw: unknown): GalleryPageConfig {
     return s || fallback;
   };
 
+  const selectedUrls = cleanUrls(o.selectedUrls, 60);
+
   return {
     layoutMode,
     columns,
@@ -128,7 +133,8 @@ export function sanitizeGalleryPageConfig(raw: unknown): GalleryPageConfig {
     sliderTitle: str(o.sliderTitle, 100, DEFAULT_GALLERY_PAGE_CONFIG.sliderTitle),
     sliderSubtitle: str(o.sliderSubtitle, 200, DEFAULT_GALLERY_PAGE_CONFIG.sliderSubtitle),
     sliderUrls: cleanUrls(o.sliderUrls, 24),
-    selectedUrls: cleanUrls(o.selectedUrls, 60),
+    selectedUrls,
+    curatedSelection: o.curatedSelection === true || selectedUrls.length > 0,
     cardTitleMode,
     respectTall: o.respectTall !== false,
   };

@@ -12,6 +12,8 @@ import {
 } from "@/lib/category-store";
 import type { ManagedCategory } from "@/lib/category-registry";
 
+import { GALLERY_PAGE_CONFIG_KEY, sanitizeGalleryPageConfig } from "@/lib/gallery-config";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -28,9 +30,42 @@ const KINDS = { programs: true, reports: true, articles: true, gallery: true } a
 const PROGRAM_DEFAULT_CATEGORY = "کوهنوردی";
 const REPORT_DEFAULT_CATEGORY = "کوهنوردی";
 const ARTICLE_DEFAULT_CATEGORY = "عمومی";
-const GALLERY_DEFAULT_CATEGORY = "کوهنوردی";
+const GALLERY_DEFAULT_CATEGORY = "سایر";
 const MAX_NAME = 40;
 const MAX_ICON = 40;
+
+async function syncGalleryPageConfigCategory(oldName: string, newName: string | null) {
+  try {
+    const row = await db.setting.findUnique({ where: { key: GALLERY_PAGE_CONFIG_KEY } });
+    if (!row) return;
+    const cfg = sanitizeGalleryPageConfig(row.value);
+    let changed = false;
+    let defaultCategory = cfg.defaultCategory;
+    if (defaultCategory === oldName) {
+      defaultCategory = newName ?? "همه";
+      changed = true;
+    }
+    let hiddenCategories = cfg.hiddenCategories;
+    if (hiddenCategories.includes(oldName)) {
+      hiddenCategories = [
+        ...new Set(
+          hiddenCategories
+            .map((h) => (h === oldName ? newName ?? "" : h))
+            .filter(Boolean)
+        ),
+      ];
+      changed = true;
+    }
+    if (!changed) return;
+    const nextValue = JSON.stringify({ ...cfg, defaultCategory, hiddenCategories });
+    await db.setting.update({
+      where: { key: GALLERY_PAGE_CONFIG_KEY },
+      data: { value: nextValue },
+    });
+  } catch (e) {
+    console.error("[admin-categories:syncGalleryPageConfig]", e);
+  }
+}
 
 function config(kind: string) {
   const isProgram = kind === "programs";
@@ -192,6 +227,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ kin
         ? registry.map((c) => (c.name === name ? { name: renameTo, icon: icon || c.icon } : c))
         : [...registry, { name: renameTo, icon }];
       await writeRegistry(cfg, nextRegistry);
+      if (cfg.isGallery) await syncGalleryPageConfigCategory(name, renameTo);
       await logAudit(
         "مدیر",
         "update",
@@ -273,6 +309,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ k
     }
     const registry = await readRegistry(cfg);
     await writeRegistry(cfg, registry.filter((c) => c.name !== name));
+    if (cfg.isGallery) await syncGalleryPageConfigCategory(name, null);
     await logAudit(
       "مدیر",
       "delete",

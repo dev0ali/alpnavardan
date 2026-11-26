@@ -1,58 +1,132 @@
 /**
  * نقشهٔ نام آیکونِ ثبت‌شدهٔ پنل → کامپوننت lucide — client-safe.
- * نام‌های پشتیبانی‌شده همین‌هاست؛ نام ناشناخته = بدون آیکون.
+ * جست‌وجو بدون حساسیت به حروف بزرگ/کوچک و خط تیره انجام می‌شود
+ * (مثلاً "mountain-snow" و "MountainSnow" هر دو شناسایی می‌شوند).
  */
 import {
   Activity,
+  Aperture,
+  Award,
   Backpack,
+  Binoculars,
   BookOpen,
   CalendarDays,
   Camera,
+  Cloud,
+  CloudSun,
   Compass,
+  Droplets,
+  Feather,
+  Film,
   Flag,
+  Flame,
+  Flower2,
   Footprints,
+  Globe,
   GraduationCap,
+  Heart,
+  Home,
   Image as ImageIcon,
+  Images,
+  Layers,
   Leaf,
+  Map as MapIcon,
   MapPin,
   Mountain,
+  MountainSnow,
+  Navigation,
+  Palette,
   Route,
   ShieldCheck,
   Smile,
   Snowflake,
   Sparkles,
+  Star,
   Sun,
   Sunrise,
+  SunSnow,
+  Tag,
+  Tags,
   Tent,
+  TreePine,
   Trees,
+  Trophy,
+  Users,
+  Utensils,
+  Video,
+  Waves,
+  Wind,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
 export const ICON_MAP: Record<string, LucideIcon> = {
   Activity,
+  Aperture,
+  Award,
   Backpack,
+  Binoculars,
   BookOpen,
   CalendarDays,
   Camera,
+  Cloud,
+  CloudSun,
   Compass,
+  Droplets,
+  Feather,
+  Film,
   Flag,
+  Flame,
+  Flower2,
   Footprints,
+  Globe,
   GraduationCap,
+  Heart,
+  Home,
   Image: ImageIcon,
+  Images,
+  Layers,
   Leaf,
+  Map: MapIcon,
   MapPin,
   Mountain,
+  MountainSnow,
+  Navigation,
+  Palette,
   Route,
   ShieldCheck,
   Smile,
   Snowflake,
   Sparkles,
+  Star,
   Sun,
   Sunrise,
+  SunSnow,
+  Tag,
+  Tags,
   Tent,
+  TreePine,
   Trees,
+  Trophy,
+  Users,
+  Utensils,
+  Video,
+  Waves,
+  Wind,
+  Zap,
 };
 
+export const ICON_CHOICES = Object.keys(ICON_MAP);
+
+const NORMALIZED_ICON_MAP = new Map<string, LucideIcon>(
+  Object.entries(ICON_MAP).map(([k, v]) => [k.toLowerCase(), v])
+);
+
 export function iconFor(name: string | undefined | null): LucideIcon | undefined {
-  return name ? ICON_MAP[name] : undefined;
+  if (!name) return undefined;
+  const trimmed = name.trim();
+  if (!trimmed) return undefined;
+  if (ICON_MAP[trimmed]) return ICON_MAP[trimmed];
+  const compact = trimmed.replace(/[-_\s]+/g, "").toLowerCase();
+  return NORMALIZED_ICON_MAP.get(compact);
 }

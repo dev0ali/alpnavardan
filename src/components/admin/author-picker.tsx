@@ -89,7 +89,7 @@ export function AuthorCombobox({
           <span className="flex min-w-0 items-center gap-2">
             {current ? (
               <>
-                <UserAvatar name={current.name} size={22} src={current.avatar || undefined} />
+                <UserAvatar name={current.name} size={22} src={current.avatar || undefined} thumb />
                 <span className="truncate text-right font-normal">{current.name}</span>
               </>
             ) : (
@@ -129,7 +129,7 @@ export function AuthorCombobox({
                   <Check
                     className={cn("size-4 shrink-0", value === a.name ? "opacity-100" : "opacity-0")}
                   />
-                  <UserAvatar name={a.name} size={22} src={a.avatar || undefined} />
+                  <UserAvatar name={a.name} size={22} src={a.avatar || undefined} thumb />
                   <span className="min-w-0 flex-1 truncate text-right font-normal">{a.name}</span>
                   {a.role ? <span className="shrink-0 text-[11px] text-smoke">— {a.role}</span> : null}
                 </CommandItem>

@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { normalizeTripDifficulty } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
-const hydrate = (r: Record<string, unknown>) => ({ ...r, stats: JSON.parse(String(r.stats)), images: JSON.parse(String(r.images)) });
+const hydrate = (r: Record<string, unknown>) => ({
+  ...r,
+  difficulty: normalizeTripDifficulty(r.difficulty),
+  stats: JSON.parse(String(r.stats)),
+  images: JSON.parse(String(r.images)),
+});
 
 /** تعداد دیدگاه‌های هر گزارش — برای «(n دیدگاه)» روی کارت‌ها */
 async function commentCounts(): Promise<Map<string, number>> {

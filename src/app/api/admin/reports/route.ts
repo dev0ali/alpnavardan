@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { crudHandlers, guard, parseJson, type FieldSpec } from "@/lib/admin-helpers";
 import { db } from "@/lib/db";
 import { recordSlugChange, clearSlugRedirects, takeSlugAddress } from "@/lib/slug-redirect";
+import { normalizeTripDifficulty } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ const SPEC: FieldSpec = {
 
 const transformOut = (row: Record<string, unknown>) => ({
   ...row,
+  difficulty: normalizeTripDifficulty(row.difficulty),
   stats: parseJson(row.stats, { startTime: "", summitTime: "", returnTime: "", distance: "", startAltitude: "", altitude: "", people: "" }),
   images: parseJson(row.images, [] as unknown[]),
   guide: parseJson(row.guide, {} as Record<string, unknown>),
@@ -91,7 +93,7 @@ const handlers = crudHandlers({
     author: "",
     authorRole: "",
     programTitle: "",
-    difficulty: "متوسط",
+    difficulty: "",
     durationLabel: "",
     durationDays: 0,
     nights: 0,
@@ -109,14 +111,16 @@ const handlers = crudHandlers({
   },
   transformOut,
   enrich: withFeedbackCounts,
-  validate: (data) =>
-    !String(data.slug ?? "").trim() || !String(data.title ?? "").trim()
+  validate: (data) => {
+    data.difficulty = normalizeTripDifficulty(data.difficulty);
+    return !String(data.slug ?? "").trim() || !String(data.title ?? "").trim()
       ? "عنوان و اسلاگ گزارش الزامی است."
       : !String(data.subtitle ?? "").trim()
         ? "زیرعنوان گزارش الزامی است — زیر تیتر در هیرو نمایش داده می‌شود."
         : !String(data.province ?? "").trim() || !String(data.cityRegion ?? "").trim()
           ? "استان و شهر / منطقه گزارش الزامی است."
-          : null,
+          : null;
+  },
   duplicateMsg: "اسلاگ تکراری است — برای این گزارش نشانی دیگری انتخاب کنید.",
   // حذف رکورد سئو همراه با حذف گزارش — دادهٔ یتیم در جدول SeoMeta نماند
   afterDelete: async (_id, gone) => {

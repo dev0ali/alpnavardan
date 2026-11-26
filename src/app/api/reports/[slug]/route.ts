@@ -6,11 +6,13 @@ import { getReportDetails } from "@/lib/report-details";
 import { storedSeo } from "@/lib/seo-server";
 import { decodePathSegment, encodePathSegment } from "@/lib/slug";
 import { findRedirect } from "@/lib/slug-redirect";
+import { normalizeTripDifficulty } from "@/lib/fa";
 
 export const dynamic = "force-dynamic";
 
 const hydrate = (r: Record<string, unknown>) => ({
   ...r,
+  difficulty: normalizeTripDifficulty(r.difficulty),
   stats: JSON.parse(String(r.stats)),
   images: JSON.parse(String(r.images)),
   guide: parseJson(r.guide, {} as Record<string, unknown>),

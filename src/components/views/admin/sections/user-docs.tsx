@@ -36,7 +36,7 @@ import {
 } from "@/components/admin/admin-ui";
 import { adminApi } from "@/components/admin/api";
 import { toFa } from "@/lib/fa";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
 import { cn } from "@/lib/utils";
 import { UserEditor, displayNameOf, formOf, type UserRow, type UserDoc } from "@/components/views/admin/sections/users";
 
@@ -254,7 +254,7 @@ export function UserDocsSection() {
                   className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-card sm:flex-nowrap"
                 >
                   {user.avatar ? (
-                    <img src={previewSrc(user.avatar)} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
+                    <img src={thumbSrc(user.avatar)} alt="" className="size-10 shrink-0 rounded-full border border-line object-cover" />
                   ) : (
                     /* کاربر بدون عکس پروفایل — آیکون کاربر */
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-tint text-forest-ink">

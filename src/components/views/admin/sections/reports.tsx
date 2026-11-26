@@ -85,7 +85,7 @@ import { JalaliDateField } from "@/components/admin/jalali-date-field";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { TrackLinkSelect } from "@/components/views/admin/sections/tracks";
 import { adminApi } from "@/components/admin/api";
-import { faDateParts, toFa } from "@/lib/fa";
+import { faDateParts, normalizeTripDifficulty, toFa, TRIP_DIFFICULTIES } from "@/lib/fa";
 import { PROVINCES } from "@/lib/provinces";
 import { slugifyFa } from "@/lib/slug";
 import { looksLikeHtml } from "@/lib/sanitize";
@@ -100,7 +100,6 @@ import { thumbSrc } from "@/lib/media-preview";
 import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
 import { PAGE_HERO_FOCUS_DEFAULT, PAGE_HERO_FRAME } from "@/lib/hero-crop";
 
-const DIFFICULTIES = ["آسان", "متوسط", "دشوار", "دشوار-فنی"] as const;
 const PROVINCE_OPTIONS: string[] = [...PROVINCES];
 
 /** سمت پیش‌فرض سرپرست و مسئولین — عین کادر برنامه‌ها */
@@ -229,7 +228,7 @@ function emptyForm(): ReportForm {
     weather: "",
     waterSource: "نامشخص",
     programTitle: "",
-    difficulty: "متوسط",
+    difficulty: "",
     durationLabel: "",
     durationDays: 0,
     nights: 0,
@@ -314,7 +313,7 @@ function toForm(r: ReportRow): ReportForm {
     weather: r.weather ?? "",
     waterSource: (r.waterSource ?? "نامشخص") as string,
     programTitle: r.programTitle,
-    difficulty: r.difficulty,
+    difficulty: normalizeTripDifficulty(r.difficulty),
     durationLabel: r.durationLabel,
     durationDays: r.durationDays ?? 0,
     nights: r.nights ?? 0,
@@ -905,7 +904,25 @@ function ReportEditor({
               <div className="grid gap-3 sm:grid-cols-2">
                 <SelectField label="استان" value={f.province} onChange={(v) => set("province", v)} options={PROVINCE_OPTIONS} />
                 <TextField label="شهر / منطقه" value={f.cityRegion} onChange={(v) => set("cityRegion", v)} placeholder="مثلاً کلاردشت" />
-                <SelectField label="سطح دشواری" value={f.difficulty} onChange={(v) => set("difficulty", v)} options={DIFFICULTIES} />
+                <Field label="سطح دشواری">
+                  <Select
+                    dir="rtl"
+                    value={f.difficulty || "__none__"}
+                    onValueChange={(v) => set("difficulty", v === "__none__" ? "" : v)}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="انتخاب کنید" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">— بدون انتخاب —</SelectItem>
+                      {TRIP_DIFFICULTIES.map((o) => (
+                        <SelectItem key={o} value={o}>
+                          {o}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
                 <div className="flex items-start gap-2 sm:col-span-2">
                   <Field label="شرایط جوی صعود" className="flex-1">
                     <Select

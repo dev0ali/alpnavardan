@@ -2,15 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { readGalleryCategoryRegistry } from "@/lib/category-store";
 import { GALLERY_PAGE_CONFIG_KEY, sanitizeGalleryPageConfig } from "@/lib/gallery-config";
+import { resolveGalleryPagePhotos } from "@/lib/gallery-page-server";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/gallery — فهرست تصاویر گالری + دسته‌بندی‌ها (با آیکون و شمارنده) + تنظیمات صفحهٔ گالری.
  *
- * - به‌طور پیش‌فرض اگر تصاویر منتخب صفحهٔ گالری (`config.selectedUrls`) تنظیم شده باشند،
- *   تنها همان تصاویر به ترتیب انتخاب‌شده برگردانده می‌شوند و شمارش دسته‌بندی‌ها نیز بر پایهٔ
- *   همان مجموعه انجام می‌شود تا گالری عمومی شلوغ نشود.
+ * - به‌طور پیش‌فرض خروجی صفحهٔ عمومی از `resolveGalleryPagePhotos()` می‌آید تا دقیقاً با
+ *   بخش «صفحه گالری تصاویر» پنل ادمین همگام باشد.
  * - اگر `all=1` فرستاده شود (فقط مصرف پنل ادمین برای lookup فهرست رسانه)، همهٔ ردیف‌های رسانه برمی‌گردند.
  */
 export async function GET(req: NextRequest) {
@@ -26,37 +26,30 @@ export async function GET(req: NextRequest) {
       ? Math.min(200, Math.floor(Number(pageSizeRaw)))
       : undefined;
 
-  const [registry, configRow] = await Promise.all([
-    readGalleryCategoryRegistry(),
-    db.setting.findUnique({ where: { key: GALLERY_PAGE_CONFIG_KEY } }),
-  ]);
+  let basePhotos: Awaited<ReturnType<typeof db.galleryImage.findMany>>;
+  let registry: Awaited<ReturnType<typeof readGalleryCategoryRegistry>>;
+  let config: ReturnType<typeof sanitizeGalleryPageConfig>;
+  let curated = false;
 
-  const config = sanitizeGalleryPageConfig(configRow?.value);
-  const hasCuratedSelection = !includeAll && config.selectedUrls.length > 0;
-
-  let basePhotos = await db.galleryImage.findMany({
-    where: hasCuratedSelection ? { url: { in: config.selectedUrls } } : undefined,
-    orderBy: { id: "desc" },
-    ...(includeAll && take ? { take } : {}),
-  });
-
-  if (hasCuratedSelection) {
-    const byUrl = new Map(basePhotos.map((p) => [p.url, p]));
-    basePhotos = config.selectedUrls
-      .map((u) => byUrl.get(u))
-      .filter((p): p is NonNullable<typeof p> => Boolean(p));
-  } else if (!includeAll && !configRow) {
-    // پیش‌فرض اولیه پیش از ذخیرهٔ تنظیمات: حداکثر ۴ تصویر به ازای هر دسته
-    const perCat = new Map<string, number>();
-    const regSet = new Set(registry.map((c) => c.name));
-    basePhotos = basePhotos.filter((p) => {
-      const cat = (p.category || "").trim();
-      if (!regSet.has(cat)) return false;
-      const n = perCat.get(cat) ?? 0;
-      if (n >= 4) return false;
-      perCat.set(cat, n + 1);
-      return true;
-    });
+  if (includeAll) {
+    const [reg, configRow, rows] = await Promise.all([
+      readGalleryCategoryRegistry(),
+      db.setting.findUnique({ where: { key: GALLERY_PAGE_CONFIG_KEY } }),
+      db.galleryImage.findMany({
+        orderBy: { id: "desc" },
+        ...(take ? { take } : {}),
+      }),
+    ]);
+    registry = reg;
+    config = sanitizeGalleryPageConfig(configRow?.value);
+    basePhotos = rows;
+    curated = Boolean(config.curatedSelection);
+  } else {
+    const resolved = await resolveGalleryPagePhotos();
+    registry = resolved.registry;
+    config = resolved.config;
+    basePhotos = resolved.photos;
+    curated = resolved.curated;
   }
 
   // شمارش دسته‌ها بر اساس تصاویر همین نمای گالری (پیش از فیلتر دسته/جست‌وجو)
@@ -66,7 +59,7 @@ export async function GET(req: NextRequest) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const iconOf = new Map(registry.map((c) => [c.name, c.icon]));
-  // حفظ ترتیب رجیستری (کوهنوردی، طبیعت و کمپ، اردو های آموزشی) + دسته‌های جانبی دارای تصویر
+  // حفظ ترتیب رجیستری + دسته‌های جانبی دارای تصویر
   const extraNames = [...counts.keys()]
     .filter((name) => !iconOf.has(name))
     .sort((a, b) => a.localeCompare(b, "fa"));
@@ -75,6 +68,7 @@ export async function GET(req: NextRequest) {
     name,
     icon: iconOf.get(name) ?? "",
     count: counts.get(name) ?? 0,
+    inRegistry: iconOf.has(name),
   }));
 
   // اعمال فیلترهای درخواستی روی خروجی نهایی
@@ -103,6 +97,7 @@ export async function GET(req: NextRequest) {
       categories: names,
       categoryDetails,
       config,
+      curated,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

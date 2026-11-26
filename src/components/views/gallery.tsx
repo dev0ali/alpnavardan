@@ -46,6 +46,7 @@ interface CategoryDetail {
   name: string;
   icon: string;
   count: number;
+  inRegistry?: boolean;
 }
 
 interface GalleryResp {
@@ -62,6 +63,8 @@ export function GalleryView() {
   const { data, isLoading } = useQuery({
     queryKey: ["gallery"],
     queryFn: () => fetch("/api/gallery").then((r) => r.json() as Promise<GalleryResp>),
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const config = useMemo(
@@ -106,9 +109,9 @@ export function GalleryView() {
     return CAT_ALL;
   }, [selectedCategory, config.defaultCategory, hiddenSet]);
 
-  // دسته‌های قابل نمایش در فیلتر (فقط دسته‌های پنهان‌نشده که تصویر دارند یا پیش‌فرض انتخاب شده‌اند)
+  // دسته‌های قابل نمایش در فیلتر (دسته‌های مدیریت‌شدهٔ رجیستری + دسته‌های دارای تصویر یا انتخاب فعال، منهای پنهان‌شده‌ها)
   const visibleCategories = useMemo(() => {
-    const base =
+    const base: CategoryDetail[] =
       categoryDetails.length > 0
         ? categoryDetails
         : [...new Set(photos.map((p) => (p.category || "سایر").trim()).filter(Boolean))].map(
@@ -119,7 +122,7 @@ export function GalleryView() {
             })
           );
     return base.filter(
-      (c) => !hiddenSet.has(c.name) && (c.count > 0 || c.name === activeCategory)
+      (c) => !hiddenSet.has(c.name) && (Boolean(c.inRegistry) || c.count > 0 || c.name === activeCategory)
     );
   }, [categoryDetails, photos, hiddenSet, activeCategory]);
 

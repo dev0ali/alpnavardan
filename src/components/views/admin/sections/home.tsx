@@ -107,7 +107,7 @@ import {
 import type { SiteStats } from "@/lib/types";
 import { refreshSettings } from "@/lib/use-settings";
 import { cn } from "@/lib/utils";
-import { cardThumbSrc, previewSrc, thumbSrc } from "@/lib/media-preview";
+import { previewSrc, thumbSrc } from "@/lib/media-preview";
 import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
 import { HOME_HERO_FOCUS_DEFAULT, HOME_HERO_FRAME, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { HERO_IMG } from "@/lib/images";
@@ -869,7 +869,7 @@ function SectionEditDialog({
                         <div className="flex items-center gap-2">
                           {sel ? (
                             sel.avatar ? (
-                              <img src={previewSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
+                              <img src={thumbSrc(sel.avatar)} alt={sel.name} className="size-9 shrink-0 rounded-full border border-line object-cover" />
                             ) : (
                               /* عضو بدون عکس پروفایل — آیکون کاربر */
                               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-white">
@@ -967,7 +967,7 @@ function SectionEditDialog({
                             aria-label={`انتخاب نظر ${t.name}`}
                           />
                           {t.avatar ? (
-                            <img src={previewSrc(t.avatar)} alt="" className="size-8 shrink-0 rounded-full border border-line object-cover" />
+                            <img src={thumbSrc(t.avatar)} alt="" className="size-8 shrink-0 rounded-full border border-line object-cover" />
                           ) : (
                             /* صاحب نظر بدون عکس — آیکون کاربر */
                             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-forest-tint text-forest-ink">
@@ -999,7 +999,7 @@ function SectionEditDialog({
                 <div className="flex flex-wrap items-center gap-2">
                   {newsImage ? (
                     <div className="relative">
-                      <img src={previewSrc(newsImage)} alt="تصویر فعلی جعبه" className="h-16 w-28 rounded-lg border border-line object-cover" />
+                      <img src={thumbSrc(newsImage)} alt="تصویر فعلی جعبه" className="h-16 w-28 rounded-lg border border-line object-cover" />
                       <button
                         type="button"
                         onClick={() => setNewsImage("")}
@@ -1382,7 +1382,7 @@ function HomeGalleryManager() {
                       )}
                     >
                       <img
-                        src={cardThumbSrc(m.url)}
+                        src={thumbSrc(m.url)}
                         alt={m.title || `قاب ${toFa(idx + 1)}`}
                         className={cn("h-full w-full object-cover", cropCls)}
                       />
@@ -1429,7 +1429,7 @@ function HomeGalleryManager() {
                   >
                     <div className="relative">
                       <img
-                        src={cardThumbSrc(m.url)}
+                        src={thumbSrc(m.url)}
                         alt={m.alt || m.title || "تصویر گالری"}
                         className={cn("aspect-[4/3] w-full object-cover", cropCls)}
                         loading="lazy"
@@ -1898,8 +1898,13 @@ export function HomeSection() {
     queryKey: ["stats"],
     queryFn: () => fetch("/api/stats").then((r) => r.json() as Promise<SiteStats>),
   });
+  const galleryQuery = useQuery({
+    queryKey: ["gallery"],
+    queryFn: () => fetch("/api/gallery").then((r) => r.json() as Promise<{ items?: { url: string }[] }>),
+  });
 
-  if (isPending || menuQuery.isPending || statsQuery.isPending || liveStatsQuery.isPending) return <AdminLoading />;
+  if (isPending || menuQuery.isPending || statsQuery.isPending || liveStatsQuery.isPending || galleryQuery.isPending)
+    return <AdminLoading />;
 
   if (!data) {
     // adminApi already toasted the failure — offer a retry.
@@ -1932,6 +1937,12 @@ export function HomeSection() {
   };
 
   const initialSettings: SiteSettings = { ...SITE_SETTINGS_DEFAULTS, ...(menuQuery.data ?? {}) };
+  const rawGalleryCfg = sanitizeGalleryPageConfig(menuQuery.data?.galleryPageConfig);
+  const liveGalleryUrls = (galleryQuery.data?.items ?? []).map((it) => it.url).filter(Boolean);
+  const initialGalleryPage =
+    !rawGalleryCfg.curatedSelection && rawGalleryCfg.selectedUrls.length === 0 && liveGalleryUrls.length > 0
+      ? { ...rawGalleryCfg, selectedUrls: liveGalleryUrls, curatedSelection: false }
+      : rawGalleryCfg;
 
   return (
     <HomeEditor
@@ -1948,7 +1959,7 @@ export function HomeSection() {
       initialSettings={initialSettings}
       initialPageHeroes={parsePageHeroes(menuQuery.data?.pageHeroes)}
       initialCustomPages={parseCustomPages(menuQuery.data?.customPages)}
-      initialGalleryPage={sanitizeGalleryPageConfig(menuQuery.data?.galleryPageConfig)}
+      initialGalleryPage={initialGalleryPage}
     />
   );
 }

@@ -40,16 +40,6 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: false,
   devIndicators: false,
-  // فایل‌واتچر Turbopack (inotify) روی فایل‌سیستم کانتینرِ سندباکس گاهی در
-  // حلقهٔ بیمارگرد می‌افتد: بدون هیچ تغییر فایلی در پروژه، نخ اصلیِ پروسه
-  // ۱۰۰٪ CPU در حالت kernel می‌سوزاند (stime بالا، utime صفر)، صف futex پر
-  // می‌شود و سرور حتی به درخواست HTTP ساده هم پاسخ نمی‌دهد — سایت تا
-  // ری‌استارت «متوقف» به نظر می‌رسد. راه‌حل استاندارد محیط‌های کانتینری:
-  // کنارگذاشتن inotify و رفتن به polling با بازهٔ ۵ ثانیه (تأخیر HMR
-  // ناچیز است و CPU در حالت کاربرِ عادی می‌ماند). فقط روی dev اثر دارد.
-  watchOptions: {
-    pollIntervalMs: 5000,
-  },
   experimental: {
     // فایل ریستور بکاپ (.alpbak) ممکن است از حد پیش‌فرض ۱۰ مگابایت بزرگتر باشد
     proxyClientMaxBodySize: "300mb",

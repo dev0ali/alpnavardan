@@ -62,7 +62,7 @@ import {
   type GalleryLayoutMode,
   type GalleryPageConfig,
 } from "@/lib/gallery-config";
-import { cardThumbSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
 import { toFa } from "@/lib/fa";
 import { cn } from "@/lib/utils";
 
@@ -219,7 +219,7 @@ export function GalleryPageManager({
       toast.info("این تصویرها از قبل در صفحهٔ گالری هستند.");
       return;
     }
-    setField("selectedUrls", next.slice(0, 60));
+    onChange({ ...value, selectedUrls: next.slice(0, 60), curatedSelection: true });
     toast.success(`${toFa(added)} تصویر به صفحهٔ گالری افزوده شد — برای ثبت نهایی دکمهٔ «ذخیره تغییرات» را بزنید.`);
   };
 
@@ -228,14 +228,15 @@ export function GalleryPageManager({
     if (target < 0 || target >= value.selectedUrls.length) return;
     const next = [...value.selectedUrls];
     [next[index], next[target]] = [next[target], next[index]];
-    setField("selectedUrls", next);
+    onChange({ ...value, selectedUrls: next, curatedSelection: true });
   };
 
   const removeSelected = (url: string) => {
-    setField(
-      "selectedUrls",
-      value.selectedUrls.filter((u) => u !== url)
-    );
+    onChange({
+      ...value,
+      selectedUrls: value.selectedUrls.filter((u) => u !== url),
+      curatedSelection: true,
+    });
     toast.success("تصویر از صفحهٔ گالری حذف شد — در کتابخانه رسانه باقی می‌ماند.");
   };
 
@@ -544,7 +545,7 @@ export function GalleryPageManager({
                           >
                             <div className="relative">
                               <img
-                                src={cardThumbSrc(url)}
+                                src={thumbSrc(url)}
                                 alt={info?.title || "اسلاید"}
                                 className="aspect-[16/10] w-full object-cover"
                                 loading="lazy"
@@ -609,6 +610,12 @@ export function GalleryPageManager({
                 انتخاب از رسانه
               </Button>
             </div>
+
+            {!value.curatedSelection && value.selectedUrls.length > 0 ? (
+              <p className="rounded-xl border border-dashed border-forest/35 bg-forest-tint/40 px-3 py-2 text-[11px] leading-5 text-forest-ink">
+                این فهرست به‌صورت خودکار با تصاویر کنونی صفحهٔ گالری همگام شده است — با افزودن، حذف یا جابه‌جایی و زدن «ذخیره تغییرات»، فهرست اختصاصی شما جایگزین می‌شود.
+              </p>
+            ) : null}
 
             {value.selectedUrls.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -675,7 +682,7 @@ export function GalleryPageManager({
                           {toFa(index + 1)}
                         </span>
                         <img
-                          src={cardThumbSrc(url)}
+                          src={thumbSrc(url)}
                           alt={item?.title || "تصویر گالری"}
                           className="size-12 shrink-0 rounded-lg border border-line object-cover"
                           loading="lazy"

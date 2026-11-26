@@ -6,7 +6,7 @@ import { animate, motion, useInView } from "framer-motion";
 import { ChevronLeft, ChevronRight, Gauge, Star, SearchX, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { difficultyColor, statusColor, toFa, faNumber } from "@/lib/fa";
-import { previewSrc } from "@/lib/media-preview";
+import { previewSrc, thumbSrc } from "@/lib/media-preview";
 import type { CSSProperties, ReactNode } from "react";
 
 /* ── Section header: vertical forest→sun accent bar + optional «مشاهده همه ‹» link (chevron points left) ──
@@ -426,17 +426,19 @@ export function UserAvatar({
   className,
   /** عکس پروفایل — داده شد، به‌جای آیکون، عکس نمایش داده می‌شود */
   src,
+  thumb = false,
 }: {
   name: string;
   size?: number;
   ring?: boolean;
   className?: string;
   src?: string;
+  thumb?: boolean;
 }) {
   if (src) {
     // آواتارهای /uploads/... از سرو پویای رسانه خوانده می‌شوند — فایل‌های
     // آپلودشده در زمان اجرا بدون ری‌استارت سرور هم بلافاصله سرو می‌شوند.
-    const avatarSrc = previewSrc(src);
+    const avatarSrc = thumb ? thumbSrc(src) : previewSrc(src);
     return (
       <span
         className={cn(

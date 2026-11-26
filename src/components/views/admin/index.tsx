@@ -381,63 +381,65 @@ export default function AdminView() {
           </aside>
 
           <div className="min-w-0 flex-1">
-            {/* Top bar */}
-            <div data-ap-topbar className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-card px-5 py-4 shadow-card sm:px-6">
-              <div className="flex min-w-0 items-center gap-3.5">
-                <span className="hidden size-12 shrink-0 place-items-center rounded-2xl border border-line bg-forest-tint text-forest shadow-xs sm:grid">
-                  <CurrentIcon className="size-5.5" />
-                </span>
-                <div className="min-w-0">
-                  <div className="mb-1 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-smoke">
-                    <span>پنل مدیریت</span>
-                    {current.group ? (
-                      <>
-                        <ChevronLeft className="size-3 text-smoke/60" aria-hidden />
-                        <span>{current.group}</span>
-                      </>
-                    ) : null}
-                    <ChevronLeft className="size-3 text-smoke/60" aria-hidden />
-                    <span className="font-bold text-forest">{current.label}</span>
+            {/* Top bar — روی داشبورد پنهان است تا کارت آبی‌رنگ خوش‌آمدگویی بالا بنشیند */}
+            {activeKey !== "dashboard" ? (
+              <div data-ap-topbar className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-card px-5 py-4 shadow-card sm:px-6">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="hidden size-12 shrink-0 place-items-center rounded-2xl border border-line bg-forest-tint text-forest shadow-xs sm:grid">
+                    <CurrentIcon className="size-5.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="mb-1 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-smoke">
+                      <span>پنل مدیریت</span>
+                      {current.group ? (
+                        <>
+                          <ChevronLeft className="size-3 text-smoke/60" aria-hidden />
+                          <span>{current.group}</span>
+                        </>
+                      ) : null}
+                      <ChevronLeft className="size-3 text-smoke/60" aria-hidden />
+                      <span className="font-bold text-forest">{current.label}</span>
+                    </div>
+                    <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{intro?.title ?? current.label}</h1>
+                    <p className="mt-1 max-w-2xl text-[11.5px] leading-5 text-smoke sm:text-[12.5px] sm:leading-6">{intro?.desc ?? current.sub}</p>
                   </div>
-                  <h1 className="font-display text-xl text-forest-ink sm:text-2xl">{intro?.title ?? current.label}</h1>
-                  <p className="mt-1 max-w-2xl text-[11.5px] leading-5 text-smoke sm:text-[12.5px] sm:leading-6">{intro?.desc ?? current.sub}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 sm:self-start">
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-sand px-3 py-1.5 text-[11px] font-bold text-forest-ink tabular-fa">
+                    <CalendarDays className="size-3.5 text-forest" aria-hidden />
+                    {todayJalaliLabel()}
+                  </span>
+                  {unseen && unseen.unseenBookings > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setSection("bookings")}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sun/35 bg-sun-tint px-3 py-1.5 text-[11px] font-extrabold text-[#8a5f0a] transition-colors hover:bg-sun-tint/80 tabular-fa"
+                    >
+                      <Ticket className="size-3.5" aria-hidden />
+                      {toFa(unseen.unseenBookings)} ثبت‌نام جدید
+                    </button>
+                  ) : null}
+                  {unseen && unseen.unseenMessages > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setSection("messages")}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-bad/25 bg-bad-tint px-3 py-1.5 text-[11px] font-extrabold text-bad transition-colors hover:bg-bad-tint/80 tabular-fa"
+                    >
+                      <Inbox className="size-3.5" aria-hidden />
+                      {toFa(unseen.unseenMessages)} پیام تازه
+                    </button>
+                  ) : null}
+                  <a
+                    href="/"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3 py-1.5 text-[11px] font-bold text-forest-ink transition-colors hover:border-forest/35 hover:bg-forest-tint hover:text-forest lg:hidden"
+                  >
+                    <ExternalLink className="size-3.5" aria-hidden />
+                    سایت
+                  </a>
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2 sm:self-start">
-                <span className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-sand px-3 py-1.5 text-[11px] font-bold text-forest-ink tabular-fa">
-                  <CalendarDays className="size-3.5 text-forest" aria-hidden />
-                  {todayJalaliLabel()}
-                </span>
-                {unseen && unseen.unseenBookings > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setSection("bookings")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-sun/35 bg-sun-tint px-3 py-1.5 text-[11px] font-extrabold text-[#8a5f0a] transition-colors hover:bg-sun-tint/80 tabular-fa"
-                  >
-                    <Ticket className="size-3.5" aria-hidden />
-                    {toFa(unseen.unseenBookings)} ثبت‌نام جدید
-                  </button>
-                ) : null}
-                {unseen && unseen.unseenMessages > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setSection("messages")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-bad/25 bg-bad-tint px-3 py-1.5 text-[11px] font-extrabold text-bad transition-colors hover:bg-bad-tint/80 tabular-fa"
-                  >
-                    <Inbox className="size-3.5" aria-hidden />
-                    {toFa(unseen.unseenMessages)} پیام تازه
-                  </button>
-                ) : null}
-                <a
-                  href="/"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3 py-1.5 text-[11px] font-bold text-forest-ink transition-colors hover:border-forest/35 hover:bg-forest-tint hover:text-forest lg:hidden"
-                >
-                  <ExternalLink className="size-3.5" aria-hidden />
-                  سایت
-                </a>
-              </div>
-            </div>
+            ) : null}
 
             <Active go={setSection} />
           </div>

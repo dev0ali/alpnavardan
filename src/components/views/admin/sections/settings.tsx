@@ -44,7 +44,7 @@ import {
   type SiteSettings,
   type WeatherDisplayConfig,
 } from "@/lib/site-settings";
-import { previewSrc } from "@/lib/media-preview";
+import { thumbSrc } from "@/lib/media-preview";
 
 /**
  * تنظیمات سایت — single source of truth for brand identity, contact info,
@@ -139,7 +139,7 @@ function UrlThumb({ src }: { src: string }) {
   return (
     <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-card">
       {src && !broken ? (
-        <img src={previewSrc(src)} alt="پیش‌نمایش" className="size-10 object-contain" onError={() => setBroken(true)} />
+        <img src={thumbSrc(src)} alt="پیش‌نمایش" className="size-10 object-contain" onError={() => setBroken(true)} />
       ) : (
         <ImageIcon className="size-4 text-smoke/70" />
       )}

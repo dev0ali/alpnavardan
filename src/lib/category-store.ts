@@ -84,9 +84,22 @@ export async function readGalleryCategoryRegistry(): Promise<ManagedCategory[]> 
     const row = await db.setting.findUnique({ where: { key: GALLERY_CATEGORY_KEY } });
     const iconByDefault = new Map(GALLERY_CATEGORY_DEFAULTS.map((d) => [d.name, d.icon]));
     if (row) {
+      let rawArr: unknown = null;
+      try {
+        rawArr = JSON.parse(row.value);
+      } catch {
+        rawArr = null;
+      }
+      const legacyStringNames = new Set<string>(
+        Array.isArray(rawArr)
+          ? rawArr.filter((x): x is string => typeof x === "string").map((x) => x.trim())
+          : []
+      );
       const parsed = parseCategoryRegistry(row.value).map((c) => ({
         name: c.name,
-        icon: c.icon || iconByDefault.get(c.name) || "",
+        // فقط اگر دادهٔ قدیمی به‌صورت رشتهٔ ساده بوده آیکون پیش‌فرض بنشیند؛
+        // اگر مدیر آیکون را عمداً پاک کرده باشد (رشتهٔ خالی روی آبجکت)، برگردانده نمی‌شود.
+        icon: c.icon || (legacyStringNames.has(c.name) ? iconByDefault.get(c.name) ?? "" : ""),
       }));
       if (parsed.length > 0) return parsed;
     }
