@@ -716,19 +716,16 @@
   font-size: 11.5px;
   font-weight: 700;
 }
-.iran-map-cluster-badge {
-  fill: var(--forest-deep);
-  stroke: var(--card);
-  stroke-width: 1.5px;
-}
-.dark .iran-map-cluster-badge {
-  fill: #0ea5e9;
-  stroke: #0b141e;
-}
+.iran-map-cluster-badge,
 .iran-map-cluster-badge-simorgh {
   fill: #d97706;
   stroke: var(--card);
   stroke-width: 1.5px;
+}
+.dark .iran-map-cluster-badge,
+.dark .iran-map-cluster-badge-simorgh {
+  fill: #d97706;
+  stroke: #0b141e;
 }
 .iran-map-cluster-count {
   fill: #ffffff;

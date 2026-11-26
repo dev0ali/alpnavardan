@@ -29,7 +29,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { Button } from "@/components/ui/button";
 import { PageHero } from "./view-helpers";
 import { RichHtml } from "@/components/site/rich-html";
@@ -429,18 +429,14 @@ export function ContactView() {
                 </div>
                 <div className="space-y-2">
                   <Label>موضوع</Label>
-                  <Select dir="rtl" value={subject} onValueChange={setSubject}>
-                    <SelectTrigger className="h-11 rounded-xl" aria-label="موضوع پیام">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SUBJECTS.map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {s}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <FilterSelect
+                    value={subject}
+                    onValueChange={setSubject}
+                    aria-label="موضوع پیام"
+                    avoidCollisions
+                    className="h-11 w-full rounded-xl"
+                    options={SUBJECTS.map((s) => ({ value: s, label: s }))}
+                  />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <div className="flex items-end justify-between gap-3">

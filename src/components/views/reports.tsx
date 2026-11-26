@@ -19,7 +19,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpDown, SlidersHorizontal } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { PageHero } from "./view-helpers";
 import { EmptyState, GridSkeleton, PaginationRTL } from "@/components/site/ui-bits";
@@ -184,51 +184,36 @@ export function ReportsListView() {
 
             <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
               {/* درجهٔ سختی — نام نمایشی «درجه سختی»، مقدار پیش‌فرض «همه» */}
-              <Select
-                dir="rtl"
+              <FilterSelect
                 value={difficulty}
                 onValueChange={(v) => {
                   setDifficulty(v);
                   setPage(1);
                 }}
-              >
-                <SelectTrigger
-                  className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-40"
-                  aria-label={difficulty === DIFF_ALL ? "درجه سختی" : `درجه سختی: ${difficulty}`}
-                >
-                  <span className="truncate">{difficulty === DIFF_ALL ? "درجه سختی" : difficulty}</span>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={DIFF_ALL}>{DIFF_ALL}</SelectItem>
-                  {DIFFICULTIES.map((d) => (
-                    <SelectItem key={d} value={d}>
-                      {d}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                displayLabel={difficulty === DIFF_ALL ? "درجه سختی" : difficulty}
+                aria-label={difficulty === DIFF_ALL ? "درجه سختی" : `درجه سختی: ${difficulty}`}
+                className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none sm:w-40"
+                options={[
+                  { value: DIFF_ALL, label: DIFF_ALL },
+                  ...DIFFICULTIES.map((d) => ({ value: d, label: d })),
+                ]}
+              />
 
               {/* ترتیب نمایش */}
-              <Select
-                dir="rtl"
+              <FilterSelect
                 value={sort}
                 onValueChange={(v) => {
                   setSort(v === "old" ? "old" : "newest");
                   setPage(1);
                 }}
-              >
-                <SelectTrigger
-                  className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-40"
-                  aria-label={`مرتب‌سازی: ${sort === "old" ? "قدیمی‌ترین" : "جدیدترین"}`}
-                >
-                  <ArrowUpDown className="size-4 shrink-0 text-smoke" aria-hidden="true" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="newest">جدیدترین</SelectItem>
-                  <SelectItem value="old">قدیمی‌ترین</SelectItem>
-                </SelectContent>
-              </Select>
+                aria-label={`مرتب‌سازی: ${sort === "old" ? "قدیمی‌ترین" : "جدیدترین"}`}
+                icon={<ArrowUpDown className="size-4 shrink-0 text-smoke" aria-hidden="true" />}
+                className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none sm:w-40"
+                options={[
+                  { value: "newest", label: "جدیدترین" },
+                  { value: "old", label: "قدیمی‌ترین" },
+                ]}
+              />
             </div>
           </>
         }

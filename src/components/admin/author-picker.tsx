@@ -76,7 +76,7 @@ export function AuthorCombobox({
   const [open, setOpen] = useState(false);
   const current = options.find((a) => a.name === value);
   return (
-    <Popover open={open} onOpenChange={setOpen} modal>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"

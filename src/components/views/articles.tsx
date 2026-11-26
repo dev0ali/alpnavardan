@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Backpack,
   BookOpen,
-  CalendarDays,
   Clock,
   Clock3,
   Compass,
@@ -16,7 +15,6 @@ import {
   Loader2,
   MessagesSquare,
   Mountain,
-  Pin,
   Send,
   ShieldCheck,
   Sparkles,
@@ -30,9 +28,11 @@ import { Button } from "@/components/ui/button";
 import { AppLink as Link } from "@/components/site/app-link";
 import { UserAvatar } from "@/components/site/ui-bits";
 import {
-  ArticleCover,
+  ArticleFeaturedCard,
   ArticleGridCard,
 } from "@/components/site/article-cards";
+import { iconFor } from "@/lib/category-icons";
+import type { ManagedCategory } from "@/lib/category-registry";
 import {
   UnderHeroBox,
   UnderHeroSearch,
@@ -43,7 +43,6 @@ import {
   ArticleByline,
   ArticleFeedback,
   ArticleHero,
-  ArticleNextReadCard,
   ArticleSectionTitle,
   ArticleTagsSidebarCard,
   ArticleTocRail,
@@ -138,10 +137,15 @@ const ARTICLE_TOPICS: ArticleTopicCategory[] = [
   },
 ];
 
-function articleMatchesTopic(article: Article, topicId: string): boolean {
+function articleMatchesTopic(article: Article, topicId: string, dynamicTitle?: string): boolean {
   if (topicId === "all") return true;
+  const kind = (article.kind ?? "").trim();
   const topic = ARTICLE_TOPICS.find((t) => t.id === topicId);
-  if (!topic) return true;
+  const targetTitle = dynamicTitle ?? topic?.title ?? topicId;
+  if (kind && kind !== "مقاله") {
+    return kind === targetTitle;
+  }
+  if (!topic) return false;
   const tags = (article.tags ?? []).map((t) => t.trim());
   const hay = `${article.title} ${article.excerpt} ${tags.join(" ")}`;
   return topic.keywords.some((kw) => tags.includes(kw) || hay.includes(kw));
@@ -166,82 +170,6 @@ function ArticleGridSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
-/** کارت ویژهٔ دو‌بخشی در ویترین بالای مجله (تمام‌عرض ۱۲۰۰px — بدون شمارش بازدید و بدون شلوغی) */
-function EditorialSpotlightCard({ article, pinned }: { article: Article; pinned: boolean }) {
-  return (
-    <article className="group relative overflow-hidden rounded-3xl border border-line bg-card shadow-card transition-shadow duration-300 hover:shadow-card-hover sm:grid sm:grid-cols-[44%_1fr]">
-      <div className="relative aspect-[16/10] overflow-hidden sm:aspect-auto sm:min-h-[340px]">
-        <ArticleCover article={article} priority sizes="(max-width:768px) 100vw, 520px" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent sm:bg-gradient-to-l sm:from-black/25 sm:to-transparent" />
-      </div>
-
-      <div
-        className="relative flex flex-col justify-between gap-5 p-6 text-white md:p-9"
-        style={{
-          background:
-            "linear-gradient(145deg, var(--color-forest-dark) 0%, var(--color-forest-deep) 52%, var(--color-forest) 100%)",
-        }}
-      >
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/85">
-            <span className="inline-flex items-center gap-1.5 font-bold text-sun">
-              {pinned ? (
-                <>
-                  <Pin className="size-3.5" aria-hidden="true" />
-                  پیشنهاد سردبیر
-                </>
-              ) : (
-                <>
-                  <Sparkles className="size-3.5" aria-hidden="true" />
-                  مقالهٔ برگزیده
-                </>
-              )}
-            </span>
-            <span aria-hidden="true" className="text-white/30">·</span>
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <Clock3 className="size-3.5 text-sun" aria-hidden="true" />
-              {toFa(article.readTime)} دقیقه مطالعه
-            </span>
-            {article.publishedLabel ? (
-              <>
-                <span aria-hidden="true" className="text-white/30">·</span>
-                <span>{article.publishedLabel}</span>
-              </>
-            ) : null}
-          </div>
-
-          <h2 className="text-balance-fa text-xl font-black leading-[1.55] text-white md:text-[28px]">
-            <Link
-              href={`/articles/${article.slug}`}
-              className="rounded-md transition-colors hover:text-sun focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sun"
-            >
-              {article.title}
-            </Link>
-          </h2>
-
-          <p className="line-clamp-3 max-w-2xl text-[13px] leading-7 text-white/85 md:text-[15px]">
-            {article.excerpt}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4 text-xs">
-          <span className="inline-flex items-center gap-2 text-white/90">
-            <UserAvatar name={article.author} size={32} src={article.authorAvatar} className="ring-2 ring-white/25" />
-            <span className="font-bold">{article.author}</span>
-          </span>
-          <Link
-            href={`/articles/${article.slug}`}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-xs font-bold text-forest-ink transition-colors hover:bg-sun hover:text-ink-on-sun"
-          >
-            مطالعهٔ مقاله
-            <ArrowLeft className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
-    </article>
-  );
-}
-
 export function ArticlesListView() {
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState(() => {
@@ -255,9 +183,35 @@ export function ArticlesListView() {
     queryFn: () => fetch(`/api/articles`).then((r) => r.json() as Promise<Payload>),
   });
 
+  const { data: catData } = useQuery({
+    queryKey: ["categories", "articles"],
+    queryFn: () =>
+      fetch("/api/categories/articles").then(
+        (r) => r.json() as Promise<{ categories: (ManagedCategory & { count?: number })[] }>
+      ),
+    staleTime: 5 * 60 * 1000,
+  });
+
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const headerSlug = data?.headerSlug ?? "";
   const stats = data?.stats;
+
+  const topicTabs = useMemo(() => {
+    const byTitle = new Map(ARTICLE_TOPICS.map((t) => [t.title, t]));
+    const base: ArticleTopicCategory[] = [...ARTICLE_TOPICS];
+    for (const c of catData?.categories ?? []) {
+      const name = c.name.trim();
+      if (!name || name === "مقاله" || byTitle.has(name)) continue;
+      base.push({
+        id: `cat:${name}`,
+        title: name,
+        subtitle: "دسته‌بندی مقالات",
+        Icon: iconFor(c.icon) ?? Layers,
+        keywords: [],
+      });
+    }
+    return base;
+  }, [catData?.categories]);
 
   const q = query.trim().toLowerCase();
 
@@ -270,28 +224,28 @@ export function ArticlesListView() {
 
   const topicCounts = useMemo(() => {
     const map = new Map<string, number>();
-    for (const topic of ARTICLE_TOPICS) {
+    for (const topic of topicTabs) {
       map.set(
         topic.id,
         topic.id === "all"
           ? items.length
-          : items.filter((a) => articleMatchesTopic(a, topic.id)).length
+          : items.filter((a) => articleMatchesTopic(a, topic.id, topic.title)).length
       );
     }
     return map;
-  }, [items]);
+  }, [items, topicTabs]);
 
-  const activeTopicMeta = ARTICLE_TOPICS.find((t) => t.id === selectedTopic);
+  const activeTopicMeta = topicTabs.find((t) => t.id === selectedTopic);
 
   const filtered = useMemo(() => {
     let list = items;
     if (q) {
       list = list.filter((a) =>
-        [a.title, a.excerpt, a.author, ...(a.tags ?? [])].join(" ").toLowerCase().includes(q)
+        [a.title, a.excerpt, a.author, a.kind, ...(a.tags ?? [])].join(" ").toLowerCase().includes(q)
       );
     }
     if (selectedTopic !== "all") {
-      list = list.filter((a) => articleMatchesTopic(a, selectedTopic));
+      list = list.filter((a) => articleMatchesTopic(a, selectedTopic, activeTopicMeta?.title));
     }
     const sorted = [...list].sort((a, b) =>
       (b.publishedISO || "").localeCompare(a.publishedISO || "")
@@ -300,7 +254,7 @@ export function ArticlesListView() {
       return sorted.filter((a) => a.slug !== featured.slug);
     }
     return sorted;
-  }, [items, q, selectedTopic, showSpotlight, featured]);
+  }, [items, q, selectedTopic, activeTopicMeta?.title, showSpotlight, featured]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -347,7 +301,7 @@ export function ArticlesListView() {
           <div className="mt-4 h-[340px] rounded-3xl skeleton-fa" />
         ) : showSpotlight && featured ? (
           <section className="mt-4" aria-label="مقاله برگزیده">
-            <EditorialSpotlightCard article={featured} pinned={featured.slug === headerSlug} />
+            <ArticleFeaturedCard article={featured} pinned={featured.slug === headerSlug} />
           </section>
         ) : null}
 
@@ -387,7 +341,7 @@ export function ArticlesListView() {
             aria-label="دسته‌بندی موضوعی مقالات"
             className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7"
           >
-            {ARTICLE_TOPICS.map(({ id, title, subtitle, Icon }) => {
+            {topicTabs.map(({ id, title, subtitle, Icon }) => {
               const count = topicCounts.get(id) ?? 0;
               if (id !== "all" && count === 0 && !isLoading) return null;
               const active = selectedTopic === id;
@@ -682,10 +636,10 @@ export function ArticleDetailView({ slug }: { slug: string }) {
       href: "#article-body",
     },
     {
-      icon: CalendarDays,
-      value: a.publishedLabel || "منتشرشده",
+      icon: Layers,
+      value: a.kind?.trim() || "عمومی",
       valueClassName: "text-[15px] sm:text-base leading-snug",
-      label: a.kind ? `دسته: ${a.kind}` : "تاریخ انتشار",
+      label: "دسته‌بندی مقاله",
     },
     {
       icon: MessagesSquare,
@@ -732,10 +686,9 @@ export function ArticleDetailView({ slug }: { slug: string }) {
             <ArticleFeedback slug={a.slug} />
           </div>
 
-          {/* اشتراک‌گذاری + موضوعات + پیشنهاد مطالعه در موبایل */}
+          {/* برچسب‌ها + اشتراک‌گذاری در موبایل */}
           <div className="space-y-4 lg:hidden">
             <ArticleTagsSidebarCard tags={a.tags} />
-            <ArticleNextReadCard articles={data.related} />
             <ShareBox
               title={a.title}
               text={`${a.title} | گروه کوهنوردی آلپ نوردان تهران`}
@@ -837,11 +790,10 @@ export function ArticleDetailView({ slug }: { slug: string }) {
           </section>
         </article>
 
-        {/* ── سایدبار چسبان سمت چپ — فهرست عناوین + موضوعات این مقاله + پیشنهاد مطالعه (۲ مقاله) + اشتراک‌گذاری ── */}
+        {/* ── سایدبار چسبان سمت چپ — فهرست عناوین + برچسب‌های این مقاله + اشتراک‌گذاری ── */}
         <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:block lg:self-start">
           <ArticleTocRail sections={tocItems} activeId={activeId} />
           <ArticleTagsSidebarCard tags={a.tags} />
-          <ArticleNextReadCard articles={data.related} />
           <ShareBox
             title={a.title}
             text={`${a.title} | گروه کوهنوردی آلپ نوردان تهران`}

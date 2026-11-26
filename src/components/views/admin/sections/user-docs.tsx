@@ -141,7 +141,7 @@ export function UserDocsSection() {
         icon={SendHorizonal}
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          <Popover open={pickerOpen} onOpenChange={setPickerOpen} modal>
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
             <PopoverTrigger asChild>
               <Button
                 type="button"

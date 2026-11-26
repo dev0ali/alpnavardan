@@ -72,6 +72,9 @@ import {
   sanitizeTeamConfig,
   sanitizeTestimonialsConfig,
   type ArticlesSort,
+  type HomeGalleryCrop,
+  type HomeGalleryLayout,
+  type HomeGallerySlot,
   type HomeHeroConfig,
   type HomeSectionItem,
   type HomeStatsConfig,
@@ -81,6 +84,8 @@ import {
   type WeatherProvider,
   type WeatherSectionConfig,
 } from "@/lib/home-config";
+import { GalleryPageManager } from "@/components/views/admin/sections/gallery-page-manager";
+import { sanitizeGalleryPageConfig, type GalleryPageConfig } from "@/lib/gallery-config";
 import { PageHeroesEditor } from "@/components/views/admin/sections/page-heroes";
 import { SiteMenuManager, loadStoredMenu } from "@/components/views/admin/sections/site-menu";
 import { FooterManager } from "@/components/views/admin/sections/footer-manager";
@@ -102,7 +107,7 @@ import {
 import type { SiteStats } from "@/lib/types";
 import { refreshSettings } from "@/lib/use-settings";
 import { cn } from "@/lib/utils";
-import { previewSrc, thumbSrc } from "@/lib/media-preview";
+import { cardThumbSrc, previewSrc, thumbSrc } from "@/lib/media-preview";
 import { HeroFocusPicker } from "@/components/admin/hero-focus-picker";
 import { HOME_HERO_FOCUS_DEFAULT, HOME_HERO_FRAME, sanitizeHeroFocus } from "@/lib/hero-crop";
 import { HERO_IMG } from "@/lib/images";
@@ -1140,6 +1145,8 @@ interface HomeGalleryAdminItem {
   photographer: string;
   category: string;
   tall: boolean;
+  layout: HomeGalleryLayout;
+  crop: HomeGalleryCrop;
   alt: string;
   caption: string;
   description: string;
@@ -1149,11 +1156,45 @@ interface HomeGalleryAdminItem {
   inLibrary: boolean;
 }
 
+const HOME_LAYOUT_LABELS: Record<HomeGalleryLayout, string> = {
+  auto: "خودکار (از رسانه / پیش‌فرض)",
+  normal: "عادی (۱×۱)",
+  tall: "کشیده عمودی (۱×۲)",
+  wide: "عریض افقی (۲×۱)",
+  featured: "بزرگ شاخص (۲×۲)",
+};
+
+const HOME_CROP_LABELS: Record<HomeGalleryCrop, string> = {
+  center: "برش: مرکز",
+  top: "برش: بالا",
+  bottom: "برش: پایین",
+};
+
+function resolvePreviewLayout(
+  items: HomeGalleryAdminItem[],
+  item: HomeGalleryAdminItem,
+  idx: number
+): "normal" | "tall" | "wide" | "featured" {
+  const count = items.length;
+  const hasExplicit = items.some((g) => (g.layout && g.layout !== "auto") || Boolean(g.tall));
+  if (item.layout && item.layout !== "auto") return item.layout;
+  if (item.tall) return "tall";
+  if (hasExplicit) return "normal";
+  if (count === 1) return "featured";
+  if (count === 2) return "wide";
+  if (count === 3) return idx === 0 ? "featured" : "wide";
+  if (count === 4) return idx === 0 ? "featured" : idx === 1 ? "wide" : "normal";
+  if (count === 5) return idx === 0 ? "featured" : "normal";
+  return idx === 0 || idx === 3 ? "tall" : "normal";
+}
+
 function HomeGalleryManager() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editItem, setEditItem] = useState<HomeGalleryAdminItem | null>(null);
+  const [focusedUrl, setFocusedUrl] = useState<string | null>(null);
   const [open, setOpen] = useExclusiveOpen("site-customize");
+  const qc = useQueryClient();
 
   const galleryQuery = useQuery({
     queryKey: ["admin-home-gallery"],
@@ -1172,39 +1213,69 @@ function HomeGalleryManager() {
     queryFn: () => adminApi<{ categories: CategoryInfo[] }>("/api/admin/media/categories"),
   });
 
-  /** ذخیرهٔ فهرست کامل مرتب — هر عملیات (افزودن/حذف/جابجایی) همین را صدا می‌زند. */
-  const persist = async (urls: string[], successMsg?: string) => {
+  const toSlots = (list: HomeGalleryAdminItem[]): HomeGallerySlot[] =>
+    list.map((it) => ({
+      url: it.url,
+      layout: it.layout ?? "auto",
+      crop: it.crop ?? "center",
+    }));
+
+  /** ذخیرهٔ فهرست کامل مرتب با حالت و کادر هر قاب — بروزرسانی فوری پیش‌نمایش و صفحه اصلی */
+  const persistItems = async (nextItems: HomeGalleryAdminItem[], successMsg?: string) => {
+    qc.setQueryData(["admin-home-gallery"], { ok: true, curated: true, items: nextItems });
     setSaving(true);
     const res = await adminApi<{ ok: boolean }>("/api/admin/home-gallery", {
       method: "PUT",
-      body: { urls },
+      body: { items: toSlots(nextItems) },
     });
     setSaving(false);
-    if (!res) return;
+    if (!res) {
+      void galleryQuery.refetch();
+      return;
+    }
     if (successMsg) toast.success(successMsg);
     void galleryQuery.refetch();
+    void qc.invalidateQueries({ queryKey: ["home-config"] });
   };
 
   const addToGallery = (picked: string | string[]) => {
     const list = (Array.isArray(picked) ? picked : [picked]).map((u) => u.trim()).filter(Boolean);
     if (list.length === 0) return;
-    const next = items.map((m) => m.url);
+    const next = [...items];
     let added = 0;
     for (const url of list) {
-      if (next.includes(url)) continue;
-      next.push(url);
+      if (next.some((it) => it.url === url)) continue;
+      next.push({
+        id: url,
+        url,
+        title: "",
+        dateLabel: "",
+        location: "",
+        peak: "",
+        photographer: "",
+        category: "",
+        tall: false,
+        layout: "auto",
+        crop: "center",
+        alt: "",
+        caption: "",
+        description: "",
+        folder: "",
+        tags: [],
+        inLibrary: true,
+      });
       added += 1;
     }
     if (added === 0) {
       toast.info("این تصویرها از قبل در گالری صفحه اصلی هستند.");
       return;
     }
-    void persist(next, `${added.toLocaleString("fa-IR")} تصویر به گالری صفحه اصلی اضافه شد.`);
+    void persistItems(next, `${added.toLocaleString("fa-IR")} تصویر به گالری صفحه اصلی اضافه شد.`);
   };
 
   const removeFromGallery = (m: HomeGalleryAdminItem) => {
-    const next = items.filter((it) => it.url !== m.url).map((it) => it.url);
-    void persist(
+    const next = items.filter((it) => it.url !== m.url);
+    void persistItems(
       next,
       `تصویر «${m.title || "بدون عنوان"}» از گالری صفحه اصلی حذف شد — در رسانه باقی ماند.`
     );
@@ -1215,107 +1286,286 @@ function HomeGalleryManager() {
     if (target < 0 || target >= items.length) return;
     const next = [...items];
     [next[index], next[target]] = [next[target], next[index]];
-    void persist(next.map((it) => it.url));
+    void persistItems(next);
   };
+
+  const moveToSlot = (fromIndex: number, toIndex: number) => {
+    if (toIndex === fromIndex || toIndex < 0 || toIndex >= items.length) return;
+    const next = [...items];
+    const [picked] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, picked);
+    void persistItems(next, `جایگاه تصویر به شمارهٔ ${toFa(toIndex + 1)} منتقل شد.`);
+  };
+
+  const updateSlot = (
+    url: string,
+    patch: Partial<Pick<HomeGalleryAdminItem, "layout" | "crop">>
+  ) => {
+    const next = items.map((it) => (it.url === url ? { ...it, ...patch } : it));
+    void persistItems(next, "چیدمان قاب ذخیره شد.");
+  };
+
+  const visiblePreview = items.slice(0, 6);
+  const extraCount = Math.max(0, items.length - visiblePreview.length);
 
   return (
     <SectionCard
       title="گالری تصاویر صفحه اصلی"
-      desc="انتخاب تصاویر بخش «گالری تصاویر» از کتابخانه رسانه — ترتیب این فهرست همان ترتیب نمایش در صفحه اصلی است. حذف فقط تصویر را از گالری صفحه اصلی خارج می‌کند و از رسانه پاک نمی‌شود."
+      desc="انتخاب، ترتیب، جایگاه و ابعاد قاب‌های گالری صفحه اصلی (۶ تصویر نخست در شبکهٔ بنتو نمایش داده می‌شوند و بقیه داخل لایت‌باکس باز می‌شوند)"
       icon={Images}
       onHeaderToggle={() => setOpen((v) => !v)}
       headerExpanded={open}
     >
-      <div className={cn("grid transition-all duration-300", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+      <div
+        className={cn(
+          "grid transition-all duration-300",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        )}
+      >
         <div className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-smoke">
-          {galleryQuery.isPending
-            ? "در حال بارگذاری گالری…"
-            : items.length > 0
-              ? `${items.length.toLocaleString("fa-IR")} تصویر در گالری صفحه اصلی انتخاب شده است.`
-              : "هنوز تصویری انتخاب نشده است."}
-        </p>
-        <Button type="button" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)} disabled={saving}>
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
-          انتخاب از رسانه
-        </Button>
-      </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-smoke">
+              {galleryQuery.isPending
+                ? "در حال بارگذاری گالری…"
+                : items.length > 0
+                  ? `${items.length.toLocaleString("fa-IR")} تصویر انتخاب شده است (${toFa(Math.min(items.length, 6))} قاب در صفحه اصلی${extraCount > 0 ? ` + ${toFa(extraCount)} تصویر در لایت‌باکس` : ""}).`
+                  : "هنوز تصویری انتخاب نشده است."}
+            </p>
+            <Button type="button" size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)} disabled={saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+              انتخاب از رسانه
+            </Button>
+          </div>
 
-      {/* حالت سازگاری — پیش از اولین ذخیرهٔ انتخاب دستی، رفتار قدیمی (پوشهٔ «گالری») */}
-      {!galleryQuery.isPending && !curated && items.length > 0 ? (
-        <p className="rounded-xl border border-dashed border-line bg-sand/60 px-3 py-2 text-[11px] leading-5 text-smoke">
-          فعلاً ۶ تصویر تازهٔ پوشهٔ «گالری» نمایش داده می‌شود. با اولین تغییر (افزودن، حذف یا جابه‌جایی) همین
-          فهرست به‌عنوان انتخاب دستی شما ذخیره می‌شود.
-        </p>
-      ) : null}
+          {!galleryQuery.isPending && !curated && items.length > 0 ? (
+            <p className="mt-3 rounded-xl border border-dashed border-line bg-sand/60 px-3 py-2 text-[11px] leading-5 text-smoke">
+              فعلاً ۶ تصویر تازهٔ پوشهٔ «گالری» نمایش داده می‌شود. با اولین تغییر (افزودن، جابجایی یا تنظیم اندازه) همین
+              فهرست به‌عنوان انتخاب دستی شما ذخیره می‌شود.
+            </p>
+          ) : null}
 
-      {galleryQuery.isPending ? (
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="skeleton-fa aspect-[4/3] rounded-xl" />
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <EmptyHint
-          icon={Images}
-          title="گالری صفحه اصلی خالی است."
-          desc="با دکمهٔ «انتخاب از رسانه» تصاویر را از کتابخانه رسانه برگزینید — آپلود مستقیم انجام نمی‌شود؛ می‌توانید از داخل همان پنجره هم تصویر تازه به رسانه بیفزایید."
-        />
-      ) : (
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {items.map((m, i) => (
-            <div key={m.id} className="overflow-hidden rounded-xl border border-line bg-card">
-              <div className="relative">
-                <img
-                  src={previewSrc(m.url)}
-                  alt={m.alt || m.title || "تصویر گالری"}
-                  className="aspect-[4/3] w-full object-cover"
-                  loading="lazy"
-                />
-                {curated ? (
-                  <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-forest text-[11px] font-extrabold text-white">
-                    {(i + 1).toLocaleString("fa-IR")}
-                  </span>
-                ) : i < 6 ? (
-                  <span className="absolute right-2 top-2 rounded-full bg-forest px-2 py-0.5 text-[10px] font-bold text-white">
-                    در صفحه اصلی
-                  </span>
-                ) : null}
-              </div>
-              <div className="space-y-1.5 p-2">
-                <p className="truncate text-[11.5px] font-bold text-forest-ink" title={m.title}>
-                  {m.title || "بدون عنوان"}
+          {/* ── پیش‌نمایش زندهٔ جایگاه و اندازه قاب‌ها در صفحه اصلی ── */}
+          {!galleryQuery.isPending && visiblePreview.length > 0 ? (
+            <div className="mt-4 rounded-xl border border-line bg-sand/50 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11.5px] font-extrabold text-forest-ink">
+                  پیش‌نمایش چیدمان زندهٔ صفحه اصلی (۶ جایگاه نخست)
                 </p>
-                <div className="flex items-center gap-1">
-                  <MiniIconBtn
-                    icon={ChevronUp}
-                    title="جابه‌جایی به بالا"
-                    disabled={saving || i === 0}
-                    onClick={() => move(i, -1)}
-                  />
-                  <MiniIconBtn
-                    icon={ChevronDown}
-                    title="جابه‌جایی به پایین"
-                    disabled={saving || i === items.length - 1}
-                    onClick={() => move(i, 1)}
-                  />
-                  {m.inLibrary ? (
-                    <MiniIconBtn icon={Pencil} title="ویرایش اطلاعات تصویر در رسانه" onClick={() => setEditItem(m)} />
-                  ) : null}
-                  <MiniIconBtn
-                    icon={Trash2}
-                    title="حذف از گالری صفحه اصلی (تصویر از رسانه حذف نمی‌شود)"
-                    tone="danger"
-                    disabled={saving}
-                    onClick={() => void removeFromGallery(m)}
-                  />
-                </div>
+                <span className="text-[10.5px] text-smoke">
+                  برای تغییر جایگاه یا کشیدگی هر قاب، از کارت‌های پایین استفاده کنید
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[62px] sm:auto-rows-[74px] grid-flow-dense gap-2">
+                {visiblePreview.map((m, idx) => {
+                  const eff = resolvePreviewLayout(visiblePreview, m, idx);
+                  const spanCls =
+                    eff === "featured"
+                      ? "col-span-2 row-span-2"
+                      : eff === "wide"
+                        ? "col-span-2 row-span-1"
+                        : eff === "tall"
+                          ? "col-span-1 row-span-2"
+                          : "col-span-1 row-span-1";
+                  const cropCls =
+                    m.crop === "top" ? "object-top" : m.crop === "bottom" ? "object-bottom" : "object-center";
+                  const effLabel =
+                    eff === "featured" ? "شاخص ۲×۲" : eff === "wide" ? "عریض ۲×۱" : eff === "tall" ? "کشیده ۱×۲" : "عادی ۱×۱";
+                  return (
+                    <button
+                      key={`prev-${m.url}`}
+                      type="button"
+                      onClick={() => setFocusedUrl(focusedUrl === m.url ? null : m.url)}
+                      className={cn(
+                        "group relative overflow-hidden rounded-lg border bg-card text-right transition-all",
+                        spanCls,
+                        focusedUrl === m.url ? "border-sun ring-2 ring-sun/50" : "border-line hover:border-forest/50"
+                      )}
+                    >
+                      <img
+                        src={cardThumbSrc(m.url)}
+                        alt={m.title || `قاب ${toFa(idx + 1)}`}
+                        className={cn("h-full w-full object-cover", cropCls)}
+                      />
+                      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/25" />
+                      <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-forest text-[10px] font-extrabold text-white shadow">
+                        {toFa(idx + 1)}
+                      </span>
+                      <span className="absolute left-1.5 bottom-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[9.5px] font-bold text-white backdrop-blur-xs">
+                        {effLabel}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          ))}
-        </div>
-      )}
+          ) : null}
+
+          {galleryQuery.isPending ? (
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="skeleton-fa h-52 rounded-xl" />
+              ))}
+            </div>
+          ) : items.length === 0 ? (
+            <EmptyHint
+              icon={Images}
+              title="گالری صفحه اصلی خالی است."
+              desc="با دکمهٔ «انتخاب از رسانه» تصاویر را از کتابخانه رسانه برگزینید — آپلود مستقیم انجام نمی‌شود؛ می‌توانید از داخل همان پنجره هم تصویر تازه به رسانه بیفزایید."
+            />
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((m, i) => {
+                const inHomeGrid = i < 6;
+                const effLayout = inHomeGrid ? resolvePreviewLayout(visiblePreview, m, i) : null;
+                const cropCls =
+                  m.crop === "top" ? "object-top" : m.crop === "bottom" ? "object-bottom" : "object-center";
+                return (
+                  <div
+                    key={m.id}
+                    className={cn(
+                      "overflow-hidden rounded-xl border bg-card transition-all",
+                      focusedUrl === m.url ? "border-sun ring-2 ring-sun/40" : "border-line"
+                    )}
+                  >
+                    <div className="relative">
+                      <img
+                        src={cardThumbSrc(m.url)}
+                        alt={m.alt || m.title || "تصویر گالری"}
+                        className={cn("aspect-[4/3] w-full object-cover", cropCls)}
+                        loading="lazy"
+                      />
+                      <span
+                        className={cn(
+                          "absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold text-white shadow",
+                          inHomeGrid ? "bg-forest" : "bg-black/65"
+                        )}
+                      >
+                        جایگاه {toFa(i + 1)}
+                        {!inHomeGrid ? " (لایت‌باکس)" : ""}
+                      </span>
+                      {m.tall ? (
+                        <span className="absolute left-2 top-2 rounded-full bg-sun px-2 py-0.5 text-[10px] font-extrabold text-ink-on-sun shadow">
+                          کشیده (Tall)
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-2 p-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="min-w-0 flex-1 truncate text-xs font-bold text-forest-ink" title={m.title}>
+                          {m.title || "بدون عنوان"}
+                        </p>
+                        {effLayout && m.layout === "auto" ? (
+                          <span className="shrink-0 text-[10px] font-semibold text-smoke">
+                            خودکار: {effLayout === "tall" ? "کشیده" : effLayout === "wide" ? "عریض" : effLayout === "featured" ? "شاخص" : "عادی"}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {/* کنترل جایگاه + حالت قاب + برش */}
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <Select
+                          dir="rtl"
+                          value={m.layout ?? "auto"}
+                          disabled={saving}
+                          onValueChange={(v) => updateSlot(m.url, { layout: v as HomeGalleryLayout })}
+                        >
+                          <SelectTrigger
+                            aria-label={`اندازه قاب تصویر ${toFa(i + 1)}`}
+                            className="h-8 bg-sand/50 text-[11px]"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(Object.keys(HOME_LAYOUT_LABELS) as HomeGalleryLayout[]).map((k) => (
+                              <SelectItem key={k} value={k}>
+                                {HOME_LAYOUT_LABELS[k]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+
+                        <Select
+                          dir="rtl"
+                          value={m.crop ?? "center"}
+                          disabled={saving}
+                          onValueChange={(v) => updateSlot(m.url, { crop: v as HomeGalleryCrop })}
+                        >
+                          <SelectTrigger
+                            aria-label={`موقعیت برش تصویر ${toFa(i + 1)}`}
+                            className="h-8 bg-sand/50 text-[11px]"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(Object.keys(HOME_CROP_LABELS) as HomeGalleryCrop[]).map((k) => (
+                              <SelectItem key={k} value={k}>
+                                {HOME_CROP_LABELS[k]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1 pt-0.5">
+                        <div className="flex items-center gap-1">
+                          <MiniIconBtn
+                            icon={ChevronUp}
+                            title="جابه‌جایی به جایگاه قبل"
+                            disabled={saving || i === 0}
+                            onClick={() => move(i, -1)}
+                          />
+                          <MiniIconBtn
+                            icon={ChevronDown}
+                            title="جابه‌جایی به جایگاه بعد"
+                            disabled={saving || i === items.length - 1}
+                            onClick={() => move(i, 1)}
+                          />
+                          <Select
+                            dir="rtl"
+                            value={String(i)}
+                            disabled={saving || items.length <= 1}
+                            onValueChange={(v) => moveToSlot(i, Number(v))}
+                          >
+                            <SelectTrigger
+                              aria-label="انتقال مستقیم به جایگاه"
+                              className="h-7 w-20 bg-sand/40 px-2 text-[10.5px]"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {items.map((_, pos) => (
+                                <SelectItem key={pos} value={String(pos)}>
+                                  جایگاه {toFa(pos + 1)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="flex items-center gap-0.5">
+                          {m.inLibrary ? (
+                            <MiniIconBtn
+                              icon={Pencil}
+                              title="ویرایش اطلاعات و گزینه کشیده (Tall) در رسانه"
+                              onClick={() => setEditItem(m)}
+                            />
+                          ) : null}
+                          <MiniIconBtn
+                            icon={Trash2}
+                            title="حذف از گالری صفحه اصلی (تصویر از رسانه حذف نمی‌شود)"
+                            tone="danger"
+                            disabled={saving}
+                            onClick={() => void removeFromGallery(m)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1336,6 +1586,8 @@ function HomeGalleryManager() {
           onSaved={() => {
             setEditItem(null);
             void galleryQuery.refetch();
+            void qc.invalidateQueries({ queryKey: ["home-config"] });
+            void qc.invalidateQueries({ queryKey: ["gallery"] });
           }}
         />
       ) : null}
@@ -1360,6 +1612,7 @@ function HomeEditor({
   initialSettings,
   initialPageHeroes,
   initialCustomPages,
+  initialGalleryPage,
 }: {
   initialHero: HomeHeroConfig;
   initialSections: HomeSectionItem[];
@@ -1374,6 +1627,7 @@ function HomeEditor({
   initialSettings: SiteSettings;
   initialPageHeroes: Record<string, PageHeroItem>;
   initialCustomPages: CustomPage[];
+  initialGalleryPage: GalleryPageConfig;
 }) {
   const [hero, setHero] = useState<HomeHeroConfig>(initialHero);
   const [sections, setSections] = useState<HomeSectionItem[]>(initialSections);
@@ -1387,7 +1641,9 @@ function HomeEditor({
   const [footerTagline, setFooterTagline] = useState(initialFooterTagline);
   const [footerTaglineIcon, setFooterTaglineIcon] = useState(initialFooterTaglineIcon);
   const [pageHeroes, setPageHeroes] = useState<Record<string, PageHeroItem>>(initialPageHeroes);
+  const [galleryPage, setGalleryPage] = useState<GalleryPageConfig>(initialGalleryPage);
   const [pageHeroesDirty, setPageHeroesDirty] = useState(false);
+  const [galleryPageDirty, setGalleryPageDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [menuDirty, setMenuDirty] = useState(false);
@@ -1461,6 +1717,20 @@ function HomeEditor({
         refreshSettings();
       }
     }
+    let galleryPageOk = true;
+    if (galleryPageDirty) {
+      const gres = await adminApi<{ ok: boolean }>("/api/admin/settings", {
+        method: "PUT",
+        body: { galleryPageConfig: JSON.stringify(galleryPage) },
+      });
+      galleryPageOk = !!gres;
+      if (galleryPageOk) {
+        setGalleryPageDirty(false);
+        refreshSettings();
+        void queryClient.invalidateQueries({ queryKey: ["gallery"] });
+        void queryClient.invalidateQueries({ queryKey: ["admin-site-menu"] });
+      }
+    }
     let footerOk = true;
     if (footerDirty) {
       const body: Record<string, string> = { footerConfig: JSON.stringify(footer) };
@@ -1476,7 +1746,7 @@ function HomeEditor({
       }
     }
     setBusy(false);
-    if (!res || !menuOk || !sideOk || !statsOk || !heroesOk || !footerOk) return;
+    if (!res || !menuOk || !sideOk || !statsOk || !heroesOk || !galleryPageOk || !footerOk) return;
     toast.success("تغییرات ذخیره شد.");
     setDirty(false);
     // کش «admin-home» را تازه کن — تا بازگشت از تب دیگر، state از دادهٔ ذخیره‌شده مقدار‌دهی شود
@@ -1533,6 +1803,14 @@ function HomeEditor({
         }}
       />
       <HomeGalleryManager />
+      <GalleryPageManager
+        value={galleryPage}
+        onChange={(next) => {
+          setGalleryPage(next);
+          setGalleryPageDirty(true);
+          setDirty(true);
+        }}
+      />
       <SiteMenuManager
         items={menu}
         pages={sitePages}
@@ -1608,7 +1886,7 @@ export function HomeSection() {
   const menuQuery = useQuery({
     queryKey: ["admin-site-menu"],
     queryFn: () =>
-      adminApi<{ settings: { siteMenu?: string; menuSideButtons?: string; footerConfig?: string; footerDescription?: string; copyright?: string; footerTagline?: string; footerTaglineIcon?: string; pageHeroes?: string; customPages?: string } }>("/api/admin/settings").then(
+      adminApi<{ settings: { siteMenu?: string; menuSideButtons?: string; footerConfig?: string; footerDescription?: string; copyright?: string; footerTagline?: string; footerTaglineIcon?: string; pageHeroes?: string; customPages?: string; galleryPageConfig?: string } }>("/api/admin/settings").then(
         (d) => d?.settings ?? {}
       ),
   });
@@ -1670,6 +1948,7 @@ export function HomeSection() {
       initialSettings={initialSettings}
       initialPageHeroes={parsePageHeroes(menuQuery.data?.pageHeroes)}
       initialCustomPages={parseCustomPages(menuQuery.data?.customPages)}
+      initialGalleryPage={sanitizeGalleryPageConfig(menuQuery.data?.galleryPageConfig)}
     />
   );
 }

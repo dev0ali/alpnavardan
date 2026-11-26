@@ -36,7 +36,7 @@ import {
 import { adminApi } from "@/components/admin/api";
 import { toFa } from "@/lib/fa";
 
-export type CategoryKind = "programs" | "reports";
+export type CategoryKind = "programs" | "reports" | "articles" | "gallery";
 
 export interface ManagedCategoryRow {
   name: string;
@@ -66,14 +66,29 @@ export function CategoryManagerDialog({
     queryFn: () => adminApi<{ categories: ManagedCategoryRow[] }>(`/api/admin/categories/${kind}`),
   });
   const categories = data?.categories ?? [];
-  const kindLabel = kind === "programs" ? "برنامه" : "گزارش سفر";
-  /* دستهٔ پیش‌فرض یکپارچه — تغییر نام/حذف ندارد */
-  const PROTECTED_DEFAULTS = ["کوهنوردی"];
+  const kindLabel =
+    kind === "programs"
+      ? "برنامه"
+      : kind === "reports"
+        ? "گزارش سفر"
+        : kind === "gallery"
+          ? "گالری تصاویر"
+          : "مقاله";
+  const defaultCategory = kind === "articles" ? "عمومی" : kind === "gallery" ? "سایر" : "کوهنوردی";
+  /* دستهٔ پیش‌فرض — تغییر نام/حذف ندارد */
+  const PROTECTED_DEFAULTS = [defaultCategory];
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["admin-categories", kind] });
+    void qc.invalidateQueries({ queryKey: ["categories", kind] });
     void qc.invalidateQueries({ queryKey: ["admin-programs"] });
     void qc.invalidateQueries({ queryKey: ["admin-reports"] });
+    void qc.invalidateQueries({ queryKey: ["admin-articles"] });
+    if (kind === "gallery") {
+      void qc.invalidateQueries({ queryKey: ["admin-media-categories"] });
+      void qc.invalidateQueries({ queryKey: ["admin-media"] });
+      void qc.invalidateQueries({ queryKey: ["gallery"] });
+    }
   };
 
   const create = async () => {
@@ -253,7 +268,7 @@ export function CategoryManagerDialog({
                               <AlertDialogDescription>
                                 دسته حذف می‌شود و{" "}
                                 {c.count > 0 ? `${toFa(c.count)} رکورد آن` : "هر رکوردی که در آن باشد"} به دستهٔ پیش‌فرض
-                                «کوهنوردی» منتقل می‌شود.
+                                «{defaultCategory}» منتقل می‌شود.
                                 رکوردها حذف نمی‌شوند.
                               </AlertDialogDescription>
                             </AlertDialogHeader>

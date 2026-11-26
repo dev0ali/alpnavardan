@@ -11,7 +11,6 @@
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import {
-  BookOpen,
   CalendarDays,
   Clock3,
   ListTree,
@@ -27,7 +26,6 @@ import { HOME_CRUMB } from "@/components/site/page-breadcrumb";
 import { UserAvatar } from "@/components/site/ui-bits";
 import { FeedbackBox } from "@/components/site/feedback-box";
 import { AuthorCard } from "@/components/site/author-card";
-import { cardThumbSrc } from "@/lib/media-preview";
 import type { Article } from "@/lib/types";
 
 /* ── هیرو ادیتوریال مقاله — هم‌زبان با هیروی قله و برنامه با هم‌پوشانی استاندارد ── */
@@ -45,7 +43,7 @@ export function ArticleHero({
       imageAlt={article.title}
       imageFocus={sanitizeHeroFocus(article.imageFocus, PAGE_HERO_FOCUS_DEFAULT)}
       breadcrumbItems={[HOME_CRUMB, { label: "مقالات", href: "/articles" }, { label: article.title }]}
-      kicker={`مقالات آموزشی · ${article.kind || "مقاله"}`}
+      kicker={`مقالات آموزشی · ${article.kind?.trim() || "عمومی"}`}
       title={article.title}
       subtitle={article.excerpt || undefined}
       overlap="sm"
@@ -107,7 +105,7 @@ export function ArticleTopicChips({ tags }: { tags: string[] }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4 text-xs text-smoke">
       <span className="inline-flex items-center gap-1.5 font-bold text-forest-ink">
         <Tag className="size-3.5 text-sky-brand" aria-hidden="true" />
-        موضوعات مقاله:
+        برچسب‌های مقاله:
       </span>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {tags.map((t, idx) => (
@@ -210,7 +208,7 @@ export function ArticleTocRail({
   );
 }
 
-/* ── سایدبار ۲: موضوعات و برچسب‌های این مقاله ──────────────── */
+/* ── سایدبار ۲: برچسب‌های این مقاله ──────────────── */
 
 export function ArticleTagsSidebarCard({ tags }: { tags: string[] }) {
   const clean = (tags ?? []).filter(Boolean);
@@ -220,7 +218,7 @@ export function ArticleTagsSidebarCard({ tags }: { tags: string[] }) {
     <div className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-6">
       <h3 className="mb-3.5 flex items-center gap-2 text-base font-extrabold text-forest-ink">
         <Tag className="size-4 text-sky-brand" aria-hidden="true" />
-        موضوعات این مقاله
+        برچسب‌های این مقاله
       </h3>
       <div className="flex flex-wrap gap-2">
         {clean.map((t) => (
@@ -231,64 +229,6 @@ export function ArticleTagsSidebarCard({ tags }: { tags: string[] }) {
           >
             {t}
           </Link>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ── سایدبار ۳: پیشنهاد مطالعهٔ بعدی — استایل هم‌شکل با برنامه‌های پیشنهادی ── */
-
-function SuggestedArticleRow({ article }: { article: Article }) {
-  return (
-    <Link
-      href={`/articles/${article.slug}`}
-      className="group relative flex overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:border-forest/35 hover:shadow-card"
-    >
-      {/* نوار رنگی در ابتدای کارت */}
-      <span aria-hidden="true" className="absolute inset-y-0 start-0 z-10 w-[3px] bg-sky-brand" />
-
-      <div className="relative w-[68px] shrink-0 self-stretch overflow-hidden bg-sand sm:w-28">
-        {article.cover ? (
-          <Image
-            src={cardThumbSrc(article.cover)}
-            alt={article.title}
-            fill
-            sizes="112px"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <span className="grid size-full place-items-center bg-forest-tint text-forest-ink">
-            <BookOpen className="size-5" aria-hidden="true" />
-          </span>
-        )}
-        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-l from-transparent to-black/15" />
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 p-2.5 sm:p-3">
-        <span className="inline-flex w-fit items-center gap-1 rounded-full border border-line bg-card px-1.5 py-0.5 text-[9px] font-bold text-ink/70">
-          <span className="size-1.5 rounded-full bg-sky-brand" aria-hidden="true" />
-          {toFa(article.readTime)} دقیقه مطالعه
-        </span>
-
-        <h4 className="line-clamp-2 text-[12px] font-bold leading-snug transition-colors group-hover:text-forest-ink sm:text-[12.5px]">
-          {article.title}
-        </h4>
-      </div>
-    </Link>
-  );
-}
-
-export function ArticleNextReadCard({ articles }: { articles: Article[] }) {
-  const list = articles.slice(0, 2);
-  if (list.length === 0) return null;
-
-  return (
-    <div className="rounded-3xl border border-line bg-card p-5 shadow-card sm:p-6">
-      <h3 className="mb-4 text-base font-extrabold text-forest-ink">پیشنهاد مطالعهٔ بعدی</h3>
-      <div className="space-y-3">
-        {list.map((art) => (
-          <SuggestedArticleRow key={art.slug} article={art} />
         ))}
       </div>
     </div>

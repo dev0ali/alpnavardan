@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -70,6 +71,8 @@ import {
   SectionCard,
   TextField,
 } from "@/components/admin/admin-ui";
+import { CategoryManagerButton, type ManagedCategoryRow } from "@/components/admin/categories-admin";
+import { ARTICLE_CATEGORY_DEFAULTS } from "@/lib/category-registry";
 import { AuthorPicker, useAuthorPicker } from "@/components/admin/author-picker";
 import { useAuth } from "@/lib/admin-auth-client";
 import { authorRoleFor } from "@/lib/roles";
@@ -358,10 +361,13 @@ function ArticleEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const qc = useQueryClient();
   const [f, setF] = useState<ArticleForm>(form);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [newTagInput, setNewTagInput] = useState("");
+  const [creatingTag, setCreatingTag] = useState(false);
   /* تنظیمات سئو (تب SEO) — مدل مشترک همهٔ محتواها؛ برای مقاله contentId = slug */
   const [seo, setSeo] = useState<SeoData>(EMPTY_SEO);
   // رکورد سئو تا پیش از ذخیره زیر اسلاگ «اصلی» زندگی می‌کند — جابه‌جایی به
@@ -378,10 +384,69 @@ function ArticleEditor({
   /* نویسنده — مدیر از لیست کاربران انتخاب می‌کند؛ ویرایشگر روی خودش قفل است */
   const { me, isAdmin, myRole, authors } = useAuthorPicker();
 
+  /* دسته‌بندی‌های مدیریت‌شدهٔ مقالات — هماهنگ با فرم گزارش سفر */
+  const { data: catData } = useQuery({
+    queryKey: ["admin-categories", "articles"],
+    queryFn: () => adminApi<{ categories: ManagedCategoryRow[] }>("/api/admin/categories/articles"),
+  });
+  const categoryOptions: string[] = (() => {
+    const names = (catData?.categories ?? []).map((c) => c.name).filter(Boolean);
+    const base = [...new Set([...names, ...ARTICLE_CATEGORY_DEFAULTS.map((c) => c.name)])];
+    const cur = f.kind?.trim();
+    if (cur && !base.includes(cur)) return [...base, cur];
+    return base;
+  })();
+
+  /* برچسب‌های موجود مقالات برای انتخاب سریع + ساخت برچسب تازه */
+  const { data: tagPoolData, refetch: refetchTagPool } = useQuery({
+    queryKey: ["admin-article-tags"],
+    queryFn: () => adminApi<{ tags: { name: string; count: number }[] }>("/api/admin/article-tags"),
+  });
+
   const set = <K extends keyof ArticleForm>(key: K, value: ArticleForm[K]) =>
     setF((prev) => ({ ...prev, [key]: value }));
 
-  const tagList = f.tags.split(",").map((t) => t.trim()).filter(Boolean);
+  const tagList = [...new Set(f.tags.split(",").map((t) => t.trim()).filter(Boolean))];
+
+  const availableTags = useMemo(() => {
+    const setNames = new Set<string>(tagList);
+    for (const row of tagPoolData?.tags ?? []) {
+      if (row.name?.trim()) setNames.add(row.name.trim());
+    }
+    return [...setNames].sort((a, b) => a.localeCompare(b, "fa"));
+  }, [tagPoolData?.tags, tagList]);
+
+  const toggleTag = (tag: string) => {
+    const clean = tag.trim();
+    if (!clean) return;
+    if (tagList.includes(clean)) {
+      set("tags", tagList.filter((x) => x !== clean).join(", "));
+    } else {
+      set("tags", [...tagList, clean].join(", "));
+    }
+  };
+
+  const createAndSelectTag = async () => {
+    const clean = newTagInput.trim().replace(/,/g, "").slice(0, 40);
+    if (!clean) {
+      toast.error("نام برچسب را وارد کنید.");
+      return;
+    }
+    if (!tagList.includes(clean)) {
+      set("tags", [...tagList, clean].join(", "));
+    }
+    setNewTagInput("");
+    setCreatingTag(true);
+    const res = await adminApi("/api/admin/article-tags", {
+      method: "POST",
+      body: { name: clean },
+    });
+    setCreatingTag(false);
+    if (res) {
+      void refetchTagPool();
+      toast.success(`برچسب «${clean}» اضافه شد.`);
+    }
+  };
 
   const save = async () => {
     if (!f.title.trim() || !f.slug.trim()) {
@@ -426,6 +491,9 @@ function ArticleEditor({
     });
     setBusy(false);
     if (!seoRes) return;
+    void qc.invalidateQueries({ queryKey: ["admin-categories", "articles"] });
+    void qc.invalidateQueries({ queryKey: ["admin-article-tags"] });
+    void qc.invalidateQueries({ queryKey: ["categories", "articles"] });
     toast.success(f.isNew ? "محتوا با موفقیت ثبت شد." : "محتوا با موفقیت به‌روزرسانی شد.");
     onSaved();
   };
@@ -495,118 +563,185 @@ function ArticleEditor({
 
       case "seo":
         return (
-          <div className="space-y-4">
-            {/* تنظیمات سئوی مشترک — همان کامپوننت و مدل گزارش‌های سفر و برنامه‌ها و صفحات */}
-            <SeoTab
-              contentType="article"
-              contentId={form.isNew ? null : (form.origSlug || form.slug)}
-              value={seo}
-              onChange={setSeo}
-              fallbackTitle={f.title}
-              fallbackDesc={f.excerpt}
-              fallbackImage={f.cover}
-              slug={f.slug}
-              contentHtml={f.content}
-              published={f.published}
-              pathPrefix="/articles"
-            />
-            {/* مدیریت برچسب‌های مقاله — از تب سابق «برچسب‌ها» به همین‌جا منتقل شد؛ همهٔ فیلدها و عملکرد قبلی حفظ شده است */}
-            <SectionCard title="برچسب‌های مقاله" desc="برچسب‌ها جستجوی مقاله را آسان‌تر می‌کنند — با ویرگول جدا کنید" icon={Tags}>
-            <div className="space-y-3">
-              <Field label="برچسب‌ها" hint="با ویرگول جدا کنید — مثال: ایمنی, برف, صعود">
-                <Input value={f.tags} onChange={(e) => set("tags", e.target.value)} placeholder="ایمنی, برف, صعود" />
-              </Field>
-              <div>
-                <p className="mb-2 text-[11px] font-bold text-smoke">پیش‌نمایش برچسب‌ها</p>
-                {tagList.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-line bg-sand/60 px-3 py-4 text-center text-xs text-smoke">
-                    هنوز برچسبی ثبت نشده است.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {tagList.map((t) => (
-                      <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-sun-tint px-3 py-1 text-xs font-bold text-sun-deep">
-                        #{t}
-                        <button
-                          type="button"
-                          aria-label={`حذف برچسب ${t}`}
-                          onClick={() => set("tags", tagList.filter((x) => x !== t).join(", "))}
-                          className="text-sun-deep/70 transition-colors hover:text-bad"
-                        >
-                          <X className="size-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-            </SectionCard>
-          </div>
+          <SeoTab
+            contentType="article"
+            contentId={form.isNew ? null : (form.origSlug || form.slug)}
+            value={seo}
+            onChange={setSeo}
+            fallbackTitle={f.title}
+            fallbackDesc={f.excerpt}
+            fallbackImage={f.cover}
+            slug={f.slug}
+            contentHtml={f.content}
+            published={f.published}
+            pathPrefix="/articles"
+          />
         );
 
       /* basic */
       default:
         return (
-          <SectionCard title="اطلاعات محتوا" desc="عنوان و نشانی" icon={Newspaper}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField label="عنوان" value={f.title} onChange={(v) => set("title", v)} placeholder="تجهیزات ضروری برای صعود زمستانی" className="sm:col-span-2" />
-              <Field label="اسلاگ (نشانی)" hint={f.isNew ? "فارسی یا لاتین، بدون فاصله — با دکمهٔ کنارش از عنوان تولید می‌شود" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."}>
-                <div className="flex gap-2">
-                  <Input
-                    value={f.slug}
-                    onChange={(e) => set("slug", e.target.value)}
-                    placeholder="راهنمای-کفش-کوهنوردی"
-                    dir="auto"
+          <div className="space-y-4">
+            <SectionCard title="اطلاعات محتوا" desc="عنوان، نشانی، دسته‌بندی و مشخصات پایه" icon={Newspaper}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField label="عنوان" value={f.title} onChange={(v) => set("title", v)} placeholder="تجهیزات ضروری برای صعود زمستانی" className="sm:col-span-2" />
+                <Field label="اسلاگ (نشانی)" hint={f.isNew ? "فارسی یا لاتین، بدون فاصله — با دکمهٔ کنارش از عنوان تولید می‌شود" : "تغییر اسلاگ نشانی صفحه را عوض می‌کند."}>
+                  <div className="flex gap-2">
+                    <Input
+                      value={f.slug}
+                      onChange={(e) => set("slug", e.target.value)}
+                      placeholder="راهنمای-کفش-کوهنوردی"
+                      dir="auto"
+                      className="flex-1"
+                      aria-label="اسلاگ (نشانی)"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      title="تولید خودکار اسلاگ از عنوان، چکیده یا متن"
+                      aria-label="تولید خودکار اسلاگ"
+                      className="size-9 shrink-0"
+                      onClick={() => {
+                        const source =
+                          f.title.trim() ||
+                          f.excerpt.trim() ||
+                          f.content.replace(/<[^>]*>/g, " ").trim();
+                        const slug = slugifyFa(source);
+                        if (!slug) {
+                          toast.error("برای تولید اسلاگ، ابتدا عنوان یا چکیده را پر کنید.");
+                          return;
+                        }
+                        set("slug", slug);
+                        toast.success(`اسلاگ تولید شد: ${slug}`);
+                      }}
+                    >
+                      <Wand2 className="size-4" />
+                    </Button>
+                  </div>
+                </Field>
+                <div className="flex items-start gap-2">
+                  <SelectField
+                    label="دسته‌بندی"
+                    value={f.kind || "عمومی"}
+                    onChange={(v) => set("kind", v)}
+                    options={categoryOptions}
                     className="flex-1"
-                    aria-label="اسلاگ (نشانی)"
                   />
+                  <div className="pt-[26px]">
+                    <CategoryManagerButton kind="articles" label="دسته‌بندی" />
+                  </div>
+                </div>
+                {/* نویسنده — مدیر انتخاب می‌کند، ویرایشگر قفل روی خودش */}
+                <AuthorPicker
+                  value={f.author}
+                  authors={authors}
+                  lockedName={isAdmin ? undefined : (me?.fullName ?? "")}
+                  lockedRole={isAdmin ? undefined : myRole}
+                  onChange={(name, role) => {
+                    set("author", name);
+                    set("authorRole", role);
+                  }}
+                />
+                <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
+                  <div>
+                    <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
+                    <p className="text-[11px] leading-4 text-smoke">خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود و امکان پین‌شدن ندارد.</p>
+                  </div>
+                  <Switch checked={f.published} onCheckedChange={(v) => set("published", v)} aria-label="وضعیت انتشار" />
+                </div>
+              </div>
+            </SectionCard>
+
+            {/* بخش برچسب‌ها — انتخاب از برچسب‌های موجود + ایجاد برچسب تازه در همان تب اطلاعات پایه */}
+            <SectionCard title="برچسب‌های مقاله" desc="برچسب‌های این مقاله را از فهرست موجود انتخاب کنید یا برچسب تازه بسازید" icon={Tags}>
+              <div className="space-y-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <Field label="ایجاد و افزودن برچسب جدید" className="flex-1">
+                    <Input
+                      value={newTagInput}
+                      onChange={(e) => setNewTagInput(e.target.value)}
+                      placeholder="نام برچسب — مثال: هم‌هوایی"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void createAndSelectTag();
+                        }
+                      }}
+                    />
+                  </Field>
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
-                    title="تولید خودکار اسلاگ از عنوان، چکیده یا متن"
-                    aria-label="تولید خودکار اسلاگ"
-                    className="size-9 shrink-0"
-                    onClick={() => {
-                      const source =
-                        f.title.trim() ||
-                        f.excerpt.trim() ||
-                        f.content.replace(/<[^>]*>/g, " ").trim();
-                      const slug = slugifyFa(source);
-                      if (!slug) {
-                        toast.error("برای تولید اسلاگ، ابتدا عنوان یا چکیده را پر کنید.");
-                        return;
-                      }
-                      set("slug", slug);
-                      toast.success(`اسلاگ تولید شد: ${slug}`);
-                    }}
+                    size="sm"
+                    disabled={creatingTag}
+                    onClick={() => void createAndSelectTag()}
+                    className="h-9 shrink-0 gap-1.5"
                   >
-                    <Wand2 className="size-4" />
+                    {creatingTag ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                    ایجاد برچسب
                   </Button>
                 </div>
-              </Field>
-              {/* نویسنده — مدیر انتخاب می‌کند، ویرایشگر قفل روی خودش */}
-              <AuthorPicker
-                value={f.author}
-                authors={authors}
-                lockedName={isAdmin ? undefined : (me?.fullName ?? "")}
-                lockedRole={isAdmin ? undefined : myRole}
-                onChange={(name, role) => {
-                  set("author", name);
-                  set("authorRole", role);
-                }}
-              />
-              <NumField label="زمان مطالعه (دقیقه)" value={f.readTime} onChange={(v) => set("readTime", v)} />
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3.5 py-2.5 sm:col-span-2">
+
                 <div>
-                  <p className="text-xs font-bold text-forest-ink">وضعیت انتشار</p>
-                  <p className="text-[11px] leading-4 text-smoke">خاموش = پیش‌نویس؛ در سایت عمومی نمایش داده نمی‌شود و امکان پین‌شدن ندارد.</p>
+                  <p className="mb-2 text-[11px] font-bold text-smoke">برچسب‌های انتخاب‌شده ({toFa(tagList.length)})</p>
+                  {tagList.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-line bg-sand/60 px-3 py-3 text-center text-xs text-smoke">
+                      هنوز برچسبی برای این مقاله انتخاب نشده است.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {tagList.map((t) => (
+                        <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-sun-tint px-3 py-1 text-xs font-bold text-sun-deep">
+                          #{t}
+                          <button
+                            type="button"
+                            aria-label={`حذف برچسب ${t}`}
+                            onClick={() => toggleTag(t)}
+                            className="text-sun-deep/70 transition-colors hover:text-bad"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <Switch checked={f.published} onCheckedChange={(v) => set("published", v)} aria-label="وضعیت انتشار" />
+
+                <div>
+                  <p className="mb-2 text-[11px] font-bold text-smoke">انتخاب از برچسب‌های موجود</p>
+                  {availableTags.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-line bg-sand/50 px-3 py-3 text-center text-xs text-smoke">
+                      برچسب ذخیره‌شده‌ای موجود نیست — از کادر بالا برچسب تازه بسازید.
+                    </p>
+                  ) : (
+                    <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-line bg-sand/40 p-3">
+                      {availableTags.map((t) => {
+                        const selected = tagList.includes(t);
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => toggleTag(t)}
+                            aria-pressed={selected}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                              selected
+                                ? "border-forest bg-forest text-white shadow-xs"
+                                : "border-line bg-card text-forest-ink hover:border-forest/40 hover:bg-forest-tint"
+                            }`}
+                          >
+                            {selected ? <Check className="size-3 shrink-0" aria-hidden="true" /> : <Tag className="size-3 shrink-0 text-smoke" aria-hidden="true" />}
+                            {t}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          </SectionCard>
+            </SectionCard>
+          </div>
         );
     }
   };
@@ -1331,7 +1466,7 @@ const PAGE_SIZE = 15;
 export function ArticlesSection() {
   const [section, setSection] = useState<"articles" | "pages">("articles");
   const [editorOpen, setEditorOpen] = useState(false);
-  const [form, setForm] = useState<ArticleForm>(() => emptyForm("مقاله"));
+  const [form, setForm] = useState<ArticleForm>(() => emptyForm("عمومی"));
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
@@ -1412,7 +1547,7 @@ export function ArticlesSection() {
       (items ?? []).filter((a) =>
         !needle
           ? true
-          : [a.title, a.slug, a.author].some((v) => String(v).includes(needle))
+          : [a.title, a.slug, a.author, a.kind].some((v) => String(v ?? "").includes(needle))
       ),
     [items, needle]
   );
@@ -1475,7 +1610,7 @@ export function ArticlesSection() {
                   className="h-9 w-52 pr-9 text-xs"
                 />
               </div>
-              <Button size="sm" className="gap-1.5" onClick={() => openNew("مقاله")}>
+              <Button size="sm" className="gap-1.5" onClick={() => openNew("عمومی")}>
                 <Plus className="size-4" />
                 مقاله جدید
               </Button>
@@ -1546,7 +1681,10 @@ export function ArticlesSection() {
                                 </span>
                               ) : null}
                             </p>
-                            <p className="text-[11px] text-smoke">/{a.slug}</p>
+                            <p className="text-[11px] text-smoke">
+                              /{a.slug}
+                              {a.kind ? ` · ${a.kind}` : ""}
+                            </p>
                           </div>
                         </div>
                       </TableCell>

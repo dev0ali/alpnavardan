@@ -10,9 +10,17 @@ import { useReading } from "@/lib/reading";
 import { useAuth } from "@/lib/admin-auth-client";
 import { AchievementWatcher } from "./achievement-watcher";
 import { VisitTracker } from "./visit-tracker";
+import { SettingsProvider } from "@/lib/use-settings";
+import type { SiteSettings } from "@/lib/site-settings";
 
-/** App-level providers: theme (light/dark) + TanStack Query + session rehydration. */
-export function SiteProviders({ children }: { children: React.ReactNode }) {
+/** App-level providers: theme (light/dark) + TanStack Query + SSR settings + session rehydration. */
+export function SiteProviders({
+  initialSettings,
+  children,
+}: {
+  initialSettings?: SiteSettings;
+  children: React.ReactNode;
+}) {
   const [client] = useState(
     () =>
       new QueryClient({
@@ -141,9 +149,11 @@ export function SiteProviders({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
-        {children}
-        <AchievementWatcher />
-        <VisitTracker />
+        <SettingsProvider initialSettings={initialSettings}>
+          {children}
+          <AchievementWatcher />
+          <VisitTracker />
+        </SettingsProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

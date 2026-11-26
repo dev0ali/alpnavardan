@@ -4,18 +4,26 @@ import { type ComponentType } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpLeft,
+  BarChart3,
   BookOpen,
   Car,
   Check,
   ChevronLeft,
   Clock3,
+  ExternalLink,
+  Eye,
+  FileCheck2,
+  Home,
   Images,
   Inbox,
   Mail,
   MessageSquare,
   Mountain,
+  MountainSnow,
   Newspaper,
+  Settings,
   Ticket,
+  UserCog,
   UserRound,
   X,
 } from "lucide-react";
@@ -58,6 +66,17 @@ interface RegisteringProgram {
   status: string;
 }
 
+interface SiteVisitsSummary {
+  todayPageviews: number;
+  todayVisitors: number;
+  weekPageviews: number;
+  weekVisitors: number;
+  monthPageviews: number;
+  monthVisitors: number;
+  onlineNow: number;
+  topPages: { path: string; label: string; views: number; visitors: number }[];
+}
+
 interface StatsData {
   counts: {
     programs: number;
@@ -68,25 +87,42 @@ interface StatsData {
     members: number;
     messages: number;
     comments: number;
+    peaks?: number;
+    tracks?: number;
   };
   /** همهٔ رزروهای «در حال بررسی» — مستقل از «دیده‌نشده» بودن */
   pendingBookings: number;
+  pendingComments?: number;
+  visits?: SiteVisitsSummary | null;
   latestBookings: AdminBooking[];
   latestMessages: AdminMessage[];
   registeringPrograms: RegisteringProgram[];
 }
 
-const STAT_META: { key: keyof StatsData["counts"]; label: string; icon: ComponentType<{ className?: string }>; go: string; tone: string }[] = [
-  { key: "programs", label: "برنامه‌ها", icon: Mountain, go: "programs", tone: "bg-forest-tint text-forest" },
-  { key: "bookings", label: "رزروها", icon: Ticket, go: "bookings", tone: "bg-sun-tint text-sun-deep" },
-  { key: "articles", label: "مقالات و صفحات", icon: Newspaper, go: "articles", tone: "bg-lake-tint text-lake" },
-  { key: "reports", label: "گزارش سفرها", icon: BookOpen, go: "reports", tone: "bg-ok-tint text-ok" },
-  { key: "gallery", label: "تصاویر رسانه‌ها", icon: Images, go: "media", tone: "bg-warn-tint text-warn" },
-  { key: "messages", label: "پیام‌ها", icon: Inbox, go: "messages", tone: "bg-bad-tint text-bad" },
-  { key: "comments", label: "دیدگاه‌ها", icon: MessageSquare, go: "comments", tone: "bg-forest-tint text-forest" },
+interface KpiItem {
+  id: string;
+  label: string;
+  value: number;
+  sub: string;
+  icon: ComponentType<{ className?: string }>;
+  go: string;
+  tone: string;
+}
+
+const ADMIN_SHORTCUTS: { go: string; label: string; icon: ComponentType<{ className?: string }> }[] = [
+  { go: "audit", label: "بازدیدهای سایت", icon: BarChart3 },
+  { go: "users", label: "کاربران", icon: UserCog },
+  { go: "userdocs", label: "مدارک ارسالی", icon: FileCheck2 },
+  { go: "home", label: "سفارشی‌سازی", icon: Home },
+  { go: "settings", label: "تنظیمات", icon: Settings },
 ];
 
-const QUICK_LINKS = ["programs", "articles", "reports", "media", "bookings"] as const;
+const EDITOR_SHORTCUTS: { go: string; label: string; icon: ComponentType<{ className?: string }> }[] = [
+  { go: "programs", label: "برنامه‌ها", icon: Mountain },
+  { go: "peaks", label: "بانک قله‌ها", icon: MountainSnow },
+  { go: "home", label: "سفارشی‌سازی سایت", icon: Home },
+  { go: "media", label: "رسانه‌ها", icon: Images },
+];
 
 function todayFa(): string {
   return todayJalaliLabel();
@@ -124,7 +160,7 @@ function ProgramStatusBadge({ status }: { status: string }) {
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${cls}`}>{status}</span>;
 }
 
-/** سربرگ کارت‌های داشبورد — کاشی آیکون + تیتر + اکشن سمت چپ (مدل رفرنس) */
+/** سربرگ کارت‌های داشبورد — کاشی آیکون + تیتر + اکشن سمت چپ */
 function PanelCardHeader({
   icon: Icon,
   title,
@@ -153,7 +189,7 @@ function ViewAllLink({ label, onClick }: { label: string; onClick?: () => void }
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-0.5 text-[11.5px] font-bold text-smoke transition-colors hover:text-forest"
+      className="flex cursor-pointer items-center gap-0.5 text-[11.5px] font-bold text-smoke transition-colors hover:text-forest"
     >
       {label}
       <ChevronLeft className="size-3.5" />
@@ -163,11 +199,12 @@ function ViewAllLink({ label, onClick }: { label: string; onClick?: () => void }
 
 export function DashboardSection({ go }: { go?: (s: string) => void }) {
   const user = useAuth((s) => s.user);
+  const isAdmin = user?.role === "admin";
+
   const { data } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: () => adminApi<StatsData>("/api/admin/stats"),
   });
-  // همان کلید کشِ شِل — بدون درخواست تکراری؛ فقط برای خط «وضعیت امروز» هیرو
   const { data: unseen } = useQuery({
     queryKey: ["admin-unseen"],
     queryFn: () =>
@@ -181,23 +218,137 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
   if (!data) return <AdminLoading />;
 
   const firstName = (user?.firstName || user?.fullName || "مدیر").trim();
-  // «در انتظار بررسی» = همهٔ رزروهایی که وضعیتشان هنوز «در حال بررسی» است.
-  // شمارِ «دیده‌نشده» فقط برای نشان قرمز سایدبار است و بعد از باز کردن بخش
-  // ثبت‌نام‌ها صفر می‌شود، حتی اگر رزروها همچنان در انتظار بررسی باشند.
   const pendingBookings = data.pendingBookings ?? 0;
+  const pendingComments = data.pendingComments ?? 0;
   const unreadMessages = unseen?.unseenMessages ?? 0;
-  const summary = [
+  const visits = data.visits ?? null;
+
+  const summaryParts = [
     pendingBookings > 0 ? `${toFa(pendingBookings)} ثبت‌نام در انتظار بررسی` : null,
-    unreadMessages > 0 ? `${toFa(unreadMessages)} پیام خوانده‌نشده` : null,
-  ]
-    .filter(Boolean)
-    .join(" و ");
+    pendingComments > 0 ? `${toFa(pendingComments)} دیدگاه در صف تایید` : null,
+    isAdmin && unreadMessages > 0 ? `${toFa(unreadMessages)} پیام خوانده‌نشده` : null,
+  ].filter(Boolean);
+
+  const shortcuts = isAdmin ? ADMIN_SHORTCUTS : EDITOR_SHORTCUTS;
+
+  const kpis: KpiItem[] = isAdmin
+    ? [
+        {
+          id: "visits-month",
+          label: "بازدید ۳۰ روز اخیر",
+          value: visits?.monthPageviews ?? 0,
+          sub: `${toFa(visits?.monthVisitors ?? 0)} بازدیدکننده یکتا`,
+          icon: Eye,
+          go: "audit",
+          tone: "bg-lake-tint text-lake",
+        },
+        {
+          id: "members",
+          label: "اعضا و کاربران",
+          value: data.counts.members,
+          sub: "حساب ثبت‌نام‌شده",
+          icon: UserCog,
+          go: "users",
+          tone: "bg-forest-tint text-forest",
+        },
+        {
+          id: "peaks",
+          label: "قله‌ها و مسیرها",
+          value: data.counts.peaks ?? 0,
+          sub: `${toFa(data.counts.tracks ?? 0)} ترک GPX ثبت‌شده`,
+          icon: MountainSnow,
+          go: "peaks",
+          tone: "bg-sun-tint text-[#8a5f0a]",
+        },
+        {
+          id: "comments",
+          label: "دیدگاه‌های سایت",
+          value: data.counts.comments,
+          sub: pendingComments > 0 ? `${toFa(pendingComments)} در انتظار تایید` : "همه تاییدشده",
+          icon: MessageSquare,
+          go: "comments",
+          tone: pendingComments > 0 ? "bg-warn-tint text-warn" : "bg-ok-tint text-ok",
+        },
+        {
+          id: "content",
+          label: "محتوای آموزشی",
+          value: data.counts.articles + data.counts.reports,
+          sub: `${toFa(data.counts.articles)} مقاله · ${toFa(data.counts.reports)} گزارش`,
+          icon: Newspaper,
+          go: "articles",
+          tone: "bg-lake-tint text-lake",
+        },
+        {
+          id: "media",
+          label: "کتابخانه رسانه",
+          value: data.counts.gallery,
+          sub: "تصویر و فایل",
+          icon: Images,
+          go: "media",
+          tone: "bg-forest-tint text-forest",
+        },
+      ]
+    : [
+        {
+          id: "programs",
+          label: "برنامه‌ها",
+          value: data.counts.programs,
+          sub: `${toFa(data.registeringPrograms.length)} برنامه فعال`,
+          icon: Mountain,
+          go: "programs",
+          tone: "bg-forest-tint text-forest",
+        },
+        {
+          id: "peaks",
+          label: "قله‌ها و مسیرها",
+          value: data.counts.peaks ?? 0,
+          sub: `${toFa(data.counts.tracks ?? 0)} ترک GPX`,
+          icon: MountainSnow,
+          go: "peaks",
+          tone: "bg-sun-tint text-[#8a5f0a]",
+        },
+        {
+          id: "articles",
+          label: "مقالات و صفحات",
+          value: data.counts.articles,
+          sub: "محتوای دانش کوهنوردی",
+          icon: Newspaper,
+          go: "articles",
+          tone: "bg-lake-tint text-lake",
+        },
+        {
+          id: "reports",
+          label: "گزارش سفرها",
+          value: data.counts.reports,
+          sub: "روایت صعودها",
+          icon: BookOpen,
+          go: "reports",
+          tone: "bg-ok-tint text-ok",
+        },
+        {
+          id: "comments",
+          label: "دیدگاه‌های سایت",
+          value: data.counts.comments,
+          sub: pendingComments > 0 ? `${toFa(pendingComments)} در انتظار تایید` : "همه تاییدشده",
+          icon: MessageSquare,
+          go: "comments",
+          tone: pendingComments > 0 ? "bg-warn-tint text-warn" : "bg-forest-tint text-forest",
+        },
+        {
+          id: "media",
+          label: "تصاویر رسانه‌ها",
+          value: data.counts.gallery,
+          sub: "فایل رسانه",
+          icon: Images,
+          go: "media",
+          tone: "bg-lake-tint text-lake",
+        },
+      ];
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* ── بنر خوش‌آمد ── */}
-      <section aria-label="خوش‌آمد" className="admin-hero-grad relative overflow-hidden rounded-[26px] px-5 py-7 text-white shadow-card sm:px-8 sm:py-9">
-        {/* سیلوئت چندلایه کوهستان */}
+    <div className="space-y-6">
+      {/* ── بنر خوش‌آمد + میان‌برهای پرکاربرد غیرتکراری ── */}
+      <section aria-label="خوش‌آمد" className="admin-hero-grad relative overflow-hidden rounded-[26px] px-5 py-6 text-white shadow-card sm:px-8 sm:py-8">
         <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 1000 280" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <polygon points="0,280 180,120 380,280" fill="rgba(255,255,255,0.05)" />
           <polygon points="240,280 540,35 840,280" fill="rgba(255,255,255,0.06)" />
@@ -205,7 +356,7 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
           <polygon points="100,280 350,155 600,280" fill="rgba(255,255,255,0.04)" />
         </svg>
 
-        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="min-w-0 flex-1">
             <span className="inline-flex items-center whitespace-nowrap rounded-full border border-white/20 bg-white/15 px-3.5 py-1 text-[11px] font-bold backdrop-blur-sm tabular-fa">
               {todayFa()}
@@ -214,36 +365,32 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
               سلام {firstName}، خوش آمدید
             </h1>
             <p className="mt-2 max-w-xl text-[13px] leading-7 text-white/85">
-              {summary ? `${summary} دارید؛ ` : "همهٔ ثبت‌نام‌ها و پیام‌ها بررسی شده است؛ "}
-              مدیریت صعودها، اعضا و محتوا در یک نگاه.
+              {summaryParts.length > 0 ? `${summaryParts.join(" و ")} دارید؛ ` : "همهٔ ثبت‌نام‌ها و دیدگاه‌ها بررسی شده است؛ "}
+              دسترسی سریع به بخش‌های کاربردی مدیریت.
             </p>
 
-            {/* چیپ‌های دسترسی سریع */}
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              {QUICK_LINKS.map((k) => {
-                const meta = STAT_META.find((m) => m.go === k)!;
-                const Icon = meta.icon;
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => go?.(k)}
-                    className="flex items-center gap-2 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/25"
-                  >
-                    <Icon className="size-4" />
-                    {meta.label}
-                  </button>
-                );
-              })}
+            {/* میان‌برهای پرکاربردی که در باکس‌های آمار پایین تکرار نشده‌اند */}
+            <div className="mt-5 flex flex-wrap gap-1.5">
+              {shortcuts.map(({ go: target, label, icon: Icon }) => (
+                <button
+                  key={target}
+                  type="button"
+                  onClick={() => go?.(target)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/12 px-2.5 py-1.5 text-[11.5px] font-bold text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/22"
+                >
+                  <Icon className="size-3.5 shrink-0" aria-hidden />
+                  <span className="whitespace-nowrap">{label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* کاشی‌های وضعیت امروز — قابل کلیک برای پرش مستقیم به بخش مربوط */}
-          <div className="flex shrink-0 gap-3.5 sm:self-end">
+          {/* دو کاشی وضعیت فوری — بدون تکرار بین خود و کارت‌های پایین */}
+          <div className="grid shrink-0 grid-cols-2 gap-3 sm:w-auto">
             <button
               type="button"
               onClick={() => go?.("bookings")}
-              className="group w-[144px] rounded-2xl bg-(--ap-sky-tile) px-4 py-3.5 text-right text-forest-ink-strong shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+              className="group min-w-[152px] cursor-pointer rounded-2xl bg-(--ap-sky-tile) px-4 py-3.5 text-right text-forest-ink-strong shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
             >
               <div className="flex items-center justify-between gap-1">
                 <p className="whitespace-nowrap text-[11px] font-bold opacity-80">در انتظار بررسی</p>
@@ -252,165 +399,151 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
               <p className="mt-2 font-display text-2xl font-extrabold leading-none tabular-fa">{toFa(pendingBookings)}</p>
               <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold opacity-80">ثبت‌نام برنامه</p>
             </button>
-            <button
-              type="button"
-              onClick={() => go?.("messages")}
-              className="group w-[144px] rounded-2xl border border-white/25 bg-white/15 px-4 py-3.5 text-right text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/25"
-            >
-              <div className="flex items-center justify-between gap-1">
-                <p className="whitespace-nowrap text-[11px] font-bold text-white/80">صندوق پیام</p>
-                <ArrowUpLeft className="size-3.5 text-white/70 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
-              </div>
-              <p className="mt-2 font-display text-2xl font-extrabold leading-none tabular-fa">{toFa(unreadMessages)}</p>
-              <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold text-white/80">خوانده‌نشده</p>
-            </button>
-          </div>
-        </div>
-      </section>
 
-      {/* ── کارت‌های آمار ── */}
-      <section aria-label="آمار کلی">
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:grid-cols-7">
-          {STAT_META.map(({ key, label, icon: Icon, go: goKey, tone }) => {
-            return (
+            {isAdmin && visits ? (
               <button
-                key={key}
                 type="button"
-                onClick={() => go?.(goKey)}
-                className="group relative overflow-hidden rounded-2xl border border-line bg-card p-3.5 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-forest/40 hover:shadow-card-hover"
+                onClick={() => go?.("audit")}
+                className="group min-w-[152px] cursor-pointer rounded-2xl border border-white/25 bg-white/15 px-4 py-3.5 text-right text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/25"
               >
-                <ArrowUpLeft className="absolute left-3 top-3 size-3.5 text-smoke/40 transition-colors group-hover:text-forest" aria-hidden />
-                <span className={`grid size-9 place-items-center rounded-xl ${tone}`}>
-                  <Icon className="size-4.5" />
-                </span>
-                <p className="mt-3 font-display text-2xl font-extrabold leading-none text-forest-ink tabular-fa">
-                  {toFa(data.counts[key])}
-                </p>
-                <p className="mt-1.5 text-[11.5px] font-bold leading-tight text-smoke">{label}</p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── آخرین رزروها ── */}
-      <section aria-label="آخرین رزروها" className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-        <PanelCardHeader
-          icon={Ticket}
-          title="آخرین رزروها"
-          action={<ViewAllLink label="مشاهده همه" onClick={() => go?.("bookings")} />}
-        />
-        {data.latestBookings.length === 0 ? (
-          <EmptyHint icon={Ticket} title="هنوز رزروی ثبت نشده است." />
-        ) : (
-          <div className="scrollbar-slim overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-line bg-lake-tint/70 hover:bg-transparent">
-                  <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">برنامه</TableHead>
-                  <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">نام کاربر</TableHead>
-                  <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">نفرات</TableHead>
-                  <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">وضعیت</TableHead>
-                  <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">تاریخ ثبت</TableHead>
-                  <TableHead className="w-16 px-4 text-center" title="وسیله نقلیه">
-                    <Car className="mx-auto size-4 text-smoke" aria-label="وسیله نقلیه" />
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.latestBookings.map((b) => (
-                  <TableRow key={b.id} className="border-line">
-                    <TableCell>
-                      <p className="text-[13px] leading-6 text-forest-ink">
-                        <a
-                          href={`/programs/${b.programSlug}`}
-                          title="مشاهدهٔ برنامه"
-                          className="transition-colors hover:text-forest hover:underline underline-offset-4"
-                        >
-                          {b.programTitle}
-                        </a>
-                      </p>
-                      <p className="text-[11px] leading-5 text-smoke">
-                        <a
-                          href={`/programs/${b.programSlug}`}
-                          title="مشاهدهٔ برنامه"
-                          className="transition-colors hover:text-forest-ink hover:underline underline-offset-4"
-                          dir="auto"
-                        >
-                          /{b.programSlug}
-                        </a>
-                        <span className="tabular-fa"> · کد {toFa(b.trackingCode)}</span>
-                      </p>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-[13px] text-forest-ink">{b.fullName}</TableCell>
-                    <TableCell className="tabular-fa text-[13px]">{toFa(b.guests)}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={b.status} />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-smoke">
-                      {faDateParts(String(b.createdAt).slice(0, 10))?.yearLabel ?? "—"}
-                    </TableCell>
-                    <TableCell className="px-4 text-center">
-                      <span
-                        className={`mx-auto grid size-6 place-items-center rounded-full ${
-                          b.hasVehicle ? "bg-ok-tint text-ok" : "bg-bad-tint text-bad"
-                        }`}
-                        aria-label={b.hasVehicle ? "وسیله نقلیه به همراه دارد" : "بدون وسیله نقلیه"}
-                      >
-                        {b.hasVehicle ? <Check className="size-3.5" /> : <X className="size-3.5" />}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* ── آخرین پیام‌ها ── */}
-        <section aria-label="آخرین پیام‌ها" className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-          <PanelCardHeader
-            icon={Inbox}
-            title="آخرین پیام‌ها"
-            action={<ViewAllLink label="مشاهده پیام" onClick={() => go?.("messages")} />}
-          />
-          <div className="divide-y divide-line px-5 py-1">
-            {data.latestMessages.length === 0 ? (
-              <EmptyHint icon={Inbox} title="صندوق پیام خالی است." />
-            ) : (
-              data.latestMessages.map((m) => (
-                <div key={m.id} className="flex items-start gap-3 py-3">
-                  {/* فرستندهٔ پیام بدون عکس — آیکون کاربر به‌جای حرف اول نام */}
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-forest-tint text-forest">
-                    <UserRound className="size-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-smoke">
-                        <Mail className="size-3 shrink-0" aria-hidden />
-                        <span className="truncate">
-                          {m.name} · {m.email}
-                        </span>
-                      </p>
-                      <span className="shrink-0 text-[10.5px] text-smoke tabular-fa">{faIso(m.createdAt)}</span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[12.5px] font-bold text-forest-ink">{m.subject || "بدون موضوع"}</p>
-                    <p className="mt-0.5 truncate text-[11.5px] text-smoke">{m.message}</p>
-                  </div>
+                <div className="flex items-center justify-between gap-1">
+                  <p className="whitespace-nowrap text-[11px] font-bold text-white/85">بازدید امروز سایت</p>
+                  <ArrowUpLeft className="size-3.5 text-white/75 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
                 </div>
-              ))
+                <p className="mt-2 font-display text-2xl font-extrabold leading-none tabular-fa">{toFa(visits.todayPageviews)}</p>
+                <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold text-white/80 tabular-fa">
+                  {toFa(visits.todayVisitors)} یکتا · {toFa(visits.onlineNow)} آنلاین
+                </p>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => go?.("comments")}
+                className="group min-w-[152px] cursor-pointer rounded-2xl border border-white/25 bg-white/15 px-4 py-3.5 text-right text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white/25"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <p className="whitespace-nowrap text-[11px] font-bold text-white/85">صف تایید دیدگاه</p>
+                  <ArrowUpLeft className="size-3.5 text-white/75 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
+                </div>
+                <p className="mt-2 font-display text-2xl font-extrabold leading-none tabular-fa">{toFa(pendingComments)}</p>
+                <p className="mt-1.5 whitespace-nowrap text-[11px] font-bold text-white/80">دیدگاه جدید</p>
+              </button>
             )}
           </div>
-        </section>
+        </div>
+      </section>
+
+      {/* ── ردیف شاخص‌های کلیدی (۶ کارت متمایز بدون تکرار) ── */}
+      <section aria-label="شاخص‌های کلیدی">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-6">
+          {kpis.map(({ id, label, value, sub, icon: Icon, go: goKey, tone }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => go?.(goKey)}
+              className="group relative flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-card p-4 text-right shadow-card transition-all hover:-translate-y-0.5 hover:border-forest/40 hover:shadow-card-hover"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className={`grid size-9 place-items-center rounded-xl ${tone}`}>
+                  <Icon className="size-4.5" aria-hidden />
+                </span>
+                <ArrowUpLeft className="size-3.5 text-smoke/40 transition-colors group-hover:text-forest" aria-hidden />
+              </div>
+              <div className="mt-3">
+                <p className="font-display text-2xl font-extrabold leading-none text-forest-ink tabular-fa">
+                  {toFa(value)}
+                </p>
+                <p className="mt-1.5 text-[12px] font-bold leading-tight text-forest-ink">{label}</p>
+                <p className="mt-0.5 truncate text-[11px] text-smoke tabular-fa">{sub}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* ── ردیف میانی: آمار بازدید سایت و صفحات پربازدید + برنامه‌های در حال ثبت‌نام ── */}
+      <div className={isAdmin && visits ? "grid gap-6 lg:grid-cols-2" : ""}>
+        {isAdmin && visits ? (
+          <section aria-label="خلاصه بازدیدهای سایت" className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+            <PanelCardHeader
+              icon={BarChart3}
+              title="بازدیدهای سایت و صفحات پربازدید"
+              action={<ViewAllLink label="گزارش کامل بازدیدها" onClick={() => go?.("audit")} />}
+            />
+            {/* نوار آمار خلاصه با جداکنندهٔ مویی */}
+            <div className="grid grid-cols-3 divide-x divide-x-reverse divide-line border-b border-line bg-sand/35 px-2 py-3 text-center">
+              <div className="px-2">
+                <p className="text-[11px] font-semibold text-smoke">امروز</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-forest-ink tabular-fa">
+                  {toFa(visits.todayPageviews)}
+                </p>
+                <p className="text-[10.5px] text-smoke tabular-fa">{toFa(visits.todayVisitors)} یکتا</p>
+              </div>
+              <div className="px-2">
+                <p className="text-[11px] font-semibold text-smoke">۷ روز اخیر</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-forest-ink tabular-fa">
+                  {toFa(visits.weekPageviews)}
+                </p>
+                <p className="text-[10.5px] text-smoke tabular-fa">{toFa(visits.weekVisitors)} یکتا</p>
+              </div>
+              <div className="px-2">
+                <p className="text-[11px] font-semibold text-smoke">آنلاین الان</p>
+                <p className="mt-1 font-display text-lg font-extrabold text-ok tabular-fa">
+                  {toFa(visits.onlineNow)}
+                </p>
+                <p className="text-[10.5px] text-smoke">۵ دقیقه اخیر</p>
+              </div>
+            </div>
+
+            {visits.topPages.length === 0 ? (
+              <EmptyHint icon={BarChart3} title="در ۷ روز اخیر بازدیدی ثبت نشده است." />
+            ) : (
+              <div className="overflow-x-auto">
+                <Table className="w-full table-fixed">
+                  <TableHeader>
+                    <TableRow className="border-line bg-lake-tint/60 hover:bg-transparent">
+                      <TableHead className="px-4 py-2.5 text-right text-[11px] font-extrabold text-forest-ink">صفحه (۷ روز اخیر)</TableHead>
+                      <TableHead className="w-20 px-2 py-2.5 text-center text-[11px] font-extrabold text-forest-ink">بازدید</TableHead>
+                      <TableHead className="w-20 px-2 py-2.5 text-center text-[11px] font-extrabold text-forest-ink">یکتا</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visits.topPages.map((pg) => {
+                      const href = pg.path ? `/${pg.path}` : "/";
+                      return (
+                        <TableRow key={pg.path} className="border-line">
+                          <TableCell className="px-4 py-2.5 text-right">
+                            <a
+                              href={href}
+                              className="flex items-center gap-1.5 text-[12.5px] font-bold text-forest-ink transition-colors hover:text-forest hover:underline underline-offset-4"
+                              title={href}
+                            >
+                              <span className="truncate">{pg.label}</span>
+                              <ExternalLink className="size-3 shrink-0 text-smoke/50" aria-hidden />
+                            </a>
+                          </TableCell>
+                          <TableCell className="px-2 py-2.5 text-center text-[12px] font-bold text-forest-ink tabular-fa">
+                            {toFa(pg.views)}
+                          </TableCell>
+                          <TableCell className="px-2 py-2.5 text-center text-[12px] text-smoke tabular-fa">
+                            {toFa(pg.visitors)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
+        ) : null}
 
         {/* ── برنامه‌های در حال ثبت‌نام ── */}
         <section aria-label="برنامه‌های در حال ثبت‌نام" className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
           <PanelCardHeader
             icon={Mountain}
             title="برنامه‌های در حال ثبت‌نام"
-            action={<ViewAllLink label="مشاهده همه" onClick={() => go?.("programs")} />}
+            action={<ViewAllLink label="مدیریت برنامه‌ها" onClick={() => go?.("programs")} />}
           />
           {data.registeringPrograms.length === 0 ? (
             <EmptyHint icon={Mountain} title="برنامهٔ در حال ثبت‌نامی وجود ندارد." />
@@ -418,8 +551,8 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
             <div className="overflow-x-auto">
               <Table className="w-full table-fixed">
                 <TableHeader>
-                  <TableRow className="border-line bg-lake-tint/70 hover:bg-transparent">
-                    <TableHead className="px-3 py-2.5 text-right text-[11px] font-extrabold text-forest-ink">برنامه</TableHead>
+                  <TableRow className="border-line bg-lake-tint/60 hover:bg-transparent">
+                    <TableHead className="px-4 py-2.5 text-right text-[11px] font-extrabold text-forest-ink">برنامه</TableHead>
                     <TableHead className="w-[104px] whitespace-nowrap px-2 py-2.5 text-right text-[11px] font-extrabold text-forest-ink">ظرفیت</TableHead>
                     <TableHead className="w-[116px] px-2 py-2.5 text-center text-[11px] font-extrabold text-forest-ink">وضعیت</TableHead>
                   </TableRow>
@@ -431,7 +564,7 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
                       cap.tone === "full" ? "bg-bad" : cap.tone === "warn" ? "bg-warn" : "bg-forest";
                     return (
                       <TableRow key={p.slug} className="border-line">
-                        <TableCell className="px-3 py-2.5 text-right">
+                        <TableCell className="px-4 py-2.5 text-right">
                           <a
                             href={`/programs/${p.slug}`}
                             title={p.title}
@@ -439,7 +572,7 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
                           >
                             {p.title}
                           </a>
-                          <p className="truncate text-[10px] leading-4 text-smoke tabular-fa">
+                          <p className="truncate text-[10.5px] leading-4 text-smoke tabular-fa">
                             {faDateParts(String(p.startISO).slice(0, 10))?.yearLabel ?? "—"}
                           </p>
                         </TableCell>
@@ -468,6 +601,107 @@ export function DashboardSection({ go }: { go?: (s: string) => void }) {
           )}
         </section>
       </div>
+
+      {/* ── ردیف پایین (فقط مدیر): آخرین رزروها + آخرین پیام‌ها ── */}
+      {isAdmin ? (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <section aria-label="آخرین رزروها" className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+            <PanelCardHeader
+              icon={Ticket}
+              title="آخرین ثبت‌نام‌ها"
+              action={<ViewAllLink label="مدیریت ثبت‌نام‌ها" onClick={() => go?.("bookings")} />}
+            />
+            {data.latestBookings.length === 0 ? (
+              <EmptyHint icon={Ticket} title="هنوز رزروی ثبت نشده است." />
+            ) : (
+              <div className="scrollbar-slim overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-line bg-lake-tint/60 hover:bg-transparent">
+                      <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">برنامه</TableHead>
+                      <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">کاربر</TableHead>
+                      <TableHead className="text-center text-[11px] font-extrabold text-forest-ink">نفرات</TableHead>
+                      <TableHead className="text-right text-[11px] font-extrabold text-forest-ink">وضعیت</TableHead>
+                      <TableHead className="w-14 px-3 text-center" title="وسیله نقلیه">
+                        <Car className="mx-auto size-4 text-smoke" aria-label="وسیله نقلیه" />
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.latestBookings.map((b) => (
+                      <TableRow key={b.id} className="border-line">
+                        <TableCell>
+                          <p className="max-w-[200px] truncate text-[12.5px] font-semibold leading-5 text-forest-ink">
+                            <a
+                              href={`/programs/${b.programSlug}`}
+                              title={b.programTitle}
+                              className="transition-colors hover:text-forest hover:underline underline-offset-4"
+                            >
+                              {b.programTitle}
+                            </a>
+                          </p>
+                          <p className="text-[10.5px] leading-4 text-smoke tabular-fa">
+                            کد {toFa(b.trackingCode)} · {faDateParts(String(b.createdAt).slice(0, 10))?.yearLabel ?? "—"}
+                          </p>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-[12.5px] text-forest-ink">{b.fullName}</TableCell>
+                        <TableCell className="text-center text-[12.5px] tabular-fa">{toFa(b.guests)}</TableCell>
+                        <TableCell>
+                          <StatusBadge status={b.status} />
+                        </TableCell>
+                        <TableCell className="px-3 text-center">
+                          <span
+                            className={`mx-auto grid size-6 place-items-center rounded-full ${
+                              b.hasVehicle ? "bg-ok-tint text-ok" : "bg-bad-tint text-bad"
+                            }`}
+                            aria-label={b.hasVehicle ? "وسیله نقلیه به همراه دارد" : "بدون وسیله نقلیه"}
+                          >
+                            {b.hasVehicle ? <Check className="size-3.5" /> : <X className="size-3.5" />}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
+
+          <section aria-label="آخرین پیام‌ها" className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+            <PanelCardHeader
+              icon={Inbox}
+              title="آخرین پیام‌های تماس"
+              action={<ViewAllLink label="صندوق پیام" onClick={() => go?.("messages")} />}
+            />
+            <div className="divide-y divide-line px-5 py-1">
+              {data.latestMessages.length === 0 ? (
+                <EmptyHint icon={Inbox} title="صندوق پیام خالی است." />
+              ) : (
+                data.latestMessages.map((m) => (
+                  <div key={m.id} className="flex items-start gap-3 py-3">
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-forest-tint text-forest">
+                      <UserRound className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-smoke">
+                          <Mail className="size-3 shrink-0" aria-hidden />
+                          <span className="truncate">
+                            {m.name} · {m.email}
+                          </span>
+                        </p>
+                        <span className="shrink-0 text-[10.5px] text-smoke tabular-fa">{faIso(m.createdAt)}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[12.5px] font-bold text-forest-ink">{m.subject || "بدون موضوع"}</p>
+                      <p className="mt-0.5 truncate text-[11.5px] text-smoke">{m.message}</p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

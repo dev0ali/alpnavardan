@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { BookOpen, FileText, Mountain, TrendingUp, Camera, CornerUpLeft } from "lucide-react";
@@ -10,6 +10,7 @@ import { cardThumbSrc } from "@/lib/media-preview";
 import { peakUrlName } from "@/lib/slug";
 import { navigate } from "@/hooks/use-hash-route";
 import { useSettings } from "@/lib/use-settings";
+import { parseSiteMenu } from "@/lib/site-settings";
 
 /** Lean shapes returned by /api/search. */
 interface SearchPayload {
@@ -39,6 +40,17 @@ function Thumb({ src, alt }: { src: string; alt: string }) {
 /** ⌘K / Ctrl+K global search — searches programs, peaks, articles and reports. */
 export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const settings = useSettings();
+  const visibleQuickLinks = useMemo(() => {
+    const items = parseSiteMenu(settings.siteMenu);
+    const disabledHrefs = new Set<string>();
+    for (const m of items) {
+      if (!m.enabled) disabledHrefs.add(m.href.replace(/\/+$/, ""));
+      for (const c of m.children ?? []) {
+        if (!c.enabled) disabledHrefs.add(c.href.replace(/\/+$/, ""));
+      }
+    }
+    return QUICK_LINKS.filter((q) => !disabledHrefs.has(q.hash.replace(/\/+$/, "")));
+  }, [settings.siteMenu]);
   const [query, setQuery] = useState("");
   const [data, setData] = useState<SearchPayload>(EMPTY);
   const [loading, setLoading] = useState(false);
@@ -102,16 +114,18 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       />
       <CommandList className="max-h-[380px]">
         {query.trim().length < 2 ? (
-          <CommandGroup heading="میان‌برهای پرکاربرد">
-            {QUICK_LINKS.map(({ label, hash, icon: Icon }) => (
-              <CommandItem key={hash} value={label} onSelect={() => go(hash)} className="gap-3 py-2.5">
-                <span className="size-9 rounded-lg bg-forest-tint text-forest-ink grid place-items-center shrink-0">
-                  <Icon className="size-4.5" />
-                </span>
-                {label}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          visibleQuickLinks.length > 0 ? (
+            <CommandGroup heading="میان‌برهای پرکاربرد">
+              {visibleQuickLinks.map(({ label, hash, icon: Icon }) => (
+                <CommandItem key={hash} value={label} onSelect={() => go(hash)} className="gap-3 py-2.5">
+                  <span className="size-9 rounded-lg bg-forest-tint text-forest-ink grid place-items-center shrink-0">
+                    <Icon className="size-4.5" />
+                  </span>
+                  {label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null
         ) : loading && total === 0 ? (
           <div className="py-10 text-center text-sm text-smoke">در حال جستجو…</div>
         ) : total === 0 ? (

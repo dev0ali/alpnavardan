@@ -66,7 +66,7 @@ const handlers = crudHandlers({
   createDefaults: {
     views: 0,
     readTime: 5,
-    kind: "مقاله",
+    kind: "عمومی",
     publishedISO: "",
     publishedLabel: "",
     excerpt: "",

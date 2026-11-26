@@ -4,7 +4,15 @@ import "./fonts.css";
 import { Toaster } from "sonner";
 import { SiteProviders } from "@/components/site/providers";
 import { getSettings } from "@/lib/settings";
-import { SITE_SETTINGS_DEFAULTS, formatSeoTitle, seoTitleModeKey, type SiteSettings } from "@/lib/site-settings";
+import {
+  SITE_SETTINGS_DEFAULTS,
+  formatSeoTitle,
+  publicSiteSettings,
+  seoTitleModeKey,
+  type SiteSettings,
+} from "@/lib/site-settings";
+
+export const dynamic = "force-dynamic";
 
 export const viewport: Viewport = {
   themeColor: [
@@ -141,7 +149,7 @@ export default async function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(settings)) }}
         />
-        <SiteProviders>{children}</SiteProviders>
+        <SiteProviders initialSettings={publicSiteSettings(settings)}>{children}</SiteProviders>
         <Toaster
           dir="rtl"
           position="bottom-right"

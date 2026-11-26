@@ -397,6 +397,18 @@ export function sanitizeNewsletterConfig(raw: unknown): NewsletterSectionConfig 
   };
 }
 
+/** نحوهٔ نمایش یک قاب در گالری صفحه اصلی */
+export type HomeGalleryLayout = "auto" | "normal" | "tall" | "wide" | "featured";
+/** موقعیت برش عمودی تصویر درون قاب */
+export type HomeGalleryCrop = "center" | "top" | "bottom";
+
+/** تنظیم جایگاه و اندازهٔ یک تصویر در گالری صفحه اصلی (ذخیره‌شده در homeGallery) */
+export interface HomeGallerySlot {
+  url: string;
+  layout: HomeGalleryLayout;
+  crop: HomeGalleryCrop;
+}
+
 /** یک تصویر گالری صفحه اصلی — حداقل دادهٔ لازم برای نمایش (کامل‌ترش از دیتابیس می‌آید) */
 export interface HomeGalleryItem {
   id: string;
@@ -405,6 +417,12 @@ export interface HomeGalleryItem {
   alt: string;
   /** توضیح تصویر — زیر عکس در لایت‌باکس نمایش داده می‌شود */
   caption: string;
+  /** تیک «تصویر کشیده (Tall)» از کتابخانه رسانه */
+  tall?: boolean;
+  /** حالت نمایش انتخاب‌شده در پنل سفارشی‌سازی */
+  layout?: HomeGalleryLayout;
+  /** کادربندی برش تصویر */
+  crop?: HomeGalleryCrop;
 }
 
 /**
@@ -510,19 +528,48 @@ export const HOME_GALLERY_SETTING_KEY = "homeGallery";
 /** پوشهٔ اختصاصی گالری صفحه اصلی — فقط برای حالت سازگاری (دادهٔ قدیمی قبل از انتخاب دستی) */
 export const HOME_GALLERY_FOLDER = "گالری";
 
+function cleanHomeGalleryLayout(v: unknown): HomeGalleryLayout {
+  return v === "normal" || v === "tall" || v === "wide" || v === "featured" ? v : "auto";
+}
+
+function cleanHomeGalleryCrop(v: unknown): HomeGalleryCrop {
+  return v === "top" || v === "bottom" ? v : "center";
+}
+
+/**
+ * Coerce arbitrary stored JSON into an ordered unique list of slots.
+ * Accepts both legacy string[] (URLs) and new HomeGallerySlot[] objects.
+ * Returns null when the key was never saved (→ legacy folder fallback).
+ */
+export function sanitizeHomeGallerySlots(raw: unknown): HomeGallerySlot[] | null {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw)) return null;
+  const out: HomeGallerySlot[] = [];
+  const seen = new Set<string>();
+  for (const it of raw) {
+    let url = "";
+    let layout: HomeGalleryLayout = "auto";
+    let crop: HomeGalleryCrop = "center";
+    if (typeof it === "string") {
+      url = it.trim();
+    } else if (it && typeof it === "object") {
+      const r = it as Record<string, unknown>;
+      url = typeof r.url === "string" ? r.url.trim() : "";
+      layout = cleanHomeGalleryLayout(r.layout);
+      crop = cleanHomeGalleryCrop(r.crop);
+    }
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    out.push({ url, layout, crop });
+  }
+  return out.slice(0, 300);
+}
+
 /** Coerce arbitrary stored JSON into an ordered unique URL list.
  *  Returns null when the key was never saved (→ legacy folder fallback). */
 export function sanitizeHomeGalleryUrls(raw: unknown): string[] | null {
-  if (raw === undefined || raw === null) return null;
-  if (!Array.isArray(raw)) return null;
-  const out: string[] = [];
-  for (const it of raw) {
-    if (typeof it !== "string") continue;
-    const url = it.trim();
-    if (!url || out.includes(url)) continue;
-    out.push(url);
-  }
-  return out.slice(0, 300);
+  const slots = sanitizeHomeGallerySlots(raw);
+  return slots ? slots.map((s) => s.url) : null;
 }
 
 /** Coerce arbitrary stored JSON into a complete hero config. */

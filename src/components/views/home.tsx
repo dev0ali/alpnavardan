@@ -269,33 +269,55 @@ export function HomeView() {
       </section>
     ),
 
-    /* ── گالری تصاویر — چیدمان بنتو تطبیقی برای ۱ تا ۶+ عکس (بدون هیچ خانهٔ خالی)؛
-          تصویر شاخص عنوان + توضیح کوتاه دارد و کلیک روی هر قاب ← GalleryLightbox ── */
+    /* ── گالری تصاویر — چیدمان بنتو با احترام کامل به ترتیب، جایگاه، حالت قاب (عادی/کشیده/عریض/شاخص) و تیک tall ── */
     gallery: () => {
       const visibleTiles = galleryTiles.slice(0, 6);
       const extraCount = Math.max(0, galleryTiles.length - visibleTiles.length);
       const count = visibleTiles.length;
 
-      const tileSpanClass = (idx: number): string => {
-        if (count === 1) return "col-span-2 md:col-span-4 aspect-[16/9] md:aspect-[21/9]";
-        if (count === 2) return "col-span-2 md:col-span-2 aspect-[16/10]";
-        if (count === 3) {
-          if (idx === 0) return "col-span-2 md:col-span-2 md:row-span-2 min-h-[240px] md:min-h-0";
-          return "col-span-1 md:col-span-2 md:row-span-1 min-h-[150px] md:min-h-0";
-        }
-        if (count === 4) {
-          if (idx === 0) return "col-span-2 md:col-span-2 md:row-span-2 min-h-[240px] md:min-h-0";
-          if (idx === 1) return "col-span-2 md:col-span-2 md:row-span-1 min-h-[160px] md:min-h-0";
-          return "col-span-1 md:col-span-1 md:row-span-1 min-h-[150px] md:min-h-0";
-        }
-        if (count === 5) {
-          if (idx === 0) return "col-span-2 md:col-span-2 md:row-span-2 min-h-[240px] md:min-h-0";
-          return "col-span-1 md:col-span-1 md:row-span-1 min-h-[150px] md:min-h-0";
-        }
-        // count >= 6
-        if (idx === 0 || idx === 3) return "col-span-1 md:col-span-1 md:row-span-2 min-h-[220px] md:min-h-0";
-        return "col-span-1 md:col-span-1 md:row-span-1 min-h-[150px] md:min-h-0";
+      const hasExplicitConfig = visibleTiles.some(
+        (g) => (g.layout && g.layout !== "auto") || Boolean(g.tall)
+      );
+
+      const resolveEffectiveLayout = (
+        g: (typeof visibleTiles)[number],
+        idx: number
+      ): "normal" | "tall" | "wide" | "featured" => {
+        if (g.layout && g.layout !== "auto") return g.layout;
+        if (g.tall) return "tall";
+        if (hasExplicitConfig) return "normal";
+        // پیش‌فرض متعادل وقتی هیچ تصویری حالت دستی یا tall ندارد
+        if (count === 1) return "featured";
+        if (count === 2) return "wide";
+        if (count === 3) return idx === 0 ? "featured" : "wide";
+        if (count === 4) return idx === 0 ? "featured" : idx === 1 ? "wide" : "normal";
+        if (count === 5) return idx === 0 ? "featured" : "normal";
+        return idx === 0 || idx === 3 ? "tall" : "normal";
       };
+
+      const spanClassFor = (layout: "normal" | "tall" | "wide" | "featured"): string => {
+        if (count === 1 && !hasExplicitConfig) return "col-span-2 md:col-span-4 aspect-[16/9] md:aspect-[21/9]";
+        if (count === 2 && !hasExplicitConfig) return "col-span-2 md:col-span-2 aspect-[16/10]";
+        switch (layout) {
+          case "featured":
+            return "col-span-2 row-span-2";
+          case "wide":
+            return "col-span-2 row-span-1";
+          case "tall":
+            return "col-span-1 row-span-2";
+          case "normal":
+          default:
+            return "col-span-1 row-span-1";
+        }
+      };
+
+      const cropClassFor = (crop: string | undefined): string => {
+        if (crop === "top") return "object-top";
+        if (crop === "bottom") return "object-bottom";
+        return "object-center";
+      };
+
+      const useDenseAutoRows = !(count <= 2 && !hasExplicitConfig);
 
       return (
         <section className="py-16 md:py-20">
@@ -316,11 +338,14 @@ export function HomeView() {
                 <div
                   className={cn(
                     "grid grid-cols-2 md:grid-cols-4 gap-3.5 md:gap-4",
-                    count >= 3 && "md:grid-rows-2 md:h-[430px]"
+                    useDenseAutoRows &&
+                      "grid-flow-dense auto-rows-[155px] sm:auto-rows-[185px] md:auto-rows-[205px]"
                   )}
                 >
                   {visibleTiles.map((g, i) => {
-                    const isHeroTile = i === 0 && count >= 3;
+                    const effectiveLayout = resolveEffectiveLayout(g, i);
+                    const isHeroTile =
+                      effectiveLayout === "featured" || effectiveLayout === "tall" || (i === 0 && count >= 3);
                     const isLastWithMore = i === visibleTiles.length - 1 && extraCount > 0;
                     return (
                       <button
@@ -330,15 +355,22 @@ export function HomeView() {
                         aria-label={`نمایش تصویر ${g.title || toFa(i + 1)}`}
                         className={cn(
                           "group relative block w-full h-full cursor-pointer overflow-hidden rounded-2xl border border-line/60 bg-sand text-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-brand",
-                          tileSpanClass(i)
+                          spanClassFor(effectiveLayout)
                         )}
                       >
                         <Image
                           src={cardThumbSrc(g.url)}
                           alt={g.alt || g.title || "تصویر گالری کوهستان"}
                           fill
-                          sizes={isHeroTile ? "(max-width:768px) 100vw, 600px" : "(max-width:768px) 50vw, 300px"}
-                          className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                          sizes={
+                            effectiveLayout === "featured" || effectiveLayout === "wide"
+                              ? "(max-width:768px) 100vw, 600px"
+                              : "(max-width:768px) 50vw, 300px"
+                          }
+                          className={cn(
+                            "object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]",
+                            cropClassFor(g.crop)
+                          )}
                         />
 
                         {/* لایهٔ کنتراست خوانا — در قاب شاخص همیشه نرم و خوانا، در قاب‌های دیگر روی هاور تقویت می‌شود */}

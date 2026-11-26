@@ -2,25 +2,34 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { guard, apiErr, dbError } from "@/lib/admin-helpers";
 import { logAudit } from "@/lib/audit";
-import { HOME_GALLERY_SETTING_KEY, sanitizeHomeGalleryUrls } from "@/lib/home-config";
+import {
+  HOME_GALLERY_SETTING_KEY,
+  sanitizeHomeGallerySlots,
+  type HomeGalleryCrop,
+  type HomeGalleryLayout,
+} from "@/lib/home-config";
 import { resolveHomeGallery, type GalleryRow } from "@/lib/home-gallery-server";
 
 export const dynamic = "force-dynamic";
 
 /**
- * گالری صفحه اصلی — انتخاب مرتب‌شدهٔ تصاویر از کتابخانه رسانه.
+ * گالری صفحه اصلی — انتخاب مرتب‌شدهٔ تصاویر از کتابخانه رسانه به‌همراه حالت نمایش و کادر.
  *
  * GET  → فهرست فعلی (انتخاب دستی، یا حالت سازگاری: تازه‌ترین‌های پوشهٔ «گالری»)
- * PUT  → ذخیرهٔ آرایهٔ مرتب URLها (کلید Setting «homeGallery»)
+ * PUT  → ذخیرهٔ آرایهٔ مرتب اسلات‌ها (یا آدرس‌های متنی برای سازگاری با قبل) در کلید Setting «homeGallery»
  *
  * حذف از این فهرست فقط یعنی «خروج از گالری صفحه اصلی» — ردیف و فایل تصویر در
  * کتابخانه رسانه دست‌نخورده می‌ماند.
  */
 
-/** Shape a resolved entry for the admin manager (MediaItem-compatible + inLibrary). */
-function shapeItem(e: { url: string; row: GalleryRow | null }) {
+/** Shape a resolved entry for the admin manager (MediaItem-compatible + inLibrary + layout + crop). */
+function shapeItem(e: {
+  url: string;
+  layout: HomeGalleryLayout;
+  crop: HomeGalleryCrop;
+  row: GalleryRow | null;
+}) {
   if (!e.row) {
-    // آدرس دستی خارج از کتابخانه — فقط نمایش، ویرایش متادیتا ندارد
     return {
       id: e.url,
       url: e.url,
@@ -31,6 +40,8 @@ function shapeItem(e: { url: string; row: GalleryRow | null }) {
       photographer: "",
       category: "",
       tall: false,
+      layout: e.layout,
+      crop: e.crop,
       alt: "",
       caption: "",
       description: "",
@@ -57,6 +68,8 @@ function shapeItem(e: { url: string; row: GalleryRow | null }) {
     photographer: row.photographer,
     category: row.category,
     tall: row.tall,
+    layout: e.layout,
+    crop: e.crop,
     alt: row.alt,
     caption: row.caption,
     description: row.description,
@@ -81,14 +94,15 @@ export async function PUT(req: NextRequest) {
   const denied = await guard(req);
   if (denied) return denied;
 
-  const body = (await req.json().catch(() => null)) as { urls?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { items?: unknown; urls?: unknown } | null;
   if (!body || typeof body !== "object") return apiErr("بدنه درخواست نامعتبر است.");
 
-  const urls = sanitizeHomeGalleryUrls(body.urls);
-  if (urls === null) return apiErr("فهرست تصاویر باید آرایه‌ای از آدرس‌ها باشد.");
+  const raw = body.items !== undefined ? body.items : body.urls;
+  const slots = sanitizeHomeGallerySlots(raw);
+  if (slots === null) return apiErr("فهرست تصاویر باید آرایه‌ای معتبر باشد.");
 
   try {
-    const value = JSON.stringify(urls);
+    const value = JSON.stringify(slots);
     await db.setting.upsert({
       where: { key: HOME_GALLERY_SETTING_KEY },
       update: { value },
@@ -99,9 +113,9 @@ export async function PUT(req: NextRequest) {
       "update",
       "گالری صفحه اصلی",
       "home-gallery",
-      `ذخیرهٔ گالری صفحه اصلی با ${urls.length.toLocaleString("fa-IR")} تصویر`
+      `ذخیرهٔ گالری صفحه اصلی با ${slots.length.toLocaleString("fa-IR")} تصویر`
     );
-    return NextResponse.json({ ok: true, count: urls.length });
+    return NextResponse.json({ ok: true, count: slots.length });
   } catch (e) {
     return dbError(e);
   }

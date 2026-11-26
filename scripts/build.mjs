@@ -55,11 +55,14 @@ cpSync(
   { recursive: true }
 );
 
-if (existsSync(path.join(root, "db"))) {
+if (existsSync(path.join(root, "db", "custom.db"))) {
   // پیش از کپی دیتابیس به بستهٔ standalone، تمام نوشته‌های WAL را در custom.db ادغام می‌کنیم
   try {
+    const dbUrl = `file:${path.join(root, "db", "custom.db").replace(/\\/g, "/")}`;
     const { PrismaClient } = await import("@prisma/client");
-    const prisma = new PrismaClient();
+    const prisma = new PrismaClient({
+      datasources: { db: { url: dbUrl } },
+    });
     await prisma.$queryRawUnsafe("PRAGMA wal_checkpoint(TRUNCATE)");
     await prisma.$disconnect();
   } catch (e) {

@@ -85,6 +85,8 @@ export interface SiteSettings {
   pagePrivacyExcerpt: string;
   /** چکیدهٔ صفحهٔ تماس — fallback توضیحات متا */
   pageContactExcerpt: string;
+  /** تنظیمات صفحهٔ عمومی گالری تصاویر (/gallery) — JSON از GalleryPageConfig */
+  galleryPageConfig: string;
 }
 
 export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
@@ -164,6 +166,8 @@ export const SITE_SETTINGS_DEFAULTS: SiteSettings = {
   pageTermsExcerpt: "",
   pagePrivacyExcerpt: "",
   pageContactExcerpt: "",
+  // تنظیمات صفحهٔ گالری تصاویر — خالی = پیش‌فرض‌های DEFAULT_GALLERY_PAGE_CONFIG
+  galleryPageConfig: "",
 };
 
 /** کلیدهای مجاز آیکون لاین پایانی فوتر — کامپوننت‌ها در footer.tsx نگه داشته می‌شوند */

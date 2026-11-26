@@ -32,7 +32,7 @@ const WHEEL_STEP = 1.3;
 const DBL_STEP = 1.6;
 const MAX_ZOOM = 13; // deepest zoom-in, relative to the fit view (1300٪)
 /** شعاع خوشه‌بندی بر حسب پیکسل صفحه. */
-const CLUSTER_PX = 50;
+const CLUSTER_PX = 38;
 
 const SEA_LABELS = [
   { name: "دریای خزر", x: 420, y: 120 },
@@ -141,50 +141,92 @@ function clusterPins(points: PinPoint[], radius: number): MapCluster[] {
     }));
   }
 
-  const cell = radius;
-  const grid = new Map<string, number[]>();
-  points.forEach((p, i) => {
-    const key = `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`;
-    const bucket = grid.get(key);
-    if (bucket) bucket.push(i);
-    else grid.set(key, [i]);
-  });
+  // خوشه‌بندی سلسله‌مراتبی بر اساس نزدیک‌ترین جفت مرکزها:
+  // قله‌های بسیار نزدیک (مثل توچال، آزادکوه و خلنو) همیشه اول کنار هم جمع می‌شوند
+  // تا هنگام بزرگ‌نمایی، یک خوشهٔ ۲تایی ناگهان به ۱ + ۳ تبدیل نشود.
+  const groups = points.map((p) => ({
+    x: p.x,
+    y: p.y,
+    members: [p.peak],
+  }));
 
-  const taken = new Array(points.length).fill(false);
-  const out: MapCluster[] = [];
-
-  for (let i = 0; i < points.length; i++) {
-    if (taken[i]) continue;
-    taken[i] = true;
-    const seed = points[i];
-    const group: PinPoint[] = [seed];
-
-    const gx = Math.floor(seed.x / cell);
-    const gy = Math.floor(seed.y / cell);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const bucket = grid.get(`${gx + dx}:${gy + dy}`);
-        if (!bucket) continue;
-        for (const j of bucket) {
-          if (taken[j]) continue;
-          const q = points[j];
-          if (Math.hypot(q.x - seed.x, q.y - seed.y) <= radius) {
-            taken[j] = true;
-            group.push(q);
-          }
+  while (groups.length > 1) {
+    let bestDist = Infinity;
+    let bi = -1;
+    let bj = -1;
+    for (let i = 0; i < groups.length; i++) {
+      for (let j = i + 1; j < groups.length; j++) {
+        const d = Math.hypot(groups[i].x - groups[j].x, groups[i].y - groups[j].y);
+        if (d <= radius && d < bestDist) {
+          bestDist = d;
+          bi = i;
+          bj = j;
         }
       }
     }
+    if (bi === -1) break;
+    const a = groups[bi];
+    const b = groups[bj];
+    const total = a.members.length + b.members.length;
+    groups[bi] = {
+      x: (a.x * a.members.length + b.x * b.members.length) / total,
+      y: (a.y * a.members.length + b.y * b.members.length) / total,
+      members: [...a.members, ...b.members],
+    };
+    groups.splice(bj, 1);
+  }
 
-    const sx = group.reduce((s, p) => s + p.x, 0) / group.length;
-    const sy = group.reduce((s, p) => s + p.y, 0) / group.length;
-    out.push({
-      id: group.length > 1 ? `cluster-${group.map((p) => p.peak.id).join("-")}` : `peak-${seed.peak.id}`,
-      x: sx,
-      y: sy,
-      members: group.map((p) => p.peak),
-      count: group.length,
-    });
+  return groups.map((g) => ({
+    id:
+      g.members.length > 1
+        ? `cluster-${g.members
+            .map((m) => m.id)
+            .sort()
+            .join("-")}`
+        : `peak-${g.members[0].id}`,
+    x: g.x,
+    y: g.y,
+    members: g.members,
+    count: g.members.length,
+  }));
+}
+
+/**
+ * جداسازی نرم پین‌های منفرد در بزرگ‌نمایی بالا تا اگر دو قله جغرافیایی بسیار نزدیک باشند
+ * (مثل علم‌کوه و تخت سلیمان با فاصلهٔ ~۳ کیلومتر)، آیکون و برچسب آن‌ها روی هم نیفتند.
+ */
+function declutterSinglePins(clusters: MapCluster[], pxPerUnit: number, minScreenPx = 42): MapCluster[] {
+  if (!(pxPerUnit > 0) || clusters.length < 2) return clusters;
+  const minDist = minScreenPx / pxPerUnit;
+  const out = clusters.map((c) => ({ ...c }));
+
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (let i = 0; i < out.length; i++) {
+      if (out[i].count !== 1) continue;
+      for (let j = i + 1; j < out.length; j++) {
+        if (out[j].count !== 1) continue;
+        let dx = out[j].x - out[i].x;
+        let dy = out[j].y - out[i].y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= minDist) continue;
+        moved = true;
+        if (dist < 1e-4) {
+          const angle = ((i * 137.5) % 360) * (Math.PI / 180);
+          dx = Math.cos(angle);
+          dy = Math.sin(angle);
+        } else {
+          dx /= dist;
+          dy /= dist;
+        }
+        const push = (minDist - dist) * 0.52;
+        out[i].x -= dx * push;
+        out[i].y -= dy * push;
+        out[j].x += dx * push;
+        out[j].y += dy * push;
+      }
+    }
+    if (!moved) break;
   }
 
   return out;
@@ -465,13 +507,24 @@ export function IranMap({
   const zoomFactor = base.w / view.w;
   const pxPerUnit = containerW / view.w;
   const pinScale = 1 / pxPerUnit;
-  const clusterRadius = CLUSTER_PX / pxPerUnit;
+  // در بزرگ‌نمایی بالا (از ۸۰۰٪ تا ۱۲۰۰٪) شعاع خوشه‌بندی به‌تدریج صفر می‌شود
+  // تا حتی قله‌های بسیار نزدیک (مثل علم‌کوه و تخت سلیمان) در ۱۳۰۰٪ کاملاً از هم باز شوند.
+  const effectiveClusterPx =
+    zoomFactor >= 12
+      ? 0
+      : zoomFactor >= 8
+        ? CLUSTER_PX * ((12 - zoomFactor) / 4)
+        : CLUSTER_PX;
+  const clusterRadius = effectiveClusterPx / pxPerUnit;
 
   const points = useMemo<PinPoint[]>(
     () => visiblePeaks.map((p) => ({ peak: p, ...pinPos(p) })),
     [visiblePeaks]
   );
-  const clusters = useMemo(() => clusterPins(points, clusterRadius), [points, clusterRadius]);
+  const clusters = useMemo(() => {
+    const grouped = clusterPins(points, clusterRadius);
+    return zoomFactor >= 8 ? declutterSinglePins(grouped, pxPerUnit) : grouped;
+  }, [points, clusterRadius, zoomFactor, pxPerUnit]);
 
   const visibleProvLabels = useMemo(() => {
     const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
@@ -515,11 +568,8 @@ export function IranMap({
     setClusterOpen(null);
     const minDist = minPairDistance(c.members);
     const neededPxPerUnit = minDist > 0 ? (CLUSTER_PX / minDist) * 1.15 : pxPerUnit * 2;
-    const targetZoom = clamp(
-      Math.max(zoomFactor * 2, (base.w * neededPxPerUnit) / containerW),
-      1,
-      MAX_ZOOM
-    );
+    const rawTargetZoom = Math.max(zoomFactor * 2, (base.w * neededPxPerUnit) / containerW);
+    const targetZoom = clamp(rawTargetZoom >= 10 ? MAX_ZOOM : rawTargetZoom, 1, MAX_ZOOM);
     zoomToPoint(c.x, c.y, targetZoom);
   };
 
@@ -721,7 +771,7 @@ export function IranMap({
                     {isCluster && (
                       <g style={{ opacity: hoverId === c.id ? 0 : 1, transition: "opacity 0.15s ease" }}>
                         <rect
-                          className={isSimorgh ? "iran-map-cluster-badge-simorgh" : "iran-map-cluster-badge"}
+                          className="iran-map-cluster-badge"
                           x="7"
                           y="-19"
                           width="23"
@@ -812,13 +862,13 @@ export function IranMap({
             </button>
           </div>
 
-          {/* قطب‌نمای کارتوگرافی — بالا-چپ */}
+          {/* علامت قطب‌نمای کوچک — بالا-چپ */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-4 top-4 z-10 hidden items-center gap-1.5 rounded-full border border-line/80 bg-card/85 px-2.5 py-1 text-[11px] font-bold text-smoke backdrop-blur-md sm:inline-flex"
+            title="شمال جغرافیایی"
+            className="pointer-events-none absolute left-4 top-4 z-10 hidden size-8.5 items-center justify-center rounded-full border border-line/80 bg-card/85 text-forest-ink shadow-xs backdrop-blur-md sm:inline-flex"
           >
-            <Compass className="size-3.5 text-forest-ink" />
-            <span>شمال جغرافیایی</span>
+            <Compass className="size-4" />
           </div>
 
           {/* دکمه‌های زوم — پایین-چپ نقشه */}
@@ -837,15 +887,15 @@ export function IranMap({
             </button>
           </div>
 
-          {/* راهنما — پایین-راست */}
+          {/* راهنما — پایین-راست (در چیدمان RTL: ابتدا طرح سیمرغ در سمت راست، سپس سایر قله‌ها در سمت چپ) */}
           <div className="iran-map-legend">
-            <span className="inline-flex items-center gap-1.5 text-ink">
-              <span className="size-2.5 rounded-full bg-forest dark:bg-[#38bdf8]" aria-hidden="true" />
-              <span>قله‌های اطلس</span>
-            </span>
             <span className="inline-flex items-center gap-1.5 text-ink">
               <span className="size-2.5 rounded-full bg-amber-600 dark:bg-amber-400" aria-hidden="true" />
               <span>طرح سیمرغ</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-ink">
+              <span className="size-2.5 rounded-full bg-forest dark:bg-[#38bdf8]" aria-hidden="true" />
+              <span>سایر قله‌ها</span>
             </span>
             <span className="hidden text-smoke sm:inline">
               · {toFa(visiblePeaks.length)} قله

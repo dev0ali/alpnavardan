@@ -102,20 +102,21 @@ export function GalleryLightbox({
         </button>
       </div>
 
-      <div
-        className="relative flex min-h-0 flex-1 items-center justify-center p-4 md:px-16"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="relative flex min-h-0 flex-1 items-center justify-center p-4 md:px-16">
         <img
           src={previewSrc(photo?.url)}
           alt={photo?.title || `تصویر ${toFa(current + 1)} گالری`}
+          onClick={(e) => e.stopPropagation()}
           className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
         />
         {n > 1 ? (
           <>
             <button
               type="button"
-              onClick={() => setIndex(current + 1)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIndex(current + 1);
+              }}
               aria-label="تصویر بعدی"
               className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/30 md:left-6"
             >
@@ -123,7 +124,10 @@ export function GalleryLightbox({
             </button>
             <button
               type="button"
-              onClick={() => setIndex(current - 1)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIndex(current - 1);
+              }}
               aria-label="تصویر قبلی"
               className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/30 md:right-6"
             >

@@ -212,7 +212,7 @@ function NavButton({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-[13px] leading-tight transition-all duration-150",
+        "group flex w-full items-center gap-2.5 rounded-xl px-3 py-[6.5px] text-[13px] leading-tight transition-all duration-150",
         active
           ? "bg-forest font-extrabold text-white shadow-card"
           : "font-medium text-forest-ink/85 hover:bg-forest-tint hover:text-forest-ink"
@@ -220,7 +220,7 @@ function NavButton({
     >
       <span
         className={cn(
-          "grid size-6 shrink-0 place-items-center rounded-lg transition-colors",
+          "grid size-6.5 shrink-0 place-items-center rounded-lg transition-colors",
           active
             ? "bg-white/20 text-white"
             : "bg-forest-tint text-forest group-hover:bg-white/80"
@@ -232,7 +232,7 @@ function NavButton({
       {badge ? (
         <span
           className={cn(
-            "ap-count ms-auto grid h-4.5 min-w-4.5 place-items-center rounded-full px-1.5 text-[10px] font-extrabold tabular-fa",
+            "ap-count ms-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-extrabold tabular-fa",
             active ? "bg-white text-forest" : "bg-bad text-white"
           )}
           aria-label={`${toFa(badge)} مورد خوانده‌نشده`}
@@ -349,27 +349,27 @@ export default function AdminView() {
           {/* Desktop sidebar (RTL: first flex child sits on the right) — عین رفرنس */}
           {/* عرض ۱۰٪ بیشتر از ۲۵۲px (خواستهٔ کاربر) → ۲۷۷px */}
           <aside className="hidden w-[277px] shrink-0 lg:block">
-            <div className="sticky top-20 flex flex-col overflow-hidden rounded-[22px] border border-(--ap-sidebar-border) bg-(--ap-sidebar) shadow-card">
+            <div className="sticky top-20 flex min-h-[calc(100vh-5.5rem)] flex-col overflow-hidden rounded-[22px] border border-(--ap-sidebar-border) bg-(--ap-sidebar) shadow-card">
               {/* لوگو و عنوان پنل */}
-              <div className="border-b border-line/70 px-3 py-2.5">
+              <div className="shrink-0 border-b border-line/70 px-3.5 py-3">
                 <div className="flex items-center gap-2.5 px-1">
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-forest to-lake text-white shadow-sm">
-                    <Mountain className="size-4" />
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-forest to-lake text-white shadow-sm">
+                    <Mountain className="size-4.5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[14px] font-extrabold leading-tight text-forest-ink">پنل مدیریت</p>
-                    <p className="mt-0.5 truncate text-[10.5px] font-medium leading-tight text-smoke">باشگاه آلپ نوردان تهران</p>
+                    <p className="text-[14.5px] font-extrabold leading-tight text-forest-ink">پنل مدیریت</p>
+                    <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-smoke">باشگاه آلپ نوردان تهران</p>
                   </div>
                 </div>
               </div>
 
-              {/* ناوبری فشرده — کل آیتم‌ها بدون نیاز به اسکرول در صفحه جا می‌شوند */}
-              <nav aria-label="بخش‌های پنل مدیریت" className="space-y-0.5 px-2.5 py-2">
+              {/* ناوبری کامل با ارتفاع متناسب دسکتاپ بدون نیاز به اسکرول در حالت عادی */}
+              <nav aria-label="بخش‌های پنل مدیریت" className="flex-1 space-y-0.5 px-2.5 py-2.5">
                 {nav.map((item, i) => (
                   <Fragment key={item.key}>
                     {item.group && item.group !== nav[i - 1]?.group && (
-                      <div className="pt-2" aria-hidden>
-                        <p className="px-2 pb-1 text-[10px] font-extrabold leading-none text-forest/80">{item.group}</p>
+                      <div className="pt-2 pb-0.5" aria-hidden>
+                        <p className="px-2 pb-1 text-[10.5px] font-extrabold leading-none text-forest/80">{item.group}</p>
                         <div className="h-px bg-line/80" />
                       </div>
                     )}

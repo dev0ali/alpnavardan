@@ -1671,7 +1671,7 @@ export function TrackLinkSelect({ value, onChange }: { value: string; onChange: 
       label="مسیر Track متصل"
       hint="فایل GPS بارگذاری‌شده در «مسیرها و Trackها» — بالای نقشهٔ نمایشی صفحه جزئیات نشان داده می‌شود."
     >
-      <Popover open={open} onOpenChange={setOpen} modal>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"

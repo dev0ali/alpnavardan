@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 import { SITE_SETTINGS_DEFAULTS, type SiteSettings } from "@/lib/site-settings";
 
 /**
  * useSettings() — client hook for the public site identity.
  *
- * - Module-level cache shared by every consumer → the whole app performs a
- *   single GET /api/settings regardless of how many components subscribe.
- * - Initial render always returns SITE_SETTINGS_DEFAULTS (deterministic on
- *   server AND client) → zero hydration mismatch; fetched overrides merge in
- *   right after mount.
- * - refreshSettings() drops the cache and notifies all live consumers via the
- *   «settings:updated» window event — called by Admin > تنظیمات سایت right
- *   after a successful save so the public site updates without a reload.
+ * - SettingsProvider receives publicSiteSettings(settings) from RootLayout (SSR),
+ *   so BOTH the initial server HTML and initial client hydration already have the
+ *   real DB settings (siteMenu, footerCols, menuSideButtons, clubName, logo, ...).
+ *   Disabled menu items never flash during page load.
+ * - Module-level client cache is shared by every consumer and updated live via
+ *   refreshSettings() + the «settings:updated» window event after Admin saves.
  */
 
 const UPDATED_EVENT = "settings:updated";
+
+const SettingsContext = createContext<SiteSettings | null>(null);
 
 let cache: SiteSettings | null = null;
 let inflight: Promise<SiteSettings> | null = null;
@@ -24,7 +24,7 @@ let inflight: Promise<SiteSettings> | null = null;
 let gen = 0;
 
 function load(force = false): Promise<SiteSettings> {
-  if (cache) return Promise.resolve(cache);
+  if (cache && !force) return Promise.resolve(cache);
   if (force) inflight = null;
   if (!inflight) {
     const current = ++gen;
@@ -46,6 +46,22 @@ function load(force = false): Promise<SiteSettings> {
   return inflight;
 }
 
+export function SettingsProvider({
+  initialSettings,
+  children,
+}: {
+  initialSettings?: SiteSettings;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    if (!cache && initialSettings) {
+      cache = initialSettings;
+    }
+  }, [initialSettings]);
+
+  return createElement(SettingsContext.Provider, { value: initialSettings ?? null }, children);
+}
+
 /** Clear the client cache and tell every useSettings() consumer to refetch. */
 export function refreshSettings(): void {
   cache = null;
@@ -56,13 +72,25 @@ export function refreshSettings(): void {
 }
 
 export function useSettings(): SiteSettings {
-  const [settings, setSettings] = useState<SiteSettings>(SITE_SETTINGS_DEFAULTS);
+  const initial = useContext(SettingsContext);
+  const [settings, setSettings] = useState<SiteSettings>(
+    () => (typeof window !== "undefined" ? cache : null) ?? initial ?? SITE_SETTINGS_DEFAULTS
+  );
 
   useEffect(() => {
     let alive = true;
-    void load().then((s) => {
-      if (alive) setSettings(s);
-    });
+    if (!cache && initial) {
+      cache = initial;
+    } else if (!cache) {
+      void load().then((s) => {
+        if (alive) setSettings(s);
+      });
+    } else {
+      const current = cache;
+      queueMicrotask(() => {
+        if (alive) setSettings(current);
+      });
+    }
     const onUpdated = () => {
       void load().then((s) => {
         if (alive) setSettings(s);
@@ -73,7 +101,7 @@ export function useSettings(): SiteSettings {
       alive = false;
       window.removeEventListener(UPDATED_EVENT, onUpdated);
     };
-  }, []);
+  }, [initial]);
 
   return settings;
 }

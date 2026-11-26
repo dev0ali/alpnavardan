@@ -18,7 +18,18 @@
 import Image from "next/image";
 import { AppLink as Link } from "@/components/site/app-link";
 import { BookmarkButton } from "@/components/site/cards";
-import { ArrowLeft, BookOpen, Clock, Clock3, PenLine, Pin, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  CalendarDays,
+  Clock,
+  Clock3,
+  Layers,
+  PenLine,
+  Pin,
+  Tag,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import { UserAvatar } from "@/components/site/ui-bits";
@@ -72,82 +83,84 @@ export function ArticleCover({
   );
 }
 
-/* ── کارت ویژه (لنگر صفحه) ───────────────────────────────────
-   مقالهٔ پین‌شدهٔ سایت؛ ترکیب «عکس + پنل رنگی» تا هم عکس دیده شود و هم
-   متن روی یک سطح تیرهٔ ثابت (نه روی عکس) خوانا بماند. */
+/* ── کارت ویژه (مقالهٔ برگزیده / پین‌شده) ───────────────────────
+   تمام‌عرض؛ هم‌ساختار با ReportFeaturedCard (تصویر در یک سو و پنل
+   سرمه‌ای ثابت در سوی دیگر، دکمهٔ کپسولی سفید و متادیتای هم‌ریتم). */
 
 export function ArticleFeaturedCard({ article, pinned = false }: { article: Article; pinned?: boolean }) {
+  const category = article.kind?.trim() || "عمومی";
+  const tags = (article.tags ?? []).filter(Boolean).slice(0, 2);
+  const dateLabel = toFa((article.publishedLabel ?? "").trim());
   return (
-    <article className="group relative overflow-hidden rounded-3xl border border-line bg-card shadow-card transition-shadow duration-300 hover:shadow-card-hover">
-      <div className="grid md:grid-cols-[46%_1fr]">
-        {/* ── تصویر (سمت شروع خط در RTL) ── */}
-        <div className="relative aspect-[16/11] overflow-hidden md:aspect-auto md:min-h-[400px]">
-          <ArticleCover article={article} priority sizes="(max-width:768px) 100vw, 560px" />
-          {/* لایهٔ تیره‌کننده — متن روی پنل رنگی است، فقط تصویر را آرام می‌کند */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent md:bg-gradient-to-l md:from-black/25 md:to-transparent" />
+    <Link
+      href={`/articles/${article.slug}`}
+      className="group grid overflow-hidden rounded-3xl bg-forest-dark text-white shadow-card-hover md:grid-cols-2"
+    >
+      {/* ── تصویر ── */}
+      <div className="relative min-h-[260px] overflow-hidden bg-sand">
+        <ArticleCover
+          article={article}
+          priority
+          sizes="(max-width:768px) 100vw, 560px"
+          className="object-cover transition duration-700 group-hover:scale-105"
+        />
+        {pinned ? (
+          <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-xs font-bold text-ink-on-sun">
+            <Pin className="size-3.5" aria-hidden="true" />
+            مقالهٔ ویژه
+          </span>
+        ) : null}
+      </div>
 
-          {pinned ? (
-            <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-[11px] font-black text-ink-on-sun shadow-sm">
-              <Pin className="size-3.5" aria-hidden="true" />
-              مقالهٔ ویژه
-            </span>
+      {/* ── پنل متن ── */}
+      <div className="flex flex-col justify-center gap-4 p-8 md:p-10">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/80">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Layers className="size-4 shrink-0 text-sun" aria-hidden="true" />
+            <span className="truncate">{category}</span>
+          </span>
+          {tags.length > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Tag className="size-4 shrink-0 text-sun" aria-hidden="true" />
+                {tags.join("، ")}
+              </span>
+            </>
           ) : null}
         </div>
 
-        {/* ── پنل متن — سطح تیرهٔ ثابت برند ── */}
-        <div
-          className="relative flex flex-col justify-center gap-4 p-6 text-white md:p-9"
-          style={{
-            background:
-              "linear-gradient(140deg, var(--color-forest-dark) 0%, var(--color-forest-deep) 45%, var(--color-forest) 100%)",
-          }}
-        >
-          {/* نقشه‌راه تزئینی گوشه */}
-          <svg
-            viewBox="0 0 400 120"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full text-white/[0.06]"
-          >
-            <path d="M0,120 L70,52 L120,88 L190,28 L250,84 L310,44 L400,96 L400,120 Z" fill="currentColor" />
-          </svg>
+        <h2 className="text-balance-fa text-2xl font-black leading-[1.6] text-white md:text-3xl">
+          {article.title}
+        </h2>
 
-          <div className="relative flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-bold text-white backdrop-blur-sm">
-              <Clock3 className="size-3.5" aria-hidden="true" />
-              {toFa(article.readTime)} دقیقه مطالعه
+        <p className="max-w-2xl text-sm leading-8 text-white/85 md:text-[15px]">{article.excerpt}</p>
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/80">
+          {dateLabel ? (
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="size-4 shrink-0 text-sun" aria-hidden="true" />
+              {dateLabel}
             </span>
-          </div>
+          ) : null}
+          <span className="inline-flex items-center gap-1.5">
+            <Clock3 className="size-4 shrink-0 text-sun" aria-hidden="true" />
+            {toFa(article.readTime)} دقیقه مطالعه
+          </span>
+        </div>
 
-          <h2 className="relative text-balance-fa text-[22px] font-black leading-[1.6] text-white md:text-[30px]">
-            <Link
-              href={`/articles/${article.slug}`}
-              className="rounded-md transition-colors hover:text-sun focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sun"
-            >
-              {article.title}
-            </Link>
-          </h2>
-
-          <p className="relative max-w-2xl text-[13px] leading-8 text-white/85 line-clamp-3 md:text-[15px]">
-            {article.excerpt}
-          </p>
-
-          <div className="relative mt-1 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-white/85">
-            <span className="inline-flex items-center gap-2">
-              <UserAvatar name={article.author} size={30} src={article.authorAvatar} className="ring-2 ring-white/25" />
-              <span className="font-bold text-white">{article.author}</span>
-            </span>
-            <Link
-              href={`/articles/${article.slug}`}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 font-bold text-forest-ink transition-colors hover:bg-sun hover:text-ink-on-sun focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun"
-            >
-              مطالعهٔ مقاله
-              <ArrowLeft className="size-4" aria-hidden="true" />
-            </Link>
-          </div>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 text-sm text-white/75">
+            <UserAvatar name={article.author} size={30} src={article.authorAvatar} className="ring-2 ring-white/25" />
+            <span className="font-bold text-white">به قلم {article.author}</span>
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-forest-deep">
+            مطالعه مقاله
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </span>
         </div>
       </div>
-    </article>
+    </Link>
   );
 }
 
@@ -189,7 +202,7 @@ export function ArticleGridCard({ article, pinned = false }: { article: Article;
             <span className="status-icon">
               <BookOpen className="relative size-3" strokeWidth={2.75} aria-hidden="true" />
             </span>
-            {article.kind?.trim() || "مقاله"}
+            {article.kind?.trim() || "عمومی"}
           </span>
         </div>
         {/* نشان بوکمارک — روی لبهٔ پایین عکس، فقط برای اعضای واردشده */}

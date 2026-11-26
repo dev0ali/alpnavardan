@@ -25,7 +25,7 @@ import {
   type UnderHeroStat,
 } from "@/components/site/under-hero";
 import { IranMap, PeakTable } from "@/components/site/iran-map";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import type { Peak } from "@/lib/types";
@@ -92,39 +92,27 @@ function PeaksStatsAndFilters({
             label="جستجوی قله"
           />
 
-          <Select dir="rtl" value={province} onValueChange={onProvinceChange}>
-            <SelectTrigger
-              className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-44"
-              aria-label="فیلتر استان"
-            >
-              <SelectValue placeholder="همهٔ استان‌ها" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">همهٔ استان‌ها</SelectItem>
-              {provinces.map((p) => (
-                <SelectItem key={p} value={p}>
-                  {p}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <FilterSelect
+            value={province}
+            onValueChange={onProvinceChange}
+            placeholder="همهٔ استان‌ها"
+            aria-label="فیلتر استان"
+            className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none sm:w-44"
+            options={[
+              { value: "all", label: "همهٔ استان‌ها" },
+              ...provinces.map((p) => ({ value: p, label: p })),
+            ]}
+          />
 
-          <Select dir="rtl" value={sort} onValueChange={(v) => onSortChange(v as SortKey)}>
-            <SelectTrigger
-              className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none data-[size=default]:h-11 sm:w-48"
-              aria-label="مرتب‌سازی قله‌ها"
-            >
-              <ArrowUpDown className="size-4 shrink-0 text-smoke" aria-hidden="true" />
-              <SelectValue placeholder="مرتب‌سازی" />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <FilterSelect
+            value={sort}
+            onValueChange={(v) => onSortChange(v as SortKey)}
+            placeholder="مرتب‌سازی"
+            aria-label="مرتب‌سازی قله‌ها"
+            icon={<ArrowUpDown className="size-4 shrink-0 text-smoke" aria-hidden="true" />}
+            className="h-11 w-full rounded-full border-line bg-card px-4 text-sm font-semibold text-forest-ink shadow-none sm:w-48"
+            options={SORT_OPTIONS}
+          />
 
           {activeChips.length > 0 ? (
             <div className="w-full border-t border-line pt-3">
