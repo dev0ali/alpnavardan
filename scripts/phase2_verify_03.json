@@ -1,0 +1,186 @@
+[
+ {
+  "id": 10680246057,
+  "name": "جوت باجی",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/wch-qrdsh-z-msyr-qyzyl-brh1401-5-21-110444679",
+  "title": "اوچ قارداش (جوت باجیلار) از مسیر قیزیل بره۱۴۰۱/۵/۲۱ Trail",
+  "note": "Sabalan foothills, Ardabil; trail text: 'اوچ قارداش یا جوت باجی از قلل فرعی سبلان ... بالای ۳۸۰۰ متر'"
+ },
+ {
+  "id": 8711677107,
+  "name": "کازینستان",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/peak-kazinestan-masir-peymodeh-shodeh-4855540",
+  "title": "peak kazinestan (masir peymodeh shodeh) Trail",
+  "note": "Mountaineering trail 'قله کازینستان', Qali Kuh / Aligudarz, Lorestan (~3860m); 3 more کازینستان trails on Wikiloc"
+ },
+ {
+  "id": 1867718204,
+  "name": "قیزیل بره(جنوبی)",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/swd-bh-qlh-qyzyl-brh-z-msyr-srdbh-1403-4-15-176347303",
+  "title": "صعود به قله قیزیل بره از مسیر سردابه 1403/4/15 Trail",
+  "note": "Sabalan, Ardabil; trail text says قیزیل بره has both شمالی and جنوبی summits (~3820m)"
+ },
+ {
+  "id": 9103337003,
+  "name": "جوت باجی(شمالی)",
+  "found": true,
+  "url": "https://www.wikiloc.com/waypoints/fw4H38/jwt-bjylr-1",
+  "title": "The Best Trails in جوت باجیلار ۱",
+  "note": "Summit waypoint جوت باجیلار ۱ (جوت باجی) at 12,568 ft ≈ 3831m matches 3830m; same Sabalan trail cluster as جوت باجی"
+ },
+ {
+  "id": 6864144705,
+  "name": "شلمجار",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/shalem-jar-peak-gpx-107993805",
+  "title": "Shalem jar peak .gpx Trail",
+  "note": "چکاد شلمجار between Savadkuh and Bandpei, Mazandaran; views of Damavand"
+ },
+ {
+  "id": 6873347414,
+  "name": "کلارسیاه",
+  "found": true,
+  "url": "https://sr.wikiloc.com/rute-pjesacenje-po-planinama/qlh-khlrsyh-266333770",
+  "title": "قله کلارسیاه рута - Matūbī, Chaharmahal and Bakhtiari (Iran)",
+  "note": "Mountaineering trail 'قله کلارسیاه', Chaharmahal & Bakhtiari (Wikiloc sr-language subdomain URL as returned; trail id 266333770)"
+ },
+ {
+  "id": 6919751610,
+  "name": "الرگ نو",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/pymysh-khtlrs-azdkhwh-bh-dmwnd-141227266",
+  "title": "پیمایش خط الراس آزادکوه به دماوند Trail",
+  "note": "Azadkuh–Damavand ridge traverse summits 'قله الرگ نو' then 'قله نرگس'; Alborz, Mazandaran"
+ },
+ {
+  "id": 12874933306,
+  "name": "شاخ مرغزار",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (2 variants)"
+ },
+ {
+  "id": 6919751604,
+  "name": "آسمان کوه",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/qlh-asmnkhwh-dsht-lr-asemankouh-135803455",
+  "title": "قله آسمانکوه دشت لار - Asemankouh Trail",
+  "note": "Dasht-e Lar / Kafreh, Mazandaran; summit waypoint 12,463 ft ≈ 3800m — NOT the 2770m Savojbolagh/Masuleh آسمان کوه trails"
+ },
+ {
+  "id": 14098669824,
+  "name": "رشتا",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (2 variants)"
+ },
+ {
+  "id": 6861483211,
+  "name": "اصلان داغی",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/sln-dgy-271295842",
+  "title": "اصلان داغی Trail",
+  "note": "Hiking trail 'قله اصلان داغی جنوبی' in Choqyūrt, Isfahan; Wikiloc summit ~3724m (12218 ft) vs OSM 3803m — unsure, elevation/locus mismatch"
+ },
+ {
+  "id": 11681224906,
+  "name": "گورشون",
+  "found": true,
+  "url": "https://sr.wikiloc.com/rute-pjesacenje-po-planinama/rft-w-brgsht-qlh-gwrshwn-232403913",
+  "title": "رفت و برگشت قله گورشون рута - Khersānak, Isfahan (Iran)",
+  "note": "Mountaineering trail 'قله گورشون', Khersānak, Isfahan (Wikiloc sr-language subdomain URL as returned; also trail ids 232344758, 233101672)"
+ },
+ {
+  "id": 6883316207,
+  "name": "کتوزان",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (2 variants; search returned no results)"
+ },
+ {
+  "id": 7321743278,
+  "name": "آسمان نما",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/swd-bh-qlh-asmn-nm-36986620",
+  "title": "صعود به قله آسمان نما Trail",
+  "note": "قله 3820m آسمان نما (گاو وگوساله), Shirkuh/Taft, Yazd; also summit waypoint WMKYI8/qlh-asmn-nm"
+ },
+ {
+  "id": 1867718054,
+  "name": "میر وردی",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/bz-dg-hrm-dgy-178698643",
+  "title": "بز داغ حرم داغی.Heram Boz dag 1403/05/05 Trail",
+  "note": "WEAK: named 'میر وردی داغی ۳۷۹۴ متر' in Sabalan peak list inside trail description (also ag-dg-z-msyr-sprkhwn-178509835); no dedicated ascent trail — unsure"
+ },
+ {
+  "id": 11422674344,
+  "name": "تافک سفید",
+  "found": true,
+  "url": "https://www.wikiloc.com/waypoints/M45Pns/qlh-tfkh-sfyd",
+  "title": "The Best Trails in قله تافک سفید",
+  "note": "Summit waypoint قله تافک سفید; trails 'قله تافک سفید رفت وبرگشت آذر ۹۶' and 'قله تافک' (راهرو رجب / بی‌بی گرامیه), Kerman/Jupar"
+ },
+ {
+  "id": 7682997242,
+  "name": "انر",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (2 variants; search returned no results)"
+ },
+ {
+  "id": 1868000087,
+  "name": "ککیل داغی",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-ayqr-khkhyl-dgy-z-zmyn-grmyy-shmrh-2-rwsty-mwyyl-mshgyn-shhr-bh-khmp-dwrn-mshgyn-shhr-1402-4-16-139881892",
+  "title": "قله آیقار ( ککیل داغی) از زمین گرمایی شماره ۲ روستای موئیل (مشگین شهر) به کمپ دورنا مشگین شهر ۱۴۰۲/۴/۱۶",
+  "note": "Wikiloc equates آیقار with ککیل داغی; Mu'īl, Meshgin Shahr, Ardabil (Sabalan area); Boz Dagh trail lists 'ککیل داغی ۳۷۷۷ متر' = exact elevation match"
+ },
+ {
+  "id": 8308713357,
+  "name": "خانه بُن",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/pymysh-sl-mhlh-t-yl-rh-grdn-bh-smt-qlh-khnh-bn-217207060",
+  "title": "پیمایش اسل محله تا یال راه گردن به سمت قله خانه بن",
+  "note": "'قله خانه بن' from Asal Mahalleh via Rah Gardan ridge (Sialan trailhead), Mazandaran"
+ },
+ {
+  "id": 8152163875,
+  "name": "لاجی پاره",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/qlh-hy-khrschr-ljy-prh-alnh-sr-222469670",
+  "title": "قله های خرسچر ، لاجی پاره ، آلنه سر Trail",
+  "note": "3-summit traverse incl. لاجی پاره from Delir village, Mazandaran; also 'لاجی پاره، خرس چر - لشگرک کوچک/بزرک' (ljy-prh-bh-nqrnpr-179530212)"
+ },
+ {
+  "id": 11681224905,
+  "name": "جوه جر",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (2 variants)"
+ },
+ {
+  "id": 1867687868,
+  "name": "بالاخان داغی",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/bz-dg-hrm-dgy-178698643",
+  "title": "بز داغ حرم داغی.Heram Boz dag 1403/05/05 Trail",
+  "note": "WEAK: named 'بالاخان داغی ۳۷۴۱ متر' in Sabalan peak list inside trail description (also ag-dg-z-msyr-sprkhwn-178509835); exact elevation match, no dedicated trail — unsure"
+ },
+ {
+  "id": 13597754604,
+  "name": "گاز چال",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/smmws-bh-sylnthmyn-jng-51087003",
+  "title": "سماموس به سيالان(ثمين جنگى) Trail",
+  "note": "Summit waypoint 'قله گاز چال' (3772m) on Samamus–Sialan traverse, Takht-e Soleyman massif, Qazvin"
+ }
+]

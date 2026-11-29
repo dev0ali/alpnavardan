@@ -98,3 +98,6 @@ scripts/restore-work/db-before-merge.db
 
 # prevent committing the downloadable source bundles placed in public/
 public/*.zip
+
+# local database backups (never commit)
+/db/*.bak

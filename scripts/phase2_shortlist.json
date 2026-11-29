@@ -1,0 +1,4262 @@
+[
+ {
+  "id": 5171742217,
+  "name": "کل خرمن",
+  "ele": 4224.0,
+  "lat": 30.8391825,
+  "lng": 51.585561,
+  "prom": null,
+  "dist": 4.34,
+  "near": "برف کرمو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کل خرمن"
+  ],
+  "tags": {
+   "ele": "4224",
+   "name": "کل خرمن",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 4100767770,
+  "name": "پلوار",
+  "ele": 4223.0,
+  "lat": 30.070065,
+  "lng": 57.4654962,
+  "prom": 1944.0,
+  "dist": 2.92,
+  "near": "کوه بلوار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": "fa:پلوار (کوه)",
+  "names": [
+   "Palvar",
+   "پلوار"
+  ],
+  "tags": {
+   "alt_name": "تنب",
+   "ele": "4223",
+   "name": "پلوار",
+   "name:en": "Palvar",
+   "natural": "peak",
+   "prominence": "1944",
+   "wikipedia": "fa:پلوار (کوه)"
+  }
+ },
+ {
+  "id": 8152154375,
+  "name": "سه کنج",
+  "ele": 4170.0,
+  "lat": 36.2855424,
+  "lng": 51.0605406,
+  "prom": null,
+  "dist": 3.11,
+  "near": "اسپرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "se konj",
+   "سه کنج",
+   "کوچکا"
+  ],
+  "tags": {
+   "ele": "4170",
+   "name": "سه کنج",
+   "name:en": "se konj",
+   "name:glk": "کوچکا",
+   "natural": "peak",
+   "source": "gps;39 S 505430 4015662"
+  }
+ },
+ {
+  "id": 6873386704,
+  "name": "چگاله",
+  "ele": 4136.0,
+  "lat": 32.294946,
+  "lng": 50.1148189,
+  "prom": null,
+  "dist": 6.62,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "چگاله"
+  ],
+  "tags": {
+   "ele": "4136",
+   "name": "چگاله",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8442326624,
+  "name": "سه شاخ",
+  "ele": 4124.0,
+  "lat": 29.9316698,
+  "lng": 57.1589139,
+  "prom": 335.0,
+  "dist": 4.71,
+  "near": "جوپار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Seshakh",
+   "سه شاخ"
+  ],
+  "tags": {
+   "ele": "4124",
+   "name": "سه شاخ",
+   "name:en": "Seshakh",
+   "natural": "peak",
+   "prominence": "335",
+   "source:ele": "Iran Coverage Map"
+  }
+ },
+ {
+  "id": 8382943575,
+  "name": "نول شمالی",
+  "ele": 4122.0,
+  "lat": 30.8227354,
+  "lng": 51.6130213,
+  "prom": null,
+  "dist": 5.13,
+  "near": "پازن پیر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "نول شمالی"
+  ],
+  "tags": {
+   "ele": "4122",
+   "name": "نول شمالی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11506632718,
+  "name": "آب سپاه",
+  "ele": 4109.0,
+  "lat": 31.0060947,
+  "lng": 51.3693734,
+  "prom": null,
+  "dist": 2.1,
+  "near": "کل او ارزنی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "آب سپاه"
+  ],
+  "tags": {
+   "ele": "4109",
+   "name": "آب سپاه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6873386712,
+  "name": "درویش کزلی",
+  "ele": 4078.0,
+  "lat": 32.2853813,
+  "lng": 50.1410527,
+  "prom": null,
+  "dist": 8.79,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "درویش کزلی"
+  ],
+  "tags": {
+   "ele": "4078",
+   "name": "درویش کزلی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6873386711,
+  "name": "سرشط نازی",
+  "ele": 4074.0,
+  "lat": 32.2718684,
+  "lng": 50.1152456,
+  "prom": null,
+  "dist": 9.04,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "سرشط نازی"
+  ],
+  "tags": {
+   "ele": "4074",
+   "name": "سرشط نازی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8047442414,
+  "name": "قالی کوه",
+  "ele": 4070.0,
+  "lat": 33.0586142,
+  "lng": 49.48661,
+  "prom": 1410.0,
+  "dist": 22.08,
+  "near": "کول جنون",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Qalikuh",
+   "قالی کوه"
+  ],
+  "tags": {
+   "ele": "4070",
+   "name": "قالی کوه",
+   "name:en": "Qalikuh",
+   "natural": "peak",
+   "prominence": "1410",
+   "source:ele": "Iran NGO Map",
+   "source:prominence": "GFT"
+  }
+ },
+ {
+  "id": 6873386708,
+  "name": "چال تاو",
+  "ele": 4070.0,
+  "lat": 32.2890465,
+  "lng": 50.1041586,
+  "prom": null,
+  "dist": 6.91,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "چال تاو"
+  ],
+  "tags": {
+   "ele": "4070",
+   "name": "چال تاو",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11508956201,
+  "name": "نول جنوبی",
+  "ele": 4067.0,
+  "lat": 30.8151007,
+  "lng": 51.6082828,
+  "prom": null,
+  "dist": 4.89,
+  "near": "پازن پیر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "نول جنوبی"
+  ],
+  "tags": {
+   "ele": "4067",
+   "name": "نول جنوبی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6859865576,
+  "name": "سفیدقطور",
+  "ele": 4063.0,
+  "lat": 36.3212805,
+  "lng": 50.699278,
+  "prom": null,
+  "dist": 2.67,
+  "near": "سفیداب",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "سفیدقطور"
+  ],
+  "tags": {
+   "alt_name": "مادیان کول",
+   "ele": "4063",
+   "name": "سفیدقطور",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6873386706,
+  "name": "دورنگ",
+  "ele": 4053.0,
+  "lat": 32.2929491,
+  "lng": 50.0949444,
+  "prom": null,
+  "dist": 6.32,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "دورنگ"
+  ],
+  "tags": {
+   "ele": "4053",
+   "name": "دورنگ",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 9013315476,
+  "name": "ارشک",
+  "ele": 4052.0,
+  "lat": 32.2767151,
+  "lng": 50.1057024,
+  "prom": null,
+  "dist": 8.28,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "ارشک"
+  ],
+  "tags": {
+   "ele": "4052",
+   "name": "ارشک",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8152130584,
+  "name": "خرس چر",
+  "ele": 4042.0,
+  "lat": 36.3078893,
+  "lng": 50.9991912,
+  "prom": null,
+  "dist": 2.7,
+  "near": "لشگرک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "khers char",
+   "خرس چر"
+  ],
+  "tags": {
+   "ele": "4042",
+   "name": "خرس چر",
+   "name:en": "khers char",
+   "natural": "peak",
+   "source": "gps;39 S 499916 4018092"
+  }
+ },
+ {
+  "id": 6868469253,
+  "name": "هَسَل کُت",
+  "ele": 4025.0,
+  "lat": 36.3709477,
+  "lng": 51.0879503,
+  "prom": 111.0,
+  "dist": 2.12,
+  "near": "ابیدر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Hasal cot",
+   "هَسَل کُت"
+  ],
+  "tags": {
+   "description": "هسل به زبان مازنی یعنی چاله ای که بصورت طبیعی در آن آب جمع میشود و مخصوصا در مناطق جنگلی زیاد داریم. زیر قله هسل کت تقریبا همچین حالتیست.\nببین کوهنوردان به قله ماسمور مشهور است. اما برای دامداران محلی، ماسمور قله نیست بلکه مکانی است در ارتفاع حدود 3500 مت",
+   "ele": "4025",
+   "loc_name": "هَسَل کُت",
+   "loc_name:en": "Hasalkot",
+   "name": "هَسَل کُت",
+   "name:en": "Hasal cot",
+   "natural": "peak",
+   "prominence": "111",
+   "source": "39 S 507898 4025117;gps",
+   "source:ele": "Iran Coverage Map",
+   "source:prominence": "Iran Coverage Map"
+  }
+ },
+ {
+  "id": 9025922800,
+  "name": "کیل جلال",
+  "ele": 4009.0,
+  "lat": 29.946437,
+  "lng": 57.1534583,
+  "prom": null,
+  "dist": 6.09,
+  "near": "جوپار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کیل جلال"
+  ],
+  "tags": {
+   "ele": "4009",
+   "name": "کیل جلال",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6873386713,
+  "name": "پور سنان",
+  "ele": 4007.0,
+  "lat": 32.2839301,
+  "lng": 50.1239256,
+  "prom": null,
+  "dist": 8.09,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "پور سنان"
+  ],
+  "tags": {
+   "ele": "4007",
+   "name": "پور سنان",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8382943570,
+  "name": "قاش سرخ",
+  "ele": 4002.0,
+  "lat": 30.8077569,
+  "lng": 51.6143259,
+  "prom": null,
+  "dist": 3.95,
+  "near": "پازن پیر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "قاش سرخ"
+  ],
+  "tags": {
+   "ele": "4002",
+   "name": "قاش سرخ",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7373595171,
+  "name": "ورارو",
+  "ele": 3994.0,
+  "lat": 36.0196588,
+  "lng": 52.0067216,
+  "prom": 204.0,
+  "dist": 2.21,
+  "near": "اسپید دز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Vararu",
+   "ورارو"
+  ],
+  "tags": {
+   "alt_name": "چشمه کلا",
+   "ele": "3994",
+   "name": "ورارو",
+   "name:en": "Vararu",
+   "natural": "peak",
+   "prominence": "204",
+   "source:ele": "Iran NGO Map"
+  }
+ },
+ {
+  "id": 11819599209,
+  "name": "هفت سران لار",
+  "ele": 3975.0,
+  "lat": 36.0597502,
+  "lng": 51.92895,
+  "prom": null,
+  "dist": 2.21,
+  "near": "تخت خرس",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "هفت سران لار"
+  ],
+  "tags": {
+   "ele": "3975",
+   "name": "هفت سران لار",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8155072355,
+  "name": "دُرغار",
+  "ele": 3970.0,
+  "lat": 36.3744404,
+  "lng": 51.0927788,
+  "prom": null,
+  "dist": 2.46,
+  "near": "ابیدر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Dor ghar",
+   "دُرغار"
+  ],
+  "tags": {
+   "alt_name": "کندیچال",
+   "colour": "black",
+   "ele": "3970",
+   "name": "دُرغار",
+   "name:en": "Dor ghar",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8663018999,
+  "name": "کرپوش",
+  "ele": 3962.0,
+  "lat": 32.6135711,
+  "lng": 50.0778219,
+  "prom": 893.0,
+  "dist": 15.13,
+  "near": "قنبر کش",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Karpush",
+   "کرپوش"
+  ],
+  "tags": {
+   "ele": "3962",
+   "name": "کرپوش",
+   "name:en": "Karpush",
+   "natural": "peak",
+   "prominence": "893"
+  }
+ },
+ {
+  "id": 10680246052,
+  "name": "جاناوار داغی",
+  "ele": 3961.0,
+  "lat": 38.2419303,
+  "lng": 47.7757352,
+  "prom": null,
+  "dist": 2.42,
+  "near": "بالا ساوالان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "جاناوار داغی"
+  ],
+  "tags": {
+   "ele": "3961",
+   "name": "جاناوار داغی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8152091996,
+  "name": "سیولز",
+  "ele": 3955.0,
+  "lat": 36.2876377,
+  "lng": 51.0331338,
+  "prom": null,
+  "dist": 5.5,
+  "near": "اسپرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "سیولز"
+  ],
+  "tags": {
+   "ele": "3955",
+   "name": "سیولز",
+   "natural": "peak",
+   "source": "39S 502905 4016049"
+  }
+ },
+ {
+  "id": 8152248789,
+  "name": "سِر",
+  "ele": 3940.0,
+  "lat": 36.3496267,
+  "lng": 51.010926,
+  "prom": null,
+  "dist": 3.21,
+  "near": "دیوچال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "ser",
+   "سِر"
+  ],
+  "tags": {
+   "description": "قله صخره ی به رنگ طلایی و سمت جنوبی تنگ گلو که سمت شمالی به سر پلا و سمت جنوبی به سر پیش لا شناخته می شود",
+   "ele": "3940",
+   "name": "سِر",
+   "name:en": "ser",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6873386707,
+  "name": "گویی چر",
+  "ele": 3939.0,
+  "lat": 32.304776,
+  "lng": 50.0881709,
+  "prom": null,
+  "dist": 4.95,
+  "near": "کلونچی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "گویی چر"
+  ],
+  "tags": {
+   "ele": "3939",
+   "name": "گویی چر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8152107404,
+  "name": "ورزا کول",
+  "ele": 3936.0,
+  "lat": 36.2888959,
+  "lng": 51.0398999,
+  "prom": null,
+  "dist": 4.96,
+  "near": "اسپرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "ورزا کول"
+  ],
+  "tags": {
+   "ele": "3936",
+   "name": "ورزا کول",
+   "natural": "peak",
+   "source": "gps;39 S 503613 4016013"
+  }
+ },
+ {
+  "id": 8199306056,
+  "name": "پِِه نرم",
+  "ele": 3930.0,
+  "lat": 36.3495566,
+  "lng": 51.0034188,
+  "prom": null,
+  "dist": 3.13,
+  "near": "لشگرک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "پِِه نرم"
+  ],
+  "tags": {
+   "ele": "3930",
+   "name": "پِِه نرم",
+   "natural": "peak",
+   "source": "39 S 500333 4022740",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 8152163874,
+  "name": "اسکندر بالاشت",
+  "ele": 3924.0,
+  "lat": 36.2946851,
+  "lng": 51.0313334,
+  "prom": null,
+  "dist": 5.77,
+  "near": "لشگرک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "اسکندر بالاشت"
+  ],
+  "tags": {
+   "ele": "3924",
+   "name": "اسکندر بالاشت",
+   "natural": "peak",
+   "source": "gps;39 S 502799 4016634"
+  }
+ },
+ {
+  "id": 10086802947,
+  "name": "فردان",
+  "ele": 3912.0,
+  "lat": 32.7475487,
+  "lng": 49.9388051,
+  "prom": null,
+  "dist": 7.4,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "فردان"
+  ],
+  "tags": {
+   "ele": "3912",
+   "name": "فردان",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7332065907,
+  "name": "میل فرنگی",
+  "ele": 3912.0,
+  "lat": 31.4756502,
+  "lng": 54.296918,
+  "prom": null,
+  "dist": 16.32,
+  "near": "برف خانه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "میل فرنگی"
+  ],
+  "tags": {
+   "ele": "3912",
+   "name": "میل فرنگی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11681224910,
+  "name": "کیوارستان",
+  "ele": 3903.0,
+  "lat": 32.6639644,
+  "lng": 50.1360993,
+  "prom": null,
+  "dist": 21.18,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کیوارستان"
+  ],
+  "tags": {
+   "ele": "3903",
+   "name": "کیوارستان",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6861483210,
+  "name": "هشتاد",
+  "ele": 3896.0,
+  "lat": 33.0140252,
+  "lng": 49.9638081,
+  "prom": null,
+  "dist": 23.48,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Hashtad",
+   "هشتاد"
+  ],
+  "tags": {
+   "ele": "3896",
+   "name": "هشتاد",
+   "name:en": "Hashtad",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8442522181,
+  "name": "نشانه بحرآسمان",
+  "ele": 3890.0,
+  "lat": 29.1586904,
+  "lng": 57.3228771,
+  "prom": null,
+  "dist": 3.96,
+  "near": "بحر آسمان ساردوئیه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Bahr Aseman",
+   "نشانه بحرآسمان"
+  ],
+  "tags": {
+   "alt_name": "نشانه",
+   "ele": "3890",
+   "name": "نشانه بحرآسمان",
+   "name:en": "Bahr Aseman",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 1867718007,
+  "name": "جنوار داغی",
+  "ele": 3884.0,
+  "lat": 38.2025868,
+  "lng": 47.7756789,
+  "prom": null,
+  "dist": 4.69,
+  "near": "حاجی زال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Janavar",
+   "جنوار داغی"
+  ],
+  "tags": {
+   "ele": "3884",
+   "image": "http://gpskooh.ir/janavardaghi/",
+   "name": "جنوار داغی",
+   "name:en": "Janavar",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7184904441,
+  "name": "گونک چال",
+  "ele": 3877.0,
+  "lat": 35.9957398,
+  "lng": 51.9695272,
+  "prom": null,
+  "dist": 2.89,
+  "near": "سه سنگ",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Gavank chal",
+   "گونک چال"
+  ],
+  "tags": {
+   "ele": "3877",
+   "name": "گونک چال",
+   "name:en": "Gavank chal",
+   "natural": "peak",
+   "source:ele": "Iran NGO Map"
+  }
+ },
+ {
+  "id": 8155079545,
+  "name": "حموم کِر",
+  "ele": 3870.0,
+  "lat": 36.3830263,
+  "lng": 51.1121962,
+  "prom": null,
+  "dist": 4.23,
+  "near": "ابیدر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "حموم کِر"
+  ],
+  "tags": {
+   "ele": "3870",
+   "name": "حموم کِر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11877790276,
+  "name": "انبار نو",
+  "ele": 3865.0,
+  "lat": 36.0396759,
+  "lng": 51.4974409,
+  "prom": null,
+  "dist": 2.86,
+  "near": "سرکچال ۱",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "انبار نو"
+  ],
+  "tags": {
+   "ele": "3865",
+   "name": "انبار نو",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 3916877086,
+  "name": "چاه برف",
+  "ele": 3865.0,
+  "lat": 28.8177799,
+  "lng": 56.4136383,
+  "prom": 1729.0,
+  "dist": 2.93,
+  "near": "کوه خیبر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Khabr",
+   "چاه برف"
+  ],
+  "tags": {
+   "alt_name": "برج شوم",
+   "ele": "3865",
+   "name": "چاه برف",
+   "name:en": "Khabr",
+   "natural": "peak",
+   "prominence": "1729",
+   "source:prominence": "GFT"
+  }
+ },
+ {
+  "id": 6612463871,
+  "name": "الرم",
+  "ele": 3862.0,
+  "lat": 36.0147947,
+  "lng": 51.8494985,
+  "prom": null,
+  "dist": 4.51,
+  "near": "چپکرو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Elerm",
+   "الرم"
+  ],
+  "tags": {
+   "ele": "3862",
+   "name": "الرم",
+   "name:en": "Elerm",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7447815859,
+  "name": "بام هفت چاه",
+  "ele": 3860.0,
+  "lat": 31.4877532,
+  "lng": 54.2684056,
+  "prom": null,
+  "dist": 13.31,
+  "near": "برف خانه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "بام هفت چاه"
+  ],
+  "tags": {
+   "ele": "3860",
+   "name": "بام هفت چاه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11681224909,
+  "name": "چاله روغن",
+  "ele": 3860.0,
+  "lat": 32.7775169,
+  "lng": 50.0039031,
+  "prom": null,
+  "dist": 3.54,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "چاله روغن"
+  ],
+  "tags": {
+   "ele": "3860",
+   "name": "چاله روغن",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12874933308,
+  "name": "معقر",
+  "ele": 3858.0,
+  "lat": 29.4055651,
+  "lng": 57.245467,
+  "prom": null,
+  "dist": 6.41,
+  "near": "سرمشک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "معقر"
+  ],
+  "tags": {
+   "ele": "3858",
+   "name": "معقر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11681224903,
+  "name": "چهارده پهلو",
+  "ele": 3855.0,
+  "lat": 32.7720744,
+  "lng": 49.9141271,
+  "prom": null,
+  "dist": 7.23,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "چهارده پهلو"
+  ],
+  "tags": {
+   "ele": "3855",
+   "name": "چهارده پهلو",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10680246057,
+  "name": "جوت باجی",
+  "ele": 3850.0,
+  "lat": 38.2640085,
+  "lng": 47.9030652,
+  "prom": null,
+  "dist": 2.99,
+  "near": "کوه تکله",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "jot baji",
+   "جوت باجی"
+  ],
+  "tags": {
+   "ele": "3850",
+   "name": "جوت باجی",
+   "name:en": "jot baji",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8711677107,
+  "name": "کازینستان",
+  "ele": 3845.0,
+  "lat": 33.0750944,
+  "lng": 49.4076687,
+  "prom": null,
+  "dist": 19.7,
+  "near": "کول جنون",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کازینستان"
+  ],
+  "tags": {
+   "ele": "3845",
+   "name": "کازینستان",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 1867718204,
+  "name": "قیزیل بره(جنوبی)",
+  "ele": 3837.0,
+  "lat": 38.2983254,
+  "lng": 47.8999016,
+  "prom": null,
+  "dist": 6.19,
+  "near": "یارباخ",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "قیزیل بره(جنوبی)"
+  ],
+  "tags": {
+   "ele": "3837",
+   "name": "قیزیل بره(جنوبی)",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 9103337003,
+  "name": "جوت باجی(شمالی)",
+  "ele": 3830.0,
+  "lat": 38.2662399,
+  "lng": 47.9021256,
+  "prom": null,
+  "dist": 3.14,
+  "near": "کوه تکله",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Jot baji(northern)",
+   "جوت باجی(شمالی)"
+  ],
+  "tags": {
+   "ele": "3830",
+   "name": "جوت باجی(شمالی)",
+   "name:en": "Jot baji(northern)",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6864144705,
+  "name": "شلمجار",
+  "ele": 3820.0,
+  "lat": 35.9930461,
+  "lng": 52.5963463,
+  "prom": null,
+  "dist": 3.48,
+  "near": "پرچنان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "شلمجار"
+  ],
+  "tags": {
+   "ele": "3820",
+   "name": "شلمجار",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6873347414,
+  "name": "کلارسیاه",
+  "ele": 3814.0,
+  "lat": 31.8455433,
+  "lng": 50.9024694,
+  "prom": null,
+  "dist": 12.72,
+  "near": "چیرو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کلارسیاه"
+  ],
+  "tags": {
+   "ele": "3814",
+   "name": "کلارسیاه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6919751610,
+  "name": "الرگ نو",
+  "ele": 3812.0,
+  "lat": 36.1049563,
+  "lng": 51.5402224,
+  "prom": null,
+  "dist": 2.44,
+  "near": "نرگس غربی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Alarage Now",
+   "الرگ نو"
+  ],
+  "tags": {
+   "ele": "3812",
+   "name": "الرگ نو",
+   "name:en": "Alarage Now",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12874933306,
+  "name": "شاخ مرغزار",
+  "ele": 3811.0,
+  "lat": 29.416994,
+  "lng": 57.2647526,
+  "prom": null,
+  "dist": 8.67,
+  "near": "سرمشک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "شاخ مرغزار"
+  ],
+  "tags": {
+   "ele": "3811",
+   "name": "شاخ مرغزار",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6919751604,
+  "name": "آسمان کوه",
+  "ele": 3805.0,
+  "lat": 35.9625005,
+  "lng": 51.8180486,
+  "prom": null,
+  "dist": 8.22,
+  "near": "کافره",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Aseman kooh",
+   "آسمان کوه"
+  ],
+  "tags": {
+   "ele": "3805",
+   "name": "آسمان کوه",
+   "name:en": "Aseman kooh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 14098669824,
+  "name": "رشتا",
+  "ele": 3804.0,
+  "lat": 32.6024613,
+  "lng": 49.9841397,
+  "prom": null,
+  "dist": 7.49,
+  "near": "لرگا",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "رشتا"
+  ],
+  "tags": {
+   "ele": "3804",
+   "name": "رشتا",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6861483211,
+  "name": "اصلان داغی",
+  "ele": 3803.0,
+  "lat": 33.0033437,
+  "lng": 50.0258233,
+  "prom": null,
+  "dist": 22.61,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "اصلان داغی"
+  ],
+  "tags": {
+   "ele": "3803",
+   "name": "اصلان داغی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11681224906,
+  "name": "گورشون",
+  "ele": 3803.0,
+  "lat": 32.8583383,
+  "lng": 49.9252031,
+  "prom": null,
+  "dist": 8.08,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "گورشون"
+  ],
+  "tags": {
+   "ele": "3803",
+   "name": "گورشون",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6883316207,
+  "name": "کتوزان",
+  "ele": 3802.0,
+  "lat": 35.9398161,
+  "lng": 52.5785688,
+  "prom": null,
+  "dist": 2.79,
+  "near": "پرچنان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کتوزان"
+  ],
+  "tags": {
+   "ele": "3802",
+   "name": "کتوزان",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7321743278,
+  "name": "آسمان نما",
+  "ele": 3800.0,
+  "lat": 31.5594657,
+  "lng": 54.0990475,
+  "prom": 361.0,
+  "dist": 4.74,
+  "near": "برف خانه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "آسمان نما"
+  ],
+  "tags": {
+   "alt_name": "گاو وگوساله",
+   "ele": "3800",
+   "name": "آسمان نما",
+   "natural": "peak",
+   "prominence": "361"
+  }
+ },
+ {
+  "id": 1867718054,
+  "name": "میر وردی",
+  "ele": 3793.0,
+  "lat": 38.223472,
+  "lng": 47.7783785,
+  "prom": null,
+  "dist": 3.0,
+  "near": "بالا ساوالان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "میر وردی"
+  ],
+  "tags": {
+   "ele": "3793",
+   "name": "میر وردی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11422674344,
+  "name": "تافک سفید",
+  "ele": 3789.0,
+  "lat": 29.9338962,
+  "lng": 57.2045475,
+  "prom": null,
+  "dist": 2.59,
+  "near": "جوپار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "تافک سفید"
+  ],
+  "tags": {
+   "ele": "3789",
+   "name": "تافک سفید",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7682997242,
+  "name": "انر",
+  "ele": 3782.0,
+  "lat": 36.0267909,
+  "lng": 52.0486998,
+  "prom": null,
+  "dist": 2.81,
+  "near": "لاروسر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Enar",
+   "انر"
+  ],
+  "tags": {
+   "ele": "3782",
+   "name": "انر",
+   "name:en": "Enar",
+   "natural": "peak",
+   "source:ele": "Iran NGO Map"
+  }
+ },
+ {
+  "id": 1868000087,
+  "name": "ککیل داغی",
+  "ele": 3777.0,
+  "lat": 38.221633,
+  "lng": 47.703206,
+  "prom": null,
+  "dist": 2.31,
+  "near": "آیقار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "ککیل داغی"
+  ],
+  "tags": {
+   "ele": "3777",
+   "name": "ککیل داغی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8308713357,
+  "name": "خانه بُن",
+  "ele": 3770.0,
+  "lat": 36.5333603,
+  "lng": 50.7091267,
+  "prom": null,
+  "dist": 2.58,
+  "near": "سیالان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "خانه بُن"
+  ],
+  "tags": {
+   "description": "قله ی ضلع جنوبی دشت دریاسر",
+   "ele": "3770",
+   "name": "خانه بُن",
+   "natural": "peak",
+   "source": "39 S 474042 4043179",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 8152163875,
+  "name": "لاجی پاره",
+  "ele": 3745.0,
+  "lat": 36.3192919,
+  "lng": 51.0076489,
+  "prom": null,
+  "dist": 2.51,
+  "near": "لشگرک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Lajipareh",
+   "لاجی پاره"
+  ],
+  "tags": {
+   "ele": "3745",
+   "name": "لاجی پاره",
+   "name:en": "Lajipareh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11681224905,
+  "name": "جوه جر",
+  "ele": 3742.0,
+  "lat": 32.8371014,
+  "lng": 49.9426876,
+  "prom": null,
+  "dist": 5.24,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "جوه جر"
+  ],
+  "tags": {
+   "ele": "3742",
+   "name": "جوه جر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 1867687868,
+  "name": "بالاخان داغی",
+  "ele": 3741.0,
+  "lat": 38.1990118,
+  "lng": 47.7157733,
+  "prom": null,
+  "dist": 4.95,
+  "near": "آیقار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "بالاخان داغی"
+  ],
+  "tags": {
+   "ele": "3741",
+   "name": "بالاخان داغی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 13597754604,
+  "name": "گاز چال",
+  "ele": 3740.0,
+  "lat": 36.5417021,
+  "lng": 50.5456828,
+  "prom": null,
+  "dist": 3.28,
+  "near": "خشچال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "gaz chal",
+   "گاز چال"
+  ],
+  "tags": {
+   "ele": "3740",
+   "name": "گاز چال",
+   "name:en": "gaz chal",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6919736202,
+  "name": "اشه قره",
+  "ele": 3739.0,
+  "lat": 35.9646809,
+  "lng": 52.5422517,
+  "prom": null,
+  "dist": 3.07,
+  "near": "میشینه مرگ",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Asheghara",
+   "اشه قره"
+  ],
+  "tags": {
+   "ele": "3739",
+   "name": "اشه قره",
+   "name:en": "Asheghara",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8296370545,
+  "name": "شیربشم",
+  "ele": 3724.0,
+  "lat": 36.3498708,
+  "lng": 50.8821069,
+  "prom": null,
+  "dist": 3.01,
+  "near": "کلوان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Shirbashm",
+   "شیربشم"
+  ],
+  "tags": {
+   "ele": "3724",
+   "name": "شیربشم",
+   "name:en": "Shirbashm",
+   "natural": "peak",
+   "source": "39 S 488779 4024069",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 7321743281,
+  "name": "دو کوهک",
+  "ele": 3720.0,
+  "lat": 31.5584354,
+  "lng": 54.0722329,
+  "prom": 195.0,
+  "dist": 5.26,
+  "near": "شیرکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "دو کوهک"
+  ],
+  "tags": {
+   "ele": "3720",
+   "loc_name": "دولقه سخویدی",
+   "name": "دو کوهک",
+   "natural": "peak",
+   "prominence": "195"
+  }
+ },
+ {
+  "id": 12389674418,
+  "name": "سر چلک",
+  "ele": 3720.0,
+  "lat": 35.940317,
+  "lng": 52.4710485,
+  "prom": null,
+  "dist": 3.07,
+  "near": "کرکس نشین",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "سر چلک"
+  ],
+  "tags": {
+   "ele": "3720",
+   "name": "سر چلک",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 13597739306,
+  "name": "مندس",
+  "ele": 3720.0,
+  "lat": 36.5416152,
+  "lng": 50.5391316,
+  "prom": null,
+  "dist": 2.73,
+  "near": "خشچال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Mendes",
+   "مندس"
+  ],
+  "tags": {
+   "ele": "3720",
+   "name": "مندس",
+   "name:en": "Mendes",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6908848450,
+  "name": "خرسلک",
+  "ele": 3708.0,
+  "lat": 36.1416494,
+  "lng": 51.4330769,
+  "prom": null,
+  "dist": 2.38,
+  "near": "سوتک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "kharsalak",
+   "خرسلک"
+  ],
+  "tags": {
+   "alt_name": "خرس سرک",
+   "ele": "3708",
+   "name": "خرسلک",
+   "name:en": "kharsalak",
+   "natural": "peak",
+   "source:ele": "Iran Coverage Map"
+  }
+ },
+ {
+  "id": 11419871954,
+  "name": "کلورید",
+  "ele": 3704.0,
+  "lat": 33.3583136,
+  "lng": 49.2580843,
+  "prom": null,
+  "dist": 3.28,
+  "near": "گل گل",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کلورید"
+  ],
+  "tags": {
+   "ele": "3704",
+   "name": "کلورید",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10680246053,
+  "name": "آلادین",
+  "ele": 3701.0,
+  "lat": 38.1908495,
+  "lng": 47.797118,
+  "prom": null,
+  "dist": 3.07,
+  "near": "حاجی زال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "آلادین"
+  ],
+  "tags": {
+   "ele": "3701",
+   "name": "آلادین",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 13597773514,
+  "name": "لانه سر",
+  "ele": 3700.0,
+  "lat": 36.538127,
+  "lng": 50.5672966,
+  "prom": null,
+  "dist": 5.25,
+  "near": "خشچال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "لانه سر"
+  ],
+  "tags": {
+   "ele": "3700",
+   "name": "لانه سر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6864144704,
+  "name": "کنیون",
+  "ele": 3700.0,
+  "lat": 36.0017321,
+  "lng": 52.6134013,
+  "prom": null,
+  "dist": 3.19,
+  "near": "انیسه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کنیون"
+  ],
+  "tags": {
+   "ele": "3700",
+   "name": "کنیون",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 1867687869,
+  "name": "هزارمیخ",
+  "ele": 3696.0,
+  "lat": 38.1994265,
+  "lng": 47.7308108,
+  "prom": null,
+  "dist": 5.76,
+  "near": "آیقار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "هزارمیخ"
+  ],
+  "tags": {
+   "ele": "3696",
+   "name": "هزارمیخ",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10680246054,
+  "name": "قالا داش",
+  "ele": 3692.0,
+  "lat": 38.1904448,
+  "lng": 47.7862819,
+  "prom": null,
+  "dist": 3.97,
+  "near": "حاجی زال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "قالا داش"
+  ],
+  "tags": {
+   "ele": "3692",
+   "name": "قالا داش",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 1867718119,
+  "name": "بابا مقصود",
+  "ele": 3689.0,
+  "lat": 38.2481328,
+  "lng": 47.9308654,
+  "prom": null,
+  "dist": 4.27,
+  "near": "کوه تکله",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "بابا مقصود"
+  ],
+  "tags": {
+   "ele": "3689",
+   "name": "بابا مقصود",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6919736206,
+  "name": "سیاه کلاسر",
+  "ele": 3689.0,
+  "lat": 35.9461688,
+  "lng": 52.4255211,
+  "prom": null,
+  "dist": 3.33,
+  "near": "کیون چال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Siah Kolasar",
+   "سیاه کلاسر"
+  ],
+  "tags": {
+   "ele": "3689",
+   "loc_name": "سیو کله سر",
+   "name": "سیاه کلاسر",
+   "name:en": "Siah Kolasar",
+   "natural": "peak",
+   "source:ele": "Iran NGO Map"
+  }
+ },
+ {
+  "id": 7180992758,
+  "name": "زاغ وزونه گر",
+  "ele": 3688.0,
+  "lat": 35.9583867,
+  "lng": 52.5065834,
+  "prom": null,
+  "dist": 2.17,
+  "near": "میشینه مرگ",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "زاغ وزونه گر"
+  ],
+  "tags": {
+   "ele": "3688",
+   "name": "زاغ وزونه گر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8440991561,
+  "name": "اشدر",
+  "ele": 3684.0,
+  "lat": 36.0022456,
+  "lng": 51.7033621,
+  "prom": null,
+  "dist": 4.18,
+  "near": "خاتون بارگاه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Ashdar",
+   "اشدر"
+  ],
+  "tags": {
+   "ele": "3684",
+   "name": "اشدر",
+   "name:en": "Ashdar",
+   "natural": "peak",
+   "source": "39 S 563406 3984429",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 8215060407,
+  "name": "کُرچِم",
+  "ele": 3680.0,
+  "lat": 36.3987701,
+  "lng": 51.1161111,
+  "prom": null,
+  "dist": 5.14,
+  "near": "ابیدر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "کُرچِم"
+  ],
+  "tags": {
+   "ele": "3680",
+   "name": "کُرچِم",
+   "natural": "peak",
+   "source": "39 S 510441 4028265"
+  }
+ },
+ {
+  "id": 6861483216,
+  "name": "قبله افوس(زردیگر)",
+  "ele": 3668.0,
+  "lat": 32.9823186,
+  "lng": 50.0653585,
+  "prom": null,
+  "dist": 21.37,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "قبله افوس(زردیگر)"
+  ],
+  "tags": {
+   "ele": "3668",
+   "name": "قبله افوس(زردیگر)",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 1868000089,
+  "name": "قیغ دورماز",
+  "ele": 3665.0,
+  "lat": 38.2363498,
+  "lng": 47.7093075,
+  "prom": null,
+  "dist": 2.22,
+  "near": "آیقار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "قیغ دورماز"
+  ],
+  "tags": {
+   "ele": "3665",
+   "name": "قیغ دورماز",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12500357187,
+  "name": "ستپله",
+  "ele": 3657.0,
+  "lat": 32.977414,
+  "lng": 50.0717745,
+  "prom": null,
+  "dist": 21.09,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "ستپله"
+  ],
+  "tags": {
+   "ele": "3657",
+   "name": "ستپله",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6919752802,
+  "name": "آسه چال",
+  "ele": 3650.0,
+  "lat": 36.17851,
+  "lng": 51.4609688,
+  "prom": null,
+  "dist": 2.86,
+  "near": "سوتک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "آسه چال"
+  ],
+  "tags": {
+   "alt_name": "کتوچال",
+   "ele": "3650",
+   "name": "آسه چال",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11578441061,
+  "name": "تاوا",
+  "ele": 3639.0,
+  "lat": 32.9300446,
+  "lng": 50.577511,
+  "prom": null,
+  "dist": 7.05,
+  "near": "داراب شاه (دالانکوه)",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "تاوا"
+  ],
+  "tags": {
+   "ele": "3639",
+   "name": "تاوا",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10658612305,
+  "name": "بز داغی",
+  "ele": 3628.0,
+  "lat": 37.7382771,
+  "lng": 46.5273683,
+  "prom": null,
+  "dist": 2.58,
+  "near": "سهند (کمال)",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Boz Daghi",
+   "بز داغی"
+  ],
+  "tags": {
+   "ele": "3628",
+   "name": "بز داغی",
+   "name:en": "Boz Daghi",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11578441059,
+  "name": "نشاط دامنه",
+  "ele": 3628.0,
+  "lat": 32.9461638,
+  "lng": 50.5801916,
+  "prom": null,
+  "dist": 6.54,
+  "near": "داراب شاه (دالانکوه)",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "نشاط دامنه"
+  ],
+  "tags": {
+   "ele": "3628",
+   "name": "نشاط دامنه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 9082268317,
+  "name": "مرد و زن",
+  "ele": 3624.0,
+  "lat": 31.6206571,
+  "lng": 54.0852754,
+  "prom": null,
+  "dist": 2.36,
+  "near": "شیرکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Mardozan",
+   "مرد و زن"
+  ],
+  "tags": {
+   "ele": "3624",
+   "name": "مرد و زن",
+   "name:en": "Mardozan",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 14181457225,
+  "name": "دو لبه",
+  "ele": 3622.0,
+  "lat": 31.5637541,
+  "lng": 54.135617,
+  "prom": null,
+  "dist": 2.03,
+  "near": "برف خانه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "دو لبه"
+  ],
+  "tags": {
+   "ele": "3622",
+   "name": "دو لبه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7277058703,
+  "name": "نمک کوه سر",
+  "ele": 3618.0,
+  "lat": 35.9510962,
+  "lng": 51.9844074,
+  "prom": null,
+  "dist": 7.83,
+  "near": "سه سنگ",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "نمک کوه سر"
+  ],
+  "tags": {
+   "ele": "3618",
+   "name": "نمک کوه سر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 1867718247,
+  "name": "قیزیل بره(شمالی)",
+  "ele": 3617.0,
+  "lat": 38.3130566,
+  "lng": 47.8799287,
+  "prom": null,
+  "dist": 5.62,
+  "near": "یارباخ",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "قیزیل بره(شمالی)"
+  ],
+  "tags": {
+   "ele": "3617",
+   "name": "قیزیل بره(شمالی)",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8741291193,
+  "name": "چال داغی",
+  "ele": 3609.0,
+  "lat": 37.5158301,
+  "lng": 44.6766118,
+  "prom": null,
+  "dist": 13.28,
+  "near": "شهیدان دررسی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "چال داغی"
+  ],
+  "tags": {
+   "ele": "3609",
+   "name": "چال داغی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 2486439408,
+  "name": "لووتکەی چیای هەڵگورد",
+  "ele": 3607.0,
+  "lat": 36.7411141,
+  "lng": 44.8613873,
+  "prom": null,
+  "dist": 3.15,
+  "near": "جبل بردرش",
+  "same_name_far": false,
+  "wikidata": "Q20830756",
+  "wikipedia": "ckb:هەڵگورد",
+  "names": [
+   "Hallgurd mountain",
+   "Lûtkey Çiyay Hellgurd",
+   "جبل هلكورد",
+   "لووتکەی چیای هەڵگورد"
+  ],
+  "tags": {
+   "ele": "3607",
+   "name": "لووتکەی چیای هەڵگورد",
+   "name:ar": "جبل هلكورد",
+   "name:ckb": "لووتکەی چیای هەڵگورد",
+   "name:en": "Hallgurd mountain",
+   "name:ku": "Lûtkey Çiyay Hellgurd",
+   "natural": "peak",
+   "wikidata": "Q20830756",
+   "wikipedia": "ckb:هەڵگورد"
+  }
+ },
+ {
+  "id": 12222688197,
+  "name": "لالشه",
+  "ele": 3600.0,
+  "lat": 33.4322489,
+  "lng": 51.8014903,
+  "prom": null,
+  "dist": 2.58,
+  "near": "کرکس",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "لالشه"
+  ],
+  "tags": {
+   "ele": "3600",
+   "name": "لالشه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8194298188,
+  "name": "مانه بَسوت",
+  "ele": 3600.0,
+  "lat": 36.4026671,
+  "lng": 51.06565,
+  "prom": null,
+  "dist": 2.86,
+  "near": "ابیدر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "مانه بَسوت"
+  ],
+  "tags": {
+   "ele": "3600",
+   "name": "مانه بَسوت",
+   "natural": "peak",
+   "source": "39 S 505904 4028610"
+  }
+ },
+ {
+  "id": 8521082272,
+  "name": "سفیدکوه",
+  "ele": 3599.0,
+  "lat": 32.996538,
+  "lng": 49.905564,
+  "prom": null,
+  "dist": 22.62,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "سفیدکوه"
+  ],
+  "tags": {
+   "ele": "3599",
+   "name": "سفیدکوه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11578441062,
+  "name": "دالان کوه",
+  "ele": 3596.0,
+  "lat": 32.9371845,
+  "lng": 50.6169811,
+  "prom": null,
+  "dist": 10.12,
+  "near": "داراب شاه (دالانکوه)",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "دالان کوه"
+  ],
+  "tags": {
+   "ele": "3596",
+   "name": "دالان کوه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 5171742213,
+  "name": "قلم",
+  "ele": 3592.0,
+  "lat": 30.8040062,
+  "lng": 51.5542199,
+  "prom": null,
+  "dist": 6.38,
+  "near": "کل برف کاغذی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "قلم"
+  ],
+  "tags": {
+   "ele": "3592",
+   "name": "قلم",
+   "natural": "peak",
+   "source:ele": "Iran NGO Map"
+  }
+ },
+ {
+  "id": 6861483213,
+  "name": "دید تسوری",
+  "ele": 3588.0,
+  "lat": 32.9635869,
+  "lng": 50.1283152,
+  "prom": null,
+  "dist": 22.46,
+  "near": "شاهان‌کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "دید تسوری"
+  ],
+  "tags": {
+   "ele": "3588",
+   "name": "دید تسوری",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7605591012,
+  "name": "آرو",
+  "ele": 3580.0,
+  "lat": 35.9844812,
+  "lng": 51.8754041,
+  "prom": null,
+  "dist": 4.26,
+  "near": "دیو آسیاب",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "آرو"
+  ],
+  "tags": {
+   "ele": "3580",
+   "name": "آرو",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11755478530,
+  "name": "والاش غربی",
+  "ele": 3578.0,
+  "lat": 33.852876,
+  "lng": 48.4789051,
+  "prom": null,
+  "dist": 11.88,
+  "near": "هجده یال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "والاش غربی"
+  ],
+  "tags": {
+   "ele": "3578",
+   "name": "والاش غربی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8704753581,
+  "name": "ولاش شرقی",
+  "ele": 3578.0,
+  "lat": 33.8523621,
+  "lng": 48.4834494,
+  "prom": null,
+  "dist": 11.95,
+  "near": "هجده یال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "ولاش شرقی"
+  ],
+  "tags": {
+   "ele": "3578",
+   "name": "ولاش شرقی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12040131619,
+  "name": "زرد",
+  "ele": 3565.0,
+  "lat": 36.5214502,
+  "lng": 50.9152384,
+  "prom": null,
+  "dist": 6.46,
+  "near": "شورگردن",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Zard",
+   "زرد"
+  ],
+  "tags": {
+   "ele": "3565",
+   "name": "زرد",
+   "name:en": "Zard",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11119828665,
+  "name": "حرم داغی",
+  "ele": 3562.0,
+  "lat": 37.744216,
+  "lng": 46.5311689,
+  "prom": null,
+  "dist": 3.17,
+  "near": "سهند (کمال)",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Haram Daghi",
+   "حرم داغی"
+  ],
+  "tags": {
+   "ele": "3562",
+   "name": "حرم داغی",
+   "name:en": "Haram Daghi",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10240152838,
+  "name": "زرشکی",
+  "ele": 3562.0,
+  "lat": 35.957501,
+  "lng": 51.8655972,
+  "prom": null,
+  "dist": 6.45,
+  "near": "چاهک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Zereshki",
+   "زرشکی"
+  ],
+  "tags": {
+   "ele": "3562",
+   "name": "زرشکی",
+   "name:en": "Zereshki",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7185492855,
+  "name": "کهکشان",
+  "ele": 3560.0,
+  "lat": 36.5190091,
+  "lng": 54.516666,
+  "prom": null,
+  "dist": 5.43,
+  "near": "گاوکشان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Kahkeshan",
+   "کهکشان"
+  ],
+  "tags": {
+   "ele": "3560",
+   "name": "کهکشان",
+   "name:en": "Kahkeshan",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8719614800,
+  "name": "سبزکوه",
+  "ele": 3559.0,
+  "lat": 31.7223577,
+  "lng": 50.9366872,
+  "prom": null,
+  "dist": 13.87,
+  "near": "چیرو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Sabzkuh",
+   "سبزکوه"
+  ],
+  "tags": {
+   "ele": "3559",
+   "name": "سبزکوه",
+   "name:en": "Sabzkuh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 9047707648,
+  "name": "وا هنگه",
+  "ele": 3553.0,
+  "lat": 33.9386115,
+  "lng": 48.4941392,
+  "prom": null,
+  "dist": 2.77,
+  "near": "هجده یال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "وا هنگه"
+  ],
+  "tags": {
+   "ele": "3553",
+   "name": "وا هنگه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12956927587,
+  "name": "شاه سپید کوه",
+  "ele": 3550.0,
+  "lat": 36.6464328,
+  "lng": 50.6203052,
+  "prom": null,
+  "dist": 14.56,
+  "near": "خشچال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "شاه سپید کوه",
+   "ناشمی"
+  ],
+  "tags": {
+   "ele": "3550",
+   "name": "شاه سپید کوه",
+   "name:fa": "ناشمی",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12389625991,
+  "name": "لل هاز",
+  "ele": 3550.0,
+  "lat": 35.9899087,
+  "lng": 52.4595803,
+  "prom": null,
+  "dist": 2.61,
+  "near": "کرکس نشین",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "لل هاز"
+  ],
+  "tags": {
+   "ele": "3550",
+   "name": "لل هاز",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8820514718,
+  "name": "پر عشق",
+  "ele": 3550.0,
+  "lat": 29.456993,
+  "lng": 56.966416,
+  "prom": null,
+  "dist": 15.87,
+  "near": "لاله زار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "پر عشق"
+  ],
+  "tags": {
+   "ele": "3550",
+   "name": "پر عشق",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10658850993,
+  "name": "میر بهال",
+  "ele": 3548.0,
+  "lat": 37.5101824,
+  "lng": 44.6811736,
+  "prom": null,
+  "dist": 12.71,
+  "near": "شهیدان دررسی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "میر بهال"
+  ],
+  "tags": {
+   "ele": "3548",
+   "name": "میر بهال",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7454300106,
+  "name": "اسب و زین",
+  "ele": 3547.0,
+  "lat": 31.6333207,
+  "lng": 54.0892714,
+  "prom": null,
+  "dist": 3.7,
+  "near": "شیرکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "اسب و زین"
+  ],
+  "tags": {
+   "ele": "3547",
+   "name": "اسب و زین",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6908631776,
+  "name": "اِسپی خاک",
+  "ele": 3540.0,
+  "lat": 36.4710691,
+  "lng": 54.450503,
+  "prom": null,
+  "dist": 2.0,
+  "near": "کرکسی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "اِسپی خاک"
+  ],
+  "tags": {
+   "ele": "3540",
+   "name": "اِسپی خاک",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 13597767546,
+  "name": "تیر دز سنگ",
+  "ele": 3540.0,
+  "lat": 36.819653,
+  "lng": 50.3926546,
+  "prom": null,
+  "dist": 2.54,
+  "near": "سماموس",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "تیر دز سنگ"
+  ],
+  "tags": {
+   "ele": "3540",
+   "name": "تیر دز سنگ",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12853523258,
+  "name": "سبز کوه",
+  "ele": 3540.0,
+  "lat": 31.7183969,
+  "lng": 51.0570324,
+  "prom": null,
+  "dist": 11.17,
+  "near": "چیرو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "سبز کوه"
+  ],
+  "tags": {
+   "ele": "3540",
+   "name": "سبز کوه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 14098609033,
+  "name": "کولی کش",
+  "ele": 3535.0,
+  "lat": 36.2844044,
+  "lng": 50.970534,
+  "prom": null,
+  "dist": 4.91,
+  "near": "لشگرک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Kowlikosh",
+   "کولی کش"
+  ],
+  "tags": {
+   "ele": "3535",
+   "name": "کولی کش",
+   "name:en": "Kowlikosh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10658828068,
+  "name": "تیاخزر",
+  "ele": 3532.0,
+  "lat": 37.4912148,
+  "lng": 44.685235,
+  "prom": null,
+  "dist": 10.71,
+  "near": "شهیدان دررسی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "تیاخزر"
+  ],
+  "tags": {
+   "ele": "3532",
+   "name": "تیاخزر",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10220918147,
+  "name": "خرچر",
+  "ele": 3530.0,
+  "lat": 36.0911843,
+  "lng": 51.8529959,
+  "prom": null,
+  "dist": 5.26,
+  "near": "چپکرو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Kharchar",
+   "خرچر"
+  ],
+  "tags": {
+   "ele": "3530",
+   "name": "خرچر",
+   "name:en": "Kharchar",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10658850992,
+  "name": "برده رش",
+  "ele": 3521.0,
+  "lat": 37.5123151,
+  "lng": 44.6903311,
+  "prom": null,
+  "dist": 13.1,
+  "near": "شهیدان دررسی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "برده رش"
+  ],
+  "tags": {
+   "ele": "3521",
+   "name": "برده رش",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6864033507,
+  "name": "ویون",
+  "ele": 3520.0,
+  "lat": 35.9544221,
+  "lng": 52.6202954,
+  "prom": null,
+  "dist": 2.55,
+  "near": "پرچنان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "ویون"
+  ],
+  "tags": {
+   "ele": "3520",
+   "name": "ویون",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 9047707661,
+  "name": "هیگره",
+  "ele": 3515.0,
+  "lat": 33.9267661,
+  "lng": 48.4715514,
+  "prom": null,
+  "dist": 3.72,
+  "near": "هجده یال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "هیگره"
+  ],
+  "tags": {
+   "ele": "3515",
+   "name": "هیگره",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8670748820,
+  "name": "خارکوه",
+  "ele": 3510.0,
+  "lat": 31.6677172,
+  "lng": 53.7588585,
+  "prom": null,
+  "dist": 24.24,
+  "near": "مسجد",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "خارکوه"
+  ],
+  "tags": {
+   "ele": "3510",
+   "name": "خارکوه",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12389641214,
+  "name": "آل غش",
+  "ele": 3500.0,
+  "lat": 35.9520564,
+  "lng": 52.3874274,
+  "prom": null,
+  "dist": 4.3,
+  "near": "امیری",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "آل غش"
+  ],
+  "tags": {
+   "ele": "3500",
+   "name": "آل غش",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12447203966,
+  "name": "اوو چال",
+  "ele": 3500.0,
+  "lat": 35.9267631,
+  "lng": 52.3589606,
+  "prom": null,
+  "dist": 2.73,
+  "near": "بُرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "اوو چال"
+  ],
+  "tags": {
+   "ele": "3500",
+   "name": "اوو چال",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 9009920159,
+  "name": "سیاه کمر",
+  "ele": 3476.0,
+  "lat": 36.1754634,
+  "lng": 51.2470367,
+  "prom": null,
+  "dist": 5.95,
+  "near": "ارنگچال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Siyah kamar",
+   "سیاه کمر"
+  ],
+  "tags": {
+   "ele": "3476",
+   "name": "سیاه کمر",
+   "name:en": "Siyah kamar",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8296802344,
+  "name": "میش چال",
+  "ele": 3470.0,
+  "lat": 36.461403,
+  "lng": 50.7216588,
+  "prom": null,
+  "dist": 5.96,
+  "near": "سیالان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Mishchal",
+   "میش چال"
+  ],
+  "tags": {
+   "ele": "3470",
+   "name": "میش چال",
+   "name:en": "Mishchal",
+   "natural": "peak",
+   "source": "39 S 475491 4035029",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 8878071580,
+  "name": "کاتیلو",
+  "ele": 3470.0,
+  "lat": 36.2965231,
+  "lng": 51.067731,
+  "prom": null,
+  "dist": 3.32,
+  "near": "اسپرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "katilo",
+   "کاتیلو"
+  ],
+  "tags": {
+   "ele": "3470",
+   "name": "کاتیلو",
+   "name:en": "katilo",
+   "natural": "peak",
+   "source": "39 S 506162 4016933",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 6864195594,
+  "name": "شیرکوه کوچک",
+  "ele": 3460.0,
+  "lat": 31.676881,
+  "lng": 54.0541808,
+  "prom": 529.0,
+  "dist": 8.03,
+  "near": "شیرکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Shirkuh, The Small",
+   "شیرکوه کوچک"
+  ],
+  "tags": {
+   "ele": "3460",
+   "name": "شیرکوه کوچک",
+   "name:en": "Shirkuh, The Small",
+   "natural": "peak",
+   "prominence": "529"
+  }
+ },
+ {
+  "id": 12541551144,
+  "name": "سه کنج طالقان",
+  "ele": 3450.0,
+  "lat": 36.285096,
+  "lng": 50.980497,
+  "prom": null,
+  "dist": 4.73,
+  "near": "لشگرک کوچک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Sekonje Taleqan",
+   "سه کنج طالقان"
+  ],
+  "tags": {
+   "ele": "3450",
+   "name": "سه کنج طالقان",
+   "name:en": "Sekonje Taleqan",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10236792442,
+  "name": "سرد خنی",
+  "ele": 3440.0,
+  "lat": 36.1345287,
+  "lng": 52.0305874,
+  "prom": null,
+  "dist": 4.42,
+  "near": "میان لا",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Sard khoni",
+   "سرد خنی"
+  ],
+  "tags": {
+   "ele": "3440",
+   "name": "سرد خنی",
+   "name:en": "Sard khoni",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8493394190,
+  "name": "شاه سفیدکوه",
+  "ele": 3431.0,
+  "lat": 36.6314682,
+  "lng": 50.5304776,
+  "prom": null,
+  "dist": 9.26,
+  "near": "خشچال",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Shah Sefidkuh",
+   "شاه سفیدکوه"
+  ],
+  "tags": {
+   "alt_name": "بلور",
+   "ele": "3431",
+   "name": "شاه سفیدکوه",
+   "name:en": "Shah Sefidkuh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6871269726,
+  "name": "زرد چله خانه",
+  "ele": 3430.0,
+  "lat": 36.241007,
+  "lng": 51.1698598,
+  "prom": 659.0,
+  "dist": 7.88,
+  "near": "اسپرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "zard Chellekhaneh",
+   "زرد چله خانه"
+  ],
+  "tags": {
+   "alt_name": "زرد",
+   "ele": "3430",
+   "name": "زرد چله خانه",
+   "name:en": "zard Chellekhaneh",
+   "natural": "peak",
+   "prominence": "659",
+   "source:prominence": "GFT"
+  }
+ },
+ {
+  "id": 9062071539,
+  "name": "کورج",
+  "ele": 3420.0,
+  "lat": 36.1073919,
+  "lng": 50.9554378,
+  "prom": null,
+  "dist": 5.0,
+  "near": "فراخ نو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Kourej",
+   "کورج"
+  ],
+  "tags": {
+   "ele": "3420",
+   "name": "کورج",
+   "name:en": "Kourej",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8243491914,
+  "name": "پراو",
+  "ele": 3404.0,
+  "lat": 34.4183514,
+  "lng": 47.2438293,
+  "prom": 1826.0,
+  "dist": 15.46,
+  "near": "بیستون",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Paraw",
+   "Perraw",
+   "پراو",
+   "پەڕاو"
+  ],
+  "tags": {
+   "alt_name": "شیخ علی خان",
+   "ele": "3404",
+   "name": "پراو",
+   "name:ckb": "پەڕاو",
+   "name:en": "Paraw",
+   "name:ku": "Perraw",
+   "natural": "peak",
+   "note": "شیخ علی خان قله اصلی از مجموعه قله‌های کوه پراو است",
+   "prominence": "1826",
+   "source:prominence": "GFT"
+  }
+ },
+ {
+  "id": 12234429857,
+  "name": "میشینه چال",
+  "ele": 3380.0,
+  "lat": 36.1145561,
+  "lng": 51.2437989,
+  "prom": null,
+  "dist": 2.88,
+  "near": "کلاش ویا",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Mishineh chal",
+   "میش چال",
+   "میشینه چال"
+  ],
+  "tags": {
+   "ele": "3380",
+   "name": "میشینه چال",
+   "name:en": "Mishineh chal",
+   "name:fa": "میش چال",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6920755546,
+  "name": "ول چره",
+  "ele": 3380.0,
+  "lat": 35.9472254,
+  "lng": 52.7597962,
+  "prom": null,
+  "dist": 9.46,
+  "near": "سری یک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Val Chareh",
+   "ول چره"
+  ],
+  "tags": {
+   "alt_name": "شلفین",
+   "ele": "3380",
+   "name": "ول چره",
+   "name:en": "Val Chareh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 2486444558,
+  "name": "مه مور",
+  "ele": 3365.0,
+  "lat": 36.7486362,
+  "lng": 44.8359154,
+  "prom": null,
+  "dist": 3.38,
+  "near": "قمة بردة رش",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Mount mamor",
+   "قمة كورك",
+   "مه مور"
+  ],
+  "tags": {
+   "alt_name": "قمة كورك",
+   "ele": "3365",
+   "int_name": "Qimmat Kūrak, Sar i Kurak, قمة كورك, Qimmat Kurak, Sar i Kurak, قمة كورك",
+   "is_in": "Iraq , جمهورية العراق",
+   "name": "مه مور",
+   "name:ar1": "قمة كورك",
+   "name:en": "Mount mamor",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6877196781,
+  "name": "مومِنکا",
+  "ele": 3360.0,
+  "lat": 36.4887408,
+  "lng": 54.4866094,
+  "prom": null,
+  "dist": 4.09,
+  "near": "چالویی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Mūmenkā",
+   "مومِنکا"
+  ],
+  "tags": {
+   "ele": "3360",
+   "name": "مومِنکا",
+   "name:en": "Mūmenkā",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8222805340,
+  "name": "جمرد",
+  "ele": 3350.0,
+  "lat": 36.485027,
+  "lng": 51.0345622,
+  "prom": null,
+  "dist": 4.17,
+  "near": "کرماکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Jemerd",
+   "جمرد"
+  ],
+  "tags": {
+   "ele": "3350",
+   "name": "جمرد",
+   "name:en": "Jemerd",
+   "natural": "peak",
+   "source": "39 S 503086 4037742",
+   "source:ele": "gps",
+   "source:name": "local knowledge"
+  }
+ },
+ {
+  "id": 9104985533,
+  "name": "قته چرمی",
+  "ele": 3346.0,
+  "lat": 34.4135031,
+  "lng": 47.2275321,
+  "prom": null,
+  "dist": 16.83,
+  "near": "بیستون",
+  "same_name_far": false,
+  "wikidata": "Q61063267",
+  "wikipedia": "fa:قته چرمی",
+  "names": [
+   "Qote Çermê",
+   "قته چرمی",
+   "قۆتە چەرمێ"
+  ],
+  "tags": {
+   "ele": "3346",
+   "name": "قته چرمی",
+   "name:ckb": "قۆتە چەرمێ",
+   "name:ku": "Qote Çermê",
+   "natural": "peak",
+   "wikidata": "Q61063267",
+   "wikipedia": "fa:قته چرمی"
+  }
+ },
+ {
+  "id": 7229687509,
+  "name": "نسار هچل",
+  "ele": 3337.0,
+  "lat": 33.9702135,
+  "lng": 48.4992561,
+  "prom": null,
+  "dist": 2.26,
+  "near": "هجده یال",
+  "same_name_far": false,
+  "wikidata": "Q26953627",
+  "wikipedia": "ceb:Kūh-e Nesār Hachal",
+  "names": [
+   "Kuh-e Nesar Hachal",
+   "نسار هچل"
+  ],
+  "tags": {
+   "ele": "3337",
+   "name": "نسار هچل",
+   "name:en": "Kuh-e Nesar Hachal",
+   "natural": "peak",
+   "wikidata": "Q26953627",
+   "wikipedia": "ceb:Kūh-e Nesār Hachal"
+  }
+ },
+ {
+  "id": 8222808476,
+  "name": "خَشلی",
+  "ele": 3329.0,
+  "lat": 36.4772281,
+  "lng": 51.0316265,
+  "prom": null,
+  "dist": 3.36,
+  "near": "کرماکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Khasheli",
+   "خَشلی"
+  ],
+  "tags": {
+   "alt_name": "پیچکر",
+   "description": "تقاطع سه خط الراس که از قله ی سیه تاش ضلع شرقیانه سرا ضلع شمالیو قله کرما از طریق ضلع جنوبی قرار دارد",
+   "ele": "3329",
+   "name": "خَشلی",
+   "name:en": "Khasheli",
+   "natural": "peak",
+   "source": "39 S 502829 4036899",
+   "source:ele": "Iran Coverage Map"
+  }
+ },
+ {
+  "id": 6876173204,
+  "name": "اسپه لت",
+  "ele": 3327.0,
+  "lat": 35.958209,
+  "lng": 53.258579,
+  "prom": null,
+  "dist": 5.23,
+  "near": "خرونرو",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Espeh Lat",
+   "اسپه لت"
+  ],
+  "tags": {
+   "ele": "3327",
+   "name": "اسپه لت",
+   "name:en": "Espeh Lat",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8928129921,
+  "name": "قره ناز",
+  "ele": 3301.0,
+  "lat": 37.7068022,
+  "lng": 46.3628989,
+  "prom": null,
+  "dist": 6.18,
+  "near": "سولطان داغی",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Qaranaz",
+   "قره ناز"
+  ],
+  "tags": {
+   "ele": "3301",
+   "name": "قره ناز",
+   "name:en": "Qaranaz",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10235931118,
+  "name": "كرالتمر",
+  "ele": 3300.0,
+  "lat": 36.0564548,
+  "lng": 52.6334908,
+  "prom": null,
+  "dist": 4.42,
+  "near": "انیسه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Keral tamar",
+   "كرالتمر"
+  ],
+  "tags": {
+   "ele": "3300",
+   "name": "كرالتمر",
+   "name:en": "Keral tamar",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8568970247,
+  "name": "کوه ویلو",
+  "ele": 3300.0,
+  "lat": 33.387509,
+  "lng": 49.9499571,
+  "prom": null,
+  "dist": 5.47,
+  "near": "کوه هنده",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Vilo",
+   "کوه ویلو"
+  ],
+  "tags": {
+   "ele": "3300",
+   "name": "کوه ویلو",
+   "name:en": "Vilo",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 2307245923,
+  "name": "Kara Dağ",
+  "ele": 3284.0,
+  "lat": 37.1660881,
+  "lng": 44.5237269,
+  "prom": null,
+  "dist": 20.1,
+  "near": "قمة جبل بردة سبی",
+  "same_name_far": false,
+  "wikidata": "Q31518694",
+  "wikipedia": null,
+  "names": [
+   "Kara Dağ"
+  ],
+  "tags": {
+   "ele": "3284",
+   "name": "Kara Dağ",
+   "natural": "peak",
+   "source": "cyclemap",
+   "wikidata": "Q31518694"
+  }
+ },
+ {
+  "id": 7181040592,
+  "name": "هنزا",
+  "ele": 3284.0,
+  "lat": 35.9782117,
+  "lng": 52.4969835,
+  "prom": null,
+  "dist": 3.58,
+  "near": "کرکس نشین",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Hanza",
+   "هنزا"
+  ],
+  "tags": {
+   "ele": "3284",
+   "name": "هنزا",
+   "name:en": "Hanza",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8735679122,
+  "name": "اُرُم",
+  "ele": 3270.0,
+  "lat": 35.8418194,
+  "lng": 53.2115815,
+  "prom": null,
+  "dist": 13.04,
+  "near": "قدمگاه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Owrom",
+   "اُرُم"
+  ],
+  "tags": {
+   "ele": "3270",
+   "name": "اُرُم",
+   "name:en": "Owrom",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 11760128281,
+  "name": "میدونک",
+  "ele": 3270.0,
+  "lat": 36.0565344,
+  "lng": 52.5744371,
+  "prom": null,
+  "dist": 7.54,
+  "near": "انیسه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Meydoonak",
+   "میدونک"
+  ],
+  "tags": {
+   "ele": "3270",
+   "name": "میدونک",
+   "name:en": "Meydoonak",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8450563352,
+  "name": "بدر",
+  "ele": 3265.0,
+  "lat": 35.0318239,
+  "lng": 47.7791104,
+  "prom": 1245.0,
+  "dist": 3.07,
+  "near": "کوه پریشان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "بدر"
+  ],
+  "tags": {
+   "ele": "3265",
+   "name": "بدر",
+   "natural": "peak",
+   "prominence": "1245"
+  }
+ },
+ {
+  "id": 8433864371,
+  "name": "دایجک",
+  "ele": 3265.0,
+  "lat": 36.2819597,
+  "lng": 51.6317428,
+  "prom": null,
+  "dist": 3.0,
+  "near": "دیردنگ",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "dayjak",
+   "دایجک"
+  ],
+  "tags": {
+   "ele": "3265",
+   "name": "دایجک",
+   "name:en": "dayjak",
+   "natural": "peak",
+   "source": "39s 556775 4015334",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 8878012712,
+  "name": "نرگیس کش",
+  "ele": 3260.0,
+  "lat": 36.301202,
+  "lng": 51.0746582,
+  "prom": null,
+  "dist": 3.4,
+  "near": "اسپرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "nargiskash",
+   "نرگیس کش"
+  ],
+  "tags": {
+   "ele": "3260",
+   "name": "نرگیس کش",
+   "name:en": "nargiskash",
+   "natural": "peak",
+   "source": "39 S 507083 4017675",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 9114967229,
+  "name": "رییس کوه",
+  "ele": 3255.0,
+  "lat": 35.8303573,
+  "lng": 52.2339934,
+  "prom": null,
+  "dist": 3.58,
+  "near": "پاشوره",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "raeis kooh",
+   "رییس کوه"
+  ],
+  "tags": {
+   "ele": "3255",
+   "name": "رییس کوه",
+   "name:en": "raeis kooh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8424848677,
+  "name": "هلانه",
+  "ele": 3255.0,
+  "lat": 37.3008352,
+  "lng": 44.8047123,
+  "prom": 754.0,
+  "dist": 7.96,
+  "near": "سیمن",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "هلانه"
+  ],
+  "tags": {
+   "ele": "3255",
+   "name": "هلانه",
+   "natural": "peak",
+   "prominence": "754"
+  }
+ },
+ {
+  "id": 11707852088,
+  "name": "اودل",
+  "ele": 3250.0,
+  "lat": 36.1010322,
+  "lng": 50.848774,
+  "prom": null,
+  "dist": 3.95,
+  "near": "شاه کرم",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "odel",
+   "اودل"
+  ],
+  "tags": {
+   "ele": "3250",
+   "name": "اودل",
+   "name:en": "odel",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8222802042,
+  "name": "وِِلِنَرم",
+  "ele": 3245.0,
+  "lat": 36.4729853,
+  "lng": 51.0436901,
+  "prom": null,
+  "dist": 3.98,
+  "near": "کرماکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Velenarm",
+   "وِِلِنَرم"
+  ],
+  "tags": {
+   "description": "ضلع جنوبی سرای سنگسرک",
+   "ele": "3245",
+   "name": "وِِلِنَرم",
+   "name:en": "Velenarm",
+   "natural": "peak",
+   "source": "39 S 504040 4036339",
+   "source:ele": "Iran Coverage Map"
+  }
+ },
+ {
+  "id": 8448907883,
+  "name": "بزابن",
+  "ele": 3230.0,
+  "lat": 36.7115793,
+  "lng": 50.4456162,
+  "prom": null,
+  "dist": 3.67,
+  "near": "بزکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Bozabon",
+   "بزابن"
+  ],
+  "tags": {
+   "ele": "3230",
+   "name": "بزابن",
+   "name:en": "Bozabon",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6908631780,
+  "name": "سرچمن",
+  "ele": 3220.0,
+  "lat": 36.5218455,
+  "lng": 54.603893,
+  "prom": null,
+  "dist": 2.65,
+  "near": "رگ البرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": "fa:فهرست کوه‌های استان سمنان (۳)",
+  "names": [
+   "Sarchaman",
+   "سرچمن"
+  ],
+  "tags": {
+   "ele": "3220",
+   "name": "سرچمن",
+   "name:en": "Sarchaman",
+   "natural": "peak",
+   "wikipedia": "fa:فهرست کوه‌های استان سمنان (۳)"
+  }
+ },
+ {
+  "id": 12040131620,
+  "name": "شاه رشید",
+  "ele": 3215.0,
+  "lat": 36.5638671,
+  "lng": 50.8984977,
+  "prom": null,
+  "dist": 11.38,
+  "near": "شورگردن",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Shah Rashid",
+   "شاه رشید"
+  ],
+  "tags": {
+   "ele": "3215",
+   "name": "شاه رشید",
+   "name:en": "Shah Rashid",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8490475776,
+  "name": "کیاکُتَل",
+  "ele": 3207.0,
+  "lat": 35.7987922,
+  "lng": 52.2853977,
+  "prom": null,
+  "dist": 3.73,
+  "near": "پاشوره ۲",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Kia Kotal",
+   "کیاکُتَل"
+  ],
+  "tags": {
+   "ele": "3207",
+   "name": "کیاکُتَل",
+   "name:en": "Kia Kotal",
+   "natural": "peak",
+   "source:ele": "Iran NGO Map"
+  }
+ },
+ {
+  "id": 12543027921,
+  "name": "دومیل",
+  "ele": 3200.0,
+  "lat": 36.2489043,
+  "lng": 50.8495382,
+  "prom": null,
+  "dist": 4.7,
+  "near": "چارده منار",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Domil",
+   "دومیل"
+  ],
+  "tags": {
+   "ele": "3200",
+   "name": "دومیل",
+   "name:en": "Domil",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 12389600636,
+  "name": "سرد خونی",
+  "ele": 3200.0,
+  "lat": 36.0414255,
+  "lng": 52.4306227,
+  "prom": null,
+  "dist": 8.75,
+  "near": "کرکس نشین",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Sard Khooni",
+   "سرد خونی"
+  ],
+  "tags": {
+   "ele": "3200",
+   "name": "سرد خونی",
+   "name:en": "Sard Khooni",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 9495404044,
+  "name": "شاودالان",
+  "ele": 3185.0,
+  "lat": 34.4209072,
+  "lng": 47.2855164,
+  "prom": null,
+  "dist": 11.84,
+  "near": "بیستون",
+  "same_name_far": false,
+  "wikidata": "Q61063283",
+  "wikipedia": "fa:شاودالان",
+  "names": [
+   "شاودالان",
+   "شەوداڵان"
+  ],
+  "tags": {
+   "ele": "3185",
+   "name": "شاودالان",
+   "name:ckb": "شەوداڵان",
+   "natural": "peak",
+   "wikidata": "Q61063283",
+   "wikipedia": "fa:شاودالان"
+  }
+ },
+ {
+  "id": 9491613028,
+  "name": "خرامان",
+  "ele": 3171.0,
+  "lat": 34.4218879,
+  "lng": 47.2213897,
+  "prom": null,
+  "dist": 17.56,
+  "near": "بیستون",
+  "same_name_far": false,
+  "wikidata": "Q61063680",
+  "wikipedia": "fa:خرامان",
+  "names": [
+   "خرامان"
+  ],
+  "tags": {
+   "ele": "3171",
+   "name": "خرامان",
+   "natural": "peak",
+   "wikidata": "Q61063680",
+   "wikipedia": "fa:خرامان"
+  }
+ },
+ {
+  "id": 8222742967,
+  "name": "سَنگسَرک",
+  "ele": 3150.0,
+  "lat": 36.4693955,
+  "lng": 51.048991,
+  "prom": null,
+  "dist": 4.26,
+  "near": "کرماکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Sangsarak",
+   "سَنگسَرک"
+  ],
+  "tags": {
+   "ele": "3150",
+   "name": "سَنگسَرک",
+   "name:en": "Sangsarak",
+   "natural": "peak",
+   "source": "39 S 504410 4035993"
+  }
+ },
+ {
+  "id": 6883316210,
+  "name": "نرین",
+  "ele": 3150.0,
+  "lat": 36.0242153,
+  "lng": 52.3370542,
+  "prom": null,
+  "dist": 2.65,
+  "near": "قوزک",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Narin",
+   "نرین"
+  ],
+  "tags": {
+   "ele": "3150",
+   "name": "نرین",
+   "name:en": "Narin",
+   "natural": "peak",
+   "summit:cross": "yes"
+  }
+ },
+ {
+  "id": 8415034084,
+  "name": "کهوتو",
+  "ele": 3150.0,
+  "lat": 35.92809,
+  "lng": 51.3991444,
+  "prom": null,
+  "dist": 2.07,
+  "near": "آهار یشم",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Kahootow",
+   "کهوتو"
+  ],
+  "tags": {
+   "ele": "3150",
+   "name": "کهوتو",
+   "name:en": "Kahootow",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 2307245933,
+  "name": "Odun Tepe",
+  "ele": 3137.0,
+  "lat": 37.1398977,
+  "lng": 44.4733874,
+  "prom": null,
+  "dist": 23.68,
+  "near": "قمة جبل بردة سبی",
+  "same_name_far": false,
+  "wikidata": "Q31385528",
+  "wikipedia": null,
+  "names": [
+   "Odun Tepe"
+  ],
+  "tags": {
+   "ele": "3137",
+   "name": "Odun Tepe",
+   "natural": "peak",
+   "source": "cyclemap",
+   "wikidata": "Q31385528"
+  }
+ },
+ {
+  "id": 10819619019,
+  "name": "بنه",
+  "ele": 3131.0,
+  "lat": 27.9228385,
+  "lng": 56.2883447,
+  "prom": null,
+  "dist": 5.2,
+  "near": "تشگر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Boneh",
+   "بنه"
+  ],
+  "tags": {
+   "ele": "3131",
+   "name": "بنه",
+   "name:en": "Boneh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8222784010,
+  "name": "سیاه تاش",
+  "ele": 3120.0,
+  "lat": 36.4682055,
+  "lng": 51.0526668,
+  "prom": null,
+  "dist": 4.53,
+  "near": "کرماکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Siahtash",
+   "سیاه تاش"
+  ],
+  "tags": {
+   "ele": "3120",
+   "name": "سیاه تاش",
+   "name:en": "Siahtash",
+   "natural": "peak",
+   "source": "39 S 504759 4035898",
+   "source:ele": "gps"
+  }
+ },
+ {
+  "id": 9620362806,
+  "name": "کلاهه",
+  "ele": 3100.0,
+  "lat": 34.6185782,
+  "lng": 50.0099975,
+  "prom": null,
+  "dist": 6.94,
+  "near": "نقره کمر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": "en:Koleheh",
+  "names": [
+   "کلاهه"
+  ],
+  "tags": {
+   "ele": "3100",
+   "name": "کلاهه",
+   "natural": "peak",
+   "wikipedia": "en:Koleheh"
+  }
+ },
+ {
+  "id": 6875142703,
+  "name": "آخری",
+  "ele": 3090.0,
+  "lat": 36.1441173,
+  "lng": 52.2158365,
+  "prom": null,
+  "dist": 6.64,
+  "near": "شیخ کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Akheri",
+   "آخری"
+  ],
+  "tags": {
+   "ele": "3090",
+   "name": "آخری",
+   "name:en": "Akheri",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6876150683,
+  "name": "بُنه کوه",
+  "ele": 3060.0,
+  "lat": 36.5742182,
+  "lng": 54.6287249,
+  "prom": null,
+  "dist": 5.75,
+  "near": "رگ البرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Boneh-Kuh",
+   "بُنه کوه"
+  ],
+  "tags": {
+   "ele": "3060",
+   "name": "بُنه کوه",
+   "name:en": "Boneh-Kuh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 6876150676,
+  "name": "نمازگاه",
+  "ele": 3060.0,
+  "lat": 36.4523077,
+  "lng": 54.3408489,
+  "prom": null,
+  "dist": 4.51,
+  "near": "امامزاده ابوالقاسم",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Námâz-Gâh",
+   "نمازگاه"
+  ],
+  "tags": {
+   "ele": "3060",
+   "name": "نمازگاه",
+   "name:en": "Námâz-Gâh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 7321764190,
+  "name": "سرگل زرد",
+  "ele": 3057.0,
+  "lat": 31.5730903,
+  "lng": 53.9934105,
+  "prom": null,
+  "dist": 7.91,
+  "near": "شیرکوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Sargel Zard",
+   "سرگل زرد"
+  ],
+  "tags": {
+   "ele": "3057",
+   "name": "سرگل زرد",
+   "name:en": "Sargel Zard",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 10974564349,
+  "name": "اوزنه",
+  "ele": 3050.0,
+  "lat": 35.7957623,
+  "lng": 51.9687722,
+  "prom": null,
+  "dist": 2.1,
+  "near": "سراستخر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Ow Zaneh",
+   "اوزنه"
+  ],
+  "tags": {
+   "alt_name": "لانه عقاب",
+   "description": "نام اصلی این قله اوزنه میباشد که در میان کوهنوردان به لانه عقاب شناخته میشود",
+   "ele": "3050",
+   "name": "اوزنه",
+   "name:en": "Ow Zaneh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8895614116,
+  "name": "گریوه",
+  "ele": 3050.0,
+  "lat": 36.2890242,
+  "lng": 51.1320705,
+  "prom": null,
+  "dist": 3.94,
+  "near": "اسپرز",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "geriveh",
+   "گریوه"
+  ],
+  "tags": {
+   "ele": "3050",
+   "name": "گریوه",
+   "name:en": "geriveh",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8072566885,
+  "name": "گنج کوه",
+  "ele": 3030.0,
+  "lat": 36.2474337,
+  "lng": 52.175904,
+  "prom": null,
+  "dist": 12.62,
+  "near": "شیخ کوه",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Ganjkool",
+   "گنج کوه"
+  ],
+  "tags": {
+   "ele": "3030",
+   "name": "گنج کوه",
+   "name:en": "Ganjkool",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 14251491485,
+  "name": "کندو",
+  "ele": 3020.0,
+  "lat": 36.2586804,
+  "lng": 50.7652959,
+  "prom": null,
+  "dist": 3.83,
+  "near": "تنورکان",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "kando",
+   "کندو"
+  ],
+  "tags": {
+   "ele": "3020",
+   "name": "کندو",
+   "name:en": "kando",
+   "natural": "peak"
+  }
+ },
+ {
+  "id": 8153481369,
+  "name": "شاه علمدار",
+  "ele": 3015.0,
+  "lat": 36.4362544,
+  "lng": 51.167985,
+  "prom": null,
+  "dist": 11.29,
+  "near": "ابیدر",
+  "same_name_far": false,
+  "wikidata": null,
+  "wikipedia": null,
+  "names": [
+   "Shahe-Alamdar",
+   "شاه علمدار"
+  ],
+  "tags": {
+   "ele": "3015",
+   "name": "شاه علمدار",
+   "name:en": "Shahe-Alamdar",
+   "natural": "peak",
+   "source:ele": "Iran NGO Map"
+  }
+ }
+]

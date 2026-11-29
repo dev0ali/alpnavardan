@@ -1,0 +1,186 @@
+[
+ {
+  "id": 8448907883,
+  "name": "بزابن",
+  "found": true,
+  "url": "https://is.wikiloc.com/fjallaferd-slodir/msyr-qulwh-buzbun-91757543",
+  "title": "مسیر قُلّه بُزابُن",
+  "note": "Trail 91757543 (mountaineering) from Kīā Kolāyeh/Jannat-Rudbar area, Gilan–Mazandaran border; also 'پیمایش بزابن ، بزاکوه' (107394621) and summit waypoint photo 'قله بُزابُن' 3373 m in trail 51087003 — matches OSM proximity to بزکوه"
+ },
+ {
+  "id": 6908631780,
+  "name": "سرچمن",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlhhy-brfkhh-khlg-brn-w-rglbrz-z-qst-shrq-khtlrs-gwkhshn-292997236",
+  "title": "قله‌های برفکه، کلاغ باران و رگ‌البرز از قست شرق خط‌الراس گاوکشان Trail",
+  "note": "Named only in snippet as neighbouring summit 'قله سرچمن' beside رگ‌البرز (OSM node is 2.65 km from رگ البرز), Semnan; lower confidence"
+ },
+ {
+  "id": 12040131620,
+  "name": "شاه رشید",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-shh-rshyd-tnkhbn-mzndrn-176349537",
+  "title": "قله شاه رشید تنکابن مازندران Trail",
+  "note": "Hiking trail labelled Līreh Sar (Kuhistan dist., Tonekabon), Mazandaran; OSM node ~20 km SE of Līreh Sar — moderate confidence"
+ },
+ {
+  "id": 8490475776,
+  "name": "کیاکُتَل",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (fa variants کیاکتل/کیا کتل + 'Kia Kotal')"
+ },
+ {
+  "id": 12543027921,
+  "name": "دومیل",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-dwmyl-z-rwsty-khrkhbwd-tlqn-274715959",
+  "title": "قله دومیل از روستای کرکبود طالقان Trail",
+  "note": "Karkabūd, Taleqan, Alborz; several trails (231371255 'قله سات و قله دومیل از کرکبود', 156288954, 273323094); Wikiloc gives ~3150 m"
+ },
+ {
+  "id": 12389600636,
+  "name": "سرد خونی",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (variants سرد خونی / سردخونی)"
+ },
+ {
+  "id": 9495404044,
+  "name": "شاودالان",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-shwdln-276310100",
+  "title": "قله شاودالان Trail",
+  "note": "Parav massif, Chālābeh, Kermanshah (~3200 m, aka شودالان); more trails 187085503, 66930678, 90881569; waypoint page U6u9Hx/qlh-shwdln"
+ },
+ {
+  "id": 9491613028,
+  "name": "خرامان",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-khrmn-3175-mtr-184647266",
+  "title": "قله خرامان 3175 متر Trail",
+  "note": "Parav massif, Kermanshah; 3175 m matches OSM 3171; waypoint page KSLhCr/qlh-khrmn"
+ },
+ {
+  "id": 8222742967,
+  "name": "سَنگسَرک",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/sangsarak-peak-93-10-26qlh-sng-srkh-rwdbrkh-khlrdsht-8693548",
+  "title": "sangsarak peak 93.10.26(قله سنگ سرک رودبارک -کلاردشت) Trail",
+  "note": "Alpine trail from Rudbarak, Kelardasht, Mazandaran; also 'قله سنگسرک و خشلی' (266647624) and 230127664"
+ },
+ {
+  "id": 6883316210,
+  "name": "نرین",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-nryn-bm-mryjn-rtf-3656mtr-28175064",
+  "title": "قله نرین ،( بام مریجان ، ارتفاع ۳۶۵۶متر . Trail",
+  "note": "Marian village (Haraz road via Panjāb), Larijan, Mazandaran; Wikiloc height 3656 m vs OSM 3150 m; nearby trail 'قله قوزک یا تاج مریجان' corroborates OSM proximity to قوزک — moderate confidence"
+ },
+ {
+  "id": 8415034084,
+  "name": "کهوتو",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/chkhd-khhwtw-w-ahr-bshm-pahnetoo-amp-ahar-bashm-171017792",
+  "title": "چکاد کهوتو و آهار بشم Pahnetoo & Ahar Bashm Trail",
+  "note": "aka کهونو; Ahar–Shahrestanak ridge beside آهار بشم (= OSM 'آهار یشم'), Tehran, ~3160 m; also 'کهوتو Trail' 172959817, 233367609, waypoint MfD8ns/qlh-khhwnw"
+ },
+ {
+  "id": 10819619019,
+  "name": "بنه",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/jy-py-s-msyr-khwhnwrdy-chng-bhnh-z-smt-rwsty-bkhwn-201644843",
+  "title": "جی پی اس مسیر کوهنوردی چنگ بهنه از سمت روستای بخوان Trail",
+  "note": "Wikiloc/Wikipedia spell it قله بهنه (Behneh), 3150 m, 2nd peak of Farghan/Tashgar range, Bukhvān, Hormozgan — same peak as OSM بنه (3131 m, 5.2 km from تشگر); spelling variant"
+ },
+ {
+  "id": 8222784010,
+  "name": "سیاه تاش",
+  "found": true,
+  "url": "https://es.wikiloc.com/rutas-senderismo/rwdbrkh-bh-qlh-syh-tsh-w-wlnrm-w-sngsrkh-230127664",
+  "title": "رودبارک به قله سیاه تاش و ولنرم و سنگسرک",
+  "note": "Trail 230127664 with summit waypoint 3111 m; Rudbarak/Kelardasht, Mazandaran, next to سنگسرک (same OSM area); Gilan 'آبشار سیاه تاش' waterfall trails excluded"
+ },
+ {
+  "id": 9620362806,
+  "name": "کلاهه",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "Wikiloc قله کلاهه (3100 m) is between Tafresh & Ashtian, near Āhū, Markazi (trails 251136265, 167014726, 90951370) — ~55 km N of this OSM node (34.62N); identity not confirmed"
+ },
+ {
+  "id": 6875142703,
+  "name": "آخری",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/swd-bh-qlh-akhry-z-rwst-pnjb-1482-3-26-137904310",
+  "title": "صعود به قله آخری از روستا پنجاب 1482/3/26 Trail",
+  "note": "From Panjāb village (Larijan/Haraz), Mazandaran; also waypoint page zmDyUE/qlh-akhry ('Akhri Peak', 'قله آخری(Akhri)')"
+ },
+ {
+  "id": 6876150683,
+  "name": "بُنه کوه",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (variants 'بنه کوه', 'قله بنه')"
+ },
+ {
+  "id": 6876150676,
+  "name": "نمازگاه",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "Wikiloc قله نمازگاه trails are other peaks: Parav ridge/Amroleh, Kermanshah (15250667, 19875607) and Bādāmlūq, N. Khorasan (58785645) — none in Semnan"
+ },
+ {
+  "id": 7321764190,
+  "name": "سرگل زرد",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (variants سرگل زرد / سرگلزرد / سر گل زرد)"
+ },
+ {
+  "id": 10974564349,
+  "name": "اوزنه",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-lnh-qb-y-wznh-99881011",
+  "title": "قله لانه عقاب یا اوزنه Trail",
+  "note": "aka قله لانه عقاب, ~2904–2940 m, Mobārakābād/Haraz road, Tehran; climbed together with قله سر استخر (OSM 'سراستخر' 2.1 km); more trails 199622759, 206324865, 242609103"
+ },
+ {
+  "id": 8895614116,
+  "name": "گریوه",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "Wikiloc قله گریوه trails (169438473, 72776339…) are in Binalud, Razavi Khorasan (2800 m), not Mazandaran; one ambiguous Mazandaran trail 'گت چشمه یه سرخ گریوه' (41103290) lacks قله — not confirmed"
+ },
+ {
+  "id": 8072566885,
+  "name": "گنج کوه",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-gnj-khwh-98758017",
+  "title": "قله گنج کوه Trail",
+  "note": "Tīrestāq (Tirestāgh, Baladeh/Nur), Mazandaran; waypoint page 5nHnqk/qlh-gnj-khwh describes ridge گنج کول (گزناسرا) → گردنه تاش; OSM node ~12 km NE of Tarestaq"
+ },
+ {
+  "id": 14251491485,
+  "name": "کندو",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-khndw-z-hrnj-213718155",
+  "title": "قله کندو از هرنج Trail",
+  "note": "From Haranj village, Taleqan, Alborz (~2990 m max); more trails 116253565, 210637907, 282579465"
+ },
+ {
+  "id": 8153481369,
+  "name": "شاه علمدار",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-shh-lmdr-106811938",
+  "title": "قله شاه علمدار Trail",
+  "note": "Vīlā/Kelardasht, Mazandaran; many trails (193286157, 292990122 from Mojel, 242441141, 274544457)"
+ }
+]

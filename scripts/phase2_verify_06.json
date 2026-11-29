@@ -1,0 +1,186 @@
+[
+ {
+  "id": 8820514718,
+  "name": "پر عشق",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-pr-shq-275708909",
+  "title": "قله پر عشق Trail",
+  "note": "Kerman (Ābdar/Lalezar); several dedicated summit trails, incl. 'قله پر عشق (سنگ عشق)' and alpine route from شیرینک بردسیر"
+ },
+ {
+  "id": 10658850993,
+  "name": "میر بهال",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/rwsty-awdy-chl-myr-bhl-brdh-rsh-rwsty-nby-223508990",
+  "title": "روستای آودی- چال- میر بهال- برده رش- روستای انبی Trail",
+  "note": "West Azerbaijan (Āvdī); hiking traverse naming میر بهال and برده رش as summit waypoints"
+ },
+ {
+  "id": 7454300106,
+  "name": "اسب و زین",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/yzd-shhrstn-tft-bkhsh-mrkhzy-dhstn-pyshkhwh-swd-bh-qlh-sb-w-zyn-dw-gnbdn-dw-pstn-1405-03-02-267485575",
+  "title": "دهستان پیشکوه ، صعود به قله اسب و زین ، دو گنبدان ، دو پستان 1405.03.02 Trail",
+  "note": "Yazd (Shirkuh/Marzā area); dedicated 'قله اسب و زین' summit trails"
+ },
+ {
+  "id": 6908631776,
+  "name": "اِسپی خاک",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result for Semnan/Karkasi peak; wikiloc 'اسپه خاک' trails are near Neva/Firoozkooh (Mazandaran) — different mountain"
+ },
+ {
+  "id": 13597767546,
+  "name": "تیر دز سنگ",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (tried تیر دز سنگ / تیردز / تیردزسنگ, with and without site: filter)"
+ },
+ {
+  "id": 12853523258,
+  "name": "سبز کوه",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-hzr-drh-sbz-khwh-75541331",
+  "title": "قله هزار دره سبز کوه Trail",
+  "note": "Chaharmahal & Bakhtiari (Vastegān, Sabz Kuh massif); also 'قله سبز کوه' hiking trail 137495446"
+ },
+ {
+  "id": 14098609033,
+  "name": "کولی کش",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/shkhnj-tlqn-w-qlh-bynmkhwlykhsh-w-khrschr-279574798",
+  "title": "Majidghn سه‌کنج طالقان‌ و قله بی‌نام(کولی‌کش) و خرسچر Trail",
+  "note": "Alpine trail; 'کولی کش' summit waypoint = unnamed peak W of سه کنج, ~100 m higher (matches 3535 m)"
+ },
+ {
+  "id": 10658828068,
+  "name": "تیاخزر",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/tykhzr-strh-lwnd-rwmyh-bshgh-khwhnwrdy-qqnws-176354372",
+  "title": "تیاخزر، ستاره لوند، ارومیه ، باشگاه کوهنوردی ققنوس Trail",
+  "note": "West Azerbaijan (Sūlak/Targavar, Urmia); also dedicated 'قله تیاخزر' trail 141219239"
+ },
+ {
+  "id": 10220918147,
+  "name": "خرچر",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-chpkhrw-z-wrzn-221561493",
+  "title": "قله چپکرو از ورزن Trail",
+  "note": "Mazandaran (Chapakrou area); route passes 'قله خرچر' as summit waypoint; 'دشت خرچر' also on Chapakrou–Yalrud trail"
+ },
+ {
+  "id": 10658850992,
+  "name": "برده رش",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/swd-bh-qll-mrzy-brdh-rsh-myrbhr-chl-qydwkh-w-sytw-z-rwsty-awdy-brgsht-z-khnqh-240208101",
+  "title": "صعود به قلل مرزی برده رش میربهار چال قایدوک و سیتاو از روستای آودی",
+  "note": "West Azerbaijan (Āvdī, border peaks); also named in Avdi–Miry Behal–Berde Rash traverse"
+ },
+ {
+  "id": 6864033507,
+  "name": "ویون",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-prchnn-140525197",
+  "title": "قله پرچنان Trail",
+  "note": "Mazandaran (Cherāt, Savadkuh); trail 50670869 states ویون is the local summit name and پرچنان the plain below"
+ },
+ {
+  "id": 9047707661,
+  "name": "هیگره",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/kht-lrs-gryn-173357759",
+  "title": "خط الراس گرین Trail",
+  "note": "Lorestan (Vennā'ī, Gerin ridge); summit waypoint 'قله هیگره (۳۴۸۵ متر)'; also 'Azim' trail 80896993 to پایه کوه قله هیگره"
+ },
+ {
+  "id": 8670748820,
+  "name": "خارکوه",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-khrkhwh-z-msyr-tygh-9-khrdd-1404-215869162",
+  "title": "قله خارکوه از مسیر تیغه، ۹ خرداد ۱۴۰۴ Trail",
+  "note": "Yazd (Ali Abad/Nasr Abad); snippet cites ~3510 m — exact elevation match; several other Kharkuh trails"
+ },
+ {
+  "id": 12389641214,
+  "name": "آل غش",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/kht-lrs-qlh-ykhr-w-qlh-l-gsh-z-lwt-233391743",
+  "title": "خط الراس قله یخار و قله ال غش از لوط 1404/7/4 Trail",
+  "note": "Mazandaran (Lūţ, Namarostaq area); ridge traverse naming 'قله ال غش' (spelling variant ال/آل) — location not cross-checked against Amiri coords, less certain"
+ },
+ {
+  "id": 12447203966,
+  "name": "اوو چال",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result for Kojur/Mazandaran peak; wikiloc 'قله اوچال' trails are in Shahrestanak/Tehran (سرلت) — different mountain"
+ },
+ {
+  "id": 9009920159,
+  "name": "سیاه کمر",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/qlh-syh-khmr-244695254",
+  "title": "قله سیاه کمر Trail",
+  "note": "Alborz (Āzādbar, 3480–3482 m); multiple dedicated 'قله سیاه کمر' trails from Azadbar"
+ },
+ {
+  "id": 8296802344,
+  "name": "میش چال",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-khlnw-qlh-mysh-chl-224439010",
+  "title": "قله خلنو قله میش چال Trail",
+  "note": "Takht-e Soleiman / Sialan area on Qazvin–Alborz border; also 'پراچان به قله های میش چال و گردون' 187619272. Wikiloc lists 3382 m vs OSM 3470 m — less certain"
+ },
+ {
+  "id": 8878071580,
+  "name": "کاتیلو",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/kht-lrs-qlh-sh-khnj-bh-qlh-syh-lyz-182100597",
+  "title": "خط الراس قله سه کنج به قله سیاه لیز Trail",
+  "note": "Mazandaran/Alborz (Takht-e Soleiman ridge); 'قله کاتیلو' listed as summit waypoint between نرگیس کش and سه کنج"
+ },
+ {
+  "id": 6864195594,
+  "name": "شیرکوه کوچک",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-shyrkhwh-khwchkh-z-msyr-dshtkh-19-abn-1402-152732660",
+  "title": "قله شیرکوه کوچک، از مسیر دشتک، ۱۹ آبان ۱۴۰۲ Trail",
+  "note": "Yazd (Dashtok, adjacent to Shirkuh, aka کله قوچی, ~3500 m); several dedicated trails"
+ },
+ {
+  "id": 12541551144,
+  "name": "سه کنج طالقان",
+  "found": true,
+  "url": "https://www.wikiloc.com/mountaineering-trails/qlh-sh-khnj-195935393",
+  "title": "قله سه کنج Trail",
+  "note": "Takht-e Soleiman, started from Taleqan Bala/پراچان; winter alpine ascent; also ridge traverse 'سه کنج به سیاه لیز'"
+ },
+ {
+  "id": 10236792442,
+  "name": "سرد خنی",
+  "found": false,
+  "url": "",
+  "title": "",
+  "note": "no wikiloc result (tried سرد خنی / سردخونی / سرد خونی, with and without site: filter)"
+ },
+ {
+  "id": 8493394190,
+  "name": "شاه سفیدکوه",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/shh-sfydkhwhblwr3477-185507923",
+  "title": "شاه سفیدکوه(بلور)3477 Trail",
+  "note": "Mazandaran (Mīj, near خشچال); also 'خشچال به شاه سفید کوه به آکنه' trail 38594555"
+ },
+ {
+  "id": 6871269726,
+  "name": "زرد چله خانه",
+  "found": true,
+  "url": "https://www.wikiloc.com/hiking-trails/qlh-zrd-chlh-khnh-qlh-bhrw-qlh-chrkh-z-ngwrn-286344043",
+  "title": "قله زرد چله خانه - قله بهارو- قله چرخ از انگوران Trail",
+  "note": "Mazandaran (Angūrān); hiking trail with summit as primary objective"
+ }
+]
