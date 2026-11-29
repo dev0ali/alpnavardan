@@ -703,11 +703,11 @@
 }
 .iran-map-pin-mini-label {
   fill: var(--ink);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 800;
   paint-order: stroke;
   stroke: var(--card);
-  stroke-width: 3px;
+  stroke-width: 4.5px;
   stroke-linejoin: round;
   pointer-events: none;
 }
@@ -732,6 +732,94 @@
   pointer-events: none;
   font-size: 11px;
   font-weight: 800;
+}
+
+/* ── لایهٔ OpenStreetMap — از زوم ۱۸۰۰٪ به بعد، با فِید نرم روی لایهٔ برداری ── */
+.iran-osm-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #e8e4da;
+  opacity: 1;
+  transition: opacity 420ms ease;
+  animation: iranOsmFadeIn 420ms ease;
+}
+.iran-osm-layer[data-active="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes iranOsmFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.dark .iran-osm-layer {
+  background-color: #10161d;
+}
+.iran-osm-tile {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+.dark .iran-osm-tile {
+  filter: invert(1) hue-rotate(185deg) brightness(0.9) contrast(0.85) saturate(0.75);
+}
+.iran-osm-pin {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+  transform: translate(-50%, -52%);
+  cursor: pointer;
+  outline: none;
+}
+/* شمارندهٔ خوشه و برچسب نام قله نباید در box پین بریده شوند */
+.iran-osm-pin svg {
+  overflow: visible;
+}
+.iran-osm-pin:focus-visible {
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--sky-brand);
+}
+.iran-osm-callout {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.14);
+  pointer-events: none;
+  z-index: 5;
+}
+.iran-osm-attrib {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  font-size: 9.5px;
+  color: var(--smoke);
+  white-space: nowrap;
+  z-index: 6;
+}
+.iran-osm-attrib a {
+  color: var(--smoke);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.iran-osm-attrib a:hover {
+  color: var(--ink);
 }
 
 /* نوار فیلتر شناور نقشه — بالا-راست */

@@ -575,7 +575,7 @@ function SectionEditDialog({
   const peakOptionsQuery = useQuery({
     queryKey: ["peaks", "picker"],
     queryFn: () =>
-      fetch("/api/peaks")
+      fetch("/api/peaks?view=picker")
         .then((r) => r.json() as Promise<{ items: { name: string; height: number; province: string }[] }>)
         .then((d) => (d.items ?? []).filter((p) => p.name)),
     enabled: isWeather || isPeaks,

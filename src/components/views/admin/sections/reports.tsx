@@ -590,7 +590,7 @@ function ReportEditor({
   // فهرست قله‌ها برای استخراج خودکار نام قله در اسلاگ پیشنهادی
   const { data: peaksData } = useQuery({
     queryKey: ["peaks", "admin-slug"],
-    queryFn: () => fetch("/api/peaks").then((r) => r.json() as Promise<{ items: { name: string }[] }>),
+    queryFn: () => fetch("/api/peaks?view=picker").then((r) => r.json() as Promise<{ items: { name: string }[] }>),
   });
   /* دسته‌های مدیریت‌شدهٔ گزارش — همان رجیستری که فیلترهای صفحهٔ عمومی /reports از آن می‌خواند */
   const { data: typeCats } = useQuery({

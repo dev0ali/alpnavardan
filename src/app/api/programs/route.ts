@@ -10,6 +10,10 @@ import { hydrateProgram } from "@/lib/program-hydrate";
 
 export const dynamic = "force-dynamic";
 
+type ProgramItem = Record<string, unknown> & { slug: string; status: string; pinned: boolean };
+const CACHE_TTL = 60_000;
+const listCache = new Map<string, { at: number; items: ProgramItem[]; pinnedSlugs: string[] }>();
+
 /**
  * آواتار سرپرست/مسئولین به‌صورت base64 داخل ستون guide ذخیره می‌شود (~۳۸KB
  * متن به‌ازای هر برنامه) و پاسخ «لیست» را تا ۱۰ برابر سنگین می‌کند. هیچ
@@ -93,36 +97,48 @@ export async function GET(req: NextRequest) {
             ? { createdAt: "asc" as const }
             : { createdAt: "desc" as const };
 
-  const [settings, rows] = await Promise.all([
-    getSettings(),
-    db.program.findMany({
-      where,
-      orderBy: [orderBy],
-    }),
-  ]);
-  const pinnedSlugs = parsePinnedPrograms(settings.pinnedPrograms);
-  const rank = new Map(pinnedSlugs.map((s, i) => [s, i]));
+  /* کش ۶۰ ثانیه‌ای فهرست برنامه‌ها — صفحه‌بندی به‌ازای هر صفحه، دیتابیس را
+     دوباره نمی‌خواند؛ فقط همان صفحه از فهرست کش‌شده بریده می‌شود. */
+  const cacheKey = JSON.stringify({ q, category, difficulty, province, sort, scope, peak: sp.get("peak") ?? "", month: sp.get("month") ?? "" });
+  const hit = listCache.get(cacheKey);
+  let items: ProgramItem[];
+  let pinnedSlugs: string[];
+  if (hit && Date.now() - hit.at < CACHE_TTL) {
+    items = hit.items;
+    pinnedSlugs = hit.pinnedSlugs;
+  } else {
+    const [settings, rows] = await Promise.all([
+      getSettings(),
+      db.program.findMany({
+        where,
+        orderBy: [orderBy],
+      }),
+    ]);
+    pinnedSlugs = parsePinnedPrograms(settings.pinnedPrograms);
+    const rank = new Map(pinnedSlugs.map((s, i) => [s, i]));
 
-  let items = rows.map((r) => ({
-    ...hydrateProgram(r),
-    pinned: rank.has(r.slug),
-  }));
-  // فیلتر پیش‌رو — روی وضعیت مؤثر (زمان‌محور) اعمال می‌شود، نه مقدار خام دیتابیس
-  if (scope === "upcoming") {
-    items = items.filter((p) => UPCOMING_STATUSES.includes(p.status));
-  }
-  // دسته‌بندی وضعیتی (خواستهٔ کاربر — جایگزین فیلتر استان): فقط برنامه‌های
-  // «در حال ثبت‌نام» یا فقط «به‌زودی»؛ همان جایی که فیلتر پیش‌رو اعمال می‌شود
-  if (sort === "open") {
-    items = items.filter((p) => p.status === "در حال ثبت‌نام");
-  } else if (sort === "soon") {
-    items = items.filter((p) => p.status === "به‌زودی");
-  }
-  // پین‌شده‌ها اول (به‌ترتیب انتخاب ادمین) — مرتب‌سازی پایدار، ترتیب قبلی بقیه حفظ می‌شود
-  if (pinnedSlugs.length > 0) {
-    items = [...items].sort(
-      (a, b) => (rank.has(a.slug) ? rank.get(a.slug)! : Infinity) - (rank.has(b.slug) ? rank.get(b.slug)! : Infinity)
-    );
+    items = rows.map((r) => ({
+      ...hydrateProgram(r),
+      pinned: rank.has(r.slug),
+    }));
+    // فیلتر پیش‌رو — روی وضعیت مؤثر (زمان‌محور) اعمال می‌شود، نه مقدار خام دیتابیس
+    if (scope === "upcoming") {
+      items = items.filter((p) => UPCOMING_STATUSES.includes(p.status));
+    }
+    // دسته‌بندی وضعیتی (خواستهٔ کاربر — جایگزین فیلتر استان): فقط برنامه‌های
+    // «در حال ثبت‌نام» یا فقط «به‌زودی»؛ همان جایی که فیلتر پیش‌رو اعمال می‌شود
+    if (sort === "open") {
+      items = items.filter((p) => p.status === "در حال ثبت‌نام");
+    } else if (sort === "soon") {
+      items = items.filter((p) => p.status === "به‌زودی");
+    }
+    // پین‌شده‌ها اول (به‌ترتیب انتخاب ادمین) — مرتب‌سازی پایدار، ترتیب قبلی بقیه حفظ می‌شود
+    if (pinnedSlugs.length > 0) {
+      items = [...items].sort(
+        (a, b) => (rank.has(a.slug) ? rank.get(a.slug)! : Infinity) - (rank.has(b.slug) ? rank.get(b.slug)! : Infinity)
+      );
+    }
+    listCache.set(cacheKey, { at: Date.now(), items, pinnedSlugs });
   }
 
   const total = items.length;
@@ -132,7 +148,7 @@ export async function GET(req: NextRequest) {
     // ارتفاع اسمی قله از پروفایل قلهٔ هم‌نام (نه ترک GPS) — سند بند ۲
     // آواتارهای base64 پیش از ارسال حذف می‌شوند (توضیح بالا) — پس از
     // applyGuideLabels تا آواتارِ جایگزینشده از پروفایل عضو هم پاک شود.
-    items: stripInlineGuideAvatars(await applyPeakAltitudes(await applyGuideLabels(paged))),
+    items: stripInlineGuideAvatars(await applyPeakAltitudes(await applyGuideLabels(paged as never[]))),
     total,
     page,
     pageSize,

@@ -95,3 +95,6 @@ scripts/restore-work/db-before-merge.db
 
 # کش بندانگشتی runtime (هر نسخه: .thumbs-v2، .thumbs-cards-v2 و…) — در زمان اجرا بازتولید می‌شوند
 /public/uploads/.thumbs*
+
+# prevent committing the downloadable source bundles placed in public/
+public/*.zip

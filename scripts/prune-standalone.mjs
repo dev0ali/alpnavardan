@@ -67,6 +67,7 @@ for (const d of [
   "skills",
   "examples",
   "src",
+  "source",
   "db-backups",
   "mini-services",
   "tests",
@@ -107,6 +108,16 @@ if (existsSync(PRISMA_CLIENT)) {
     "wasm-worker-loader.mjs",
   ]) {
     rmrf(join(PRISMA_CLIENT, f));
+  }
+}
+
+// ── ۴) بسته‌های zip دانلودی در ریشهٔ public — فقط برای پیش‌نمایش سرو می‌شوند ────
+const SNAP_PUBLIC = join(S, "public");
+if (existsSync(SNAP_PUBLIC)) {
+  for (const f of readdirSync(SNAP_PUBLIC)) {
+    if (f.endsWith(".zip")) {
+      rmrf(join(SNAP_PUBLIC, f));
+    }
   }
 }
 

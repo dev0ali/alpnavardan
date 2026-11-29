@@ -22,11 +22,19 @@ async function commentCounts(): Promise<Map<string, number>> {
   return new Map(grouped.map((c) => [c.reportSlug, c._count._all]));
 }
 
-/** GET /api/reports — trip reports list (?peak= matches related reports). */
+/** GET /api/reports — trip reports list (?peak= matches related reports).
+ *  با پارامتر page/pageSize فقط همان صفحه برمی‌گردد (نه همهٔ گزارش‌ها). */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const limit = sp.get("limit");
   const peak = sp.get("peak");
+  const q = sp.get("q")?.trim() ?? "";
+  const type = sp.get("type")?.trim() ?? "";
+  const difficulty = sp.get("difficulty")?.trim() ?? "";
+  const sort = sp.get("sort") ?? "newest";
+  const hasPage = sp.has("page");
+  const page = Math.max(1, Number(sp.get("page") ?? 1) || 1);
+  const pageSize = Math.min(24, Math.max(1, Number(sp.get("pageSize") ?? 6) || 6));
   const [rows, counts, ratings, members, peakTracks] = await Promise.all([
     db.report.findMany({
       where: { published: true },
@@ -78,13 +86,57 @@ export async function GET(req: NextRequest) {
     authors: new Set(rows.map((r) => (r.author ?? "").trim()).filter(Boolean)).size,
   };
 
+  const decorate = (r: (typeof rows)[number]) => ({
+    ...hydrate(r),
+    reviewsCount: counts.get(r.slug) ?? 0,
+    rating: avgBySlug.get(r.slug) ?? 0,
+    authorAvatar: avatarOf.get(String(r.author ?? "").trim()) ?? null,
+  });
+
+  /* ── حالت صفحه‌بندی‌شده: فقط همان صفحه به کلاینت می‌رود ── */
+  if (hasPage) {
+    const needle = q.toLowerCase();
+    let filtered = ordered.filter((r) => {
+      if (type && type !== "همه" && (r.type ?? "کوهنوردی") !== type) return false;
+      if (difficulty && difficulty !== "همه سطوح" && normalizeTripDifficulty(r.difficulty) !== difficulty) return false;
+      if (!needle) return true;
+      return [
+        r.title, r.excerpt, r.programTitle, r.author,
+        r.province, r.cityRegion, r.difficulty, r.type,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(needle);
+    });
+    filtered = [...filtered].sort((a, b) =>
+      sort === "old"
+        ? (a.dateISO ?? "").localeCompare(b.dateISO ?? "")
+        : (b.dateISO ?? "").localeCompare(a.dateISO ?? "")
+    );
+
+    const featured =
+      filtered.find((r) => r.slug === headerSlug) ?? filtered[0] ?? null;
+    const rest = featured ? filtered.filter((r) => r.slug !== featured.slug) : filtered;
+    const totalPages = Math.max(1, Math.ceil(rest.length / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const pageItems = rest.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+    return NextResponse.json({
+      items: pageItems.map(decorate),
+      featured: featured ? decorate(featured) : null,
+      total: filtered.length,
+      page: safePage,
+      pageSize,
+      totalPages,
+      headerSlug,
+      stats,
+      types: [...new Set(rows.map((r) => (r.type ?? "کوهنوردی").trim()).filter(Boolean))],
+    });
+  }
+
   return NextResponse.json({
-    items: ordered.map((r) => ({
-      ...hydrate(r),
-      reviewsCount: counts.get(r.slug) ?? 0,
-      rating: avgBySlug.get(r.slug) ?? 0,
-      authorAvatar: avatarOf.get(String(r.author ?? "").trim()) ?? null,
-    })),
+    items: ordered.map(decorate),
     total: items.length,
     headerSlug,
     stats,

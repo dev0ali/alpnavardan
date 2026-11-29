@@ -30,7 +30,8 @@ import { cn } from "@/lib/utils";
 import { toFa } from "@/lib/fa";
 import type { Peak } from "@/lib/types";
 
-/** تعداد قله‌های هر صفحه — ۳ کارت در هر ردیف × ۲ ردیف */
+/** تعداد قله‌های هر صفحه — ۳ کارت در هر ردیف × ۲ ردیف.
+ *  صفحه‌بندی سمت سرور است: با هر کلیک فقط همین تعداد از سرور می‌آید. */
 const PAGE_SIZE = 6;
 
 const SORT_OPTIONS = [
@@ -43,14 +44,26 @@ const SORT_OPTIONS = [
 
 type SortKey = (typeof SORT_OPTIONS)[number]["value"];
 
-/* ── باکس یکپارچهٔ زیر هیرو — آمار + جستجو و فیلتر در یک کارت واحد
-      (الگوی مرجع: چهار خانهٔ آمار با خط‌های جداکننده، سپس نوار فیلتر با
-      ورودی‌های قرصی‌شکل). ── */
+interface PeaksMeta {
+  totalPeaks: number;
+  simorghCount: number;
+  programsCount: number;
+  tracksCount: number;
+  provinces: { name: string; count: number }[];
+}
+
+interface PeaksList {
+  items: Peak[];
+  page: number;
+  pageSize: number;
+  total: number;
+  pages: number;
+  meta: PeaksMeta;
+}
+
+/* ── باکس یکپارچهٔ زیر هیرو — آمار + جستجو و فیلتر در یک کارت واحد ── */
 function PeaksStatsAndFilters({
-  peaks,
-  provinces,
-  programsCount,
-  tracksCount,
+  meta,
   query,
   onQueryChange,
   province,
@@ -60,10 +73,7 @@ function PeaksStatsAndFilters({
   activeChips,
   onClearAll,
 }: {
-  peaks: Peak[];
-  provinces: string[];
-  programsCount: number;
-  tracksCount: number;
+  meta: PeaksMeta | undefined;
   query: string;
   onQueryChange: (v: string) => void;
   province: string;
@@ -73,11 +83,12 @@ function PeaksStatsAndFilters({
   activeChips: { key: string; label: string; onRemove: () => void }[];
   onClearAll: () => void;
 }) {
+  const provinces = useMemo(() => (meta?.provinces ?? []).map((p) => p.name), [meta]);
   const stats: UnderHeroStat[] = [
-    { icon: Mountain, value: toFa(peaks.length), label: "قله ثبت‌شده" },
-    { icon: CalendarDays, value: toFa(programsCount), label: "برنامه‌های صعود" },
+    { icon: Mountain, value: toFa(meta?.totalPeaks ?? 0), label: "قله ثبت‌شده" },
+    { icon: CalendarDays, value: toFa(meta?.programsCount ?? 0), label: "برنامه‌های صعود" },
     { icon: MapPinned, value: toFa(provinces.length), label: "استان" },
-    { icon: Route, value: toFa(tracksCount), label: "ترک‌های مسیر ثبت‌شده" },
+    { icon: Route, value: toFa(meta?.tracksCount ?? 0), label: "ترک‌های مسیر ثبت‌شده" },
   ];
 
   return (
@@ -125,20 +136,21 @@ function PeaksStatsAndFilters({
   );
 }
 
-/* ── کشوی نقشه — نوار مرجع wanderlust-report-card: کارت سفید ساده با هالهٔ سایه،
-      بج مربع‌گردِ آبیِ روشن و آیکون نقشهٔ ایران، عنوان درشت + زیرنویس خاکستری و
-      دکمهٔ دایره‌ای فلش در انتهای چپ؛ کلیک = باز/بسته شدن نقشهٔ تعاملی زیر نوار. ── */
+/* ── کشوی نقشه — داده‌ها به‌صورت تنبل و وابسته به نما از سرور می‌آیند ── */
 function PeaksMapDrawer({
-  peaks,
+  meta,
+  q,
+  province,
 }: {
-  peaks: Peak[];
+  meta: PeaksMeta | undefined;
+  q: string;
+  province: string;
 }) {
   const [open, setOpen] = useState(false);
   /** نقشه بعد از اولین باز کردن mount می‌ماند تا انیمیشن بسته شدن هم دیده شود. */
   const [mounted, setMounted] = useState(false);
   const [loadId, setLoadId] = useState(0);
-  const simorghCount = useMemo(() => peaks.filter((p) => p.simorgh).length, [peaks]);
-  const provincesCount = useMemo(() => new Set(peaks.map((p) => p.province).filter(Boolean)).size, [peaks]);
+
   const toggle = () => {
     if (open) {
       setOpen(false);
@@ -165,7 +177,6 @@ function PeaksMapDrawer({
           open ? "bg-forest-tint/55" : "hover:bg-forest-tint/60"
         )}
       >
-        {/* راست: بج نقشهٔ ایران + عنوان و توضیح */}
         <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-sky-brand/20 bg-gradient-to-br from-forest-tint to-card shadow-xs">
           <img src="/iran-map-blue.svg" alt="" className="size-7 object-contain" />
         </span>
@@ -173,8 +184,8 @@ function PeaksMapDrawer({
           <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <span className="text-base font-extrabold text-forest-ink">نقشهٔ تعاملی قله‌ها</span>
             <span className="text-[11.5px] font-bold text-sky-brand tabular-fa">
-              {toFa(peaks.length)} قله در {toFa(provincesCount)} استان
-              {simorghCount > 0 ? ` · ${toFa(simorghCount)} قلهٔ سیمرغی` : ""}
+              {toFa(meta?.totalPeaks ?? 0)} قله در {toFa(meta?.provinces.length ?? 0)} استان
+              {(meta?.simorghCount ?? 0) > 0 ? ` · ${toFa(meta?.simorghCount ?? 0)} قلهٔ سیمرغی` : ""}
             </span>
           </span>
           <span className="mt-0.5 block text-xs text-smoke">
@@ -182,7 +193,6 @@ function PeaksMapDrawer({
           </span>
         </span>
 
-        {/* چپ: برچسب وضعیت باز/بسته + دکمهٔ دایره‌ای فلش */}
         <span className="flex shrink-0 items-center gap-2.5">
           <span className="hidden rounded-xl border border-line/80 bg-card/80 px-3 py-1.5 text-xs font-bold text-forest-ink transition-colors group-hover:border-sky-brand/30 sm:inline-block">
             {open ? "بستن نقشه" : "نمایش روی نقشه"}
@@ -190,9 +200,7 @@ function PeaksMapDrawer({
           <span
             className={cn(
               "grid size-9 shrink-0 place-items-center rounded-full transition-all duration-300",
-              open
-                ? "bg-forest text-white"
-                : "bg-forest-tint text-sky-brand group-hover:-translate-x-0.5"
+              open ? "bg-forest text-white" : "bg-forest-tint text-sky-brand group-hover:-translate-x-0.5"
             )}
           >
             <ChevronLeft
@@ -213,7 +221,7 @@ function PeaksMapDrawer({
         <div className="overflow-hidden">
           {mounted ? (
             <div className="border-t border-line">
-              <IranMap key={loadId} flush peaks={peaks} />
+              <IranMap key={loadId} flush q={q} province={province} active={open} />
             </div>
           ) : null}
         </div>
@@ -221,15 +229,6 @@ function PeaksMapDrawer({
     </section>
   );
 }
-
-const fetchPeaks = (query: string) =>
-  fetch(`/api/peaks${query ? `?${query}` : ""}`).then(
-    (r) =>
-      r.json() as Promise<{
-        items: Peak[];
-        meta?: { programsCount: number; tracksCount: number };
-      }>
-  );
 
 export function PeaksView() {
   const [q, setQ] = useState("");
@@ -243,62 +242,29 @@ export function PeaksView() {
   const page = pager.key === filterKey ? pager.page : 1;
   const setPage = (p: number) => setPager({ key: filterKey, page: p });
 
-  const params = new URLSearchParams();
-  if (q.trim()) params.set("q", q.trim());
+  const params = useMemo(() => {
+    const p = new URLSearchParams({ view: "list", page: String(page), pageSize: String(PAGE_SIZE), sort });
+    if (q.trim()) p.set("q", q.trim());
+    if (province !== "all") p.set("province", province);
+    return p.toString();
+  }, [q, province, sort, page]);
 
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: ["peaks", params.toString()],
-    queryFn: () => fetchPeaks(params.toString()),
+  const { data, isLoading, isFetching, isError } = useQuery({
+    queryKey: ["peaks", "list", params],
+    queryFn: () =>
+      fetch(`/api/peaks?${params}`).then((r) => {
+        if (!r.ok) throw new Error("peaks");
+        return r.json() as Promise<PeaksList>;
+      }),
+    staleTime: 60_000,
+    // هنگام رفتن به صفحهٔ بعد، فهرست قبلی تا رسیدن پاسخ جدید می‌ماند (بدون پرش/سفید شدن صفحه)
+    placeholderData: (prev) => prev,
   });
 
-  /** فهرست کامل استان‌ها + آمار کلی — از همهٔ قله‌ها (بدون جستجو) */
-  const { data: allData } = useQuery({
-    queryKey: ["peaks", ""],
-    queryFn: () => fetchPeaks(""),
-  });
-
-  const allPeaks = allData?.items ?? [];
-  const provinces = useMemo(
-    () => [...new Set(allPeaks.map((p) => p.province).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa")),
-    [allPeaks]
-  );
-
-  const peaks = useMemo(() => {
-    const list = (data?.items ?? []).filter(
-      (p) => province === "all" || p.province === province
-    );
-    switch (sort) {
-      case "height-desc":
-        return [...list].sort((a, b) => b.height - a.height);
-      case "height-asc":
-        return [...list].sort((a, b) => a.height - b.height);
-      case "name":
-        return [...list].sort((a, b) => a.name.localeCompare(b.name, "fa"));
-      /* «بیشترین/کمترین پیمایش» (خواستهٔ کاربر): سورت در اصل بین ترک‌های مسیر
-         انجام می‌شود — همهٔ ترک‌ها بر اساس مسافت مرتب می‌شوند و هر قله در نخستین
-         دیدارِ خودش رتبه می‌گیرد (ترک‌های بعدی همان قله نادیده گرفته می‌شوند تا
-         قله تکرار نشود). این یعنی: هر قله با «کوتاه‌ترین ترکش» در صعودی و با
-         «بلندترین ترکش» در نزولی رتبه می‌گیرد؛ قله‌های بدون ترک در انتهای لیست می‌مانند. */
-      case "tracks-desc":
-        return [...list].sort(
-          (a, b) =>
-            Math.max(0, ...(b.trackDistances ?? [])) - Math.max(0, ...(a.trackDistances ?? []))
-        );
-      case "tracks-asc": {
-        const dist = (p: Peak) => {
-          const ds = p.trackDistances ?? [];
-          return ds.length > 0 ? Math.min(...ds) : Infinity;
-        };
-        return [...list].sort((a, b) => dist(a) - dist(b));
-      }
-      default:
-        return list;
-    }
-  }, [data, province, sort]);
-
-  const pageCount = Math.max(1, Math.ceil(peaks.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const visiblePeaks = peaks.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const peaks = data?.items ?? [];
+  const meta = data?.meta;
+  const pages = data?.pages ?? 1;
+  const total = data?.total ?? 0;
 
   const activeChips = [
     ...(q.trim() ? [{ key: "q", label: `جستجو: ${q.trim()}`, onRemove: () => setQ("") }] : []),
@@ -316,10 +282,7 @@ export function PeaksView() {
       <PageHero breadcrumbItems={[HOME_CRUMB, { label: "قله‌ها" }]} pageKey="peaks" overlap="peaks" />
 
       <PeaksStatsAndFilters
-        peaks={allPeaks}
-        provinces={provinces}
-        programsCount={allData?.meta?.programsCount ?? 0}
-        tracksCount={allData?.meta?.tracksCount ?? 0}
+        meta={meta}
         query={q}
         onQueryChange={setQ}
         province={province}
@@ -331,10 +294,8 @@ export function PeaksView() {
       />
 
       <div className="mx-auto max-w-[1200px] px-4 pt-10 md:px-6">
-        {/* کشوی نقشه — بالای عنوان فهرست */}
-        <PeaksMapDrawer peaks={peaks} />
+        <PeaksMapDrawer meta={meta} q={q} province={province} />
 
-        {/* فهرست قله‌ها — عنوان و سوییچ تغییر نما زیر کشوی نقشه و بالای کارت‌ها */}
         <section aria-labelledby="peaks-list-title" className="pb-4 pt-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -353,7 +314,9 @@ export function PeaksView() {
               <span role="status" aria-live="polite" className="text-xs font-medium text-smoke">
                 {isLoading
                   ? "در حال بارگذاری…"
-                  : `${toFa(peaks.length)} قله یافت شد${isFetching && !isLoading ? " — به‌روزرسانی…" : ""}`}
+                  : isError
+                    ? "خطا در بارگذاری — دوباره تلاش کنید"
+                    : `${toFa(total)} قله یافت شد${isFetching && !isLoading ? " — به‌روزرسانی…" : ""}`}
               </span>
               <div
                 className="flex rounded-full border border-line bg-card p-1"
@@ -401,21 +364,22 @@ export function PeaksView() {
                 onAction={clearAll}
               />
             ) : view === "grid" ? (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {visiblePeaks.map((p, i) => (
+              <div className={cn("grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3", isFetching && "opacity-70")}>
+                {peaks.map((p, i) => (
                   <PeakCard key={p.id} peak={p} index={i} />
                 ))}
               </div>
             ) : (
-              <PeakTable peaks={visiblePeaks} />
+              <div className={cn(isFetching && "opacity-70")}>
+                <PeakTable peaks={peaks} />
+              </div>
             )}
           </div>
 
-          {/* همیشه شمارهٔ صفحه هست، حتی وقتی کمتر از ۶ قله داریم */}
-          <PaginationRTL page={currentPage} totalPages={pageCount} onChange={setPage} alwaysShow />
+          {/* شمارهٔ صفحه فقط وقتی بیش از یک صفحه داریم */}
+          <PaginationRTL page={page} totalPages={pages} onChange={setPage} alwaysShow />
         </section>
 
-        {/* دعوت به اقدام — از فهرست قله‌ها به برنامه‌های صعود */}
         <div className="mb-12 mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-gradient-to-l from-forest-tint via-card to-card p-6 md:p-8">
           <div className="flex items-center gap-3">
             <span

@@ -27,7 +27,7 @@ import { FilterChipRow, type FilterChipOption } from "@/components/site/filter-c
 import { UnderHeroBox, UnderHeroSearch } from "@/components/site/under-hero";
 import { ReportFeaturedCard, ReportGridCard } from "@/components/site/report-cards";
 import { iconFor } from "@/lib/category-icons";
-import { normalizeTripDifficulty, toFa, TRIP_DIFFICULTIES } from "@/lib/fa";
+import { toFa, TRIP_DIFFICULTIES } from "@/lib/fa";
 import type { Report } from "@/lib/types";
 
 /** هر صفحه ۶ کارت (سایت مرجع ۸ کارت نشان می‌دهد) */
@@ -54,6 +54,11 @@ function categoryRank(name: string) {
 
 interface Payload {
   items: Report[];
+  featured?: Report | null;
+  total?: number;
+  page?: number;
+  totalPages?: number;
+  types?: string[];
   headerSlug?: string;
 }
 
@@ -64,51 +69,29 @@ export function ReportsListView() {
   const [sort, setSort] = useState<"newest" | "old">("newest");
   const [page, setPage] = useState(1);
 
+  const params = useMemo(() => {
+    const p = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sort });
+    if (q.trim()) p.set("q", q.trim());
+    if (tab !== CAT_ALL) p.set("type", tab);
+    if (difficulty !== DIFF_ALL) p.set("difficulty", difficulty);
+    return p.toString();
+  }, [q, tab, difficulty, sort, page]);
+
   const { data, isLoading } = useQuery({
-    queryKey: ["reports", "list"],
+    queryKey: ["reports", "list", params],
     queryFn: () =>
-      fetch("/api/reports").then((r) => r.json() as Promise<Payload>),
+      fetch(`/api/reports?${params}`).then((r) => r.json() as Promise<Payload>),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const headerSlug = data?.headerSlug ?? "";
-
-  /** جست‌وجوی متنی + دسته + درجهٔ سختی + ترتیب نمایش */
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const list = items.filter((r) => {
-      if (tab !== CAT_ALL && (r.type ?? "کوهنوردی") !== tab) return false;
-      if (difficulty !== DIFF_ALL && normalizeTripDifficulty(r.difficulty) !== difficulty) return false;
-      if (!needle) return true;
-      return [
-        r.title,
-        r.excerpt,
-        r.programTitle,
-        r.author,
-        r.province,
-        r.cityRegion,
-        r.difficulty,
-        r.type,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(needle);
-    });
-    return [...list].sort((a, b) => {
-      const at = a.dateISO ?? "";
-      const bt = b.dateISO ?? "";
-      return sort === "old" ? at.localeCompare(bt) : bt.localeCompare(at);
-    });
-  }, [items, q, tab, difficulty, sort]);
-
-  /** گزارش ویژه — پین‌شدهٔ سایت، وگرنه نخستین نتیجهٔ فهرست */
-  const featured = filtered.find((r) => r.slug === headerSlug) ?? filtered[0];
-  const rest = featured ? filtered.filter((r) => r.slug !== featured.slug) : [];
-
-  const totalPages = Math.max(1, Math.ceil(rest.length / PAGE_SIZE));
+  const featured = data?.featured ?? null;
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
   const safePage = Math.min(page, totalPages);
-  const pageItems = rest.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pageItems = items;
 
   /** تب‌های دسته = دسته‌های مدیریت‌شدهٔ پنل (رجیستری یکپارچه) با آیکون هر دسته */
   const { data: catData } = useQuery({
@@ -124,7 +107,7 @@ export function ReportsListView() {
       value: c.name,
       Icon: iconFor(c.icon),
     }));
-    const usedTypes = new Set(items.map((r) => (r.type ?? "کوهنوردی").trim()).filter(Boolean));
+    const usedTypes = new Set((data?.types ?? []).map((t) => t.trim()).filter(Boolean));
     // دسته‌های واقعی خارج از رجیستری هم بدون آیکون نشان داده شوند
     const extra = [...usedTypes].filter((t) => !managed.some((m) => m.value === t));
     const categories: FilterChipOption[] = [...managed, ...extra.map((value) => ({ value }))];
@@ -132,7 +115,7 @@ export function ReportsListView() {
     // (مرتبسازی پایدار است؛ دستههای تازه بدون جابهجایی در انتها میمانند)
     categories.sort((a, b) => categoryRank(a.value) - categoryRank(b.value));
     return [{ value: CAT_ALL }, ...categories];
-  }, [catData, items]);
+  }, [catData, data?.types]);
 
   const resetAll = () => {
     setQ("");
@@ -231,7 +214,7 @@ export function ReportsListView() {
               <span aria-hidden="true" className="h-7 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-forest to-lake" />
               همهٔ گزارش‌ها
             </h2>
-            <span className="text-sm text-smoke">{toFa(filtered.length)} گزارش</span>
+            <span className="text-sm text-smoke">{toFa(total)} گزارش</span>
           </div>
 
           {isLoading ? (

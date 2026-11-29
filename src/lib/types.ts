@@ -112,6 +112,15 @@ export interface Waypoint {
   alt: number;
 }
 
+export interface PeakMarker {
+  /** نام نمایشی قلهٔ دومجموعه (مثل «سرکچال ۲») — خالی = نام خود قله */
+  name?: string;
+  lat: number;
+  lng: number;
+  /** ارتفاع این قله (متر) — خالی = ارتفاع رکورد قله */
+  height?: number;
+}
+
 export interface Peak {
   id: string;
   name: string;
@@ -134,6 +143,10 @@ export interface Peak {
   trackSlug?: string;
   /** قله سیمرغی — نشان «سیمرغی» روی صفحات عمومی (جایگزین «ویژه»). */
   simorgh?: boolean;
+  /** نشانگرهای قله‌های هم‌پروفایل (سرکچال ۱/۲/۳، دوبرار ۱/۲، …) — JSON آرایه یا آرایهٔ آماده؛ هر نشانگر روی نقشه پین جدا دارد و به همین پروفایل لینک می‌شود */
+  extraMarkers?: string | PeakMarker[] | null;
+  /** فقط روی نقشهٔ قله‌ها استفاده می‌شود — نام نمایشی نشانگر (مثل «سرکچال ۲») روی یک رکورد قله */
+  displayName?: string;
   /** لینک پیش‌بینی دقیق mountain-forecast — خالی = تب دقیق در صفحهٔ قله نمایش داده نمی‌شود */
   forecastUrl?: string;
   /** مسافت (km) ترک‌های منتشرشدهٔ این قله — مبنای مرتب‌سازی «بیشترین/کمترین پیمایش» */

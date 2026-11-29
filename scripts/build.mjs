@@ -49,11 +49,15 @@ cpSync(
   }
 }
 
-cpSync(
-  path.join(root, "public"),
-  path.join(root, ".next", "standalone", "public"),
-  { recursive: true }
-);
+{
+  const publicDir = path.join(root, "public");
+  cpSync(publicDir, path.join(root, ".next", "standalone", "public"), {
+    recursive: true,
+    // بسته‌های zip دانلودی در ریشهٔ public فقط برای پیش‌نمایش سرو می‌شوند؛
+    // وارد بستهٔ استقرار نمی‌شوند تا حجم آپلود Publish بزرگ نشود.
+    filter: (src) => !(src.endsWith(".zip") && path.dirname(src) === publicDir),
+  });
+}
 
 if (existsSync(path.join(root, "db", "custom.db"))) {
   // پیش از کپی دیتابیس به بستهٔ standalone، تمام نوشته‌های WAL را در custom.db ادغام می‌کنیم

@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "postinstall": "prisma generate",
-    "dev": "next dev -p 3000 -H 0.0.0.0",
-    "dev:local": "next dev -p 3000",
+    "dev": "next dev -p 3000 -H 0.0.0.0 >> /tmp/nextdev.log 2>&1",
+    "dev:local": "next dev -p 3000 >> /tmp/nextdev.log 2>&1",
     "build": "node scripts/build.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
@@ -109,8 +109,11 @@
   },
   "trustedDependencies": [
     "@parcel/watcher",
+    "@prisma/client",
+    "@prisma/engines",
     "@swc/core",
     "es5-ext",
+    "prisma",
     "unrs-resolver"
   ]
 }

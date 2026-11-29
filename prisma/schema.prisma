@@ -83,6 +83,13 @@ model Peak {
   /** بازهٔ کش پیش‌بینی دقیق به ساعت — آپشن پنل زیر لینک؛ پیش‌فرض ۶ ساعت */
   forecastCacheHours Int @default(6)
   simorgh       Boolean @default(false)
+  /** نشانگرهای قله‌های دومجموعه روی نقشه (سرکچال ۱/۲/۳، دوبرار ۱/۲، …) — JSON آرایه‌ای از {name?, lat, lng, height?} — همه به یک پروفایل قله لینک می‌شوند */
+  extraMarkers  String  @default("[]")
+
+  /** فهرست عمومی قله‌ها: فیلتر وضعیت + مرتب‌سازی ارتفاع، فیلتر استان */
+  @@index([status, height])
+  @@index([province])
+  @@index([name])
 }
 
 /**

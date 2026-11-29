@@ -101,7 +101,7 @@ export function HomeView() {
     // بیشتر از ۳ می‌گیریم تا پس از فیلتر پنل (دسته/پایان‌یافته/لغوشده) باز ۳ کارت پر شود
     queryFn: () => fetchJson<{ items: Program[] }>("/api/programs?limit=12"),
   });
-  const { data: peaksData } = useQuery({ queryKey: ["peaks", "all"], queryFn: () => fetchJson<{ items: Peak[] }>("/api/peaks") });
+  const { data: peaksData } = useQuery({ queryKey: ["peaks", "home"], queryFn: () => fetchJson<{ items: Peak[] }>("/api/peaks?view=home") });
   const { data: reportsData, isLoading: loadingReports } = useQuery({
     queryKey: ["reports", "home"],
     // بیشتر از ۴ می‌گیریم تا پس از فیلتر پنل باز ۴ کارت پر شود

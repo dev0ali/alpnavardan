@@ -78,8 +78,16 @@ export async function GET(
       where: { OR: [{ peak: peak.name }, { folder: `قله‌ها/${peak.name}` }] },
       take: 12,
     }),
+    // قله‌های نزدیک: فقط در یک جعبهٔ جغرافیایی کوچک دور همین قله (نه کل جدول).
+    // پیش از این «همهٔ» قله‌ها با توضیح کامل خوانده می‌شدند — با ۸۰۰+ قله چند
+    // صد کیلوبایت و یک پیمایش کامل برای هر بازدید از صفحهٔ قله.
     db.peak.findMany({
-      where: { status: { not: "پیش‌نویس" }, id: { not: peak.id } },
+      where: {
+        status: { not: "پیش‌نویس" },
+        id: { not: peak.id },
+        lat: { gte: peak.lat - 0.7, lte: peak.lat + 0.7 },
+        lng: { gte: peak.lng - 0.9, lte: peak.lng + 0.9 },
+      },
       select: {
         id: true,
         name: true,
@@ -90,7 +98,6 @@ export async function GET(
         bestSeason: true,
         image: true,
         imageFocus: true,
-        description: true,
         mapX: true,
         mapY: true,
         lat: true,
@@ -98,6 +105,7 @@ export async function GET(
         programsCount: true,
         simorgh: true,
       },
+      take: 80,
     }),
   ]);
 

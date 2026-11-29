@@ -138,11 +138,9 @@ export default async function RootLayout({
         {/* فونت‌های فارسی self-host شده‌اند (public/fonts + src/app/fonts.css) —
             دیگر وابسته به fonts.googleapis/gstatic نیستیم که در ایران کند یا
             مسدود می‌شود؛ همین یک تغییر بزرگ‌ترین اثر را روی سرعت ادراکی دارد. */}
-        {/* کاشی‌های نقشه مستقیم از مبدأ مرجع (OpenStreetMap) می‌آیند — preconnect
-            باعث می‌شود DNS و دست‌دهی TLS از پیش آماده باشد و اولین کاشی
-            دیرتر نرسد. */}
-        <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://tile.openstreetmap.org" />
+        {/* کاشی‌های OpenStreetMap عمداً preconnect نمی‌شوند: نقشهٔ OSM فقط از
+            زوم ۱۸۰۰٪ به بعد لازم می‌شود و هیچ ارتباطی با سرور کاشی پیش از آن
+            برقرار نمی‌شود تا صفحهٔ اول سبک بماند. */}
       </head>
       <body className="antialiased bg-cream text-ink min-h-screen flex flex-col">
         <script

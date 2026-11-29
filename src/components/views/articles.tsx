@@ -65,12 +65,18 @@ import type { Article, CommentItem } from "@/lib/types";
 import { useSeoMeta } from "@/lib/use-seo-meta";
 import { navigate } from "@/hooks/use-hash-route";
 import { decodePathSegment, encodePathSegment } from "@/lib/slug";
+import { ARTICLE_TOPIC_META } from "@/lib/article-topics";
 import { type SeoData } from "@/lib/seo";
 
 const PAGE_SIZE = 6;
 
 interface Payload {
   items: Article[];
+  featured?: Article | null;
+  total?: number;
+  page?: number;
+  totalPages?: number;
+  topicCounts?: Record<string, number>;
   headerSlug?: string;
   /** آمار کلی سایت — نوار آمار صفحه */
   stats?: { articles: number; readTime: number; topics: number; tagTotal: number };
@@ -85,71 +91,20 @@ interface ArticleTopicCategory {
   keywords: string[];
 }
 
-const ARTICLE_TOPICS: ArticleTopicCategory[] = [
-  {
-    id: "all",
-    title: "همه موضوعات",
-    subtitle: "کل آرشیو مجله",
-    Icon: BookOpen,
-    keywords: [],
-  },
-  {
-    id: "safety",
-    title: "ایمنی و امداد",
-    subtitle: "تصمیم‌گیری و کمک‌های اولیه",
-    Icon: ShieldCheck,
-    keywords: ["ایمنی", "امداد کوهستان", "کمک‌های اولیه", "تصمیم‌گیری", "سلامت زانو", "سلامت"],
-  },
-  {
-    id: "winter",
-    title: "زمستانی و ارتفاع",
-    subtitle: "هم‌هوایی، برف و یخ",
-    Icon: Mountain,
-    keywords: ["صعود زمستانی", "ارتفاع", "هم‌هوایی", "کرامپون", "کلنگ", "برف و یخ", "سرما"],
-  },
-  {
-    id: "gear",
-    title: "تجهیزات و فنی",
-    subtitle: "کفش، پوشاک و گره‌ها",
-    Icon: Backpack,
-    keywords: ["تجهیزات شخصی", "تجهیزات", "کفش", "پوشاک", "لایه‌بندی", "خرید هوشمند", "چک‌لیست", "طناب", "گره", "صعود فنی"],
-  },
-  {
-    id: "navigation",
-    title: "ناوبری و هوا",
-    subtitle: "GPS و هواشناسی",
-    Icon: Compass,
-    keywords: ["ناوبری", "GPS", "هواشناسی", "برنامه‌ریزی"],
-  },
-  {
-    id: "fitness",
-    title: "تغذیه و آمادگی",
-    subtitle: "تمرین و آب‌رسانی",
-    Icon: Activity,
-    keywords: ["تغذیه", "آب‌رسانی", "انرژی", "بدنسازی", "استقامت", "تمرین"],
-  },
-  {
-    id: "nature",
-    title: "طبیعت و سیمرغ",
-    subtitle: "قله‌ها و محیط زیست",
-    Icon: Trees,
-    keywords: ["محیط زیست", "اخلاق کوهنوردی", "طرح سیمرغ", "قله‌های ایران", "کمپینگ", "دماوند", "زاگرس", "اشترانکوه", "پیمایش بهاری"],
-  },
-];
+const TOPIC_ICONS: Record<string, LucideIcon> = {
+  all: BookOpen,
+  safety: ShieldCheck,
+  winter: Mountain,
+  gear: Backpack,
+  navigation: Compass,
+  fitness: Activity,
+  nature: Trees,
+};
 
-function articleMatchesTopic(article: Article, topicId: string, dynamicTitle?: string): boolean {
-  if (topicId === "all") return true;
-  const kind = (article.kind ?? "").trim();
-  const topic = ARTICLE_TOPICS.find((t) => t.id === topicId);
-  const targetTitle = dynamicTitle ?? topic?.title ?? topicId;
-  if (kind && kind !== "مقاله") {
-    return kind === targetTitle;
-  }
-  if (!topic) return false;
-  const tags = (article.tags ?? []).map((t) => t.trim());
-  const hay = `${article.title} ${article.excerpt} ${tags.join(" ")}`;
-  return topic.keywords.some((kw) => tags.includes(kw) || hay.includes(kw));
-}
+const ARTICLE_TOPICS: ArticleTopicCategory[] = ARTICLE_TOPIC_META.map((t) => ({
+  ...t,
+  Icon: TOPIC_ICONS[t.id] ?? Layers,
+}));
 
 /** اسکلتون هماهنگ با شبکهٔ سه‌ستونهٔ کارت‌ها */
 function ArticleGridSkeleton({ count = 6 }: { count?: number }) {
@@ -178,9 +133,22 @@ export function ArticlesListView() {
   });
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
 
+  const params = useMemo(() => {
+    const p = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    if (query.trim()) p.set("q", query.trim());
+    if (selectedTopic !== "all") {
+      p.set("topic", selectedTopic);
+      const meta = ARTICLE_TOPIC_META.find((t) => t.id === selectedTopic);
+      if (meta) p.set("topicTitle", meta.title);
+    }
+    return p.toString();
+  }, [query, selectedTopic, page]);
+
   const { data, isLoading } = useQuery({
-    queryKey: ["articles"],
-    queryFn: () => fetch(`/api/articles`).then((r) => r.json() as Promise<Payload>),
+    queryKey: ["articles", "list", params],
+    queryFn: () => fetch(`/api/articles?${params}`).then((r) => r.json() as Promise<Payload>),
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const { data: catData } = useQuery({
@@ -195,7 +163,6 @@ export function ArticlesListView() {
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const headerSlug = data?.headerSlug ?? "";
   const stats = data?.stats;
-
   const topicTabs = useMemo(() => {
     const byTitle = new Map(ARTICLE_TOPICS.map((t) => [t.title, t]));
     const base: ArticleTopicCategory[] = [...ARTICLE_TOPICS];
@@ -214,51 +181,20 @@ export function ArticlesListView() {
   }, [catData?.categories]);
 
   const q = query.trim().toLowerCase();
-
-  const featured = useMemo(
-    () => items.find((a) => a.slug === headerSlug) ?? items[0] ?? null,
-    [items, headerSlug]
-  );
-
+  const featured = data?.featured ?? null;
   const showSpotlight = !q && selectedTopic === "all" && page === 1 && !!featured;
-
-  const topicCounts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const topic of topicTabs) {
-      map.set(
-        topic.id,
-        topic.id === "all"
-          ? items.length
-          : items.filter((a) => articleMatchesTopic(a, topic.id, topic.title)).length
-      );
-    }
-    return map;
-  }, [items, topicTabs]);
-
+  const topicCounts: Record<string, number> = data?.topicCounts ?? {};
+  // شمارش دسته‌های پویا (خارج از موضوعات ساختاریافته) از رجیستری دسته‌ها می‌آید
+  const managedCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of catData?.categories ?? []) m.set(`cat:${c.name.trim()}`, c.count ?? 0);
+    return m;
+  }, [catData]);
   const activeTopicMeta = topicTabs.find((t) => t.id === selectedTopic);
-
-  const filtered = useMemo(() => {
-    let list = items;
-    if (q) {
-      list = list.filter((a) =>
-        [a.title, a.excerpt, a.author, a.kind, ...(a.tags ?? [])].join(" ").toLowerCase().includes(q)
-      );
-    }
-    if (selectedTopic !== "all") {
-      list = list.filter((a) => articleMatchesTopic(a, selectedTopic, activeTopicMeta?.title));
-    }
-    const sorted = [...list].sort((a, b) =>
-      (b.publishedISO || "").localeCompare(a.publishedISO || "")
-    );
-    if (showSpotlight && featured) {
-      return sorted.filter((a) => a.slug !== featured.slug);
-    }
-    return sorted;
-  }, [items, q, selectedTopic, activeTopicMeta?.title, showSpotlight, featured]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
   const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pageItems = items;
 
   const resetAll = () => {
     setQuery("");
@@ -319,7 +255,7 @@ export function ArticlesListView() {
                       : "همهٔ مقالات آموزشی"}
                 </h2>
                 <p className="mt-0.5 text-xs text-smoke tabular-fa">
-                  {toFa(filtered.length)} مقاله برای مطالعه
+                  {toFa(total)} مقاله برای مطالعه
                 </p>
               </div>
             </div>
@@ -342,7 +278,7 @@ export function ArticlesListView() {
             className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7"
           >
             {topicTabs.map(({ id, title, subtitle, Icon }) => {
-              const count = topicCounts.get(id) ?? 0;
+              const count = topicCounts[id] ?? managedCounts.get(id) ?? 0;
               if (id !== "all" && count === 0 && !isLoading) return null;
               const active = selectedTopic === id;
               return (
@@ -415,7 +351,7 @@ export function ArticlesListView() {
             )}
           </div>
 
-          {!isLoading && filtered.length > 0 ? (
+          {!isLoading && total > 0 ? (
             <PaginationRTL page={safePage} totalPages={totalPages} onChange={setPage} alwaysShow />
           ) : null}
         </section>
